@@ -268,8 +268,8 @@ impl Checker {
 
     /// The type of `argument` where a `context` is expected, before the `type_params` of the signature are known.
     fn in_open_context(&mut self, argument: &Expr, context: Option<TypeId>, type_params: &[u32]) -> TypeId {
-        let context = context.and_then(|ty| self.open_context(ty, type_params));
-        self.check_expr(argument, context)
+        let open = context.and_then(|ty| self.open_context(ty, type_params));
+        self.in_open_lists(argument, (context, type_params), |checker| checker.check_expr(argument, open))
     }
 
     /// Checks again each call among `args`, whose type alone does not fit `signature`, with what its parameter expects:

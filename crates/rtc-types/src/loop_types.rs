@@ -2,10 +2,12 @@
 //! value it assigns is typed with the variable at its widest, its declared type, which covers every turn.
 
 use rtc_swc::ast::{AssignOp, AssignTarget, Callee, Expr, ForHead, MemberProp, Pat, SimpleAssignTarget, Stmt};
+use rtc_swc::common::Spanned;
 
 use crate::binder::Checker;
 use crate::flow::Fact;
 use crate::intern::{TypeId, well_known};
+use crate::kept_values::kept_values;
 use crate::walk::{Visit, walk_expr, walk_pat, walk_stmt};
 
 /// A variable a loop assigns, with its name and the type it has before the loop.
@@ -118,6 +120,8 @@ fn is_plain(expr: &Expr) -> bool {
         Expr::Ident(_) | Expr::Lit(_) | Expr::This(_) => true,
         Expr::Paren(paren) => is_plain(&paren.expr),
         Expr::Unary(unary) => is_plain(&unary.arg),
+        Expr::Await(awaited) => is_plain(&awaited.arg),
+        Expr::TsNonNull(present) => is_plain(&present.expr),
         Expr::Bin(binary) => is_plain(&binary.left) && is_plain(&binary.right),
         Expr::Cond(cond) => [&cond.test, &cond.cons, &cond.alt].into_iter().all(|part| is_plain(part)),
         Expr::Tpl(template) => template.exprs.iter().all(|part| is_plain(part)),
@@ -193,6 +197,12 @@ impl Checker {
         if values.is_unknown || is_shadowed || reads_own || (values.given.is_empty() && !is_tested) {
             return None;
         }
+        // One that another takes the place of in the same turn is never seen at its start.
+        let kept = kept_values(name, turn.body, turn.update);
+        values.given.retain(|given| match given {
+            Given::Value(value) => kept.contains(&value.span()),
+            Given::Computed(_) => true,
+        });
         self.joined_values(index, before, &values.given)
     }
 

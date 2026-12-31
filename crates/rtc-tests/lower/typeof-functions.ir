@@ -346,7 +346,7 @@ runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_cast_fail(str) -> void safepoint
 runtime rt_string_join(ptr, str, i8) -> str safepoint
 
-fn @"rt:lang/array.ts#join<string | number | boolean>"(v0: array<union<0>>, v1: union<1>) -> str span("rt:lang/array.ts":288:8) {
+fn @"rt:lang/array.ts#join<number | \"bigint\" | \"boolean\" | \"function\" | \"number\" | \"object\" | \"string\" | \"symbol\" | \"undefined\" | boolean>"(v0: array<union<0>>, v1: union<1>) -> str span("rt:lang/array.ts":288:8) {
     local self v0
     local separator v1
     local parts v3
@@ -438,7 +438,7 @@ module "main.ts"
 file "main.ts"
 union 0 = f64 | i1 | str
 union 1 = str | undefined
-declare @"rt:lang/array.ts#join<string | number | boolean>"(array<union<0>>, union<1>) -> str
+declare @"rt:lang/array.ts#join<number | \"bigint\" | \"boolean\" | \"function\" | \"number\" | \"object\" | \"string\" | \"symbol\" | \"undefined\" | boolean>"(array<union<0>>, union<1>) -> str
 
 fn @main.ts#plain() -> f64 span(main.ts:7:1) {
 block0:
@@ -472,7 +472,7 @@ block0:
     array_push v3, v15
     v16 = strconst " " span(13:112)
     v17 = make_union 1, 0, v16 span(13:107)
-    v18 = call @"rt:lang/array.ts#join<string | number | boolean>"(v3, v17)
+    v18 = call @"rt:lang/array.ts#join<number | \"bigint\" | \"boolean\" | \"function\" | \"number\" | \"object\" | \"string\" | \"symbol\" | \"undefined\" | boolean>"(v3, v17)
     return v18 span(13:3)
 }
 

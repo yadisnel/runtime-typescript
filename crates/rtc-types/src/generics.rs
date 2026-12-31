@@ -595,13 +595,16 @@ impl Checker {
             } else {
                 Vec::new()
             };
-            let context = param.cloned().and_then(|p| {
+            let wanted = param.cloned().map(|p| {
                 let ty = if p.rest { self.element_of(p.ty) } else { p.ty };
                 let ty = self.types.substitute(ty, &known);
-                let ty = self.types.substitute(ty, &expected);
-                self.open_context(ty, &signature.type_params)
+                self.types.substitute(ty, &expected)
             });
-            let ty = self.check_argument(signature, types.len(), &arg.expr, context);
+            let context = wanted.and_then(|ty| self.open_context(ty, &signature.type_params));
+            let place = types.len();
+            let ty = self.in_open_lists(&arg.expr, (wanted, &signature.type_params), |checker| {
+                checker.check_argument(signature, place, &arg.expr, context)
+            });
             for ty in self.passed_types(arg, ty) {
                 types.push(self.inferred_argument(signature, types.len(), (&arg.expr, ty), &expected));
             }

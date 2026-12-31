@@ -460,7 +460,7 @@ block3:
     jump block1
 }
 
-fn @"rt:lang/object.ts#@only_of_runtime"(v0: ptr) -> void span("rt:lang/object.ts":56:10) {
+fn @"rt:lang/object.ts#@only_of_runtime"(v0: ptr) -> void span("rt:lang/object.ts":61:10) {
 block0:
     v1 = call_runtime rt_object_is_made(v0)
     v2 = iconst.i8 0

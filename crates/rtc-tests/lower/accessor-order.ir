@@ -413,7 +413,9 @@ module "rt:lang/object.ts"
 file "rt:lang/object.ts"
 shape 0 "@object.1" { "set z": closure<(f64) -> void>, "get z": closure<() -> f64>, y: f64, "get list": closure<() -> array<f64>> }
 shape 1 "@object.2" { z: f64, y: f64, list: array<f64> }
-union 0 = array<f64> | f64
+union 0 = bigint | closure<(rawptr) -> void> | f64 | i1 | i64 | ptr | str | symbol | u64 | null | undefined
+union 1 = array<f64> | f64
+runtime rt_object_is_made(ptr) -> i8 nothrow
 runtime rt_property_type_fail(str) -> void safepoint
 
 fn @"rt:lang/object.ts#keys<{ readonly list: number[]; y: number; z: number; }>"(v0: ptr) -> array<str> span("rt:lang/object.ts":60:8) {
@@ -457,22 +459,39 @@ block4:
     array_push v2, v16
     jump block1
 block5:
-    v17 = strconst ""
-    call_runtime rt_property_type_fail(v17)
-    unreachable
+    call @"rt:lang/object.ts#@only_of_runtime"(v0)
+    jump block1
 }
 
-fn @"rt:lang/object.ts#values<{ readonly list: number[]; y: number; z: number; }, number | number[]>"(v0: ptr) -> array<union<0>> span("rt:lang/object.ts":64:8) {
+fn @"rt:lang/object.ts#@only_of_runtime"(v0: ptr) -> void span("rt:lang/object.ts":61:10) {
+block0:
+    v1 = call_runtime rt_object_is_made(v0)
+    v2 = iconst.i8 0
+    v3 = icmp.ne v1, v2
+    branch v3, block1, block3
+block1:
+    v4 = cast.promise<union<0>> v0
+    v5 = promise_of v4
+    branch v5, block3, block2
+block2:
+    v6 = strconst ""
+    call_runtime rt_property_type_fail(v6)
+    unreachable
+block3:
+    return
+}
+
+fn @"rt:lang/object.ts#values<{ readonly list: number[]; y: number; z: number; }, number | number[]>"(v0: ptr) -> array<union<1>> span("rt:lang/object.ts":64:8) {
     local object v0
 block0:
     v1 = call @"rt:lang/object.ts#@values.ptr.(array<f64>|f64).o0.arena"(v0) span(65:10)
     return v1 span(65:3)
 }
 
-fn @"rt:lang/object.ts#@values.ptr.(array<f64>|f64).o0.arena"(v0: ptr) -> array<union<0>> span("rt:lang/object.ts":65:10) {
+fn @"rt:lang/object.ts#@values.ptr.(array<f64>|f64).o0.arena"(v0: ptr) -> array<union<1>> span("rt:lang/object.ts":65:10) {
 block0:
     v1 = iconst.i64 0
-    v2 = alloc_arena array<union<0>>, v1
+    v2 = alloc_arena array<union<1>>, v1
     v3 = instance_of v0, struct<0>
     branch v3, block2, block3
 block1:
@@ -481,16 +500,16 @@ block2:
     v4 = cast.struct<0> v0
     v5 = load_field v4, 1
     v6 = call_indirect v5()
-    v7 = make_union 0, 1, v6
+    v7 = make_union 1, 1, v6
     array_push v2, v7
     v8 = cast.struct<0> v0
     v9 = load_field v8, 2
-    v10 = make_union 0, 1, v9
+    v10 = make_union 1, 1, v9
     array_push v2, v10
     v11 = cast.struct<0> v0
     v12 = load_field v11, 3
     v13 = call_indirect v12()
-    v14 = make_union 0, 0, v13
+    v14 = make_union 1, 0, v13
     array_push v2, v14
     jump block1
 block3:
@@ -499,21 +518,20 @@ block3:
 block4:
     v16 = cast.struct<1> v0
     v17 = load_field v16, 0
-    v18 = make_union 0, 1, v17
+    v18 = make_union 1, 1, v17
     array_push v2, v18
     v19 = cast.struct<1> v0
     v20 = load_field v19, 1
-    v21 = make_union 0, 1, v20
+    v21 = make_union 1, 1, v20
     array_push v2, v21
     v22 = cast.struct<1> v0
     v23 = load_field v22, 2
-    v24 = make_union 0, 0, v23
+    v24 = make_union 1, 0, v23
     array_push v2, v24
     jump block1
 block5:
-    v25 = strconst ""
-    call_runtime rt_property_type_fail(v25)
-    unreachable
+    call @"rt:lang/object.ts#@only_of_runtime"(v0)
+    jump block1
 }
 
 fn @"rt:lang/object.ts#@init"() -> void span("rt:lang/object.ts":3:1) {

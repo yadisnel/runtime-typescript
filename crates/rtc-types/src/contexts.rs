@@ -39,7 +39,7 @@ pub(crate) struct ArrayContext {
     /// The elements of a tuple, when it expects one.
     pub tuple: Option<(Vec<TypeId>, TupleShape)>,
     /// The type of any element, when it expects an array or an iterable.
-    element: Option<TypeId>,
+    pub element: Option<TypeId>,
 }
 
 impl ArrayContext {

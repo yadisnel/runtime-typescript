@@ -26,7 +26,7 @@ pub(crate) struct FoundMember {
 impl Checker {
     /// `ty`, the type of an element of a literal, as the `object` that `asked` has: a list of `{}`, which may hold
     /// primitives, is no list of objects.
-    fn empty_as_object(&mut self, ty: TypeId, asked: Option<TypeId>) -> TypeId {
+    pub(crate) fn empty_as_object(&mut self, ty: TypeId, asked: Option<TypeId>) -> TypeId {
         let asks_object = asked.is_some_and(|asked| self.types.members(asked).contains(&well_known::NON_PRIMITIVE));
         if asks_object && ty == self.empty_object() { well_known::NON_PRIMITIVE } else { ty }
     }
@@ -35,6 +35,7 @@ impl Checker {
     /// a spread adds the elements of what it spreads.
     pub fn array_literal(&mut self, array: &ArrayLit, expected: Option<TypeId>) -> TypeId {
         let context = expected.map(|e| self.array_context(e)).unwrap_or_default();
+        let is_open = self.is_open_list(array);
         let mut elements = Vec::new();
         // The elements the literal writes, with their positions.
         let mut written: Vec<(usize, &Expr)> = Vec::new();
@@ -53,8 +54,7 @@ impl Checker {
                     ends_open = false;
                     elements.extend(own);
                 } else {
-                    ends_open = counted;
-                    counted = false;
+                    (ends_open, counted) = (counted, false);
                     elements.push(self.element_of(iterated));
                 }
                 continue;
@@ -63,7 +63,8 @@ impl Checker {
             written.push((elements.len(), &element.expr));
             let part = context.at(elements.len());
             let ty = self.check_expr(&element.expr, part);
-            let ty = self.empty_as_object(ty, part);
+            // The `{}` of a list that tells a type parameter first takes the properties of the others.
+            let ty = if is_open { ty } else { self.empty_as_object(ty, part) };
             let kept = part.is_some_and(|part| self.context_keeps(part, ty));
             elements.push(if kept { ty } else { self.widen_value(&element.expr, ty) });
         }
@@ -76,7 +77,10 @@ impl Checker {
             return self.types.tuple(elements, false, TupleShape { rest: ends_open, ..TupleShape::default() });
         }
         let values: Vec<(&Expr, TypeId)> = written.iter().map(|(place, expr)| (*expr, elements[*place])).collect();
-        for ((place, _), ty) in written.iter().zip(self.join_types(&values, expected)) {
+        // An `Iterable` is no type that its own elements could be, and that of its elements is.
+        let joined = self.join_types(&values, context.element.or(expected));
+        let joined = if is_open { self.join_open(&values, joined, context.element) } else { joined };
+        for ((place, _), ty) in written.iter().zip(joined) {
             elements[*place] = ty;
         }
         if elements.is_empty() {

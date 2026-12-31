@@ -52,6 +52,8 @@ pub(crate) enum Settling {
 /// What declarations being checked give the names they declare.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct DeclaredState {
+    /// The array literals of the argument being read whose elements tell a type parameter (`open_lists.rs`).
+    pub open_lists: Vec<Span>,
     /// The variables of the `for…in` around that go over the places of a list, innermost last.
     pub place_names: Vec<usize>,
     /// The types of the rows of the queries that write none, by the file and the start of each one (`query_rows.rs`).

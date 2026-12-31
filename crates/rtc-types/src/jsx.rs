@@ -268,7 +268,8 @@ impl Checker {
         for (name, expr) in values {
             let wanted = name.as_ref().and_then(|name| self.property(props, name));
             let context = wanted.and_then(|ty| self.open_context(ty, &signature.type_params));
-            let ty = self.check_expr(expr, context);
+            let ty =
+                self.in_open_lists(expr, (wanted, &signature.type_params), |checker| checker.check_expr(expr, context));
             known.insert(expr.span(), ty);
             match name {
                 Some(name) => attributes.push(Property::new(name, ty)),
