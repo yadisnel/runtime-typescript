@@ -1,0 +1,2 @@
+Uint8Array,BigInt64Array,Float64Array,Map,Date,Promise,Array,Object,RangeError,parseInt,Uint8Array
+3,0,7,2,1,2,3
