@@ -1,11 +1,13 @@
 // The passkeys of an account: how they are added, what they open and when they go.
 import { totp } from "rt:auth";
 import { base32 } from "rt:encoding";
+import { mail } from "rt:mail";
 import { sql } from "rt:sql";
 import { expect, mockClock, test } from "rt:test";
 import { Duration } from "rt:time";
 import { validate } from "rt:validate";
 
+import { useMailer } from "../src/server/links.tsx";
 import {
   addPasskey,
   askForPasskey,
@@ -57,11 +59,16 @@ async function show(visitor: Visitor, device: Authenticator): Promise<Page> {
   return await visitor.call(showPasskey.url, { answer, page: "/device" });
 }
 
-/** Leaves an account with the codes of an app. */
-async function withApp(account: string): Promise<void> {
+/** A code of the app that an account without a second factor may add. */
+async function appOf(account: string): Promise<string> {
   const uri = await begin(account, "ann@example.com");
   const secret = base32.decode(new URL(uri).searchParams.get("secret") ?? "");
-  expect(await check(account, totp.generate(secret))).toBe("right");
+  return totp.generate(secret);
+}
+
+/** Leaves an account with the codes of an app. */
+async function withApp(account: string): Promise<void> {
+  expect(await check(account, await appOf(account), true)).toBe("added");
 }
 
 test("a passkey is the second factor of who has no app", async () => {
@@ -106,10 +113,9 @@ test("who has not shown their second factor adds no other", async () => {
 test("the key of an app that nobody confirmed opens nothing once there is a passkey", async () => {
   await withRegistry(async (registry) => {
     const account = await person("ann@example.com");
-    const uri = await begin(account, "ann@example.com");
-    const secret = base32.decode(new URL(uri).searchParams.get("secret") ?? "");
+    const code = await appOf(account);
     await add(await opened(registry, account), new Authenticator(), "Laptop");
-    expect(await check(account, totp.generate(secret))).toBe("none");
+    expect(await check(account, code, true)).toBe("none");
   });
 });
 
@@ -299,22 +305,18 @@ test("a copy of a passkey that has signed as many times opens nothing", async ()
   });
 });
 
-test("a session asks ten times in five minutes at most", async () => {
+test("a session has one question at a time", async () => {
   await withRegistry(async (registry) => {
-    const clock = mockClock();
     const device = new Authenticator();
     const { account } = await withPasskey(registry, device);
     const visitor = await opened(registry, account);
-    const asked = await Promise.all(
-      Array.from({ length: 12 }, () => visitor.call(askForPasskey.url, null)),
-    );
-    expect(asked.filter(({ status }) => status === 200).length).toBe(10);
-    const refused = asked.filter(({ status }) => status === 429);
-    expect(refused.length).toBe(2);
-    expect(refused.every(({ text }) => text.includes("You have tried too many times"))).toBe(true);
-    // Who has another session of the account does not wait for it.
-    expect((await show(await opened(registry, account), device)).status).toBe(204);
-    await clock.advance(Duration.seconds(301));
+    const first = challengeOf(await visitor.call(askForPasskey.url, null));
+    const before = visitor.copy();
+    await Promise.all(Array.from({ length: 12 }, () => visitor.call(askForPasskey.url, null)));
+    const rows = await sql`select name from rt_records where kind = 'passkey'`;
+    expect(rows.length).toBe(1);
+    const early = { answer: device.authenticate(first), page: PAGE };
+    expect((await before.call(showPasskey.url, early)).status).toBe(422);
     expect((await show(visitor, device)).status).toBe(204);
   });
 });
@@ -383,5 +385,81 @@ test("a session that has ended opens nothing, also for who kept its cookies", as
     has(await kept.open(PAGE), SIGNED_OUT);
     const sent = await kept.call(askNewPasskey.url, null);
     expect(`${sent.status} ${sent.path}`).toBe(`204 ${PAGE}`);
+  });
+});
+
+test("the first second factor asks for a sign-in of just before", async () => {
+  await withRegistry(async (registry) => {
+    const clock = mockClock();
+    const account = await person("ann@example.com");
+    const old = await opened(registry, account);
+    const page = await old.open(PAGE);
+    has(page, "Set up two-step verification");
+    const asked = challengeOf(await old.call(askNewPasskey.url, null));
+    await clock.advance(Duration.minutes(4));
+    const later = challengeOf(await old.call(askNewPasskey.url, null));
+    expect(later === asked).toBe(false);
+    await clock.advance(Duration.minutes(4));
+    const last = challengeOf(await old.call(askNewPasskey.url, null));
+    await clock.advance(Duration.minutes(3));
+
+    const answer = new Authenticator().register(last);
+    const sent = await old.call(addPasskey.url, { answer, label: "Theirs", page: PAGE });
+    expect(sent.status).toBe(403);
+    expect((await old.call(askNewPasskey.url, null)).status).toBe(403);
+    has(await old.send(page, "Check the code", [["code", await appOf(account)]]), "Sign in again");
+    const gate = await old.open(PAGE);
+    has(gate, "Sign in again", "You signed in more than 10 minutes ago", "Continue with GitHub");
+    expect(gate.text.includes("Create a passkey")).toBe(false);
+    expect(await labels()).toEqual([]);
+    expect((await sql`select account from authenticators where is_confirmed`).length).toBe(0);
+
+    await old.signIn(account, false);
+    has(await old.open(PAGE), "Set up two-step verification");
+    expect((await add(old, new Authenticator(), "Mine")).status).toBe(204);
+  });
+});
+
+test("the address of an account knows of each change of its second factors", async () => {
+  await withRegistry(async (registry) => {
+    const mailer = mail.test();
+    useMailer(mailer);
+    const said = (): string => {
+      const { to, text } = mailer.sent.at(-1) ?? { to: "", text: "" };
+      return `${mailer.sent.length} ${String(to)} ${text ?? ""}`;
+    };
+    const account = await person("ann@example.com");
+    const visitor = await opened(registry, account);
+    await add(visitor, new Authenticator(), "Laptop");
+    expect(said()).toContain("1 ann@example.com");
+    expect(said()).toContain("The passkey “Laptop” now opens your account.");
+    expect(said()).toContain("https://registry.test/account");
+    await add(visitor, new Authenticator(), "Phone");
+    await visitor.send(await visitor.open(PAGE), "Remove the passkey");
+    expect(said()).toContain("The passkey “Laptop” no longer opens your account.");
+    // What changes nothing says nothing.
+    has(await visitor.send(await visitor.open(PAGE), "Remove the passkey"), "your only second");
+    expect(mailer.sent.length).toBe(3);
+
+    const bob = await person("bob@example.com");
+    const other = new Visitor(registry, "es");
+    await other.signIn(bob, false);
+    const gate = await other.open(PAGE);
+    const code = await appOf(bob);
+    await other.send(gate, "Comprobar el código", [["code", code]]);
+    expect(said()).toContain("4 bob@example.com");
+    expect(said()).toContain("Los códigos de una aplicación de autenticación ya abren tu cuenta.");
+  });
+});
+
+test("a server of mail that does not answer stops no change of a second factor", async () => {
+  await withRegistry(async (registry) => {
+    // Nobody listens on this port.
+    const port: i32 = 1;
+    useMailer(mail.smtp({ host: "127.0.0.1", port, secure: "none" }));
+    const visitor = await opened(registry, await person("ann@example.com"));
+    expect((await add(visitor, new Authenticator(), "Laptop")).status).toBe(204);
+    expect(await labels()).toEqual(["Laptop"]);
+    useMailer(mail.test());
   });
 });

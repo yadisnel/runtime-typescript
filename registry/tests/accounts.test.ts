@@ -166,7 +166,10 @@ test("the code of a second factor is good once", async () => {
     const secret = base32.decode(new URL(uri).searchParams.get("secret") ?? "");
     expect(await isConfirmed(account)).toBe(false);
     const code = totp.generate(secret);
-    expect(await check(account, code)).toBe("right");
+    // Only who has just signed in adds an app.
+    expect(await check(account, code)).toBe("none");
+    expect(await isConfirmed(account)).toBe(false);
+    expect(await check(account, code, true)).toBe("added");
     expect(await isConfirmed(account)).toBe(true);
     expect(await check(account, code)).toBe("wrong");
     expect(await refusal(begin(account, "ann@example.com"))).toContain("has a second factor");
@@ -181,12 +184,12 @@ test("somebody who tries codes has to stop", async () => {
     const uri = await begin(account, "ann@example.com");
     const secret = base32.decode(new URL(uri).searchParams.get("secret") ?? "");
     const verdicts = await Promise.all(
-      ["a", "b", "c", "d", "e"].map((code) => check(account, code)),
+      ["a", "b", "c", "d", "e"].map((code) => check(account, code, true)),
     );
     expect(verdicts.every((verdict) => verdict === "wrong")).toBe(true);
-    expect(await check(account, totp.generate(secret))).toBe("blocked");
+    expect(await check(account, totp.generate(secret), true)).toBe("blocked");
     await sql`update authenticators set blocked_until = now() - interval '1 second'`.exec();
-    expect(await check(account, totp.generate(secret))).toBe("right");
+    expect(await check(account, totp.generate(secret), true)).toBe("added");
   });
 });
 

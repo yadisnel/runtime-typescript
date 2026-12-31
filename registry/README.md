@@ -10,24 +10,25 @@ packages of your own organization.
   for one replica.
 - A Docker Engine for each architecture that it builds, with the image of `builder/`. At least one is needed to publish.
 - An OAuth application of GitHub, for people to sign in. Its callback is `<address>/account/github/callback`.
-- A server of mail, for people to sign in with a link. Without one, they sign in only with GitHub.
+- A server of mail, for people to sign in with a link and to know that a second factor of their account has changed. Without
+  one, they sign in only with GitHub and get no notice.
 
 ## Settings
 
 | Variable | What it is |
 |----------|------------|
 | `DATABASE_URL` | The address of the database. Secret |
-| `APP_ADDRESS` | Where people and `rt` find the registry, without a path. The tokens of GitHub Actions are asked for this address |
+| `APP_ADDRESS` | Where people and `rt` find the registry, without a path. The tokens of GitHub Actions are asked for this address. The registry does not start without it, nor with one that is not of HTTPS outside of `localhost` |
 | `APP_SIGNING_KEY` | The key that signs the versions. Secret |
 | `APP_SECRET` | At least 32 characters that seal the sessions and the second factors. Secret |
-| `RT_SECRET` | What seals the passkey that a browser is asked for and the errors of the forms. Every replica needs the same one; a single replica may go without it. Secret |
+| `RT_SECRET` | What seals the link that a browser asks for and the errors of the forms. Every replica needs the same one; a single replica may go without it. Secret |
 | `APP_STORAGE_BUCKET`, `APP_STORAGE_REGION`, `APP_STORAGE_ENDPOINT` | The bucket. The endpoint is only for services that are not AWS |
 | `APP_STORAGE_ACCESS_KEY_ID`, `APP_STORAGE_SECRET_ACCESS_KEY` | The credentials of the bucket, when the machine does not have its own. Secret |
 | `APP_STORAGE_FOLDER` | The folder of the objects when there is no bucket |
 | `APP_GITHUB_CLIENT_ID`, `APP_GITHUB_CLIENT_SECRET` | The OAuth application. The second one is secret |
 | `APP_MAIL_HOST`, `APP_MAIL_SECURE` | The server of mail. With `starttls` in `APP_MAIL_SECURE` it is called at port 587; with `tls`, at 465 |
 | `APP_MAIL_USER`, `APP_MAIL_PASSWORD` | Its login. The second one is secret |
-| `APP_MAIL_FROM` | The address that the links come from |
+| `APP_MAIL_FROM` | The address that the links and the notices about second factors come from |
 | `APP_BUILDER_IMAGE` | The image of `builder/`, with its digest |
 | `APP_BUILDER_NETWORK` | The Docker network of the containers |
 | `APP_BUILDER_REGISTRY` | The address of the registry in that network |

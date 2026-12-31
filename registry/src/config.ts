@@ -56,7 +56,7 @@ interface Settings {
 }
 
 defineConfig<Settings>({
-  address: { default: "http://localhost:3000" },
+  address: { env: "APP_ADDRESS" },
   signingKey: { env: "APP_SIGNING_KEY", secret: true },
   secret: { env: "APP_SECRET", secret: true },
   storage: {

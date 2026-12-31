@@ -30,12 +30,14 @@ export interface Visitor extends Account {
   isProved: boolean;
   /** Whether they have just shown it, which a change of the second factors asks for. */
   isFresh: boolean;
+  /** Whether they have just signed in, which the first second factor asks for. */
+  isRecent: boolean;
 }
 
 interface SessionData {
-  /** What the ceremonies of the passkeys belong to: another one after each sign-in and each second factor. */
-  mark: string;
   userId: string;
+  /** When the person signed in, in milliseconds. */
+  signedInAt: number;
   /** When the person showed their second factor, in milliseconds; null while they have not. */
   provedAt: number | null;
 }
@@ -43,7 +45,8 @@ interface SessionData {
 const SESSION = Duration.days(7);
 /** How long a second factor is good for what changes something. */
 const PROOF = Duration.hours(12);
-/** How long it is good for a change of the second factors: who takes the session of somebody finds it older. */
+/** How long it is good for a change of the second factors, and a sign-in for the first one: who takes the session of
+ * somebody finds it older. */
 const FRESH = Duration.minutes(10);
 
 interface Sessions {
@@ -54,7 +57,7 @@ interface Sessions {
 let current: Sessions | undefined;
 
 /** The sessions, which are in the database: the cookie of one that has ended, or that got another id, opens nothing. */
-function sessions(): SessionManager<SessionData> {
+export function sessions(): SessionManager<SessionData> {
   const store = database();
   if (current === undefined || current.store !== store) {
     const manager = session<SessionData>({ secret: settings().secret, ttl: SESSION, store });
@@ -166,7 +169,7 @@ export function returnPage(ctx: SessionContext): Gated {
 
 /** Signs somebody in. The second factor comes later. */
 export async function signIn(ctx: SessionContext, account: string): Promise<void> {
-  await sessions().write(ctx, { mark: random.token(), userId: account, provedAt: null });
+  await sessions().write(ctx, { userId: account, signedInAt: Date.now(), provedAt: null });
   await sessions().regenerate(ctx);
 }
 
@@ -180,17 +183,8 @@ export async function prove(ctx: SessionContext): Promise<void> {
   if (data === null) {
     throw unknownCaller("sign in first");
   }
-  await sessions().write(ctx, { ...data, mark: random.token(), provedAt: Date.now() });
+  await sessions().write(ctx, { ...data, provedAt: Date.now() });
   await sessions().regenerate(ctx);
-}
-
-/** What tells the session of a request from the others. */
-export async function markOf(ctx: SessionContext): Promise<string> {
-  const data = await sessions().read(ctx);
-  if (data === null) {
-    throw unknownCaller("sign in first");
-  }
-  return data.mark;
 }
 
 /** The person of a session; null when nobody is signed in. */
@@ -205,9 +199,15 @@ export async function visitor(ctx: SessionContext): Promise<Visitor | null> {
   if (account === undefined) {
     return null;
   }
-  const { provedAt } = data;
-  const age = provedAt === null ? Infinity : Date.now() - provedAt;
-  return { ...account, isProved: age <= PROOF.totalMillis(), isFresh: age <= FRESH.totalMillis() };
+  const { signedInAt, provedAt } = data;
+  const now = Date.now();
+  const age = provedAt === null ? Infinity : now - provedAt;
+  return {
+    ...account,
+    isProved: age <= PROOF.totalMillis(),
+    isFresh: age <= FRESH.totalMillis(),
+    isRecent: now - signedInAt <= FRESH.totalMillis(),
+  };
 }
 
 /** The person of a session who has shown their second factor. */

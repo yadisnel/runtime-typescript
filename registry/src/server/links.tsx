@@ -26,7 +26,8 @@ export function hasMail(): boolean {
   return mailer !== undefined || settings().mail.host !== "";
 }
 
-function mailerOf(): Mailer {
+/** What sends the messages of the registry. */
+export function mailerOf(): Mailer {
   const { host, secure, user, password } = settings().mail;
   const auth = user === "" ? {} : { auth: { user, pass: password } };
   mailer ??= mail.smtp({ host, secure, ...auth });

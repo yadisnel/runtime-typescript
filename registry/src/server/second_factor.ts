@@ -9,10 +9,12 @@ import { settings } from "../config.ts";
 import "./database.ts";
 import { conflict } from "./problems.ts";
 
-type Verdict = "right" | "wrong" | "blocked" | "none";
+/** What a code is; `added` for the first right one of an app. */
+type Verdict = "added" | "right" | "wrong" | "blocked" | "none";
 
 interface AuthenticatorRow {
   secret: string;
+  is_confirmed: boolean;
   used: string[];
   failures: i32;
   is_blocked: boolean;
@@ -68,16 +70,18 @@ function opened(sealed: string): Bytes {
 }
 
 /** Checks a code, which is good once, whatever the person writes between its digits. The first right one confirms the
- * second factor, unless the account has a passkey by then: somebody else may have seen the key. */
-export async function check(account: string, written: string): Promise<Verdict> {
+ * second factor when `mayAdd`, which is for who has just signed in, unless the account has a passkey by then: somebody
+ * else may have seen the key. */
+export async function check(account: string, written: string, mayAdd = false): Promise<Verdict> {
   const code = written.replace(/\D/g, "");
   return await transaction<Verdict>(async (tx) => {
     const row = await tx.sql<AuthenticatorRow>`
-      select secret, case when used_at > now() - interval '2 minutes' then used else '{}' end as used,
+      select secret, is_confirmed, case when used_at > now() - interval '2 minutes' then used else '{}' end as used,
         failures, coalesce(blocked_until > now(), false) as is_blocked
       from authenticators
       where account = ${account}::text::uuid
-        and (is_confirmed or not exists (select 1 from passkeys where account = ${account}::text::uuid))
+        and (is_confirmed or ${mayAdd}
+          and not exists (select 1 from passkeys where account = ${account}::text::uuid))
       for update
     `.maybeOne();
     if (row === undefined) {
@@ -93,7 +97,7 @@ export async function check(account: string, written: string): Promise<Verdict> 
           blocked_until = null, is_confirmed = true
         where account = ${account}::text::uuid
       `.exec();
-      return "right";
+      return row.is_confirmed ? "right" : "added";
     }
     const failures = row.failures + 1;
     const until = failures < MOST_FAILURES ? null : Timestamp.now().add(BLOCK);

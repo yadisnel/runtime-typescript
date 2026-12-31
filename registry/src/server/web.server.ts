@@ -8,6 +8,7 @@ import { type Gated, prove, type Visitor, visitor } from "./accounts.ts";
 import { add, change, type Severity } from "./advisories.ts";
 import { allow, deny, isWaiting } from "./devices.ts";
 import { hasMail, sendLink } from "./links.tsx";
+import { tellChange } from "./notices.tsx";
 import { remove } from "./passkeys.ts";
 import { explained, refused } from "./problems.ts";
 import { create, removeMember, type Role, setMember } from "./scopes.ts";
@@ -66,14 +67,17 @@ export const showCode = formAction(
     if (person === null) {
       redirect(ACCOUNT);
     }
-    const verdict = await check(person.id, code);
+    const verdict = await check(person.id, code, person.isRecent);
     if (verdict === "wrong") {
       throw refused(UNPROCESSABLE, texts.t("account.wrongCode", {}, locale(ctx)));
     }
     if (verdict === "blocked") {
       throw refused(TOO_MANY, texts.t("account.blocked", {}, locale(ctx)));
     }
-    if (verdict === "right") {
+    if (verdict === "added") {
+      await tellChange(person.id, { kind: "appAdded" }, locale(ctx));
+    }
+    if (verdict === "right" || verdict === "added") {
       await prove(ctx);
     }
     redirect(page);
@@ -127,7 +131,12 @@ export const dropPasskey = formAction(
       // The page asks for the second factor again.
       redirect(ACCOUNT);
     }
-    await explained(remove(id, passkey), [[CONFLICT, texts.t("passkeys.last", {}, locale(ctx))]]);
+    const language = locale(ctx);
+    const last = texts.t("passkeys.last", {}, language);
+    const name = await explained(remove(id, passkey), [[CONFLICT, last]]);
+    if (name !== null) {
+      await tellChange(id, { kind: "passkeyRemoved", name }, language);
+    }
     redirect(ACCOUNT);
   },
 );

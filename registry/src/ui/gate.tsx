@@ -15,6 +15,8 @@ export type Missing =
   | { readonly kind: "session" }
   | /** The account has no second factor: `address` is what its app reads. */
     { readonly kind: "factor"; readonly address: string }
+  | /** It has none, and the person signed in too long ago to make one. */
+    { readonly kind: "again" }
   | { readonly kind: "code"; readonly hasApp: boolean; readonly hasPasskey: boolean };
 
 const GROUP = /.{1,4}/g;
@@ -29,9 +31,12 @@ export async function admitted(ctx: SessionContext): Promise<Visitor | Missing> 
     return person;
   }
   const { hasApp, hasPasskey } = await factorsOf(person.id);
-  return hasApp || hasPasskey
-    ? { kind: "code", hasApp, hasPasskey }
-    : { kind: "factor", address: await begin(person.id, person.name) };
+  if (hasApp || hasPasskey) {
+    return { kind: "code", hasApp, hasPasskey };
+  }
+  return person.isRecent
+    ? { kind: "factor", address: await begin(person.id, person.name) }
+    : { kind: "again" };
 }
 
 /** The key of an `otpauth:` address, in groups of four letters. */
@@ -131,6 +136,24 @@ export function Proof({ hasApp, hasPasskey, page, language }: {
   );
 }
 
+function SignIn({ title, text, page, language }: {
+  title: string;
+  text: string;
+  page: Gated;
+  language: string;
+}): JSX.Element {
+  return (
+    <section class="gate">
+      <h1>{title}</h1>
+      <p>{text}</p>
+      <a class="button main" href={`/account/github?page=${encodeURIComponent(page)}`}>
+        {texts.t("account.gitHub", {}, language)}
+      </a>
+      {hasMail() ? <LinkForm page={page} language={language} /> : null}
+    </section>
+  );
+}
+
 export function Gate({ missing, page, language }: {
   missing: Missing;
   page: Gated;
@@ -139,14 +162,21 @@ export function Gate({ missing, page, language }: {
   switch (missing.kind) {
     case "session":
       return (
-        <section class="gate">
-          <h1>{texts.t("account.signIn", {}, language)}</h1>
-          <p>{texts.t("account.signInText", {}, language)}</p>
-          <a class="button main" href={`/account/github?page=${encodeURIComponent(page)}`}>
-            {texts.t("account.gitHub", {}, language)}
-          </a>
-          {hasMail() ? <LinkForm page={page} language={language} /> : null}
-        </section>
+        <SignIn
+          title={texts.t("account.signIn", {}, language)}
+          text={texts.t("account.signInText", {}, language)}
+          page={page}
+          language={language}
+        />
+      );
+    case "again":
+      return (
+        <SignIn
+          title={texts.t("account.signInAgain", {}, language)}
+          text={texts.t("account.signInAgainText", {}, language)}
+          page={page}
+          language={language}
+        />
       );
     case "factor":
       return (

@@ -128,6 +128,9 @@ export const texts = defineMessages(
       title: "Account",
       signIn: "Sign in",
       signInText: "Sign in to publish packages and manage your scopes.",
+      signInAgain: "Sign in again",
+      signInAgainText:
+        "You signed in more than 10 minutes ago. Sign in again to set up two-step verification.",
       gitHub: "Continue with GitHub",
       email: "Email address",
       sendLink: "Send me a link",
@@ -170,9 +173,8 @@ export const texts = defineMessages(
       wrong: "This passkey does not open your account. Try again, or use another one.",
       none: "Your account has no passkeys. Load the page again.",
       taken: "Another account has this passkey",
-      needsFactor: "Load the page again and show your second factor first",
+      needsFactor: "Load the page again: you have to sign in or show your second factor first",
       change: "To add or remove a passkey, show your second factor again.",
-      tooMany: "You have tried too many times. Try again in 5 minutes.",
       noScript: "Passkeys need JavaScript, which is off in this browser.",
     },
     mail: {
@@ -180,6 +182,15 @@ export const texts = defineMessages(
       lead: "Open this link in the browser where you asked for it. It works once, for 15 minutes.",
       open: "Sign in",
       ignore: "If you did not ask for it, delete this message. Nobody signs in without the link.",
+    },
+    notice: {
+      subject: "The two-step verification of your rt registry account has changed",
+      passkeyAdded: "The passkey “{name}” now opens your account.",
+      passkeyRemoved: "The passkey “{name}” no longer opens your account.",
+      appAdded: "The codes of an authenticator app now open your account.",
+      notYou:
+        "If you did this, you do not have to do anything. If you did not, open your account, remove the passkeys that are not yours and write to whoever runs the registry.",
+      open: "Open my account",
     },
     scopes: {
       title: "Scopes",
@@ -372,6 +383,9 @@ export const texts = defineMessages(
         title: "Cuenta",
         signIn: "Entrar",
         signInText: "Entra para publicar paquetes y gestionar tus ámbitos.",
+        signInAgain: "Vuelve a entrar",
+        signInAgainText:
+          "Has entrado hace más de 10 minutos. Vuelve a entrar para configurar la verificación en dos pasos.",
         gitHub: "Continuar con GitHub",
         email: "Correo electrónico",
         sendLink: "Enviarme un enlace",
@@ -413,9 +427,9 @@ export const texts = defineMessages(
         wrong: "Esta llave no abre tu cuenta. Vuelve a intentarlo o usa otra.",
         none: "Tu cuenta no tiene llaves de acceso. Carga la página otra vez.",
         taken: "Otra cuenta tiene esta llave",
-        needsFactor: "Carga la página otra vez y demuestra antes tu segundo factor",
+        needsFactor:
+          "Carga la página otra vez: antes tienes que volver a entrar o demostrar tu segundo factor",
         change: "Para añadir o quitar una llave, vuelve a demostrar tu segundo factor.",
-        tooMany: "Lo has intentado demasiadas veces. Vuelve a intentarlo dentro de 5 minutos.",
         noScript:
           "Las llaves de acceso necesitan JavaScript, que está desactivado en este navegador.",
       },
@@ -425,6 +439,15 @@ export const texts = defineMessages(
           "Abre este enlace en el navegador donde lo pediste. Vale una vez, durante 15 minutos.",
         open: "Entrar",
         ignore: "Si no lo has pedido, borra este mensaje. Nadie entra sin el enlace.",
+      },
+      notice: {
+        subject: "Ha cambiado la verificación en dos pasos de tu cuenta en el registro de rt",
+        passkeyAdded: "La llave de acceso «{name}» ya abre tu cuenta.",
+        passkeyRemoved: "La llave de acceso «{name}» ya no abre tu cuenta.",
+        appAdded: "Los códigos de una aplicación de autenticación ya abren tu cuenta.",
+        notYou:
+          "Si has sido tú, no tienes que hacer nada. Si no, abre tu cuenta, quita las llaves que no sean tuyas y escribe a quien administra el registro.",
+        open: "Abrir mi cuenta",
       },
       scopes: {
         title: "Ámbitos",

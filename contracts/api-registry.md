@@ -285,15 +285,18 @@ The pages are in English and in Spanish, by the language that the browser asks f
 JavaScript.
 
 The second factor is a passkey (`api-rt-auth.md`, `passkey`) or a code of an authenticator app, and it is good for 12
-hours. An account without one makes its first there. After that only a session that has shown the second factor in the
-last 10 minutes adds passkeys or takes them out, in `/account`, and the last second factor stays. A key of an app that
-nobody had confirmed when the account got a passkey opens nothing. The passkeys need JavaScript, and belong to the host
-of `APP_ADDRESS`, whatever host a request says.
+hours. An account without one makes its first there, in the 10 minutes after a sign-in: an older session signs in again
+first. After that only a session that has shown the second factor in the last 10 minutes adds passkeys or takes them
+out, in `/account`, and the last second factor stays. A key of an app that nobody had confirmed when the account got a
+passkey opens nothing. The passkeys need JavaScript, and belong to the host of `APP_ADDRESS`, whatever host a request
+says.
 
-The registry keeps the `challenge` of each passkey that it asks for. An answer is good once, for 5 minutes and in the
-session that asked, and a wrong one spends its `challenge` too. A session asks for 10 of them in 5 minutes at most, and
-gets a 429 for the others. The sessions are in the database, so the cookie of one that has ended opens nothing. A token
-of the API opens no page.
+The answer of a passkey is good once, for 5 minutes and in the session that asked, and a wrong one spends its
+`challenge` too. A session has one question at a time. The questions and the sessions are in the database, so the
+cookie of a session that has ended opens nothing. A token of the API opens no page.
+
+When the registry has a server of mail, the address of an account gets a message each time that a passkey is added or
+taken out, and when an app is added. A message that cannot be sent leaves an error in the log and undoes nothing.
 
 ### `provenance`
 

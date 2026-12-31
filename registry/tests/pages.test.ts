@@ -258,7 +258,7 @@ test("a form of a session without the second factor changes nothing", async () =
     const account = await person("ann@example.com");
     const uri = await begin(account, "ann@example.com");
     const secret = base32.decode(new URL(uri).searchParams.get("secret") ?? "");
-    await check(account, totp.generate(secret));
+    await check(account, totp.generate(secret), true);
     const visitor = new Visitor(registry);
     await visitor.signIn(account);
     const page = await visitor.open("/account");

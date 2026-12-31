@@ -12,13 +12,13 @@ import type { MaxLength, MinLength } from "rt:validate";
 
 import { texts } from "../messages.ts";
 import { type Gated, prove, type Visitor, visitor } from "./accounts.ts";
+import { tellChange } from "./notices.tsx";
 import { factorsOf, invite, keep, question, secondFactor, use } from "./passkeys.ts";
 import { explained } from "./problems.ts";
 
 const FORBIDDEN = 403;
 const CONFLICT = 409;
 const UNPROCESSABLE = 422;
-const TOO_MANY = 429;
 
 /** Who has a session, with or without their second factor. */
 async function signedIn(ctx: Ctx): Promise<Visitor> {
@@ -35,8 +35,7 @@ export const askNewPasskey = action(
     const language = locale(ctx);
     const allowed = authorize(secondFactor, person, "add", await factorsOf(person.id));
     await explained(allowed, [[FORBIDDEN, texts.t("passkeys.needsFactor", {}, language)]]);
-    const why = texts.t("passkeys.tooMany", {}, language);
-    return await explained(invite(ctx, person), [[TOO_MANY, why]]);
+    return await invite(ctx, person);
   },
 );
 
@@ -59,6 +58,7 @@ export const addPasskey = action(
       [CONFLICT, texts.t("passkeys.taken", {}, language)],
       [UNPROCESSABLE, texts.t("passkeys.notAdded", {}, language)],
     ]);
+    await tellChange(person.id, { kind: "passkeyAdded", name: label }, language);
     if (!person.isProved) {
       await prove(ctx);
     }
@@ -72,8 +72,7 @@ export const askForPasskey = action(
     const language = locale(ctx);
     const allowed = authorize(secondFactor, person, "show", await factorsOf(person.id));
     await explained(allowed, [[FORBIDDEN, texts.t("passkeys.none", {}, language)]]);
-    const why = texts.t("passkeys.tooMany", {}, language);
-    return await explained(question(ctx, person.id), [[TOO_MANY, why]]);
+    return await question(ctx, person.id);
   },
 );
 

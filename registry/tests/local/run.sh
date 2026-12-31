@@ -85,6 +85,7 @@ pair() {
 }
 {
   echo "DATABASE_URL=postgres://postgres@$run-database:5432/postgres"
+  echo "APP_ADDRESS=http://localhost:3000"
   echo "APP_SIGNING_KEY=$(pair)"
   echo "APP_SECRET=$(openssl rand -hex 32)"
   echo "APP_STORAGE_FOLDER=/tmp/objects"
