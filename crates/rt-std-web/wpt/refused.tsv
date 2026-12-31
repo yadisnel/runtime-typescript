@@ -1,0 +1,75 @@
+WebCryptoAPI/crypto_key_cached_slots.https.any/000	strict::any
+WebCryptoAPI/crypto_key_cached_slots.https.any/001	strict::any
+WebCryptoAPI/historical.any/001	strict::missing-library
+WebCryptoAPI/historical.any/002	strict::missing-library
+WebCryptoAPI/randomUUID.https.any/000	strict::any
+fetch/api/headers/headers-errors.any/012	strict::throw-non-error
+fetch/api/request/request-init-stream.any/011	strict::any
+fetch/api/request/request-keepalive.any/001	strict::any
+fetch/api/response/response-from-stream.any/000	strict::any
+fetch/api/response/response-from-stream.any/001	strict::any
+fetch/api/response/response-from-stream.any/002	strict::any
+fetch/api/response/response-init-contenttype.any/008	strict::any
+fetch/api/response/response-static-json.any/002	strict::unknown-use
+fetch/api/response/response-static-json.any/003	strict::symbol
+fetch/api/response/response-stream-disturbed-6.any/000	strict::any
+fetch/api/response/response-stream-disturbed-6.any/001	strict::any
+fetch/api/response/response-stream-disturbed-6.any/002	strict::any
+fetch/api/response/response-stream-disturbed-6.any/003	strict::any
+fetch/api/response/response-stream-disturbed-6.any/004	strict::any
+streams/piping/abort.any/000	strict::prototype	controller: ReadableStreamDefaultController<unknown>
+streams/piping/close-propagation-backward.any/000	strict::any
+streams/piping/error-propagation-backward.any/010	strict::any
+streams/piping/error-propagation-backward.any/011	strict::any
+streams/piping/error-propagation-backward.any/012	strict::any
+streams/piping/general.any/002	strict::prototype
+streams/piping/general.any/003	strict::prototype
+streams/piping/pipe-through.any/004	strict::prototype
+streams/piping/pipe-through.any/005	strict::prototype
+streams/piping/pipe-through.any/007	strict::prototype
+streams/readable-byte-streams/general.any/003	strict::unknown-escape	controller: ReadableStreamDefaultController<unknown>, desiredSize: unknown, resolveTestPromise: (value?: unknown) => void
+streams/readable-byte-streams/general.any/039	strict::unknown-escape	reason: unknown
+streams/readable-byte-streams/general.any/040	strict::unknown-escape	reason: unknown
+streams/readable-byte-streams/general.any/067	strict::unknown-escape	byobRequest: unknown, controller: ReadableByteStreamController
+streams/readable-byte-streams/general.any/068	strict::unknown-escape	byobRequest: unknown
+streams/readable-byte-streams/general.any/069	strict::unknown-escape	byobRequest: unknown
+streams/readable-byte-streams/general.any/070	strict::unknown-escape	byobRequest: unknown
+streams/readable-streams/async-iterator.any/030	strict::any
+streams/readable-streams/bad-underlying-sources.any/021	strict::throw-non-error
+streams/readable-streams/cancel.any/002	strict::any
+streams/readable-streams/default-reader.any/009	strict::any
+streams/readable-streams/patched-global.any/002	strict::prototype
+streams/readable-streams/reentrant-strategies.any/006	strict::unknown-escape	controller: ReadableStreamDefaultController<unknown>, pipeToPromise: unknown
+streams/readable-streams/tee.any/012	strict::throw-non-error
+streams/transform-streams/general.any/004	strict::any	c: TransformStreamDefaultController<unknown>
+streams/transform-streams/general.any/005	strict::any	c: TransformStreamDefaultController<unknown>
+streams/transform-streams/general.any/006	strict::any	c: TransformStreamDefaultController<unknown>
+streams/transform-streams/reentrant-strategies.any/004	strict::unknown-escape	cancelPromise: unknown
+streams/transform-streams/reentrant-strategies.any/005	strict::unknown-escape	controller: TransformStreamDefaultController<unknown>, pipeToPromise: unknown
+streams/transform-streams/reentrant-strategies.any/007	strict::unknown-escape	writePromise1: unknown, writer: WritableStreamDefaultWriter<unknown>
+streams/transform-streams/reentrant-strategies.any/008	strict::unknown-escape	controller: TransformStreamDefaultController<unknown>, writePromise: unknown, writer: WritableStreamDefaultWriter<unknown>
+streams/transform-streams/reentrant-strategies.any/009	strict::unknown-escape	closePromise: unknown, controller: TransformStreamDefaultController<unknown>, writer: WritableStreamDefaultWriter<unknown>
+streams/transform-streams/reentrant-strategies.any/010	strict::unknown-escape	abortPromise: unknown, controller: TransformStreamDefaultController<unknown>
+streams/writable-streams/bad-strategies.any/005	strict::any
+streams/writable-streams/bad-underlying-sinks.any/007	strict::any
+streams/writable-streams/count-queuing-strategy.any/001	strict::prototype	writePromiseB: unknown
+streams/writable-streams/count-queuing-strategy.any/002	strict::prototype	writePromiseB: unknown, writePromiseC: unknown, writePromiseD: unknown
+streams/writable-streams/general.any/008	strict::any
+url/historical.any/007	strict::throw-non-error
+url/urlsearchparams-constructor.any/005	strict::prototype
+user-timing/structured-serialize-detail.any/000	strict::any
+user-timing/structured-serialize-detail.any/001	strict::any
+user-timing/structured-serialize-detail.any/003	strict::symbol
+user-timing/structured-serialize-detail.any/004	strict::any
+user-timing/structured-serialize-detail.any/007	strict::symbol
+user-timing/structured-serialize-detail.any/008	strict::any
+user-timing/supported-usertiming-types.any/000	strict::missing-library
+webidl/ecmascript-binding/es-exceptions/DOMException-constructor-behavior.any/001	strict::any
+webidl/ecmascript-binding/es-exceptions/DOMException-constructor-behavior.any/004	strict::any
+webidl/ecmascript-binding/es-exceptions/DOMException-constructor-behavior.any/006	strict::any
+webidl/ecmascript-binding/es-exceptions/DOMException-constructor-behavior.any/009	strict::any
+webidl/ecmascript-binding/es-exceptions/DOMException-custom-bindings.any/001	strict::prototype
+webidl/ecmascript-binding/es-exceptions/DOMException-custom-bindings.any/002	strict::prototype
+webidl/ecmascript-binding/es-exceptions/DOMException-custom-bindings.any/011	strict::any
+webidl/ecmascript-binding/es-exceptions/DOMException-stack-accessor.any/003	strict::any
+webidl/ecmascript-binding/es-exceptions/DOMException-stack-accessor.any/004	strict::any

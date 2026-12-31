@@ -221,7 +221,9 @@ fn a_selection_keeps_what_both_checkers_and_the_engine_accept() {
         "url/a.any/\t7 left out\t2 TS1005, 1 TS2345, 1 not whole, 1 strict::eval, 1 the rewrite changes it, 1 uses fetch\n\
          url/a.any/000\nurl/a.any/003\nurl/a.any/006\tc: ReadableStreamDefaultController<unknown>\n"
     );
-    assert_eq!(said, Ok("wpt: 3 of 10 tests kept\n".to_owned()));
+    let refused = std::fs::read_to_string(root.join(FOLDER).join("refused.tsv")).expect("the refused tests");
+    assert_eq!(refused, "url/a.any/005\tstrict::eval\n");
+    assert_eq!(said, Ok("wpt: 3 of 10 tests kept, 1 refused by design\n".to_owned()));
     assert!(run(&Tools { tsc: root.join("no-tsc"), node: tools.node.clone() }).unwrap_err().contains("no-tsc"));
     assert!(run(&Tools { tsc: tools.tsc.clone(), node: root.join("no-node") }).unwrap_err().contains("no-node"));
 }
@@ -292,17 +294,54 @@ fn the_tests_kept_are_built_and_run() {
     assert!(run("", false).unwrap_err().contains("divergences.tsv"));
     let diverge = |text: &str| write(&root.join(FOLDER).join("divergences.tsv"), text);
     diverge("");
-    assert_eq!(run("good", false), Ok("wpt: 1 programs passed, 0 failed, with 2 tests; 0 divergences\n".to_owned()));
+    assert!(run("", false).unwrap_err().contains("refused.tsv"));
+    write(&root.join(FOLDER).join("refused.tsv"), "");
+    assert_eq!(
+        run("good", false),
+        Ok("wpt: 1 programs passed, 0 failed, with 2 tests; 0 divergences, 0 refused by design\n".to_owned())
+    );
     assert!(run("good", true).is_err());
     let report = run("", false).unwrap_err();
     assert!(report.starts_with("wpt: url/bad.any FAILED: type::mismatch\nwpt: url/fails.any FAILED: "), "{report}");
-    assert!(report.ends_with(": wrong\nwpt: 1 programs passed, 2 failed, with 4 tests; 0 divergences\n"), "{report}");
+    assert!(
+        report
+            .ends_with(": wrong\nwpt: 1 programs passed, 2 failed, with 4 tests; 0 divergences, 0 refused by design\n"),
+        "{report}"
+    );
     diverge("url/bad.any/000\tJD-1\nurl/fails.any/000\tJD-2\n");
-    assert_eq!(run("", false), Ok("wpt: 1 programs passed, 0 failed, with 2 tests; 2 divergences\n".to_owned()));
+    assert_eq!(
+        run("", false),
+        Ok("wpt: 1 programs passed, 0 failed, with 2 tests; 2 divergences, 0 refused by design\n".to_owned())
+    );
     diverge("url/good.any/001\tJD-1\n");
     let report = run("good", false).unwrap_err();
     assert!(report.starts_with("wpt: url/good.any/001 passes and is in divergences.tsv\n"), "{report}");
     assert!(run("absent", false).unwrap_err().contains("`absent`"));
+}
+
+#[test]
+fn a_test_refused_by_design_is_checked_in_each_run() {
+    let files = [("url/a.any.js", "test(() => { eval('1'); });\ntest(() => 1);\ntest(c => { eval('2'); });\n")];
+    let (root, _) = repository("refused", &files);
+    write(&root.join(FOLDER).join("selection.tsv"), "");
+    write(&root.join(FOLDER).join("divergences.tsv"), "");
+    let run = |table: &str, filter: &str| {
+        write(&root.join(FOLDER).join("refused.tsv"), table);
+        let options = Options { select: false, release: false, filter: filter.to_owned() };
+        command(&root, &root.join("suite"), &options, &FakeRt, 2)
+    };
+    let said = |failed, refused| {
+        format!("wpt: 0 programs passed, {failed} failed, with 0 tests; 0 divergences, {refused} refused by design\n")
+    };
+    let both = "url/a.any/000\tstrict::eval\nurl/a.any/002\tstrict::eval\tc: unknown\n";
+    assert_eq!(run(both, ""), Ok(said(0, 2)));
+    assert_eq!(run(both, "002"), Ok(said(0, 1)));
+    let accepted = "wpt: url/a.any/001: no strict rule refuses it, and refused.tsv says strict::eval\n";
+    assert_eq!(run("url/a.any/001\tstrict::eval\n", ""), Err(accepted.to_owned() + &said(1, 1)));
+    let other = "wpt: url/a.any/000: strict::eval refuses it, and refused.tsv says strict::any\n";
+    assert_eq!(run("url/a.any/000\tstrict::any\n", ""), Err(other.to_owned() + &said(1, 1)));
+    assert!(run("url/a.any/009\tstrict::eval\n", "").unwrap_err().contains("no test 9"));
+    assert!(run("url/a.any/000\n", "").unwrap_err().contains("has no rule"));
 }
 
 #[test]

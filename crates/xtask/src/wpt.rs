@@ -9,9 +9,11 @@
 //!
 //! Without it, it builds and runs a program for each file with the tests kept: it ends with code 0 when all pass, except
 //! those of `divergences.tsv`, a line `<test>\t<reason>` for each one that rt does not pass on purpose. Each of them has
-//! its own program, which has to fail: one that passes is no divergence any more.
+//! its own program, which has to fail: one that passes is no divergence any more. The tests that a strict rule refuses
+//! are in `refused.tsv` with their rule, and each run checks that it still refuses them.
 
 mod file;
+mod refused;
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
@@ -19,6 +21,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 pub use file::{File, exported, is_whole, rewrite, scripts};
+pub use refused::Refused;
+use refused::{REFUSED, changed, listed, strict_rule, table};
 
 use crate::ctx;
 use crate::judge::{Candidate, Judged, Source, Types, each, kept, place, selection, typed, write};
@@ -231,13 +235,6 @@ fn left_out(test: &Test<'_>) -> Option<String> {
     ABSENT.iter().find(|name| words.contains(**name)).map(|name| format!("uses {name}"))
 }
 
-/// The first strict rule that rt's checker finds broken in `module`, written as the entry of a program.
-fn strict_rule(module: &str, harness: &str) -> Option<String> {
-    let files = [rtc_types::File { name: "main.ts", text: module }, rtc_types::File { name: HARNESS, text: harness }];
-    let found = rtc_types::check(&files).diagnostics;
-    found.iter().find(|d| d.file == 0 && d.code.starts_with("strict::")).map(|d| d.code.to_owned())
-}
-
 /// Whether the reference engine ends well with `program` and `files`.
 fn passes(node: &Path, program: &str, files: &[PathBuf]) -> Result<bool, String> {
     let mut command = Command::new(node);
@@ -259,7 +256,7 @@ fn refused(suite: &Path, test: &Test<'_>, module: &Path, node: &Path) -> Result<
     Ok(passes(node, ORIGINAL, &files)?.then(|| "the rewrite changes it".to_owned()))
 }
 
-/// Judges the tests of `files`: which are kept, and why the others are not.
+/// Judges the tests of `files`: which are kept, why the others are not, and those of them that a strict rule refuses.
 ///
 /// # Errors
 ///
@@ -270,7 +267,7 @@ pub fn select(
     harness: &str,
     tools: &Tools,
     threads: usize,
-) -> Result<Vec<Judged>, String> {
+) -> Result<(Vec<Judged>, Vec<Refused>), String> {
     let exported = exported(harness);
     let work = TempDir::new("wpt")?;
     let project: &Path = &work;
@@ -301,12 +298,18 @@ pub fn select(
             None => refused(suite, test, &project.join(place(&test.name).0), &tools.node),
         }
     });
+    let mut refused = Vec::new();
     for (candidate, verdict) in accepted.into_iter().zip(verdicts) {
         let verdict: Result<Option<String>, String> = verdict;
-        judged.push((candidate.test.name.clone(), verdict?.map_or(Ok(candidate.types), Err)));
+        let (name, verdict, types) = (candidate.test.name.clone(), verdict?, candidate.types);
+        if let Some(rule) = verdict.as_ref().filter(|why| why.starts_with("strict::")) {
+            refused.push(Refused { name: name.clone(), rule: rule.clone(), types: types.clone() });
+        }
+        judged.push((name, verdict.map_or(Ok(types), Err)));
     }
     judged.sort();
-    Ok(judged)
+    refused.sort_by(|a, b| a.name.cmp(&b.name));
+    Ok((judged, refused))
 }
 
 /// The tests of a file that go in one program: those whose names take the same types.
@@ -406,7 +409,7 @@ pub fn pinned(root: &Path) -> Result<PathBuf, String> {
     extract_pinned(root, "wpt", &[&FOLDERS[..], &SHARED[..]].concat())
 }
 
-/// `wpt --select` in the repository `root`: writes the selection and gives what to print.
+/// `wpt --select` in the repository `root`: writes the selection and the refused tests, and gives what to print.
 ///
 /// # Errors
 ///
@@ -415,18 +418,28 @@ pub fn write_selection(root: &Path, suite: &Path, tools: &Tools, threads: usize)
     let folder = root.join(FOLDER);
     let harness = read(&folder.join(HARNESS))?;
     let files: Vec<File> = names(suite)?.iter().map(|name| file(suite, name)).collect::<Result<_, _>>()?;
-    let judged = select(suite, &files, &harness, tools, threads)?;
+    let (judged, refused) = select(suite, &files, &harness, tools, threads)?;
     write(&folder.join("selection.tsv"), &selection(&judged))?;
+    write(&folder.join(REFUSED), &table(&refused))?;
     let kept = judged.iter().filter(|(_, verdict)| verdict.is_ok()).count();
-    Ok(format!("wpt: {kept} of {} tests kept\n", judged.len()))
+    Ok(format!("wpt: {kept} of {} tests kept, {} refused by design\n", judged.len(), refused.len()))
+}
+
+/// A line for each test of `refused` that its rule does not refuse any more.
+fn no_longer_refused(suite: &Path, refused: &[(Group, String)], harness: &str, threads: usize) -> Vec<String> {
+    let whys = each(refused.len(), threads, |at| changed(suite, &refused[at].0, &refused[at].1, harness));
+    let line = |((group, _), why): (&(Group, String), Option<String>)| {
+        why.map(|why| format!("wpt: {}/{:03}: {why}\n", group.file, group.places[0]))
+    };
+    refused.iter().zip(whys).filter_map(line).collect()
 }
 
 /// `wpt` in the repository `root`: builds and runs the tests kept and gives what to print.
 ///
 /// # Errors
 ///
-/// The files with a test that fails, a divergence that passes, no test with the text of the filter, and a selection or
-/// divergences that do not read.
+/// The files with a test that fails, a divergence that passes, a test that its strict rule no longer refuses, no test
+/// with the text of the filter, and tables that do not read.
 pub fn command(
     root: &Path,
     suite: &Path,
@@ -437,7 +450,8 @@ pub fn command(
     let folder = root.join(FOLDER);
     let (selection, harness) = (read(&folder.join("selection.tsv"))?, read(&folder.join(HARNESS))?);
     let (groups, diverge) = split(&selection, &read(&folder.join(DIVERGENCES))?, &options.filter)?;
-    if groups.is_empty() && diverge.is_empty() {
+    let refused = listed(&read(&folder.join(REFUSED))?, &options.filter)?;
+    if groups.is_empty() && diverge.is_empty() && refused.is_empty() {
         return Err(format!("wpt: no test kept has `{}` in its name", options.filter));
     }
     let run_all = |groups: &[Group]| {
@@ -456,9 +470,15 @@ pub fn command(
         failed += 1;
         let _ = writeln!(report, "wpt: {}/{:03} passes and is in {DIVERGENCES}", group.file, group.places[0]);
     }
+    for line in no_longer_refused(suite, &refused, &harness, threads) {
+        failed += 1;
+        report.push_str(&line);
+    }
     let tests: usize = groups.iter().map(|group| group.places.len()).sum();
-    let diverge = diverge.len();
-    let _ =
-        writeln!(report, "wpt: {passed} programs passed, {failed} failed, with {tests} tests; {diverge} divergences");
+    let (diverge, refused) = (diverge.len(), refused.len());
+    let _ = writeln!(
+        report,
+        "wpt: {passed} programs passed, {failed} failed, with {tests} tests; {diverge} divergences, {refused} refused by design"
+    );
     if failed == 0 { Ok(report) } else { Err(report) }
 }

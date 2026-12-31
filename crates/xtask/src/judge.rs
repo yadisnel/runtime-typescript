@@ -190,6 +190,12 @@ pub(crate) fn typed<'a, S: Source>(
     Ok((accepted, refused))
 }
 
+/// The text of `types`: `val: number, other: string`.
+pub(crate) fn typed_names(types: &Types) -> String {
+    let names: Vec<String> = types.iter().map(|(name, ty)| format!("{name}: {ty}")).collect();
+    names.join(", ")
+}
+
 /// The text of `selection.tsv`: a line for each test kept, its name and the types of its names (`val: number`), and for
 /// each folder with others the line `<folder>/`, how many and the reasons with how many each, the most frequent first.
 #[must_use]
@@ -200,10 +206,7 @@ pub fn selection(judged: &[Judged]) -> String {
         let (kept, reasons) = folders.entry(folder).or_default();
         match verdict {
             Ok(types) => {
-                kept.push_str(name);
-                for (at, (name, ty)) in types.iter().enumerate() {
-                    let _ = write!(kept, "{}{name}: {ty}", if at == 0 { "\t" } else { ", " });
-                }
+                kept.push_str(format!("{name}\t{}", typed_names(types)).trim_end());
                 kept.push('\n');
             }
             Err(reason) => *reasons.entry(reason).or_default() += 1,
