@@ -55,7 +55,7 @@ async function replicas(store: RecordServer): Promise<string[]> {
   copy.set(QUESTION, browser.get(QUESTION) ?? "");
   const both = await Promise.all([answered(one, browser), answered(two, copy)]);
   await one.authenticationOptions(browser);
-  return [both.sort().join(" "), await answered(two, browser)];
+  return [both.toSorted().join(" "), await answered(two, browser)];
 }
 
 export async function sessions(store: RecordServer): Promise<string[]> {
