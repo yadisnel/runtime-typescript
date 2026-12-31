@@ -130,7 +130,7 @@ impl FunctionCx<'_, '_> {
 
     /// The type of the object that `value`, an object of any type, was before its casts.
     fn object_of(&self, value: Value) -> Option<Type> {
-        let steps = std::iter::successors(self.casts.get(&value), |from| self.casts.get(from));
+        let steps = std::iter::successors(self.casts.get(&value), |from| self.casts.get(*from));
         let known = steps.filter_map(|from| self.typing.of(*from).ok()).find(|ty| **ty != Type::Ptr)?;
         matches!(known, Type::Struct(_) | Type::Array(_) | Type::Promise(_) | Type::Str).then(|| known.clone())
     }
