@@ -6,9 +6,21 @@ pub mod filter;
 #[cfg(target_os = "linux")]
 mod linux;
 
+use std::os::unix::process::ExitStatusExt as _;
 use std::path::PathBuf;
+use std::process::ExitStatus;
 
 pub use filter::Denied;
+
+/// `SIGSYS` of Linux.
+const DENIED_SIGNAL: i32 = 31;
+
+/// What ended a confined process that had no time to say it, when `status` tells. The C library holds every signal back
+/// while it starts a process, and the kernel ends at once a process that holds back the signal of the filter.
+#[must_use]
+pub fn denied_in(status: ExitStatus) -> Option<Denied> {
+    (status.signal() == Some(DENIED_SIGNAL)).then_some(Denied::Process)
+}
 
 /// What a confined process can do.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

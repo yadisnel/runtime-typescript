@@ -118,6 +118,9 @@ fn reading(child: &mut Child) -> Receiver<Written> {
 /// The answer of a worker that ended with `status`.
 fn answer(written: &Written, status: ExitStatus) -> Answer {
     let (printed, answer) = answer_of(&written.out).unwrap_or_else(|| {
+        if let Some(denied) = confine::denied_in(status) {
+            return (&written.out, broken(reason(denied)));
+        }
         let said = String::from_utf8_lossy(&written.err);
         let last: Vec<&str> = said.lines().rev().take(LINES_TOLD).collect();
         let last: Vec<&str> = last.into_iter().rev().collect();
@@ -154,9 +157,30 @@ pub fn work(given: &[String]) -> ! {
 }
 
 fn denied(denied: confine::Denied) -> ! {
-    stop(Reason::Denied(match denied {
+    stop(reason(denied))
+}
+
+fn reason(denied: confine::Denied) -> Reason {
+    Reason::Denied(match denied {
         confine::Denied::Network => Denied::Network,
         confine::Denied::Process => Denied::Process,
         confine::Denied::Write => Denied::Write,
-    }))
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use std::os::unix::process::ExitStatusExt as _;
+
+    use super::*;
+
+    #[test]
+    fn a_worker_that_the_kernel_ended_tried_to_start_a_process() {
+        let reason = |signal| {
+            let written = Written { out: Vec::new(), err: b"one\ntwo".to_vec() };
+            answer(&written, ExitStatus::from_raw(signal)).expect_err("no answer").reason
+        };
+        assert_eq!(reason(31), Reason::Denied(Denied::Process));
+        assert!(matches!(reason(9), Reason::Broken(how) if how.contains("signal: 9") && how.ends_with("one\ntwo")));
+    }
 }

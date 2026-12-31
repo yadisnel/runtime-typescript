@@ -17,7 +17,7 @@ mod cases {
     use std::path::{Path, PathBuf};
     use std::process::{Command, exit};
 
-    use rtc_codegen_harness::confine::{Allowed, Denied, confine};
+    use rtc_codegen_harness::confine::{Allowed, Denied, confine, denied_in};
 
     /// The exit codes of a case.
     const DONE: i32 = 0;
@@ -84,7 +84,8 @@ mod cases {
             .iter()
             .filter_map(|(name, _, expected)| {
                 let status = Command::new(&this).arg(name).arg(&at).status().expect("the case runs");
-                (status.code() != Some(*expected)).then(|| format!("{name}: {status}, not {expected}"))
+                let code = status.code().or_else(|| denied_in(status).map(|denied| DENIED + denied as i32));
+                (code != Some(*expected)).then(|| format!("{name}: {status}, not {expected}"))
             })
             .collect();
         fs::remove_dir_all(&at).expect("the folder goes");
