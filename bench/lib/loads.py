@@ -25,6 +25,20 @@ def of_wrk(text: str) -> dict:
     return {"requests_per_second": float(rate.group(1))}
 
 
+def of_h2load(text: str) -> dict:
+    """The output of `h2load`."""
+    counts = re.search(r"^requests: .* (\d+) failed, (\d+) errored, (\d+) timeout$", text, re.MULTILINE)
+    statuses = re.search(r"^status codes: (\d+) 2xx, (\d+) 3xx, (\d+) 4xx, (\d+) 5xx$", text, re.MULTILINE)
+    rate = re.search(r"^finished in [^,]+, ([\d.]+) req/s", text, re.MULTILINE)
+    if counts is None or statuses is None or rate is None:
+        raise FailedLoad(f"no result in: {text.strip()}")
+    if any(map(int, counts.groups())) or any(map(int, statuses.groups()[1:])):
+        raise FailedLoad(f"{counts.group()}; {statuses.group()}")
+    if int(statuses.group(1)) == 0:
+        raise FailedLoad("no answer")
+    return {"requests_per_second": float(rate.group(1))}
+
+
 def of_oha(text: str) -> dict:
     """The output of `oha --output-format json`."""
     given = checked(text)

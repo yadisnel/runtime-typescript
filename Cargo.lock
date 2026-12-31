@@ -192,9 +192,11 @@ version = "0.1.0"
 dependencies = [
  "rt-crypto",
  "rt-deflate",
+ "rt-http-proto",
  "rt-image",
  "rt-json-core",
  "rt-names",
+ "rt-pkg-test",
  "rt-std-encoding",
  "rt-std-http",
  "rt-std-og",

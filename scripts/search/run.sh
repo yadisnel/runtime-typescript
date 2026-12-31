@@ -2,7 +2,8 @@
 # Looks at a site as a search engine does, with Lighthouse and the schema of sitemaps.org.
 #
 #   scripts/search/run.sh <origin>   checks the site that a server has at that origin
-#   scripts/search/run.sh --test     runs the tests of the check, on sites of its own
+#   scripts/search/run.sh --speed <address>   writes how fast the page at that address is, on a desktop
+#   scripts/search/run.sh --test     runs the tests of both, on sites of their own
 #
 # It installs Node, the packages of package-lock.json and the schema in target/search the first time. `CHROME_PATH`
 # names the browser; by default, the `chromium` of the path.
@@ -12,8 +13,8 @@ set -euo pipefail
 readonly SCHEMA_URL=https://www.sitemaps.org/schemas/sitemap/0.9/sitemap.xsd
 readonly SCHEMA_SHA256=fbec77e84467050d5667394a57cc5cdfe1239d80aca1d61e9e0827173c3d9df9
 
-if [[ $# -ne 1 ]]; then
-  sed -n '2,10p' "$0" >&2
+if [[ $# -ne 1 && ! ($# -eq 2 && $1 == --speed) ]]; then
+  sed -n '2,11p' "$0" >&2
   exit 2
 fi
 here=$(cd "$(dirname "$0")" && pwd)
@@ -61,6 +62,9 @@ if [[ -z $CHROME_PATH ]]; then
 fi
 export CHROME_PATH
 if [[ $1 == --test ]]; then
-  exec node --test "$tool/check.test.mjs"
+  exec node --test "$tool/check.test.mjs" "$tool/speed.test.mjs"
+fi
+if [[ $1 == --speed ]]; then
+  exec node "$tool/speed.mjs" "$2"
 fi
 exec node "$tool/check.mjs" "$1" "$SITEMAP_XSD"

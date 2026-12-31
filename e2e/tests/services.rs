@@ -11,6 +11,7 @@ use std::thread::sleep;
 use std::time::Duration;
 
 use rt_e2e::client::Client;
+use rt_e2e::figures::{missing, promised};
 use rt_e2e::server::Server;
 use rt_e2e::toolchain::Toolchain;
 use rt_x509::PrivateKey;
@@ -76,6 +77,23 @@ fn redis_and_valkey_answer_alike() {
             ("sessions", SESSIONS),
         ];
         check(service, &checks);
+    }
+}
+
+#[test]
+fn the_metrics_of_redis_and_of_nats_are_in_what_the_server_answers() {
+    let server = Server::start(&PROGRAM, &[("RT_CORES", "1")]);
+    let mut client = Client::connect(server.address);
+    for service in ["redis", "nats"] {
+        assert_eq!(client.get(&format!("/{service}/figures")).status, 200, "{service}");
+    }
+    let text = client.get("/_rt/metrics").body;
+    let mut promised = promised();
+    promised.retain(|(name, _)| ["rt_redis_", "rt_nats_"].iter().any(|own| name.starts_with(own)));
+    assert_eq!(promised.len(), 6, "{promised:?}");
+    assert_eq!(missing(&text, &promised), [""; 0], "{text}");
+    for line in [r#"rt_redis_commands_total{command="INCR"} 3"#, r#"rt_nats_errors_total{operation="request"} 1"#] {
+        assert!(text.lines().any(|own| own == line), "no line is {line}: {text}");
     }
 }
 

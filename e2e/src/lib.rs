@@ -7,6 +7,7 @@ pub mod browser;
 pub mod client;
 #[cfg(target_os = "linux")]
 pub mod collector;
+pub mod figures;
 #[cfg(target_os = "linux")]
 pub mod front;
 #[cfg(target_os = "linux")]
@@ -16,3 +17,4 @@ pub mod secured;
 #[cfg(target_os = "linux")]
 pub mod server;
 pub mod toolchain;
+pub mod visitor;

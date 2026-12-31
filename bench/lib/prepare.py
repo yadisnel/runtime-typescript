@@ -205,6 +205,13 @@ def projects(root: pathlib.Path) -> dict:
     return {"command": [str(rt), str(folder)], "version": output([rt, "--version"], root)}
 
 
+def lighthouse(root: pathlib.Path) -> dict:
+    """The check of `scripts/search` that says how fast a page is."""
+    folder = root / "scripts/search"
+    packages = json.loads((folder / "package.json").read_text(encoding="utf-8"))["dependencies"]
+    return {"command": ["bash", str(folder / "run.sh"), "--speed"], "version": f"Lighthouse {packages['lighthouse']}"}
+
+
 def resolver(root: pathlib.Path) -> dict:
     """The choice of the versions of a graph of packages."""
     output(["cargo", "build", "--release", "--locked", "-p", "rt-pkg", "--example", "resolve_bench"], root)
@@ -237,6 +244,7 @@ MAKERS = {
     "locales": locales,
     "rt tools": projects,
     "resolver": resolver,
+    "lighthouse": lighthouse,
     "limits": limits,
     "sockets": lambda root: project(root, "bench/apps/sockets"),
 }

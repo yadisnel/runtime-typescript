@@ -12,9 +12,9 @@ import { launch } from "chrome-launcher";
 import lighthouse from "lighthouse";
 import { validateXML } from "xmllint-wasm";
 
-const WHOLE = 100;
+export const WHOLE = 100;
 // The tests run as root in a container, where the sandbox of Chromium does not start.
-const FLAGS = ["--headless=new", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage"];
+export const FLAGS = ["--headless=new", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage"];
 
 /** What is wrong with the text of a sitemap, by the schema. */
 export async function wrongInSitemap(text, schema) {

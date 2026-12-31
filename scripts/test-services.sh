@@ -23,4 +23,4 @@ pebble_root=$("${compose[@]}" cp pebble:/test/certs/pebble.minica.pem - | tar -x
 "$root/scripts/test-linux.sh" "$@" --network "name=${project}_default,alias=site.test" -- \
   env PEBBLE_ROOT="$pebble_root" ${CARGO_BUILD_JOBS:+CARGO_BUILD_JOBS="$CARGO_BUILD_JOBS"} \
   cargo test --no-fail-fast --package rt-e2e --features services --test services --test tasks --test leaders --test certificates \
-  --test autobahn --test collected
+  --test autobahn --test collected --test replicas --test cache

@@ -11,6 +11,9 @@ const PATIENCE: Duration = Duration::from_secs(90);
 const STEP: Duration = Duration::from_millis(20);
 /// Where a page sends what it tells, before the name of its list.
 const TOLD: &str = "/told/";
+/// What a page asks for before the name of a list and a path of the server, which it gets once the list has been told
+/// something.
+const HELD: &str = "/held/";
 /// The list of what the browsers refuse.
 pub const REPORTS: &str = "reports";
 const POLICY: &str = "content-security-policy";
@@ -116,6 +119,7 @@ fn converse(stream: TcpStream, server: SocketAddr, own: &[Own], told: &Told) -> 
     let length = lines.iter().find_map(|line| value(line, "content-length")).and_then(|length| length.parse().ok());
     let mut body = vec![0; length.unwrap_or(0)];
     client.read_exact(&mut body)?;
+    let (path, lines) = released(path, lines, told);
     let mut client = client.into_inner();
     if let Some(list) = path.strip_prefix(TOLD) {
         let text = String::from_utf8_lossy(&body).into_owned();
@@ -126,6 +130,22 @@ fn converse(stream: TcpStream, server: SocketAddr, own: &[Own], told: &Told) -> 
         Some(file) => give(&mut client, file),
         None => pass(&mut client, server, &lines, &body),
     }
+}
+
+/// The request for `path` once nothing holds it: one under [`HELD`] waits for its list.
+fn released(path: String, lines: Vec<String>, told: &Told) -> (String, Vec<String>) {
+    let Some((list, rest)) = path.strip_prefix(HELD).and_then(|held| held.split_once('/')) else {
+        return (path, lines);
+    };
+    let start = Instant::now();
+    let is_told = || told.lock().unwrap_or_else(PoisonError::into_inner).iter().any(|(own, _)| own == list);
+    while !is_told() && start.elapsed() < PATIENCE {
+        thread::sleep(STEP);
+    }
+    let own = format!("/{rest}");
+    let lines = lines.iter().enumerate();
+    let lines = lines.map(|(at, line)| if at == 0 { line.replacen(&path, &own, 1) } else { line.clone() }).collect();
+    (own, lines)
 }
 
 fn give(client: &mut TcpStream, file: &Own) -> io::Result<()> {

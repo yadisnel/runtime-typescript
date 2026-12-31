@@ -81,6 +81,10 @@ def measured(asked, target: servers.Target, client, cpus: list[int], made: dict)
                 return special.slow_clients(process.pid, servers.PORT)
             if name == "reads":
                 return scenarios.beside_reads(client)
+            if name == "floods":
+                return scenarios.flooded(client)
+            if name == "grade":
+                return special.grade(made["lighthouse"]["command"], client.cpus, servers.PORT)
             if name == "query":
                 return scenarios.beside_query(client)
             if name == "holes":

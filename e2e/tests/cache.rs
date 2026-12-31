@@ -4,15 +4,19 @@
 #![cfg(target_os = "linux")]
 
 use std::fs;
+use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use rt_e2e::client::Client;
+use rt_e2e::client::{Answer, Client};
+use rt_e2e::collector::Collector;
 use rt_e2e::server::Server;
 use rt_e2e::toolchain::Toolchain;
 
 const TRIALS: usize = 1000;
+/// The results that are more than a core may keep.
+const RESULTS: usize = 100;
 /// The connections that ask, which the kernel spreads over the cores.
 const CONNECTIONS: usize = 64;
 /// How many of them ask in each trial.
@@ -88,6 +92,116 @@ fn made(name: &str, settings: &str) -> (PathBuf, PathBuf) {
     (program, source)
 }
 
+/// The answer to a request for `path`, with some more headers.
+fn shown(client: &mut Client, path: &str, headers: &str) -> Answer {
+    client.send(format!("GET {path} HTTP/1.1\r\nhost: localhost\r\n{headers}\r\n").as_bytes());
+    let answer = client.answer();
+    assert_eq!(answer.status, 200, "{path}: {answer:?}");
+    answer
+}
+
+/// Several connections to `address`, which the kernel spreads over the cores.
+fn opened(address: SocketAddr) -> Vec<Client> {
+    thread::scope(|scope| {
+        let opened: Vec<_> = (0..CONNECTIONS).map(|_| scope.spawn(|| Client::connect(address))).collect();
+        opened.into_iter().map(|client| client.join().expect("a connection")).collect()
+    })
+}
+
+/// Asks every connection for `path` until its answer has `text`.
+fn all_have(clients: &mut [Client], path: &str, text: &str) {
+    let start = Instant::now();
+    for client in clients {
+        while !shown(client, path, "").body.contains(text) {
+            assert!(start.elapsed() < PATIENCE, "{path} has no {text}");
+            thread::sleep(Duration::from_millis(10));
+        }
+    }
+}
+
+/// What a page says to the caches in front of the server, by its pieces.
+fn cache_headers(client: &mut Client) {
+    let page = shown(client, "/stock", "");
+    let of = |name| page.header(name);
+    assert_eq!(of("cache-control"), Some("public, max-age=0, s-maxage=3600, stale-while-revalidate=82800"), "{page:?}");
+    assert_eq!([of("surrogate-key"), of("cache-tag")], [Some("source"); 2], "{page:?}");
+}
+
+/// Who edits sees in both processes what the file has now, and nobody else does.
+fn drafts(clients: &mut [Vec<Client>; 2], source: &Path, published: &str) {
+    let on = shown(&mut clients[0][0], "/draft", "");
+    let cookie = on.header("set-cookie").and_then(|cookie| cookie.split(';').next()).expect("a cookie");
+    assert!(cookie.starts_with("__Host-rt-draft="), "{cookie}");
+    fs::write(source, "a draft").expect("the file of the program");
+    for client in clients.iter_mut().flatten() {
+        for path in ["/value/a", "/stock", "/cart"] {
+            let draft = shown(client, path, &format!("cookie: {cookie}\r\n")).body;
+            assert!(draft.contains("a draft"), "{path}: {draft}");
+            let usual = shown(client, path, "").body;
+            assert!(usual.contains(published), "{path}: {usual}");
+        }
+    }
+}
+
+/// More results than a core may keep: the old ones go out, and each answer is right.
+fn limits(process: &mut Process) {
+    for at in (0..RESULTS).chain(0..RESULTS) {
+        assert!(process.client.get(&format!("/long/{at}")).body.starts_with(&format!("{at} ")), "{at}");
+    }
+    let metrics = process.client.get("/_rt/metrics").body;
+    let count = metrics.lines().find_map(|line| line.strip_prefix("rt_cache_evictions_total "));
+    assert!(count.expect("the metric").parse::<f64>().expect("a number") > 0.0, "{metrics}");
+}
+
+#[test]
+fn the_pages_and_the_pieces_change_on_every_core_of_two_processes() {
+    let cdn = Collector::start();
+    let settings = format!(
+        "\n[http.client]\nallow = [\"127.0.0.0/8\"]\n[cache]\nbackend = \"nats\"\nmax_bytes = \"256KiB\"\n\
+         cdn_purge = \"http://{}/purge\"\n",
+        cdn.address
+    );
+    let (program, source) = made("cached-pages", &settings);
+    let path = source.to_str().expect("a path in UTF-8");
+    let secret = "a secret that only this test has";
+    let variables = [("RT_CORES", "4"), ("SOURCE", path), ("NATS_URL", "nats://nats:4222"), ("RT_SECRET", secret)];
+    let mut processes = [Process::start(&program, &variables), Process::start(&program, &variables)];
+    let mut clients = processes.each_ref().map(|process| opened(process.server.address));
+
+    // What the build made has no file to read.
+    for client in clients.iter_mut().flatten() {
+        assert!(shown(client, "/stock", "").body.contains("built"));
+        assert_eq!(shown(client, "/brief", "").body, "first");
+        let visits = [(); 2].map(|()| shown(client, "/cart", "").body);
+        assert!(visits[0].contains("built") && visits[0].contains("visit ") && visits[0] != visits[1], "{visits:?}");
+    }
+    for (text, writer) in [("by the first", 0), ("by the second", 1)] {
+        processes[writer].write(text);
+        for client in &mut clients[writer] {
+            assert!(shown(client, "/stock", "").body.contains(text), "{text}");
+        }
+        for path in ["/stock", "/cart", "/value/a"] {
+            for own in &mut clients {
+                all_have(own, path, text);
+            }
+        }
+        cache_headers(&mut clients[1 - writer][0]);
+        let (head, body) = cdn.next(PATIENCE).expect("the change of a tag");
+        assert!(head.starts_with("POST /purge ") && body == r#"{"tags":["source"]}"#, "{head}{body}");
+    }
+    drafts(&mut clients, &source, "by the second");
+    // Without a tag, it is the time of the profile that brings the new one.
+    for own in &mut clients {
+        all_have(own, "/brief", "a draft");
+    }
+    processes.iter_mut().for_each(limits);
+    // Each process tells of the changes that are its own.
+    assert_eq!(cdn.next(Duration::from_millis(500)), None);
+    for process in processes {
+        assert_eq!(process.server.stop().code, Some(0));
+    }
+}
+
 #[test]
 fn after_an_action_every_core_gives_the_new_text() {
     let (program, source) = made("cached-cores", "");
@@ -95,10 +209,7 @@ fn after_an_action_every_core_gives_the_new_text() {
     let mut process = Process::start(&program, &[("RT_CORES", "16"), ("SOURCE", source)]);
     let address = process.server.address;
     // The kernel gives a connection to the core of the CPU where it arrives, so they are opened at once.
-    let mut clients: Vec<Client> = thread::scope(|scope| {
-        let opened: Vec<_> = (0..CONNECTIONS).map(|_| scope.spawn(|| Client::connect(address))).collect();
-        opened.into_iter().map(|client| client.join().expect("a connection")).collect()
-    });
+    let mut clients = opened(address);
     for client in &mut clients {
         assert_eq!(client.get("/value/a").body, "first");
     }

@@ -1,6 +1,7 @@
 """The scenarios that do not load a server: the memory of a request, the size of an executable, the
 HTTP client and the time from a save to its answer under `rt dev`."""
 
+import json
 import os
 import pathlib
 import re
@@ -49,6 +50,7 @@ COMMANDS = 21
 LANGUAGES = ("ar", "de", "es", "fr", "hi", "ja", "ko", "pt", "ru", "zh")
 ALONE = "alone"
 QUERIES = 200
+VISITS = 2
 PREPARES = 5
 # What `rt sql prepare` leaves in a project.
 RECORDS = pathlib.Path(".rt/sql")
@@ -63,6 +65,16 @@ def family(process: int, folder: pathlib.Path = PROCESSES) -> list[int]:
 def resident(process: int, folder: pathlib.Path = PROCESSES) -> int:
     texts = [(folder / str(pid) / "status").read_text(encoding="utf-8") for pid in family(process, folder)]
     return sum(servers.resident_bytes(text) for text in texts)
+
+
+def grade(command: list[str], cpus: list[int], port: int) -> dict[str, float]:
+    """What Lighthouse says of the home page. The first visit, which makes the picture, does not count."""
+    asked = ["taskset", "-c", machine.text_of(cpus), *command, f"http://127.0.0.1:{port}/"]
+    for _ in range(VISITS):
+        ran = subprocess.run(asked, capture_output=True, text=True, check=False)
+        if ran.returncode != 0:
+            raise loads.FailedLoad(f"Lighthouse ended with {ran.returncode}: {ran.stderr.strip()}")
+    return json.loads(ran.stdout)
 
 
 def connected(count: int, port: int) -> list[socket.socket]:

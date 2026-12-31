@@ -8,6 +8,7 @@ use std::path::Path;
 use rt_e2e::browser::{Browser, shown};
 use rt_e2e::server::Server;
 use rt_e2e::toolchain::Toolchain;
+use rt_e2e::visitor::Visitor;
 
 /// What `src/told.ts` of the program tells.
 const SEEN: [&str; 24] = [
@@ -41,6 +42,26 @@ const SEEN: [&str; 24] = [
     "errors ",
     "end",
 ];
+
+#[test]
+fn a_page_takes_what_its_form_left_once() {
+    let place = Path::new(env!("CARGO_TARGET_TMPDIR")).join("forms-result");
+    let program = Toolchain::install(&place).program("forms", &place);
+    let server = Server::start(&program, &[("RT_CORES", "2"), ("RT_SECRET", "a secret that only this test has")]);
+    let mut visitor = Visitor::open(server.address, "en", "/result");
+    let told = |visitor: &Visitor, text: &str| {
+        let line = format!("<p>{text}, once, wrong: email name password</p>");
+        assert!(visitor.page.body.contains(&line), "{line}: {:?}", visitor.page);
+    };
+    told(&visitor, "nothing");
+    visitor.send(0, &[("name", "A"), ("email", "ada@example.com"), ("password", "a long password")]);
+    told(&visitor, "refused");
+    visitor.send(0, &[("name", "Ada"), ("email", "ada@example.com"), ("password", "a long password")]);
+    told(&visitor, "Ada is in");
+    visitor.go("/result");
+    told(&visitor, "nothing");
+    assert_eq!(server.stop().code, Some(0));
+}
 
 #[test]
 fn a_person_sends_the_forms_of_a_page() {

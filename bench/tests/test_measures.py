@@ -21,6 +21,14 @@ WRK = """Running 10s test @ http://127.0.0.1:8080/json
 Transfer/sec:     15.00MB
 """
 
+H2LOAD = """Main benchmark duration is over for thread #0. Stopping all clients.
+
+finished in 10.00s, 90000.50 req/s, 12.00MB/s
+requests: 900005 total, 900100 started, 900005 done, 900005 succeeded, {failed} failed, 0 errored, 0 timeout
+status codes: 900005 2xx, 0 3xx, 0 4xx, {wrong} 5xx
+"""
+
+
 def oha(statuses: dict, errors: dict) -> str:
     latencies = {"p50": 0.001, "p99": 0.002, "p99.9": 0.004, "p99.99": 0.008}
     return json.dumps(
@@ -57,6 +65,14 @@ class Loads(unittest.TestCase):
                 loads.of_wrk(WRK.format(errors=line))
         with self.assertRaisesRegex(loads.FailedLoad, "no result"):
             loads.of_wrk("unable to connect")
+
+    def test_h2load_gives_the_requests_per_second(self):
+        self.assertEqual(loads.of_h2load(H2LOAD.format(failed=0, wrong=0)), {"requests_per_second": 90000.5})
+        for failed, wrong in ((3, 0), (0, 2)):
+            with self.assertRaisesRegex(loads.FailedLoad, "failed"):
+                loads.of_h2load(H2LOAD.format(failed=failed, wrong=wrong))
+        with self.assertRaisesRegex(loads.FailedLoad, "no result"):
+            loads.of_h2load("client could not connect to host")
 
     def test_oha_gives_the_latencies_in_milliseconds(self):
         late = {"aborted due to deadline": 12}

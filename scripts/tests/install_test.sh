@@ -122,6 +122,23 @@ sed 's/"sig": "./"sig": "+/' "$folder/rt-0.2.0.intoto.jsonl" > "$work/bad" && mv
 refuses "a provenance with another signature" 1 "the signature of the provenance is wrong" --from "$folder" \
   --verify-provenance
 
+# A release with one byte that is another one, whichever it is: the first, the last and one of each 16.
+publish "$folder" 0.2.0
+for file in rt-0.2.0-linux-x64.tar.zst manifest.json manifest.json.sig; do
+  cp "$folder/$file" "$work/whole"
+  size=$(wc -c < "$work/whole")
+  for at in $(seq 0 16 $((size - 1))) $((size - 1)); do
+    byte=$(od -An -tu1 -j "$at" -N 1 "$work/whole")
+    printf %b "\\0$(printf %o $((byte ^ 1)))" | dd of="$folder/$file" bs=1 seek="$at" conv=notrunc 2>/dev/null
+    refuses "the byte $at of $file" 1 "install.sh: " --from "$folder"
+    cp "$work/whole" "$folder/$file"
+  done
+done
+home=$work/other-home
+install --from "$folder"
+[[ $status == 0 ]] || fail "the release with its own bytes: $said"
+home=$work/home
+
 printf 'x' >> "$folder/rt-0.2.0-linux-x64.tar.zst"
 refuses "a changed archive" 1 "is not the file of the manifest" --from "$folder"
 publish "$folder" 0.2.0

@@ -190,6 +190,27 @@ p99 of the short requests under 2 ms.
 The memory of the server for each WebSocket under 4,294 bytes, which is 4 GiB for a million, and under 5 ms from the message
 until the last WebSocket has it. The clients are a program of rt, and their time to send and to receive counts.
 
+### `scenario floods`
+
+```ts
+GET /plaintext with HTTP/2 while another client abuses the protocol in each known way, and with nobody doing it
+```
+
+`h2load` asks with 256 connections of 16 streams. The other client opens a connection, sends resets, `CONTINUATION`, `PING`,
+`SETTINGS`, `WINDOW_UPDATE` or `PRIORITY_UPDATE` past their limits or a table of HPACK that is too large, waits until the
+server closes and goes on with the next one. A round measures four times: alone, with that client, with it and alone. The
+number of each kind is the mean of its two times.
+
+With that client, at least 90 % of the requests per second that it has without it.
+
+### `scenario grade`
+
+```ts
+The home page of `examples/fullstack` in Lighthouse, with its profile of a desktop
+```
+
+A round loads the page twice, each time in a new browser, and the second one counts. The score of performance is 100.
+
 ### `scenario release`
 
 ```ts

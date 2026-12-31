@@ -24,8 +24,10 @@ rt-x509 = { path = "../crates/rt-x509" }
 
 [dev-dependencies]
 rt-crypto = { path = "../crates/rt-crypto" }
+rt-http-proto = { path = "../crates/rt-http-proto" }
 rt-image = { path = "../crates/rt-image" }
 rt-json-core = { path = "../crates/rt-json-core" }
+rt-pkg-test = { path = "../crates/rt-pkg-test" }
 rt-std-encoding = { path = "../crates/rt-std-encoding" }
 rt-std-http = { path = "../crates/rt-std-http" }
 rt-std-og = { path = "../crates/rt-std-og" }
@@ -90,6 +92,7 @@ path = "tests/watched.rs"
 [[test]]
 name = "cache"
 path = "tests/cache.rs"
+required-features = ["services"]
 
 [[test]]
 name = "databases"
@@ -358,3 +361,64 @@ path = "tests/spoken.rs"
 [[test]]
 name = "installed"
 path = "tests/installed.rs"
+
+[[test]]
+name = "abuses_of_http2"
+path = "security/floods.rs"
+
+[[test]]
+name = "forgeries"
+path = "security/forgeries.rs"
+
+[[test]]
+name = "links"
+path = "tests/links.rs"
+
+[[test]]
+name = "replicas"
+path = "tests/replicas.rs"
+required-features = ["services"]
+
+[[test]]
+name = "scraped"
+path = "tests/scraped.rs"
+
+[[test]]
+name = "browsers"
+path = "examples/browsers.rs"
+
+[[test]]
+name = "rules"
+path = "examples/rules.rs"
+
+[[test]]
+name = "observatory"
+path = "examples/observatory.rs"
+
+[[test]]
+name = "pictures"
+path = "examples/pictures.rs"
+
+[[test]]
+name = "modules"
+path = "cli/modules.rs"
+
+[[test]]
+name = "vendored"
+path = "cli/vendored.rs"
+
+[[test]]
+name = "dependencies"
+path = "cli/dependencies.rs"
+
+[[test]]
+name = "native"
+path = "cli/native.rs"
+
+[[test]]
+name = "editors"
+path = "cli/editors.rs"
+
+[[test]]
+name = "application"
+path = "security/application.rs"

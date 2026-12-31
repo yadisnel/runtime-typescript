@@ -1,0 +1,6 @@
+[package]
+name = "replicas"
+version = "0.1.0"
+
+[jobs]
+leader = "redis"

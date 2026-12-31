@@ -1,0 +1,15 @@
+[package]
+name = "scraped"
+version = "0.1.0"
+
+[server]
+port = 3000
+
+[tls]
+mode = "files"
+cert = "cert.pem"
+key = "key.pem"
+
+[observability]
+rum = { sample = 1 }
+errors = { endpoint = "http://abc@127.0.0.1:9/42" }

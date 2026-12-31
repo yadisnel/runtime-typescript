@@ -6,6 +6,7 @@ import json
 import pathlib
 import statistics
 import subprocess
+import sys
 import threading
 import urllib.error
 import urllib.request
@@ -26,6 +27,9 @@ LIMIT_SECONDS = 60
 SHORT = "/plaintext"
 SHORT_CONNECTIONS = 64
 SHORT_RATE = 2000
+# The requests that a connection of HTTP/2 has at once.
+STREAMS = 16
+FLOODS = pathlib.Path(__file__).with_name("floods.py")
 READ = "/read"
 READ_PATIENCE = 30
 # The names of the server functions of a program, and the address of each one.
@@ -94,6 +98,8 @@ ALL = {
     "holes": Scenario({}, programs=("limits",)),
     "shell": Scenario({"home": Load("/")}, (0.5,), LIMIT_SECONDS, "home", programs=("fullstack server",), ready="/"),
     "reads": Scenario({}, programs=("limits",)),
+    "floods": Scenario({}, programs=("limits",)),
+    "grade": Scenario({}, programs=("fullstack server",), helpers=("lighthouse",), ready="/"),
     "sockets": Scenario({}, programs=("limits",), helpers=("sockets",)),
     "release": Scenario({"json": JSON}, programs=("rt", "rt development")),
     "command": Scenario({}, programs=("rt command",)),
@@ -123,8 +129,8 @@ class Client:
     def lasting(self, seconds: int) -> int:
         return seconds if self.longest is None else min(seconds, self.longest)
 
-    def _run(self, command: list[str]) -> str:
-        pinned = ["taskset", "-c", machine.text_of(self.cpus), *command]
+    def _run(self, command: list[str], cpus: list[int] | None = None) -> str:
+        pinned = ["taskset", "-c", machine.text_of(cpus or self.cpus), *command]
         ran = subprocess.run(pinned, capture_output=True, text=True, check=False)
         if ran.returncode != 0:
             raise loads.FailedLoad(f"{command[0]} ended with {ran.returncode}: {ran.stderr.strip()}")
@@ -138,6 +144,19 @@ class Client:
         asked = ["--", str(load.pipelined)] if load.pipelined > 1 else []
         address = f"http://127.0.0.1:{servers.PORT}{load.path}"
         return loads.of_wrk(self._run(["wrk", *given, *script, address, *asked]))
+
+    def most_of_http2(self, load: Load, seconds: int) -> dict:
+        """As many requests of HTTP/2 as the server takes, from all the cores but the one of [`Client.flood`]."""
+        cpus = self.cpus[:-1] or self.cpus
+        threads = min(len(cpus), load.connections, MOST_THREADS)
+        given = ["-t", str(threads), "-c", str(load.connections), "-m", str(STREAMS)]
+        address = f"http://127.0.0.1:{servers.PORT}{load.path}"
+        return loads.of_h2load(self._run(["h2load", *given, "-D", str(self.lasting(seconds)), address], cpus))
+
+    def flood(self, seconds: int) -> int:
+        """Abuses HTTP/2 from one core for `seconds`, and says how many connections the server has ended."""
+        asked = [sys.executable, "-I", str(FLOODS), str(servers.PORT), str(seconds)]
+        return int(self._run(asked, self.cpus[-1:]))
 
     def steady(self, load: Load, rate: float, seconds: int) -> dict:
         """The latencies at `rate` requests per second, from when each request had to go."""
@@ -183,6 +202,22 @@ def profiled(client: Client) -> dict[str, float]:
             found[name].append(client.most(JSON, JSON.seconds)["requests_per_second"])
             if taken is not None:
                 taken.result()
+    return {f"{name} requests_per_second": statistics.fmean(rates) for name, rates in found.items()}
+
+
+def flooded(client: Client) -> dict[str, float]:
+    """What the server gives with HTTP/2 to those that use it well, alone and next to a client that abuses it. The turns
+    go there and back, as those of [`profiled`]."""
+    load = Load(SHORT)
+    answers.check(servers.PORT, load.path)
+    client.most_of_http2(load, WARM_UP_SECONDS)
+    found: dict[str, list[float]] = {"alone": [], "flooded": []}
+    with concurrent.futures.ThreadPoolExecutor(1) as pool:
+        for name in ("alone", "flooded", "flooded", "alone"):
+            abuses = pool.submit(client.flood, client.lasting(load.seconds) + 1) if name == "flooded" else None
+            found[name].append(client.most_of_http2(load, load.seconds)["requests_per_second"])
+            if abuses is not None and abuses.result() == 0:
+                raise loads.FailedLoad("the server has ended no connection")
     return {f"{name} requests_per_second": statistics.fmean(rates) for name, rates in found.items()}
 
 

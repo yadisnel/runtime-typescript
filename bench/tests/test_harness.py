@@ -77,6 +77,9 @@ STUBS = {
     "taskset": '#!/bin/sh\nshift 2\nexec "$@"\n',
     "wrk": '#!/bin/sh\necho "$@" >> "$BENCH_CALLS"\necho "Requests/sec: ${BENCH_RATE:-1000.0}"\n',
     "oha": '#!/bin/sh\necho "$@" >> "$BENCH_CALLS"\ncat "$BENCH_OHA"\n',
+    "h2load": '#!/bin/sh\necho "$@" >> "$BENCH_CALLS"\necho "finished in 1s, 900.0 req/s, 1MB/s"\n'
+    'echo "requests: 9 total, 9 started, 9 done, 9 succeeded, 0 failed, 0 errored, 0 timeout"\n'
+    'echo "status codes: 9 2xx, 0 3xx, 0 4xx, 0 5xx"\n',
 }
 OHA = {
     "summary": {"requestsPerSec": 500.0},
@@ -374,6 +377,27 @@ class Harness(unittest.TestCase):
         self.made["limits"] = {"command": [sys.executable, str(self.folder / "server.py")], "version": "1"}
         self.assertEqual(self.run_bench("holes", "--rounds", "1")[0], 0)
         self.assertIn("before its holes", self.result()["targets"]["limits"]["reason"])
+
+    def test_the_requests_of_http2_come_with_a_client_that_abuses_it_and_without_one(self):
+        with mock.patch.object(scenarios.Client, "flood", return_value=7) as flood:
+            metrics = self.metrics_of("floods", "limits")
+        self.assertEqual(metrics, {"alone requests_per_second": 900.0, "flooded requests_per_second": 900.0})
+        self.assertEqual(flood.call_count, 2)
+        self.assertIn("-c 256 -m 16 -D 15", self.calls.read_text(encoding="utf-8"))
+
+    def test_a_server_that_ends_no_abuse_is_not_measured(self):
+        self.made["limits"] = {"command": [sys.executable, str(self.folder / "server.py")], "version": "1"}
+        with mock.patch.object(scenarios.Client, "flood", return_value=0):
+            self.assertEqual(self.run_bench("floods", "--rounds", "1")[0], 0)
+        self.assertIn("ended no connection", self.result()["targets"]["limits"]["reason"])
+
+    def test_the_second_visit_gives_the_score_of_a_page(self):
+        visit = self.folder / "visit"
+        visit.write_text('#!/bin/sh\necho "$@" >> "$BENCH_CALLS"\necho \'{"score":99}\'\n', encoding="utf-8")
+        visit.chmod(0o755)
+        self.made["lighthouse"] = {"command": [str(visit), "--speed"], "version": "1"}
+        self.assertEqual(self.metrics_of("grade", "fullstack server"), {"score": 99.0})
+        self.assertEqual(self.calls.read_text(encoding="utf-8").count("--speed http://127.0.0.1:"), 2)
 
     def test_the_short_requests_go_while_the_server_reads(self):
         slow = f"#!/bin/sh\nsleep 0.5\ncat {self.folder / 'oha.json'}\n"

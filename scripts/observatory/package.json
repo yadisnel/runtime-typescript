@@ -1,0 +1,7 @@
+{
+  "name": "observatory-check",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": { "@mdn/mdn-http-observatory": "1.7.2" }
+}

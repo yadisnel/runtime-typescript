@@ -195,6 +195,16 @@ impl Toolchain {
         self.project(&root().join("examples"), name, folder, options, "")
     }
 
+    /// Does what [`Self::example`] does, with `settings` at the end of its `rt.toml`.
+    ///
+    /// # Panics
+    ///
+    /// When it does not build.
+    #[must_use]
+    pub fn example_set(&self, name: &str, folder: &Path, settings: &str) -> PathBuf {
+        self.project(&root().join("examples"), name, folder, &[], settings)
+    }
+
     /// Builds a copy of `e2e/programs/<name>` in `folder` and gives its executable.
     ///
     /// # Panics

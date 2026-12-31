@@ -39,6 +39,10 @@ GOALS = {
     "holes": Goal("first byte p99_ms", 2, "limits"),
     "shell": Goal("p99_ms", 5, "fullstack server"),
     "reads": Goal("p99_ms", 2, "limits"),
+    "floods": Goal(
+        "flooded requests_per_second", 0.9, "limits", at_least=True, metric="alone requests_per_second"
+    ),
+    "grade": Goal("score", 100, "fullstack server", at_least=True),
     # A million WebSockets that say nothing in 4 GiB, and a message to 10,000 of them in 5 ms.
     "sockets": (Goal("bytes for each socket", 4 * 2**30 / 1_000_000, "limits"), Goal("publish_ms", 5, "limits")),
     "release": Goal("requests_per_second", 1.3, at_least=True, other="rt development"),

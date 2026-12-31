@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<title>What a picture moves when it comes</title>
+<iframe title="The page" width="1200" height="800"></iframe>
+<script src="/own/walk.js"></script>
+<script>
+/** Where each element of the page is and how high. */
+const places = () => [...inside().body.querySelectorAll("*")].map((element) => {
+  const { top, height } = element.getBoundingClientRect();
+  return `${element.localName} ${Math.round(top)} ${Math.round(height)}`;
+}).join(", ");
+
+/**
+ * Puts each picture of the page again, with an answer that the front keeps until the list `name` has been told, and
+ * gives whether something of the page has another place or another height once they come.
+ */
+async function isMovedBy(name, change) {
+  const pictures = [...inside().querySelectorAll("img")].map((old) => {
+    const { pathname, search } = new URL(old.currentSrc);
+    const picture = old.cloneNode();
+    picture.removeAttribute("srcset");
+    picture.src = `/held/${name}${pathname}${search}`;
+    change(picture);
+    old.replaceWith(picture);
+    return picture;
+  });
+  const before = places();
+  if (pictures.length === 0 || pictures.some(({ complete }) => complete)) {
+    throw new Error("no picture to wait for");
+  }
+  await fetch(`/told/${name}`, { method: "POST", body: "now" });
+  await until(() => pictures.every(({ complete, naturalWidth }) => complete && naturalWidth > 0), "the pictures");
+  return before !== places();
+}
+
+/** How many times the browser says that something moved while the page loaded, when it says that. */
+async function shifts() {
+  if (!PerformanceObserver.supportedEntryTypes.includes("layout-shift")) {
+    return "not told";
+  }
+  let count = 0;
+  const observer = new frame.contentWindow.PerformanceObserver((list) => { count += list.getEntries().length; });
+  observer.observe({ type: "layout-shift", buffered: true });
+  await next(500);
+  return count;
+}
+
+walk(async () => {
+  await open("/");
+  say(`shifts: ${await shifts()}`);
+  say(`moved by its pictures: ${await isMovedBy("usual", () => {})}`);
+  // Without their sizes they move it, which this page has to see.
+  const strip = (picture) => ["width", "height", "style"].forEach((name) => picture.removeAttribute(name));
+  say(`moved by pictures without sizes: ${await isMovedBy("bare", strip)}`);
+});
+</script>
+</html>
