@@ -1,0 +1,8 @@
+1,6
+Low,High
+0=Low,5=High,Low=0,High=5
+string:One,number:1,string:two
+false,true
+0,5,Low,High
+High
+number 6,text A,number 0,text 3

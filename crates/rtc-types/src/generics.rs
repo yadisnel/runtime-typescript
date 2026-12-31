@@ -958,7 +958,11 @@ impl Checker {
                 let by_number = property.name == crate::intern::NUMBER_INDEX_KEY;
                 let is_read = |name: &str| !by_number || crate::enum_constants::is_number_name(name);
                 let own = from.iter().filter(|p| !crate::intern::is_signature_key(&p.name) && is_read(&p.name));
-                let own: Vec<TypeId> = own.map(|p| p.ty).collect();
+                let mut own: Vec<TypeId> = own.map(|p| p.ty).collect();
+                if self.numeric_enum_objects.contains(&source) {
+                    // The object of an enum of numbers has the names of its members too, by their values.
+                    own.push(well_known::STRING);
+                }
                 if !own.is_empty() {
                     let own = self.types.union(&own);
                     self.infer(property.ty, own, params, map);
