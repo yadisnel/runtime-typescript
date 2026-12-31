@@ -166,6 +166,7 @@ mod pattern_shapes;
 mod patterns;
 mod predicates;
 mod private_names;
+mod property_keys;
 mod query_rows;
 mod receivers;
 mod recursive_returns;

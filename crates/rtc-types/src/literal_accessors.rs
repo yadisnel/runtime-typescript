@@ -12,7 +12,8 @@ impl Checker {
     pub(crate) fn getter_property(&mut self, object: &ObjectLit, getter: &GetterProp) -> Option<Property> {
         let name = self.literal_key_name(&getter.key, true)?;
         let ty = getter_annotation(object, getter).map_or(well_known::ERROR, |t| self.resolve(&t.type_ann));
-        Some(Property { readonly: setter_of(object, &getter.key).is_none(), ..Property::new(name, ty) })
+        let key = self.property_key(&getter.key);
+        Some(Property { readonly: setter_of(object, &getter.key).is_none(), key, ..Property::new(name, ty) })
     }
 
     /// The property `setter` makes: the one of its getter when `object` has one.
@@ -22,7 +23,7 @@ impl Checker {
         }
         let name = self.literal_key_name(&setter.key, true)?;
         let ty = setter_annotation(setter).map_or(well_known::ERROR, |t| self.resolve(&t.type_ann));
-        Some(Property { place: Place::SetOnly, ..Property::new(name, ty) })
+        Some(Property { place: Place::SetOnly, key: self.property_key(&setter.key), ..Property::new(name, ty) })
     }
 }
 

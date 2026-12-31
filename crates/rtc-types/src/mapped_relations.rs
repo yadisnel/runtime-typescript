@@ -74,18 +74,17 @@ impl Relations {
         if to.required || types.mentions_any(to.value, &[to.key]) {
             return false;
         }
-        let named = |types: &mut Interner, name: &str| types.intern(Type::StringLiteral(name.to_owned()));
         let own: Vec<_> = properties.iter().filter(|p| !is_signature_key(&p.name)).collect();
         if to.optional {
             let mut kept = own.into_iter().filter(|p| {
-                let key = named(types, &p.name);
+                let key = types.key_of(p);
                 self.assignable(types, key, to.keys)
             });
             let kept: Vec<TypeId> = kept.by_ref().map(|p| p.ty).collect();
             let value = types.union(&[to.value, well_known::UNDEFINED]);
             return !kept.is_empty() && kept.into_iter().all(|ty| self.assignable(types, ty, value));
         }
-        let given: Vec<TypeId> = own.iter().map(|p| named(types, &p.name)).collect();
+        let given: Vec<TypeId> = own.iter().map(|p| types.key_of(p)).collect();
         let given = types.union(&given);
         self.assignable(types, to.keys, given) && own.iter().all(|p| self.assignable(types, p.ty, to.value))
     }

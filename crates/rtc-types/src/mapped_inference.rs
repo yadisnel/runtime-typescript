@@ -35,8 +35,7 @@ impl Checker {
         let properties = self.types.declared_properties(expanded);
         match (name, args) {
             ("Record", [keys, value]) if !properties.is_empty() => {
-                let names: Vec<TypeId> =
-                    properties.iter().map(|p| self.types.intern(Type::StringLiteral(p.name.clone()))).collect();
+                let names: Vec<TypeId> = properties.iter().map(|p| self.types.key_of(p)).collect();
                 let names = self.types.union(&names);
                 self.infer(*keys, names, params, map);
                 let types: Vec<TypeId> = properties.iter().map(|p| p.ty).collect();
@@ -55,8 +54,7 @@ impl Checker {
             }
             // The keys of `Pick<T, K>` are those that the value has.
             ("Pick", [_, keys]) => {
-                let names: Vec<TypeId> =
-                    properties.iter().map(|p| self.types.intern(Type::StringLiteral(p.name.clone()))).collect();
+                let names: Vec<TypeId> = properties.iter().map(|p| self.types.key_of(p)).collect();
                 let names = self.types.union(&names);
                 self.infer_last(*keys, names, params, map);
             }

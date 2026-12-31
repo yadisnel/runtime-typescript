@@ -40,6 +40,8 @@ pub struct Property {
     pub place: Place,
     /// What writing it takes, when it is an accessor whose setter differs from its getter.
     pub setter: Option<Setter>,
+    /// The literal type of its key when that is not the text of its name: `0` in `{ 0: T }`, or a member of an enum.
+    pub key: Option<TypeId>,
 }
 
 /// The setter of a pair of accessors that differs from its getter.
@@ -69,6 +71,7 @@ impl Property {
             access: Access::Public,
             place: Place::Own,
             setter: None,
+            key: None,
         }
     }
 

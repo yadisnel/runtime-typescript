@@ -3,7 +3,7 @@
 
 use crate::binder::Checker;
 use crate::indexed_types::{Bounds, INDEXED};
-use crate::intern::{Property, Type, TypeId, well_known};
+use crate::intern::{Type, TypeId, well_known};
 use crate::mapped_relations::Template;
 use crate::type_ops::KEYOF;
 
@@ -58,8 +58,8 @@ impl Checker {
             }
             ("Record", [keys, value]) => {
                 let keys = self.least_keys(*keys);
-                let names = self.types.literal_names(keys);
-                let properties = names.iter().map(|name| Property::new(name, *value)).collect();
+                let keys = self.types.members_in_order(keys).into_iter();
+                let properties = keys.filter_map(|key| self.types.property_at(key, *value)).collect();
                 self.types.object(properties, Vec::new())
             }
             ("Pick", [object, keys]) => self.known_pick(*object, *keys),
@@ -94,9 +94,10 @@ impl Checker {
         }
         // A union has the properties every member has.
         let mut properties = Vec::new();
-        for name in self.types.literal_names(known) {
+        for key in self.types.members_in_order(known) {
+            let Some(name) = self.types.literal_name(key) else { continue };
             if let Some(ty) = self.property(whole, &name) {
-                properties.push(Property::new(&name, ty));
+                properties.extend(self.types.property_at(key, ty));
             }
         }
         self.types.object(properties, Vec::new())

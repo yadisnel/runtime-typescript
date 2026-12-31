@@ -1250,7 +1250,8 @@ impl Checker {
             let at = self.signature_name(&p.key, p.computed).map_or(p.key.span(), |(_, at)| at);
             self.duplicate_member(signatures, &name, ty, at);
             signatures.push((Property::new(name.clone(), ty), at));
-            return Some(Property { optional: p.optional, readonly: p.readonly, ..Property::new(name, ty) });
+            let key = self.signature_key(&p.key, p.computed);
+            return Some(Property { optional: p.optional, readonly: p.readonly, key, ..Property::new(name, ty) });
         }
         None
     }
@@ -1304,7 +1305,9 @@ impl Checker {
                     }
                     let ty = self.method_signature_type(m);
                     if let Some(name) = self.member_key_name(&m.key, m.computed) {
-                        self.add_method(&mut properties, &mut methods, name, ty, m.optional);
+                        let key = self.signature_key(&m.key, m.computed);
+                        let method = Property { optional: m.optional, key, ..Property::new(name, ty) };
+                        self.add_method(&mut properties, &mut methods, method);
                     }
                 }
                 TsTypeElement::TsCallSignatureDecl(c) => {
@@ -1316,7 +1319,8 @@ impl Checker {
                     self.check_signature_return(c.type_ann.is_none(), "Construct", c.span);
                     let signature = self.signature_decl(&c.params, c.type_ann.as_deref(), c.type_params.as_deref());
                     let ty = self.types.intern(Type::Object { properties: Vec::new(), calls: vec![signature] });
-                    self.add_method(&mut properties, &mut methods, crate::intern::CONSTRUCT_KEY.to_owned(), ty, false);
+                    let method = Property::new(crate::intern::CONSTRUCT_KEY, ty);
+                    self.add_method(&mut properties, &mut methods, method);
                 }
                 TsTypeElement::TsGetterSignature(getter) => {
                     properties.extend(self.getter_signature(getter, members));
@@ -1341,21 +1345,15 @@ impl Checker {
     }
 
     /// A method signature: a new property, or one more overload of the method of that name met before.
-    fn add_method(
-        &mut self,
-        properties: &mut Vec<Property>,
-        methods: &mut Vec<String>,
-        name: String,
-        ty: TypeId,
-        optional: bool,
-    ) {
-        let earlier = methods.contains(&name).then(|| properties.iter().position(|p| p.name == name)).flatten();
+    fn add_method(&mut self, properties: &mut Vec<Property>, methods: &mut Vec<String>, method: Property) {
+        let is_known = methods.contains(&method.name);
+        let earlier = is_known.then(|| properties.iter().position(|p| p.name == method.name)).flatten();
         let Some(at) = earlier else {
-            methods.push(name.clone());
-            properties.push(Property { optional, ..Property::new(name, ty) });
+            methods.push(method.name.clone());
+            properties.push(method);
             return;
         };
-        properties[at].ty = self.types.with_call(properties[at].ty, ty);
+        properties[at].ty = self.types.with_call(properties[at].ty, method.ty);
     }
 
     /// The name of a signature's key as messages write it, with where it starts: a name, a string, a number, or a

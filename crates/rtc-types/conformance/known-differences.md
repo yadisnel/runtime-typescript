@@ -38,7 +38,7 @@ with a row agrees. The rows of the first table do not count for the 1 %, and tho
 | `compiler/distributiveConditionalTypeConstraints` | TS2322 is missing in a branch of a conditional type whose condition is `T extends Function`. |
 | `compiler/inferenceUnionOfObjectsMappedContextualType` | A parameter whose type comes from a mapped type over a union of objects is reported as untyped (TS7006). |
 | `compiler/intraBindingPatternReferences` | A function in the default value of a pattern, whose type the pattern gives, has its parameter reported as untyped (TS7006). |
-| `compiler/keyofDoesntContainSymbols` | `keyof` of an object literal gives a numeric key as a text and leaves its symbols out. |
+| `compiler/keyofDoesntContainSymbols` | `keyof` of an object literal leaves out a key that is a symbol of the program, which rt refuses (`strict::symbol`). |
 | `compiler/recursiveConditionalCrash4` | TS2589 is missing in one of the conditional types without an end. |
 | `compiler/strictNullNotNullIndexTypeNoLib` | A default for the property of a `Readonly<P>` that the program declares, without a library, is reported as of another type (TS2322). |
 | `conformance/es6/destructuring/iterableArrayPattern28` | A `Map` of mixed values given to a parameter with an array pattern is reported at the argument and again at the call that makes it. |

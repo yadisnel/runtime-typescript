@@ -252,7 +252,7 @@ impl Checker {
                 let first_spread = items.iter().position(|item| item.spread.is_some()).unwrap_or(items.len());
                 let (before, rest) = items.split_at(first_spread);
                 for item in before {
-                    self.check_against(&item.expr, element, item.expr.span(), false);
+                    self.check_part(&item.expr, element, item.expr.span());
                 }
                 self.check_after_spread(rest, element);
             }

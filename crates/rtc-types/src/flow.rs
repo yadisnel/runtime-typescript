@@ -558,6 +558,7 @@ impl Checker {
             access: crate::intern::Access::Public,
             place: crate::intern::Place::Own,
             setter: None,
+            key: None,
         });
         properties.sort_by(|a, b| a.name.cmp(&b.name));
         Some((symbol, self.types.intern(Type::Object { properties, calls })))

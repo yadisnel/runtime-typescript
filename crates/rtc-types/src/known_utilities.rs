@@ -166,7 +166,7 @@ impl Interner {
             match property.name.as_str() {
                 STRING_INDEX_KEY => keys.extend([well_known::STRING, well_known::NUMBER]),
                 name if is_signature_key(name) => keys.extend(Self::index_type(name)),
-                _ => keys.push(self.intern(Type::StringLiteral(property.name))),
+                _ => keys.push(self.key_of(&property)),
             }
         }
         self.union_in_order(&keys)
@@ -285,8 +285,8 @@ impl Interner {
 
     /// `Record` of keys that are not literals: an index signature for `string` and one for `number`.
     fn record(&mut self, keys: TypeId, value: TypeId) -> TypeId {
-        let mut properties: Vec<Property> =
-            self.literal_names(keys).into_iter().map(|name| Property::new(name, value)).collect();
+        let named = self.members_in_order(keys).into_iter();
+        let mut properties: Vec<Property> = named.filter_map(|key| self.property_at(key, value)).collect();
         for key in self.members(keys) {
             properties.extend(self.index_key(key).map(|name| Property::new(name, value)));
         }

@@ -30,7 +30,8 @@ impl Checker {
             self.report_numbered(codes::IMPLICIT_ANY, 7033, at, message);
             well_known::ERROR
         };
-        let property = Property { readonly: setter.is_none(), ..Property::new(&name, ty) };
+        let key = self.signature_key(&getter.key, getter.computed);
+        let property = Property { readonly: setter.is_none(), key, ..Property::new(&name, ty) };
         let Some(setter) = setter.filter(|s| annotated(&s.param)) else { return Some(property) };
         let written = self.signature_decl(std::slice::from_ref(&setter.param), None, None).params.first()?.ty;
         let access = property.access;
@@ -59,7 +60,8 @@ impl Checker {
             self.report_numbered(codes::IMPLICIT_ANY, 7032, at, message);
         }
         let signature = self.signature_decl(std::slice::from_ref(&setter.param), None, None);
-        Some(Property::new(&name, signature.params.first()?.ty))
+        let key = self.signature_key(&setter.key, setter.computed);
+        Some(Property { key, ..Property::new(&name, signature.params.first()?.ty) })
     }
 
     /// Whether the key of a member names `name`.

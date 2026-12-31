@@ -164,13 +164,13 @@ impl Checker {
                     if getter.function.return_type.is_some() && prop_name(&getter.key).as_ref() == Some(&name)))
             };
             let is_typed = object.props.iter().any(is_typed);
-            match properties.iter_mut().find(|p| p.name == name) {
-                Some(property) => {
-                    let own = if is_typed { property.ty } else { taken };
-                    *property = Property { ty: own, ..property.clone() }.with_setter(taken, property.access);
-                }
+            if let Some(property) = properties.iter_mut().find(|p| p.name == name) {
+                let own = if is_typed { property.ty } else { taken };
+                *property = Property { ty: own, ..property.clone() }.with_setter(taken, property.access);
+            } else {
                 // Read, a property with a setter alone has the type the setter takes.
-                None => properties.push(Property::new(name, taken)),
+                let key = self.property_key(&setter.key);
+                properties.push(Property { key, ..Property::new(name, taken) });
             }
         }
         if properties == before { ty } else { self.types.object(properties, Vec::new()) }
@@ -331,7 +331,7 @@ impl Checker {
             Prop::Setter(setter) => return self.setter_property(object, setter),
             Prop::Assign(_) => return None,
         };
-        Some(Property::new(name, ty))
+        Some(Property { key: self.literal_member_key(prop), ..Property::new(name, ty) })
     }
 
     /// The methods and accessors of an object literal, checked with `this` as its type; what `context` expects of each

@@ -233,7 +233,12 @@ impl Comparison<'_> {
             _ => Ordering::Equal,
         };
         let types = a.name.cmp(&b.name).then_with(|| self.types(a.ty, b.ty));
-        types.then_with(|| flags(a).cmp(&flags(b))).then_with(|| self.access(a.access, b.access)).then_with(setters)
+        let keys = || match (a.key, b.key) {
+            (Some(a), Some(b)) => self.types(a, b),
+            (a, b) => a.is_some().cmp(&b.is_some()),
+        };
+        let marks = types.then_with(|| flags(a).cmp(&flags(b))).then_with(|| self.access(a.access, b.access));
+        marks.then_with(setters).then_with(keys)
     }
 
     fn signatures(self, a: &Signature, b: &Signature) -> Ordering {

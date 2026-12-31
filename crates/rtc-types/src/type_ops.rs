@@ -177,7 +177,9 @@ impl Checker {
             }
             let own = declared.iter().find(|property| property.name == name);
             let mut picked = Property::new(&name, ty);
-            (picked.optional, picked.readonly) = own.map_or((false, false), |own| (own.optional, own.readonly));
+            if let Some(own) = own {
+                (picked.optional, picked.readonly, picked.key) = (own.optional, own.readonly, own.key);
+            }
             properties.push(picked);
         }
         Some(self.types.object(properties, Vec::new()))
@@ -308,7 +310,7 @@ impl Checker {
             return well_known::ERROR;
         }
         let declared = self.types.declared_properties(ty).into_iter().filter(public);
-        let names: Vec<TypeId> = declared.map(|p| self.types.intern(Type::StringLiteral(p.name))).collect();
+        let names: Vec<TypeId> = declared.map(|p| self.types.key_of(&p)).collect();
         self.types.union_in_order(&names)
     }
 

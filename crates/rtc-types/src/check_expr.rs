@@ -1899,7 +1899,7 @@ impl Checker {
                 ty
             }
             Supplied::Value(value) => {
-                self.check_against(value, wanted.ty, key_span, false);
+                self.check_part(value, wanted.ty, key_span);
                 return true;
             }
             Supplied::Typed(ty) => ty,

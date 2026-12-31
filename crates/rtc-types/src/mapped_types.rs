@@ -128,7 +128,7 @@ impl Checker {
                 },
                 name if crate::intern::is_signature_key(name) => continue,
                 _ if property.access != crate::intern::Access::Public => continue,
-                name => self.types.intern(Type::StringLiteral(name.to_owned())),
+                _ => self.types.key_of(&property),
             };
             keys.push((key, Some(property)));
         }
@@ -137,7 +137,7 @@ impl Checker {
 
     /// The object with what the template gives for each of `keys`, under the name that `as` gives the key.
     fn mapped_object(&mut self, mapped: &TsMappedType, keys: Vec<(TypeId, Option<Property>)>) -> TypeId {
-        let mut places: Vec<(String, Vec<TypeId>, Option<Property>)> = Vec::new();
+        let mut places: Vec<(Property, Vec<TypeId>, Option<Property>)> = Vec::new();
         for (key, original) in keys {
             let named = match mapped.name_type.as_deref() {
                 Some(name) => self.with_named_type(&mapped.type_param.name.sym, key, |c| c.resolve(name)),
@@ -148,22 +148,25 @@ impl Checker {
             }
             for member in self.types.members(named) {
                 let Some(name) = self.types.index_key(member).or_else(|| self.literal_name(member)) else { continue };
-                match places.iter_mut().find(|(known, ..)| *known == name) {
-                    Some((_, keys, _)) => keys.push(key),
-                    None => places.push((name, vec![key], original.clone())),
+                if let Some((_, keys, _)) = places.iter_mut().find(|(known, ..)| known.name == name) {
+                    keys.push(key);
+                } else {
+                    let own = self.types.key_beside_text(member);
+                    let place = Property { key: own, ..Property::new(name, well_known::ERROR) };
+                    places.push((place, vec![key], original.clone()));
                 }
             }
         }
         let mut properties: Vec<Property> = Vec::new();
-        for (name, keys, original) in places {
+        for (place, keys, original) in places {
             // Keys with one name (`as`, two enums with a member of the same value) give what the template is for any.
             let key = self.types.union(&keys);
             let ty = self.template_at(mapped, key);
             let ty = self.with_modifier(ty, mapped.optional.filter(|m| *m == TruePlusMinus::Minus));
             let was = |is: fn(&Property) -> bool| original.as_ref().is_some_and(is);
-            let optional = modifier(mapped.optional, was(|p| p.optional)) && !is_index_key(&name);
+            let optional = modifier(mapped.optional, was(|p| p.optional)) && !is_index_key(&place.name);
             let readonly = modifier(mapped.readonly, was(|p| p.readonly));
-            properties.push(Property { optional, readonly, ..Property::new(name, ty) });
+            properties.push(Property { ty, optional, readonly, ..place });
         }
         let object = self.types.object(properties, Vec::new());
         self.declared.mapped_objects.insert(object);
@@ -390,11 +393,8 @@ impl Checker {
                 for (key, property) in properties {
                     let Some(property) = property else { continue };
                     let ty = self.reversed(&inside, Some((key, &property.name)), property.ty);
-                    found.push(Property {
-                        ty,
-                        optional: undone(property.optional),
-                        ..Property::new(property.name.clone(), ty)
-                    });
+                    let bare = Property::new(property.name, ty);
+                    found.push(Property { optional: undone(property.optional), key: property.key, ..bare });
                 }
                 self.types.object(found, Vec::new())
             }

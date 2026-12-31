@@ -122,6 +122,8 @@ struct MethodShape {
     is_static: bool,
     is_abstract: bool,
     is_optional: bool,
+    /// The literal type of its key when that is not the text of its name.
+    key: Option<TypeId>,
 }
 
 /// What a class takes from its base.
@@ -579,6 +581,7 @@ impl Checker {
                     is_static: method.is_static,
                     is_abstract: method.is_abstract,
                     is_optional: method.is_optional,
+                    key: self.property_key(&method.key),
                 };
                 if method.is_abstract && method.kind != MethodKind::Method {
                     self.declared.members.abstract_properties.insert((id, name.clone()));
@@ -593,6 +596,7 @@ impl Checker {
                     is_static: method.is_static,
                     is_abstract: false,
                     is_optional: false,
+                    key: None,
                 };
                 self.method_member(name, &method.function, shape, out);
             }
@@ -634,13 +638,11 @@ impl Checker {
                     self.field_type((prop.type_ann.as_deref(), prop.value.as_deref()), prop.key.span(), prop.readonly);
                 let access = access(prop.accessibility, id);
                 let property = Property {
-                    name,
-                    ty,
                     optional: prop.is_optional,
                     readonly: prop.readonly,
                     access,
-                    place: Place::Own,
-                    setter: None,
+                    key: self.property_key(&prop.key),
+                    ..Property::new(name, ty)
                 };
                 if prop.is_abstract {
                     self.declared.members.abstract_properties.insert((id, property.name.clone()));
@@ -659,6 +661,7 @@ impl Checker {
                     access: Access::Private(id),
                     place: Place::Own,
                     setter: None,
+                    key: None,
                 };
                 push_member(out, property, prop.is_static, false);
             }
@@ -690,6 +693,7 @@ impl Checker {
                         access,
                         place: Place::Own,
                         setter: None,
+                        key: None,
                     });
                     params.push(parameter);
                 }
@@ -711,7 +715,7 @@ impl Checker {
         shape: MethodShape,
         out: &mut Members,
     ) {
-        let MethodShape { kind, access, is_static, is_abstract, is_optional } = shape;
+        let MethodShape { kind, access, is_static, is_abstract, is_optional, key } = shape;
         let signature = Signature { method: true, ..self.first_call(function) };
         let (ty, readonly) = match kind {
             MethodKind::Method => {
@@ -742,7 +746,7 @@ impl Checker {
             return;
         }
         let place = if is_static { Place::Own } else { Place::Prototype };
-        let property = Property { name, ty, optional: is_optional, readonly, access, place, setter: None };
+        let property = Property { name, ty, optional: is_optional, readonly, access, place, setter: None, key };
         push_member(out, property, is_static, is_abstract);
     }
 
@@ -776,7 +780,7 @@ impl Checker {
             let rtc_swc::ast::Prop::KeyValue(kv) = prop.as_ref() else { return well_known::ERROR };
             let Some(name) = prop_name(&kv.key) else { return well_known::ERROR };
             let ty = self.initializer_type(&kv.value);
-            properties.push(Property::new(name, ty));
+            properties.push(Property { key: self.property_key(&kv.key), ..Property::new(name, ty) });
         }
         properties.sort_by(|a, b| a.name.cmp(&b.name));
         self.types.intern(Type::Object { properties, calls: Vec::new() })

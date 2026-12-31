@@ -167,6 +167,10 @@ impl Reading<'_> {
         parts.number(property.place as u64);
         self.access(property.access, parts);
         self.list(&[property.ty], parts);
+        parts.flags(&[property.key.is_some()]);
+        if let Some(key) = property.key {
+            self.list(&[key], parts);
+        }
         if let Some(setter) = property.setter {
             self.access(setter.access, parts);
             self.list(&[setter.ty], parts);
