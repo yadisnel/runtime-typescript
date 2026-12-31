@@ -57,7 +57,7 @@ const FOLDERS: [&str; 17] = [
     "xhr/formdata",
 ];
 /// What the files of those folders use from the others.
-const SHARED: [&str; 2] = ["common", "resources/testharness.js"];
+const SHARED: [&str; 3] = ["common", "fetch/api/resources/utils.js", "resources/testharness.js"];
 /// The scripts that no program needs, by the end of their path: those that [`HARNESS`] stands for, and those of
 /// `idl_test`, which is one of [`ABSENT`].
 const PROVIDED: [&str; 10] = [
