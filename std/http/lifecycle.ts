@@ -16,6 +16,9 @@ const CONFIGURE: i64 = 3;
 type HookOf<Given> = (given: Given) => void | Promise<void>;
 type Hook = HookOf<CoreId>;
 
+/** What the library does before the end. A test gives `over`, after which it waits for nothing more. */
+type Drain = (over: Promise<void> | undefined) => Promise<void>;
+
 /** `migrations` says whether to run them (`std/sql/start.ts`). */
 type ConfigureHook = HookOf<i64>;
 
@@ -23,7 +26,7 @@ const starts: Hook[] = [];
 const stops: Hook[] = [];
 const reloads: Hook[] = [];
 /** What the library does before the hooks of the end, which close what the program opened. */
-const drains: Hook[] = [];
+const drains: Drain[] = [];
 const configures: ConfigureHook[] = [];
 
 function shown(error: unknown): string {
@@ -77,8 +80,9 @@ async function followStart(): Promise<void> {
 }
 
 /** The hooks of the end, in their order. Those of the program may leave work for those of the library. */
-function ending(): Hook[] {
-  return [...drains, ...stops.toReversed(), ...drains];
+function ending(over?: Promise<void>): Hook[] {
+  const own = drains.map((drain): Hook => () => drain(over));
+  return [...own, ...stops.toReversed(), ...own];
 }
 
 async function followStop(): Promise<void> {
@@ -137,7 +141,7 @@ export function onStop(f: (core: CoreId) => void | Promise<void>): void {
 }
 
 /** Runs `f` when the requests have ended, before the hooks of `onStop` and after them. */
-export function beforeStops(f: () => Promise<void>): void {
+export function beforeStops(f: Drain): void {
   drains.push(f);
 }
 
@@ -163,9 +167,12 @@ export async function startHooks(core: CoreId): Promise<void> {
   throwAll(await run(starts, core, true));
 }
 
-/** Runs those of `onStop`, and throws the errors that they gave. */
-export async function stopHooks(core: CoreId): Promise<void> {
-  throwAll(await run(ending(), core, false));
+/**
+ * Runs those of `onStop`, and throws the errors that they gave. With `over`, the program goes on for other tests: the
+ * runs of the tasks that have failed are not tried again, and nobody waits for one after `over`.
+ */
+export async function stopHooks(core: CoreId, over?: Promise<void>): Promise<void> {
+  throwAll(await run(ending(over), core, false));
 }
 
 const _following: Promise<void>[] = [

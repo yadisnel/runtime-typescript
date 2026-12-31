@@ -3,6 +3,7 @@ import { error as report } from "../lang/console.ts";
 import type { Duration } from "../time/duration.ts";
 import type { Ctx } from "../web/context.ts";
 import { HttpError } from "../web/http_error.ts";
+import { isClientLeft } from "../web/left.ts";
 import { answerOf, eventOf, PAUSE } from "./body.ts";
 
 /** The names that an `SseEvent` may have. An object with another one is data. */
@@ -55,7 +56,7 @@ function dataOf<T>(value: T, serialize: ((v: T) => string) | undefined): string 
 /** The event of a source that fails. The client reads the message only when it is for it. */
 function failure(error: unknown): string {
   const isKnown = error instanceof HttpError && error.expose;
-  if (!isKnown) {
+  if (!isKnown && !isClientLeft(error)) {
     report(error);
   }
   return eventOf({ event: "error", data: isKnown ? error.message : "" });

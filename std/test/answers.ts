@@ -39,19 +39,25 @@ function documentOf(status: number, detail: string): string {
 /** The body `own`, whose program knows that the client has left when nobody reads it any more, as `Served.send` says it. */
 function sent(own: Body, served: Served): Body {
   const reader = own.reader();
+  const leave = async (reason?: Error): Promise<void> => {
+    served.cut = undefined;
+    served.abandon();
+    await reader.cancel(reason);
+  };
+  served.cut = leave;
   const stream = new ReadableStream<Uint8Array>(
     {
       async pull(controller): Promise<void> {
         const { done, value } = await reader.read();
         if (done) {
+          served.cut = undefined;
           controller.close();
         } else {
           controller.enqueue(chunkOf(value));
         }
       },
       async cancel(reason): Promise<void> {
-        served.abandon();
-        await reader.cancel(reason instanceof Error ? reason : undefined);
+        await leave(reason instanceof Error ? reason : undefined);
       },
     },
     { highWaterMark: 0 },
@@ -69,12 +75,12 @@ async function given(app: Application, ctx: Ctx): Promise<Response> {
   }
   const { status, statusText } = response;
   const whole = new Response(null, { status, statusText, headers: ctx.answered(response) });
+  // The program may answer again with the same response, so the test reads a copy of a body that is no stream.
+  const own = retyped<Response, Answer>(response).body$;
+  const { content } = own;
+  const isOfServer = own.place !== undefined;
+  const kept = own.isStream && !isOfServer ? sent(own, ctx.served$) : new Body(content);
   if (ctx.method !== "HEAD") {
-    // The program may answer again with the same response, so the test reads a copy of a body that is no stream.
-    const own = retyped<Response, Answer>(response).body$;
-    const { content } = own;
-    const isOfServer = own.place !== undefined;
-    const kept = own.isStream && !isOfServer ? sent(own, ctx.served$) : new Body(content);
     retyped<Response, Answer>(whole).body$ = isOfServer ? own : kept;
   }
   return whole;

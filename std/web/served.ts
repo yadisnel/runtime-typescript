@@ -8,7 +8,7 @@ import { AbortSignal as Signal } from "./abort.ts";
 import { Body, chunkOf } from "./body.ts";
 import { bytesFrom, done, withBytes } from "./call_bytes.ts";
 import { errorOf, invalidPath } from "./fs_error.ts";
-import { LEFT_BY_CLIENT, leftError } from "./left.ts";
+import { isClientLeft, LEFT_BY_CLIENT, leftError } from "./left.ts";
 import { numberOf, requestModule, requestPart, wholeOf } from "./native.ts";
 import { ReadableStream, type ReadableStreamDefaultReader } from "./readable.ts";
 import { type ReadableByteStreamController } from "./readable_bytes.ts";
@@ -95,6 +95,8 @@ export class Served {
   readonly #parts: Promise<void>[] = [];
   /** Who is told of the errors that come after the answer has begun, besides the log. */
   onFailure: ((error: unknown) => void) | undefined;
+  /** Ends the body of its answer in a test, while nobody has read it whole. */
+  cut: (() => Promise<void>) | undefined = undefined;
   /** The status of its answer; 0 until it has one. */
   status: number = 0;
   /** The error that ended it, when its answer says that the server failed. */
@@ -207,6 +209,9 @@ export class Served {
   }
 
   #failed(error: unknown): void {
+    if (isClientLeft(error)) {
+      return;
+    }
     report(error);
     this.onFailure?.(error);
   }

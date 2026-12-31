@@ -172,8 +172,9 @@ Opens the application of the project in the process of the test, without a socke
 The hooks of `onStart` run before the promise is fulfilled. `rt test` adds the application to the program of the tests when
 one of the test files names `testServer`.
 
-A server that a test leaves open closes when the test ends, so one that fails does not spoil the next. That of a
-`beforeAll` is open until its `close`.
+A server that a test leaves open closes when the test ends, also when the test fails or takes too long, so it does not spoil
+the next one. When what `onStop` runs has not ended 4 s later, the test fails with `ERR_TEST_SERVER`, and the environment and
+the database are as before all the same. The server of a `beforeAll` is open until its `close`.
 
 ### `TestServer.prototype.fetch`
 
@@ -198,9 +199,16 @@ cancels the body of an answer that comes in parts, `ctx.signal` is aborted, as i
 close(): Promise<void>;
 ```
 
-Waits for what the requests left with `waitUntil` and for the parts of their pages that nobody has read, runs the hooks of
-`onStop`, closes the database and puts back the environment. When some part takes more than 3 s, `ctx.signal` is aborted
-in the requests and the server closes without it. A `fetch` after it fails.
+Waits for the parts of the pages that nobody has read, for what the requests left with `waitUntil` and for the runs of the
+tasks, then runs the hooks of `onStop`, closes the database and puts back the environment. All that it waits for has 3 s:
+`ctx.signal` is aborted in the requests that are late, and the server closes without them. Another call gives the same promise,
+and a `fetch` after it fails.
+
+- An answer that nobody has read whole, such as one with events, ends: its `ctx.signal` is aborted, its source is cancelled
+  and who reads it gets the end. The server does not wait for a source that stays in the middle of an `await`.
+- A run of a task of the core that fails is not tried again: the error of its last attempt goes to the standard error, and the
+  test does not fail for it. A run with a `delay` starts then. The next server has the attempts and the delays of each task.
+- A task with a shared queue takes no more runs until something is added to it again.
 
 ### `bench`
 

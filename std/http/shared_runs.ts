@@ -44,6 +44,9 @@ export class SharedRuns<I> {
   readonly #policy: TaskPolicy;
   #running: i32 = 0;
   #isClosed = false;
+  /** Whether the server of a test closed it, so that another test may use the task again. */
+  #isResting = false;
+  #isFollowing = false;
   /** Settled when a run ends, or when no more are taken. */
   #change = Promise.withResolvers<void>();
 
@@ -62,12 +65,24 @@ export class SharedRuns<I> {
   }
 
   async add(input: I, delay: Duration = NOW, key?: string): Promise<void> {
+    if (this.#isResting) {
+      this.#isResting = false;
+      this.#isClosed = false;
+      if (!this.#isFollowing) {
+        asCore(() => unattended(this.#follow()));
+      }
+    }
     await this.#store.add(encode<I>(input).toBase64(), delay, key);
   }
 
-  /** Takes no more runs, and waits for those of this process. */
-  async drain(): Promise<void> {
+  /** Takes no more runs, and waits for those of this process, for the server of a test until it is `over` at most. */
+  async drain(over: Promise<void> | undefined): Promise<void> {
     this.#isClosed = true;
+    await (over === undefined ? this.#idle() : Promise.race([this.#idle(), over]));
+    this.#isResting = over !== undefined;
+  }
+
+  async #idle(): Promise<void> {
     while (this.#running > 0) {
       await this.#change.promise;
     }
@@ -81,6 +96,7 @@ export class SharedRuns<I> {
 
   /** Takes runs while the process lives. The loop itself counts as one of them, for those that are on their way. */
   async #follow(): Promise<void> {
+    this.#isFollowing = true;
     this.#running += 1;
     while (!this.#isClosed) {
       const free = this.#policy.concurrency + 1 - this.#running;
@@ -90,6 +106,7 @@ export class SharedRuns<I> {
         await this.#change.promise;
       }
     }
+    this.#isFollowing = false;
     this.#running -= 1;
     this.#changed();
   }

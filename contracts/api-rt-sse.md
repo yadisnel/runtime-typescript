@@ -12,7 +12,7 @@ function sse<T>(ctx: Ctx, source: AsyncIterable<SseEvent<T> | T>, options?: { re
 
 A value is an `SseEvent` when it is an object with `data` and no other name than `event`, `id` and `retry`. Any other value is the data of an event of the type `message`; to send an object with those names, put it in the `data` of an event. A text goes in one `data` field for each of its lines, and the breaks and the zeros of `id` and `event` go away. `serialize` writes the data in place of JSON, `retry` goes before the first event, and `heartbeat` changes the 15 seconds.
 
-The answer has `Cache-Control: no-store` and `X-Accel-Buffering: no`. It ends when `source` does, and then an `EventSource` connects again. A `source` that fails ends it with an event of the type `error`: its data is the message of an `HttpError` that the client may read, and otherwise it is empty and the error goes to the log. When the client leaves, `source` ends with `return()`. When the server ends, the last event is of the type `shutdown`, without data, and `source` ends in the same way.
+The answer has `Cache-Control: no-store` and `X-Accel-Buffering: no`. It ends when `source` does, and then an `EventSource` connects again. A `source` that fails ends it with an event of the type `error`: its data is the message of an `HttpError` that the client may read, and otherwise it is empty and the error goes to the log. When the client leaves, `source` ends with `return()`, and the error of a call that ended for that goes nowhere. When the server ends, the last event is of the type `shutdown`, without data, and `source` ends in the same way.
 
 ### `SseEvent`
 

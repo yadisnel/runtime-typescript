@@ -1,0 +1,10 @@
+ana closes
+ana runs
+the hooks run after 1 attempts
+eva closes
+eva runs
+the hooks run after 2 attempts
+4 attempts before it closes
+the hooks run after 4 attempts!Error: the server of the mail of ana is away
+!Error: the server of the mail of eva is away
+!Error: not yet

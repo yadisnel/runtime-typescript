@@ -2,6 +2,8 @@
 
 import { environment, replaceEnvironment } from "../cli/process.ts";
 import type { HashMap } from "../collections/structures/hashmap.ts";
+import { error as report } from "../lang/console.ts";
+import { isClientLeft } from "../web/left.ts";
 import type { Application } from "../web/serve.ts";
 import type { Served } from "../web/served.ts";
 import { unattended } from "../web/unattended.ts";
@@ -13,8 +15,12 @@ import { isInTest } from "./report.ts";
 
 /** Where the routes are when nobody says another folder. */
 const ROUTES = "src/routes";
-/** The nanoseconds that the pages have to end when the server closes: less than what `rt test` gives to close. */
+/** The nanoseconds that the requests and the tasks have to end when the server closes. */
 const PATIENCE = 3e9;
+/** Those that a server that its test left open has: less than what `rt test` gives to close. */
+const LEAVING = 4e9;
+/** Those of the source of a body that nobody reads any more. Many wait for something that never comes. */
+const PARTING = 1e8;
 /** The milliseconds between two looks at them. */
 const STEP: i64 = 2;
 /** What a path without a host is relative to. */
@@ -31,7 +37,8 @@ interface HostedApplication {
   readonly open: (folder: string) => Application;
   /** Runs the hooks of `onStart`, and those of `onStop`. */
   readonly start: () => Promise<void>;
-  readonly stop: () => Promise<void>;
+  /** It waits for no task after `over`. */
+  readonly stop: (over: Promise<void>) => Promise<void>;
 }
 
 interface Hosted {
@@ -53,12 +60,75 @@ export interface TestServerOptions {
   database?: DatabaseKind;
 }
 
-let isOpen = false;
-let current: TestServer | undefined;
+/** Waits for `work`, which may fail, but not after the time `end`. Gives whether it has ended. */
+async function endsBefore(end: number, work: Promise<unknown>): Promise<boolean> {
+  let isOver = false;
+  const wait = async (): Promise<void> => {
+    await Promise.allSettled([work]);
+    isOver = true;
+  };
+  unattended(wait());
+  await testWait(0);
+  // The test may have stopped the other clock.
+  while (!isOver && testTime() < end) {
+    await testWait(STEP);
+  }
+  return isOver;
+}
+
+/** What a server has open, from the call of `testServer` until everything is as before. */
+class Opening {
+  readonly #steps: Close[] = [];
+  server: TestServer | undefined = undefined;
+  /** When it stops waiting for the requests and the tasks. */
+  end: number = 0;
+
+  /** Runs `step` when it closes, before those that were there. */
+  add(step: Close): void {
+    this.#steps.push(step);
+  }
+
+  /** Runs the steps that nobody has begun, and throws what the first that failed threw. */
+  async close(): Promise<void> {
+    let failed: { readonly error: unknown } | undefined;
+    for (let step = this.#steps.pop(); step !== undefined; step = this.#steps.pop()) {
+      try {
+        await step();
+      } catch (error) {
+        failed ??= { error };
+      }
+    }
+    if (opening === this) {
+      opening = undefined;
+    }
+    if (failed !== undefined) {
+      throw failed.error;
+    }
+  }
+
+  /** Closes it when its test has ended. What does not end stays behind, so that the next test has its server. */
+  async leave(): Promise<void> {
+    const { server } = this;
+    if (server === undefined || !server.isClosing$) {
+      const closing = server === undefined ? this.close() : server.close();
+      if (await endsBefore(testTime() + LEAVING, closing)) {
+        await closing;
+        return;
+      }
+    } else if (await endsBefore(testTime() + LEAVING, server.close())) {
+      // The test has its error.
+      return;
+    }
+    await this.close();
+    throw serverError("what `onStop` runs has not ended, and the server has closed without it");
+  }
+}
+
+let opening: Opening | undefined;
 
 /** The server that a test has open. */
 export function openServer(): TestServer | undefined {
-  return current;
+  return opening?.server;
 }
 
 function replaceVariables(given: HashMap<string, string>): Close {
@@ -75,23 +145,6 @@ async function openDatabase(kind: DatabaseKind): Promise<Close> {
   return await open();
 }
 
-/** Runs every step, the last one first, and throws what the first that failed threw. */
-async function closeAll(steps: readonly Close[]): Promise<void> {
-  let failed: { readonly error: unknown } | undefined;
-  for (const step of steps.toReversed()) {
-    try {
-      await step();
-    } catch (error) {
-      failed ??= { error };
-    }
-  }
-  isOpen = false;
-  current = undefined;
-  if (failed !== undefined) {
-    throw failed.error;
-  }
-}
-
 /**
  * The application of the project, open for the requests of a test.
  * @example
@@ -103,19 +156,24 @@ async function closeAll(steps: readonly Close[]): Promise<void> {
  */
 export class TestServer {
   readonly #application: Application;
-  readonly #steps: readonly Close[];
+  readonly #opening: Opening;
   /** The requests, which may go on after their answers. */
   readonly #requests: Served[] = [];
-  #isClosed = false;
+  #closing: Promise<void> | undefined = undefined;
 
-  constructor(application: Application, steps: readonly Close[]) {
+  constructor(application: Application, opening: Opening) {
     this.#application = application;
-    this.#steps = steps;
+    this.#opening = opening;
+  }
+
+  /** @internal */
+  get isClosing$(): boolean {
+    return this.#closing !== undefined;
   }
 
   /** The answer of the application to a request to `path`, which may be a whole URL for the routes of a host. */
   async fetch(path: string, init: RequestInit = {}): Promise<Response> {
-    if (this.#isClosed) {
+    if (this.isClosing$) {
       throw serverError("the server of the test is closed");
     }
     const url = new URL(path, ORIGIN);
@@ -129,38 +187,48 @@ export class TestServer {
   }
 
   /**
-   * Waits for what the requests left with `waitUntil` and for the parts of their pages that nobody has read, and puts back
-   * the environment and the database. A part that takes more than three seconds learns that its client has left.
+   * Waits three seconds at most for the parts of the pages, for what the requests left with `waitUntil` and for the
+   * runs of the tasks, which are not tried again. It ends the answers that nobody has read whole, runs the hooks of
+   * `onStop` and puts back the environment and the database.
    */
-  async close(): Promise<void> {
-    if (this.#isClosed) {
-      return;
-    }
-    this.#isClosed = true;
-    await this.#endPages();
-    await Promise.all(this.#requests.map((served) => served.rest()));
-    await closeAll(this.#steps);
+  close(): Promise<void> {
+    this.#closing ??= this.#close();
+    return this.#closing;
   }
 
-  async #endPages(): Promise<void> {
-    const pages = this.#requests.filter((served) => served.hasParts());
-    if (pages.length === 0) {
-      return;
-    }
-    let isOver = false;
-    const wait = async (): Promise<void> => {
-      await Promise.all(pages.map((served) => served.page()));
-      isOver = true;
-    };
-    unattended(wait());
+  async #close(): Promise<void> {
     const end = testTime() + PATIENCE;
-    // The test may have stopped the other clock.
-    while (!isOver && testTime() < end) {
+    this.#opening.end = end;
+    const pages = this.#requests.filter((served) => served.hasParts());
+    await this.#endsOrLeaves(pages, end, (served) => served.page());
+    await endsBefore(
+      testTime() + PARTING,
+      Promise.all(this.#requests.map((served) => cut(served))),
+    );
+    await this.#endsOrLeaves(this.#requests, end, (served) => served.rest());
+    await this.#opening.close();
+  }
+
+  /** Waits for `work` of the requests; those of one that is late learn that their client has left. */
+  async #endsOrLeaves(
+    requests: readonly Served[],
+    end: number,
+    work: (served: Served) => Promise<void>,
+  ): Promise<void> {
+    if (requests.length > 0 && !await endsBefore(end, Promise.all(requests.map(work)))) {
+      requests.forEach((served) => served.abandon());
       await testWait(STEP);
     }
-    if (!isOver) {
-      pages.forEach((served) => served.abandon());
-      await testWait(STEP);
+  }
+}
+
+/** Ends the body of an answer that nobody has read whole, and tells of an error of its source other than that end. */
+async function cut(served: Served): Promise<void> {
+  try {
+    await served.cut?.();
+  } catch (error) {
+    if (!isClientLeft(error)) {
+      report(error);
     }
   }
 }
@@ -182,29 +250,42 @@ export async function testServer(options: TestServerOptions = {}): Promise<TestS
   if (application === undefined) {
     throw serverError("the project has no route files and no application in src/main.ts");
   }
-  if (isOpen) {
+  if (opening !== undefined) {
     throw serverError("the server of another test is open: close it first");
   }
   const served = application.open((options.routes ?? ROUTES).replace(/\/+$/, ""));
-  isOpen = true;
-  const steps: Close[] = [];
+  const own = new Opening();
+  opening = own;
+  if (isInTest()) {
+    onClose(async () => await own.leave());
+  }
   try {
     if (options.env !== undefined) {
-      steps.push(replaceVariables(options.env));
+      own.add(replaceVariables(options.env));
     }
     if (options.database !== undefined) {
-      steps.push(await openDatabase(options.database));
+      own.add(await openDatabase(options.database));
     }
     await application.start();
-    steps.push(application.stop);
+    own.add(async () => await stopped(application, own));
   } catch (error) {
-    await closeAll(steps);
+    await own.close();
     throw error;
   }
-  const server = new TestServer(served, steps);
-  current = server;
-  if (isInTest()) {
-    onClose(async () => await server.close());
+  if (opening !== own) {
+    await own.close();
+    throw serverError("the test that opened the server has ended");
   }
+  const server = new TestServer(served, own);
+  own.server = server;
   return server;
+}
+
+/** Runs the hooks of `onStop`, which wait for the runs of the tasks for as long as the requests do. */
+async function stopped(application: HostedApplication, own: Opening): Promise<void> {
+  const { promise: over, resolve } = Promise.withResolvers<void>();
+  const stopping = application.stop(over);
+  await endsBefore(own.end, stopping);
+  resolve();
+  await stopping;
 }

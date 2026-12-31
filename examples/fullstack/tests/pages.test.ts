@@ -1,5 +1,6 @@
 import { expect, test, testServer } from "rt:test";
 
+import { posted, sent } from "./post.ts";
 import { type Page, Visitor } from "./visitor.ts";
 
 const SECRET = "correct horse battery";
@@ -13,7 +14,7 @@ async function signedUp(visitor: Visitor, name: string): Promise<Page> {
 }
 
 test("somebody signs up, signs out and signs in", async () => {
-  const server = await testServer({ database: "memory" });
+  const server = await testServer({ database: "memory", env: posted() });
   const ada = new Visitor(server);
   expect((await signedUp(ada, "Ada")).path).toBe("/tasks");
 
@@ -31,11 +32,14 @@ test("somebody signs up, signs out and signs in", async () => {
   expect(unknown.text.includes("The address or the password is wrong")).toBe(true);
   const right = await other.send(unknown, 0, [["email", "ada@example.com"], ["password", SECRET]]);
   expect(right.path).toBe("/tasks");
+  // The server closes when its tasks have ended.
   await server.close();
+  expect(sent.length).toBe(1);
+  expect(sent[0]?.includes("To: ada@example.com")).toBe(true);
 });
 
 test("an address has one account, and a password is long", async () => {
-  const server = await testServer({ database: "memory" });
+  const server = await testServer({ database: "memory", env: posted() });
   await signedUp(new Visitor(server), "Ada");
   const again = await signedUp(new Visitor(server), "Ada");
   expect(again.text.includes("There is an account with this address")).toBe(true);
@@ -51,7 +55,7 @@ test("an address has one account, and a password is long", async () => {
 });
 
 test("a person adds, changes and deletes a task", async () => {
-  const server = await testServer({ database: "memory" });
+  const server = await testServer({ database: "memory", env: posted() });
   const ada = new Visitor(server);
   const list = await ada.send(await signedUp(ada, "Ada"), 0, [["title", "Write <the> notes"]]);
   expect(list.text.includes("1 task")).toBe(true);
@@ -78,7 +82,7 @@ test("a person adds, changes and deletes a task", async () => {
 });
 
 test("nobody reads the tasks or the chat without signing in", async () => {
-  const server = await testServer({ database: "memory" });
+  const server = await testServer({ database: "memory", env: posted() });
   const visitor = new Visitor(server);
   expect((await visitor.open("/tasks")).status).toBe(401);
   expect((await visitor.open("/chat")).status).toBe(401);
@@ -86,7 +90,7 @@ test("nobody reads the tasks or the chat without signing in", async () => {
 });
 
 test("everybody reads what somebody says", async () => {
-  const server = await testServer({ database: "memory" });
+  const server = await testServer({ database: "memory", env: posted() });
   const ada = new Visitor(server);
   await signedUp(ada, "Ada");
   await ada.send(await ada.open("/chat"), 0, [["body", "Hello, all"]]);
@@ -99,7 +103,7 @@ test("everybody reads what somebody says", async () => {
 });
 
 test("the pages are in the language of the visitor", async () => {
-  const server = await testServer({ database: "memory" });
+  const server = await testServer({ database: "memory", env: posted() });
   const { text } = await new Visitor(server, "es-ES,es;q=0.9").open("/sign-in");
   expect(text.includes('<html lang="es">')).toBe(true);
   expect(text.includes("Contraseña")).toBe(true);
@@ -107,7 +111,7 @@ test("the pages are in the language of the visitor", async () => {
 });
 
 test("a search engine finds the public pages and what each one is", async () => {
-  const server = await testServer({ database: "memory" });
+  const server = await testServer({ database: "memory", env: posted() });
   const visitor = new Visitor(server, "es");
   const home = await visitor.open("/");
   expect(home.text.includes("<title>Tasks and talk</title>")).toBe(true);

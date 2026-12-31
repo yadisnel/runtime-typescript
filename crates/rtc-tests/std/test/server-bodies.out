@@ -1,0 +1,18 @@
+
+rt-test {"kind":"start","name":"somebody reads the events","timeout":15000}
+
+rt-test {"kind":"end","name":"somebody reads the events","again":false,"ms":100,"problems":[]}
+
+rt-test {"kind":"start","name":"who reads knows that they ended","timeout":15000}
+
+rt-test {"kind":"end","name":"who reads knows that they ended","again":false,"ms":105,"problems":[]}
+
+rt-test {"kind":"start","name":"what ends for its client writes no error","timeout":15000}
+
+rt-test {"kind":"end","name":"what ends for its client writes no error","again":false,"ms":0,"problems":[]}
+
+rt-test {"kind":"start","name":"nobody reads the events","timeout":15000}
+
+rt-test {"kind":"end","name":"nobody reads the events","again":false,"ms":0,"problems":[]}
+
+rt-test {"kind":"done","cover":""}

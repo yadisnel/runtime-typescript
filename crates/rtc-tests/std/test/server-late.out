@@ -1,0 +1,14 @@
+
+rt-test {"kind":"start","name":"its request does not end","timeout":10050}
+
+rt-test {"kind":"end","name":"its request does not end","again":false,"ms":3004,"problems":[{"text":"the test did not end in 50 ms","stack":""}]}
+
+rt-test {"kind":"start","name":"its hook does not end","timeout":10050}
+
+rt-test {"kind":"end","name":"its hook does not end","again":false,"ms":4050,"problems":[{"text":"the test did not end in 50 ms","stack":""},{"text":"Error [ERR_TEST_SERVER]: what `onStop` runs has not ended, and the server has closed without it","stack":"    at serverError (rt:test/errors.ts:37:17)"}]}
+
+rt-test {"kind":"start","name":"opens another one","timeout":15000}
+
+rt-test {"kind":"end","name":"opens another one","again":false,"ms":0,"problems":[]}
+
+rt-test {"kind":"done","cover":""}

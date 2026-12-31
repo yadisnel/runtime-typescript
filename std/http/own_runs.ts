@@ -35,6 +35,8 @@ export class OwnRuns<I> {
   readonly #later = new Set<() => void>();
   #running: i32 = 0;
   #isEnding = false;
+  /** Aborted when no run is tried again. */
+  #retries = new AbortController();
   #onIdle: () => void = () => {};
 
   constructor(run: (input: I) => Promise<void>, policy: TaskPolicy) {
@@ -70,16 +72,26 @@ export class OwnRuns<I> {
     });
   }
 
-  /** Waits for every run. Those with a delay start now, because the process will not be there then. */
-  async drain(): Promise<void> {
+  /**
+   * Waits for every run. Those with a delay start now, because the process will not be there then. The server of a test
+   * does not wait for new attempts, and it leaves the runs that have not ended when it is `over`.
+   */
+  async drain(over: Promise<void> | undefined): Promise<void> {
     this.#isEnding = true;
+    if (over !== undefined) {
+      this.#retries.abort();
+    }
     for (const start of [...this.#later]) {
       start();
     }
     if (this.#running > 0) {
       const { promise, resolve } = Promise.withResolvers<void>();
       this.#onIdle = resolve;
-      await promise;
+      await (over === undefined ? promise : Promise.race([promise, over]));
+    }
+    if (over !== undefined) {
+      this.#isEnding = false;
+      this.#retries = new AbortController();
     }
   }
 
@@ -112,10 +124,22 @@ export class OwnRuns<I> {
       this.#keys.delete(key);
     }
     const { attempts, backoff } = this.#policy;
+    const { signal } = this.#retries;
+    let failure: unknown = undefined;
+    const once = async (): Promise<void> => {
+      try {
+        await this.#run(input);
+      } catch (error) {
+        failure = error;
+        throw error;
+      }
+    };
+    const all = { attempts, base: backoff, max: LONGEST, jitter: false };
     try {
-      await retry(() => this.#run(input), { attempts, base: backoff, max: LONGEST, jitter: false });
-    } catch (error) {
-      report(error);
+      await retry(once, signal.aborted ? { attempts: 1 } : { ...all, signal });
+    } catch {
+      // The signal ends a wait with an error of its own.
+      report(failure);
     }
   }
 }

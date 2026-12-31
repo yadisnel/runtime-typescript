@@ -3,6 +3,8 @@ import { expect, test, testServer } from "rt:test";
 import { browser, type Page } from "rt:test/browser";
 import { Duration } from "rt:time";
 
+import { posted } from "./post.ts";
+
 const TIMEOUT = { timeout: Duration.seconds(60) };
 
 async function signUp(page: Page, name: string): Promise<void> {
@@ -24,7 +26,7 @@ for (const engine of ["chromium", "firefox"] as const) {
     test(
       `${engine}: somebody writes a task and a message, ${javaScript ? "with" : "without"} scripts`,
       async () => {
-        const server = await testServer({ database: "memory" });
+        const server = await testServer({ database: "memory", env: posted() });
         const page = await (await browser({ engine, javaScript })).page();
         await signUp(page, "Ada");
         await page.getByLabel("What to do").fill("Read the notes");
@@ -50,7 +52,7 @@ for (const engine of ["chromium", "firefox"] as const) {
   test(
     `${engine}: a message comes to who is reading, without opening the page again`,
     async () => {
-      const server = await testServer({ database: "memory" });
+      const server = await testServer({ database: "memory", env: posted() });
       // Each browser keeps the cookies of one person.
       const reader = await (await browser({ engine })).page();
       await signUp(reader, "Grace");
@@ -73,7 +75,7 @@ for (const engine of ["chromium", "firefox"] as const) {
   test(
     `${engine}: a box says that a task is done, and the next page knows it`,
     async () => {
-      const server = await testServer({ database: "memory" });
+      const server = await testServer({ database: "memory", env: posted() });
       const page = await (await browser({ engine })).page();
       await signUp(page, "Ada");
       await page.getByLabel("What to do").fill("Read the notes");
@@ -93,7 +95,7 @@ for (const colorScheme of ["light", "dark"] as const) {
   test(
     `the pages in ${colorScheme} colours keep the rules of accessibility`,
     async () => {
-      const server = await testServer({ database: "memory" });
+      const server = await testServer({ database: "memory", env: posted() });
       const window = await browser({ colorScheme });
       const broken = await Promise.all(["/", "/sign-in", "/sign-up"].map(async (path) => {
         const page = await window.page();

@@ -53,7 +53,7 @@ A background job with no HTTP endpoint: `Task.prototype.enqueue` puts it on the 
 | `name` | | What the task is called in that server, the same in every process: letters, digits, `_` and `-`. A shared queue needs it. |
 
 The runs of the core end before the process does, within `shutdown.drain`: those with a `delay` start then. A shared
-queue keeps them for another process.
+queue keeps them for another process. When the server of a test closes, a run that fails is not tried again.
 
 In a shared queue every process that has the task takes its runs, and the input goes as MessagePack, so it has to be
 a type that `msgpack.decode` takes. A process that does a run says so every 10 seconds. After 30 seconds without a word

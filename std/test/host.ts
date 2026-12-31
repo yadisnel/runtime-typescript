@@ -37,6 +37,6 @@ export function host(open: Open, all: readonly Exported[] = []): void {
       return application;
     },
     start: () => startHooks(0),
-    stop: () => stopHooks(0),
+    stop: (over) => stopHooks(0, over),
   };
 }
