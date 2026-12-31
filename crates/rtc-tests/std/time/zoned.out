@@ -94,7 +94,7 @@ SyntaxError ERR_TIME_PARSE: "2026-01-01T00:00[Asia/Tokyo" is not a date and a ti
 SyntaxError ERR_TIME_PARSE: "2026-01-01[Asia/Tokyo]" is not a date and a time with a zone as in RFC 9557
 RangeError ERR_TZ_UNKNOWN: There is no time zone "Mars/Base"
 SyntaxError ERR_TIME_PARSE: "2026-01-01T00:00[Asia/Tokyo] " is not a date and a time with a zone as in RFC 9557
-RangeError ERR_TZ_UNKNOWN: There is no time zone "europe/madrid"
+Europe/Madrid 2026-01-01T00:00:00+09:00[Asia/Tokyo]
 UTC UTC
 true Africa/Abidjan true
 2026-03-29T01:00:00Z 2026-10-25T01:00:00Z

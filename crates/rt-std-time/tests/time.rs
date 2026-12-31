@@ -94,6 +94,7 @@ fn a_zone_is_its_place_in_the_database() {
     let zones = Zones::open(rt_tz::pack(&["UTC", "Europe/Madrid", "Asia/Tokyo"]).unwrap().leak()).unwrap();
     assert_eq!((zones.count(), zones.find("Europe/Nowhere"), zones.find("Europe/Paris")), (3, None, None));
     let madrid = zones.find("Europe/Madrid").unwrap();
+    assert_eq!((zones.find("europe/MADRID"), zones.find("europe/madri")), (Some(madrid), None));
     assert_eq!(zones.name(madrid), "Europe/Madrid");
     assert_eq!([0, 1_800_000_000, 1_814_400_000].map(|second| zones.offset(madrid, second)), [3600, 3600, 7200]);
     // 2026-03-29T02:30, which the clocks jump over.

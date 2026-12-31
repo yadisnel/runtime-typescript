@@ -1,4 +1,12 @@
-import { Duration, PlainDate, PlainDateTime, PlainTime, Timestamp, TimeZone, ZonedDateTime } from "rt:time";
+import {
+  Duration,
+  PlainDate,
+  PlainDateTime,
+  PlainTime,
+  Timestamp,
+  TimeZone,
+  ZonedDateTime,
+} from "rt:time";
 
 // Dates with a zone: the first lines are what Python's `zoneinfo` gives, and the rest is of Temporal.
 
@@ -86,40 +94,73 @@ export function run(): string {
   const start = ZonedDateTime.parse("2026-03-28T10:00[Europe/Madrid]");
   const next = start.add({ days: 1 });
   lines.push(`${next} ${start.timestamp.until(next.timestamp)} ${start.add({ hours: 24 })}`);
-  lines.push(`${start.add({ months: 1, hours: 1 })} ${start.add({ years: -1, minutes: -30, seconds: 5 })}`);
+  lines.push(
+    `${start.add({ months: 1, hours: 1 })} ${start.add({ years: -1, minutes: -30, seconds: 5 })}`,
+  );
   // Some days later at the same time, which the clocks may jump over or show twice.
   const moves: [string, i32, i32][] = [
-    ["2026-03-28T02:30[Europe/Madrid]", 1, 0], ["2026-10-24T02:30[Europe/Madrid]", 1, 0],
-    ["2026-10-26T02:30[Europe/Madrid]", -1, 1], ["1969-12-31T23:59:59.5[UTC]", 1, 0], ["2026-01-01T00:00[UTC]", 200_000_000, 0],
+    ["2026-03-28T02:30[Europe/Madrid]", 1, 0],
+    ["2026-10-24T02:30[Europe/Madrid]", 1, 0],
+    ["2026-10-26T02:30[Europe/Madrid]", -1, 1],
+    ["1969-12-31T23:59:59.5[UTC]", 1, 0],
+    ["2026-01-01T00:00[UTC]", 200_000_000, 0],
   ];
-  lines.push(...moves.map(([text, days, hours]) => failure(() => ZonedDateTime.parse(text).add({ days, hours }))));
+  lines.push(
+    ...moves.map(([text, days, hours]) =>
+      failure(() => ZonedDateTime.parse(text).add({ days, hours }))),
+  );
   for (const text of ["2026-03-29T02:30", "2026-10-25T02:30", "2026-06-01T12:00"]) {
     const local = PlainDateTime.parse(text);
     lines.push(...WAYS.map((way) => failure(() => local.toZoned("Europe/Madrid", way))));
   }
   // The clocks of Beirut and of Havana jump over midnight, and those of Apia over a whole day.
-  lines.push(`${new PlainDate(2024, 3, 31).toZoned("Asia/Beirut")} ${new PlainDate(2024, 3, 10).toZoned("America/Havana")}`);
+  lines.push(
+    `${new PlainDate(2024, 3, 31).toZoned("Asia/Beirut")} ${new PlainDate(2024, 3, 10).toZoned("America/Havana")}`,
+  );
   lines.push(`${new PlainDate(2011, 12, 30).toZoned("Pacific/Apia")} ${next.startOfDay()}`);
   lines.push(`${new PlainDate(2026, 3, 29).toZoned("Europe/Madrid", new PlainTime(2, 30))}`);
   const texts = [
-    "2026-10-25T02:30+02:00[Europe/Madrid]", "2026-10-25T02:30+01:00[Europe/Madrid]", "2026-10-25T02:30Z[Europe/Madrid]",
-    "2026-10-25T02:30+03:00[Europe/Madrid]", "1890-01-01T00:00-00:15[Europe/Madrid]", "1890-01-01T00:00-00:14:44[Europe/Madrid]",
-    "1890-01-01T00:00-00:15:00[Europe/Madrid]", "2026-01-01T00:00:00.5[!Asia/Tokyo][u-ca=iso8601]",
-    "2026-01-01T00:00[Asia/Tokyo][!u-ca=hebrew]", "2026-01-01T00:00", "2026-01-01T00:00[Asia/Tokyo", "2026-01-01[Asia/Tokyo]",
-    "2026-01-01T00:00[Mars/Base]", "2026-01-01T00:00[Asia/Tokyo] ",
+    "2026-10-25T02:30+02:00[Europe/Madrid]",
+    "2026-10-25T02:30+01:00[Europe/Madrid]",
+    "2026-10-25T02:30Z[Europe/Madrid]",
+    "2026-10-25T02:30+03:00[Europe/Madrid]",
+    "1890-01-01T00:00-00:15[Europe/Madrid]",
+    "1890-01-01T00:00-00:14:44[Europe/Madrid]",
+    "1890-01-01T00:00-00:15:00[Europe/Madrid]",
+    "2026-01-01T00:00:00.5[!Asia/Tokyo][u-ca=iso8601]",
+    "2026-01-01T00:00[Asia/Tokyo][!u-ca=hebrew]",
+    "2026-01-01T00:00",
+    "2026-01-01T00:00[Asia/Tokyo",
+    "2026-01-01[Asia/Tokyo]",
+    "2026-01-01T00:00[Mars/Base]",
+    "2026-01-01T00:00[Asia/Tokyo] ",
   ];
   lines.push(...texts.map((text) => failure(() => ZonedDateTime.parse(text))));
-  lines.push(failure(() => TimeZone.of("europe/madrid")), `${TimeZone.UTC.id} ${TimeZone.system().id}`);
+  lines.push(
+    `${TimeZone.of("europe/MADRID").id} ${ZonedDateTime.parse("2026-01-01T00:00[asia/tokyo]").toString()}`,
+    `${TimeZone.UTC.id} ${TimeZone.system().id}`,
+  );
   const ids = TimeZone.ids();
   lines.push(`${ids.length > 500} ${ids[0]} ${ids.includes("Europe/Madrid")}`);
   const madrid = TimeZone.of("Europe/Madrid");
   const from = Timestamp.parse("2026-03-29T01:00:00Z");
   lines.push(madrid.transitions(from, Timestamp.parse("2027-03-28T01:00:00Z")).join(" "));
-  lines.push(madrid.transitions(from.add(Duration.nanos(1)), Timestamp.parse("2027-03-28T01:00:00.5Z")).join(" "));
-  lines.push(`${madrid.offsetAt(from)} ${madrid.offsetAt(from.sub(Duration.nanos(1)))} ${TimeZone.UTC.transitions(from, from).length}`);
+  lines.push(
+    madrid
+      .transitions(from.add(Duration.nanos(1)), Timestamp.parse("2027-03-28T01:00:00.5Z"))
+      .join(" "),
+  );
+  lines.push(
+    `${madrid.offsetAt(from)} ${madrid.offsetAt(from.sub(Duration.nanos(1)))} ${TimeZone.UTC.transitions(from, from).length}`,
+  );
   const tokyo = start.withZone("Asia/Tokyo");
-  lines.push(`${tokyo} ${tokyo.compare(start)} ${tokyo.compare(next)} ${tokyo.zone.id} ${tokyo.dateTime}`);
-  lines.push(start.format("yyyy-MM-dd HH:mm XXX VV"), Timestamp.fromEpochSeconds(0).toZoned("UTC").format("XXX"));
+  lines.push(
+    `${tokyo} ${tokyo.compare(start)} ${tokyo.compare(next)} ${tokyo.zone.id} ${tokyo.dateTime}`,
+  );
+  lines.push(
+    start.format("yyyy-MM-dd HH:mm XXX VV"),
+    Timestamp.fromEpochSeconds(0).toZoned("UTC").format("XXX"),
+  );
   lines.push(start.toHttpDate(), JSON.stringify([start]));
   return lines.join("\n");
 }

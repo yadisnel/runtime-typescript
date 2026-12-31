@@ -303,7 +303,7 @@ The nanoseconds since the epoch.
 static parse(s: string): Timestamp;
 ```
 
-RFC 3339 with offset or `Z`.
+RFC 3339 with offset or `Z`. The second 60 is read as 59, as everywhere in the module: no instant is a leap second.
 
 ### `Timestamp.fromDate`
 
@@ -888,7 +888,7 @@ A zone of the IANA database.
 static of(id: string): TimeZone;
 ```
 
-IANA identifiers from the embedded database; `RangeError` `ERR_TZ_UNKNOWN`.
+IANA identifiers from the embedded database, in upper or lower case; `RangeError` `ERR_TZ_UNKNOWN`.
 
 ### `TimeZone.UTC`
 

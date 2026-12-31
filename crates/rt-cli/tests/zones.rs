@@ -23,6 +23,7 @@ export function read(at: Timestamp, text: string, either: "UTC" | "Mars/Base"): 
     at.toZoned(text),
     ZonedDateTime.parse("2026-01-01T00:00:00[Mars/Base]"),
     ZonedDateTime.parse("2026-01-01T00:00:00[!UTC]"),
+    TimeZone.of("asia/tokyo"),
     new Other().withZone("mine"),
   ];
 }
@@ -53,4 +54,11 @@ fn a_text_of_json_may_name_any_zone() {
     for any in ["json.parse<{ at: ZonedDateTime[] }>", "json.tryParse<ZonedDateTime | null>", "json.parse<T>"] {
         assert_eq!(kept(any), None, "{any}");
     }
+}
+
+#[test]
+fn a_zone_written_in_lower_case_keeps_its_name() {
+    let text = "import { TimeZone } from \"rt:time\";\nexport const zone = TimeZone.of(\"asia/tokyo\");\n";
+    let named = rt_project::zones::named(&check(&[("src/main.ts".to_owned(), text.to_owned())]).checked);
+    assert_eq!(named, Some(std::collections::BTreeSet::from(["Asia/Tokyo".to_owned()])));
 }

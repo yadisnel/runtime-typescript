@@ -153,7 +153,10 @@ export function parseHttpDate(s: string): Timestamp {
   return timestampOf(days * SECONDS_PER_DAY + found.second, 0);
 }
 
-/** `text` with one space for each run of white space and comments in brackets, and none at its ends. */
+/**
+ * `text` with one space for each run of white space and comments in brackets, and none at its ends nor around the colons
+ * of the time.
+ */
 function unfolded(text: string): string {
   let out = "";
   let depth = 0;
@@ -172,7 +175,8 @@ function unfolded(text: string): string {
       out += c === "\t" || c === "\r" || c === "\n" ? " " : c;
     }
   }
-  return depth > 0 ? "" : out.split(" ").filter((word) => word !== "").join(" ");
+  const words = out.split(" ").filter((word) => word !== "");
+  return depth > 0 ? "" : words.join(" ").replaceAll(" :", ":").replaceAll(": ", ":");
 }
 
 /** The seconds east of UTC of `+0100` or of an old name. */

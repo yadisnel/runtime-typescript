@@ -148,3 +148,21 @@ fn an_answer_is_the_same_after_any_other() {
         }
     }
 }
+
+#[test]
+fn a_name_in_any_case_is_one_zone() {
+    let lower: std::collections::BTreeSet<String> =
+        rt_tz::names().map(str::to_ascii_lowercase).collect();
+    assert_eq!(lower.len(), rt_tz::names().count());
+    for name in rt_tz::names() {
+        for written in [name.to_owned(), name.to_ascii_lowercase(), name.to_ascii_uppercase()] {
+            assert_eq!(
+                Zone::in_any_case(&written).map(|zone| zone.name()),
+                Some(name),
+                "{written}"
+            );
+        }
+    }
+    assert!(Zone::in_any_case("europe/nowhere").is_none());
+    assert!(Zone::named("europe/madrid").is_none());
+}

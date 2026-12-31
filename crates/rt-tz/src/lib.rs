@@ -140,6 +140,14 @@ impl Zone {
         Some(Zone { name, data: Data::Table(&tzdata::ZONES[usize::from(index)]) })
     }
 
+    /// The zone whose name is `name` in upper or lower case (`europe/madrid`): no two names of the database differ in that
+    /// alone.
+    #[must_use]
+    pub fn in_any_case(name: &str) -> Option<Zone> {
+        Self::named(name)
+            .or_else(|| Self::named(names().find(|known| known.eq_ignore_ascii_case(name))?))
+    }
+
     /// A zone of data that is not in the database (generated elsewhere, or for a test).
     #[must_use]
     pub fn from_data(name: &'static str, data: &'static ZoneData) -> Zone {

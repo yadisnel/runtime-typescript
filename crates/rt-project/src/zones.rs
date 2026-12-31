@@ -164,8 +164,8 @@ impl Finder<'_, '_> {
         };
         for text in texts {
             let Some(name) = (if in_brackets { bracketed(&text) } else { Some(text.as_str()) }) else { continue };
-            if Zone::named(name).is_some() {
-                self.found.names.insert(name.to_owned());
+            if let Some(zone) = Zone::in_any_case(name) {
+                self.found.names.insert(zone.name().to_owned());
             } else if is_known && self.is_own {
                 let message = format!("`{name}` is not a time zone of the IANA database");
                 let at = Misfit::at(Code::TimeUnknownZone, self.names.file, written.span());

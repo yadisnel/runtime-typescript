@@ -20,10 +20,11 @@ impl Zones {
         Database::open(bytes)?.zones().map(Self)
     }
 
-    /// The place of the zone `name`.
+    /// The place of the zone `name`, in upper or lower case.
     #[must_use]
     pub fn find(&self, name: &str) -> Option<usize> {
-        self.0.binary_search_by(|zone| zone.name().cmp(name)).ok()
+        let same = |zone: &Zone| zone.name().eq_ignore_ascii_case(name);
+        self.0.binary_search_by(|zone| zone.name().cmp(name)).ok().or_else(|| self.0.iter().position(same))
     }
 
     /// How many there are.
