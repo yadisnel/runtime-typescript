@@ -108,7 +108,12 @@ fn each_vital_is_the_one_of_a_visit_in_both_browsers() {
     let project = folder.join("program");
     let program = toolchain.program_set("measured", &project, "\n[observability]\nrum = { sample = 1 }\n");
     assert!(program.starts_with(&project), "{}", program.display());
-    let output = toolchain.rt().args(["test", "tests/vitals.test.ts"]).current_dir(&project).output().expect("rt runs");
+    let output = toolchain
+        .rt()
+        .args(["test", "tests/vitals.test.ts"])
+        .current_dir(project.join("measured"))
+        .output()
+        .expect("rt runs");
     let out = String::from_utf8_lossy(&output.stdout) + String::from_utf8_lossy(&output.stderr);
     assert_eq!(output.status.code(), Some(0), "{out}");
     assert!(out.contains("2 passed, 0 failed"), "{out}");

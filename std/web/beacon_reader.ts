@@ -38,7 +38,8 @@ function read<T>(text: string): T {
 /** The path for the router of the page of a beacon, without what a client may have put after it. */
 export function pathOf(text: string): string {
   const [path = ""] = text.split(/[?#]/);
-  const own = path.startsWith(`${BASE}/`) ? path.slice(BASE.length) : path;
+  // The first page of a site may have the address of its base, with no bar at the end.
+  const own = path === BASE || path.startsWith(`${BASE}/`) ? path.slice(BASE.length) : path;
   return own.startsWith("/") ? own : "/";
 }
 
