@@ -34,7 +34,8 @@ fn groups(s: &str) -> Option<Vec<u16>> {
             out.push(u16::from_be_bytes([v4[0], v4[1]]));
             out.push(u16::from_be_bytes([v4[2], v4[3]]));
         } else {
-            if p.is_empty() || p.len() > 4 {
+            // `from_str_radix` also takes a sign.
+            if p.is_empty() || p.len() > 4 || !p.bytes().all(|b| b.is_ascii_hexdigit()) {
                 return None;
             }
             out.push(u16::from_str_radix(p, 16).ok()?);
@@ -111,6 +112,8 @@ mod tests {
             "1:2:3:4:5:6:7:8:9",
             "1:2:3:4::5:6:7:8",
             "12345::",
+            "+1::2",
+            "1:+2:3:4:5:6:7:8",
             "g::",
             ":1:2:3:4:5:6:7",
             "1::2:3.4.5",
