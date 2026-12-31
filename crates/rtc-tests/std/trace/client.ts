@@ -4,7 +4,7 @@
 // it got.
 import { httpClient } from "rt:http";
 import { trace } from "rt:trace";
-import { digitsOf } from "rt:trace/context";
+import { Identity } from "rt:trace/context";
 import { tracing } from "rt:trace/span";
 
 const lines: string[] = [];
@@ -16,7 +16,7 @@ tracing.export = ({ context, parentId, name, kind, attributes }) => {
   const shown = [...attributes]
     .filter(([key]) => key !== "server.port")
     .map(([key, value]) => `${key}=${value}`);
-  const isChild = digitsOf(parentId) === outer && context.shown.traceId === whole;
+  const isChild = new Identity(0, 0, parentId, false, "").shown.spanId === outer && context.shown.traceId === whole;
   sent.push(context.shown.spanId);
   lines.push(`${kind} ${name} child ${isChild} ${shown.join(" ").replace(/:\d+\//, "/")}`);
 };

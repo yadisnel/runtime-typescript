@@ -4,7 +4,7 @@
 import { metrics } from "rt:metrics";
 import { redis } from "rt:redis";
 import { trace } from "rt:trace";
-import { digitsOf } from "rt:trace/context";
+import { Identity } from "rt:trace/context";
 import { tracing } from "rt:trace/span";
 
 const lines: string[] = [];
@@ -14,7 +14,7 @@ tracing.isExported = true;
 tracing.sampler = "always";
 tracing.export = ({ parentId, name, kind, attributes }) => {
   const shown = [...attributes].map(([key, value]) => `${key}=${value}`).join(" ");
-  lines.push(`${kind} ${name} child ${digitsOf(parentId) === outer} ${shown}`);
+  lines.push(`${kind} ${name} child ${new Identity(0, 0, parentId, false, "").shown.spanId === outer} ${shown}`);
 };
 
 async function failure(work: () => Promise<unknown>): Promise<void> {
