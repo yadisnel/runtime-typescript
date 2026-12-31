@@ -32,11 +32,17 @@ export class SqlRecords implements RecordStore {
   async save(name: string, record: string, ttl: Duration): Promise<void> {
     const db = await this.#ready();
     await this.#sweep(db);
-    const expires = now() + i64(Math.ceil(ttl.totalMillis()));
+    const expires = endOf(ttl);
     const query = runnerOf(db).dialect === "mysql"
       ? db.sql`insert into rt_records (kind, name, content, expires) values (${this.#use}, ${name}, ${record}, ${expires}) on duplicate key update content = values(content), expires = values(expires)`
       : db.sql`insert into rt_records (kind, name, content, expires) values (${this.#use}, ${name}, ${record}, ${expires}) on conflict (kind, name) do update set content = excluded.content, expires = excluded.expires`;
     await query.exec();
+  }
+
+  async renew(name: string, record: string, ttl: Duration): Promise<boolean> {
+    const db = await this.#ready();
+    const { rowsAffected } = await db.sql`update rt_records set content = ${record}, expires = ${endOf(ttl)} where kind = ${this.#use} and name = ${name} and expires > ${now()}`.exec();
+    return rowsAffected === 1;
   }
 
   async remove(name: string): Promise<void> {
@@ -85,6 +91,10 @@ export class SqlRecords implements RecordStore {
 
 function now(): i64 {
   return i64(Date.now());
+}
+
+function endOf(ttl: Duration): i64 {
+  return now() + i64(Math.ceil(ttl.totalMillis()));
 }
 
 async function makeTable(db: Database): Promise<void> {

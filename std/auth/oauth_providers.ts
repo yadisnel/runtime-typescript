@@ -17,6 +17,8 @@ export interface Provider {
   readonly isBasic: boolean;
   /** Whether its answer to the browser always says who gives it (RFC 9207). */
   readonly saysIssuer: boolean;
+  /** What that answer says, for a provider that has no `issuer`. */
+  readonly answersAs?: string;
 }
 
 export type ProviderName = "google" | "github" | "microsoft" | "apple";
@@ -45,7 +47,8 @@ const PROVIDERS: Readonly<Record<ProviderName, Provider>> = {
     profile: "https://api.github.com/user",
     scopes: ["read:user", "user:email"],
     isBasic: false,
-    saysIssuer: false,
+    saysIssuer: true,
+    answersAs: "https://github.com/login/oauth",
   },
   microsoft: {
     issuer: `https://login.microsoftonline.com/${TENANT}/v2.0`,

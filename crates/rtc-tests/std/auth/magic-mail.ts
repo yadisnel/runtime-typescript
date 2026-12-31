@@ -46,6 +46,14 @@ class Shared implements RecordServer, RecordStore {
     this.#records.set(name, record);
   }
 
+  async renew(name: string, record: string, ttl: Duration): Promise<boolean> {
+    const isThere = this.#records.has(name);
+    if (isThere) {
+      await this.save(name, record, ttl);
+    }
+    return isThere;
+  }
+
   async remove(name: string): Promise<void> {
     this.#records.delete(name);
   }

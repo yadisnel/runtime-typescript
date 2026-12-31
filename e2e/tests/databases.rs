@@ -44,7 +44,7 @@ fn every_database_answers_alike() {
     check(&DATABASES, "pool", "1 1 0 1\nERR_SQL_CLOSED");
     let migrations = "2\n0001_homes=true 0002_street=true\n0002_street 0001_homes\n0001_homes\nERR_MIGRATION_CHANGED";
     check(&DATABASES, "migrations", migrations);
-    let sessions = "nobody\nñ '\\\nnobody ñ '\\\nnobody\nfirst\nnull null\n\
+    let sessions = "nobody\nñ '\\\nnobody ñ '\\\nnobody\ntrue true false\nfirst\nnull null\n\
                     ERR_PASSKEY_CEREMONY ERR_PASSKEY_RESPONSE\nERR_PASSKEY_RESPONSE";
     check(&DATABASES, "sessions", sessions);
     check(&["postgres"], "copies", "in 5000\nout 5000 5000 null\nERR_SQL_QUERY 23505 items_pkey\nleft 5000");

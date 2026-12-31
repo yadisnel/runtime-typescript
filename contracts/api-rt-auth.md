@@ -23,7 +23,8 @@ until it ends in any browser that has a copy, also after `destroy` and `regenera
 A client of `rt:redis` keeps each session under `rt:session:<name>` with its time. A database has them in the table
 `rt_records`, which `rt:auth` makes, and those that ended leave it within a minute of the next one that is written. The
 name of a record is a hash of the id, so that who reads the store cannot use its sessions. A program with another kind of store
-gives an object of `SessionStore`, with `load`, `save` and `remove`.
+gives an object of `SessionStore`, with `load`, `save`, `renew` and `remove`. `renew` changes a record and says whether it was
+there, so that a request which had read a session does not bring it back after another one has ended it.
 
 ### `SessionManager.prototype.read`
 
@@ -174,7 +175,8 @@ function remote(url: string, options?: { cacheTtl?: Duration }): JwksSource;
 
 Fetched with the HTTP client, which follows no redirect here, and cached per core for `cacheTtl`, an hour by default. A token with a `kid` that the set does not have brings the set
 again, at most once every 30 seconds. When the set cannot be had, the keys from before are good until twice `cacheTtl`, and then
-it is `ERR_JWKS_UNAVAILABLE`. Keys for encryption and of algorithms that `jwt.verify` does not have are left out.
+it is `ERR_JWKS_UNAVAILABLE`. Keys for encryption, of algorithms that `jwt.verify` does not have and of RSA
+with less than 2048 bits are left out.
 
 ### `oauth.client`
 

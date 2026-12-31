@@ -29,6 +29,10 @@ export class RedisRecords implements RecordStore {
     await this.#client.set(this.#prefix + name, record, { ex: ttl });
   }
 
+  async renew(name: string, record: string, ttl: Duration): Promise<boolean> {
+    return await this.#client.set(this.#prefix + name, record, { ex: ttl, xx: true }) !== null;
+  }
+
   async remove(name: string): Promise<void> {
     await this.#client.del(this.#prefix + name);
   }

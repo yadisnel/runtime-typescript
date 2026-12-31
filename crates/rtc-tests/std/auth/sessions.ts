@@ -47,6 +47,14 @@ class Memory implements SessionStore {
     }
   }
 
+  async renew(name: string, record: string, _ttl: Duration): Promise<boolean> {
+    if (!this.records.has(name)) {
+      return false;
+    }
+    this.records.set(name, record);
+    return true;
+  }
+
   async remove(name: string): Promise<void> {
     this.records.delete(name);
   }
@@ -110,6 +118,43 @@ async function inStore(): Promise<void> {
   show("no records", store.records.size);
 }
 
+/** A store where another request ends the sessions between the reading of one and what is written after it. */
+class Leaving extends Memory {
+  isLeaving = false;
+
+  override async load(name: string): Promise<string | null> {
+    const record = await super.load(name);
+    if (this.isLeaving) {
+      await this.remove(name);
+    }
+    return record;
+  }
+}
+
+/** A session that has ended does not come back with a request that had read it before. */
+async function endedMeanwhile(): Promise<void> {
+  const store = new Leaving();
+  const sessions = session<User>({ secret: "s", store, ttl: Time.millis(400), rolling: true });
+  const browser = new Browser();
+  await sessions.write(browser, { userId: "7" });
+  const thief = new Browser();
+  thief.cookies.set(COOKIE, browser.cookies.get(COOKIE) ?? "");
+  pass(250);
+  store.isLeaving = true;
+  show("ended while it was read", await sessions.read(browser));
+  show("its record", store.records.size);
+  store.isLeaving = false;
+  await sessions.write(browser, { userId: "7" });
+  thief.cookies.set(COOKIE, browser.cookies.get(COOKIE) ?? "");
+  store.isLeaving = true;
+  await sessions.write(browser, { userId: "8" });
+  store.isLeaving = false;
+  show("ended while it was written", await sessions.read(thief));
+  show("a new one", (await sessions.read(browser))?.userId);
+  await session<{ userId: number }>({ secret: "s", store }).destroy(browser);
+  show("ended with another type", store.records.size);
+}
+
 /** Lets the time of the clock go by, which a timer of the test does not do. */
 function pass(milliseconds: number): void {
   const until = Date.now() + milliseconds;
@@ -153,6 +198,7 @@ export async function run(): Promise<string> {
   await rotated();
   await inStore();
   await ended();
+  await endedMeanwhile();
   await large();
   await ofProgram();
   return lines.join("\n");

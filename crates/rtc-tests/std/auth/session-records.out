@@ -10,6 +10,8 @@ a date comes back: 1970-01-02T00:00:00.000Z
 and a whole number: 9007199254740993
 not as a session of another type: null
 ended: null
+not renewed: false
+renewed: true four
 of another use: null
 taken by: 1
 taken again: null

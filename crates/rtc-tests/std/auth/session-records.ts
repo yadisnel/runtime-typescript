@@ -71,6 +71,9 @@ export async function run(): Promise<string> {
   await records.save("a", "one", Duration.minutes(1));
   await records.save("b", "two", Duration.millis(-1));
   show("ended", await records.load("b"));
+  show("not renewed", await records.renew("b", "three", Duration.minutes(1)));
+  show("renewed", `${await records.renew("a", "four", Duration.minutes(1))} ${await records.load("a")}`);
+  await records.renew("a", "one", Duration.minutes(1));
   show("of another use", await db.records$("session").load("a"));
   const taken = await Promise.all([records.take("a"), records.take("a")]);
   show("taken by", taken.filter((record) => record === "one").length);

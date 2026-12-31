@@ -22,6 +22,11 @@ no records: 0
 not renewed: 1
 renewed: 2
 ended: null
+ended while it was read: null
+its record: 0
+ended while it was written: null
+a new one: 8
+ended with another type: 0
 large: ERR_SESSION_TOO_LARGE
 large in a store: true
 of the program: 9

@@ -17,6 +17,9 @@ interface Jwk {
   e?: string;
 }
 
+/** The hexadecimal digits of the shortest RSA modulus that signs tokens: 2048 bits (RFC 7518, section 3.3). */
+const LEAST_RSA_DIGITS = 512;
+
 function hexOf(text: string | undefined): string {
   return fromBase64Url(text ?? "")?.toHex() ?? "";
 }
@@ -25,7 +28,8 @@ function hexOf(text: string | undefined): string {
 function pemOfJwk(key: Jwk): string | null {
   const [x, y] = [hexOf(key.x), hexOf(key.y)];
   if (key.kty === "RSA") {
-    return rsaKey(hexOf(key.n), hexOf(key.e));
+    const modulus = hexOf(key.n).replace(/^(?:00)+/, "");
+    return modulus.length < LEAST_RSA_DIGITS ? null : rsaKey(modulus, hexOf(key.e));
   }
   switch (`${key.kty} ${key.crv ?? ""}`) {
     case "EC P-256":

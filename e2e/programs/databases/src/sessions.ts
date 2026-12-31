@@ -77,6 +77,10 @@ export async function sessions(store: RecordServer): Promise<string[]> {
   const records = store.records$("link");
   await records.save("one", "first", Duration.minutes(1));
   await records.save("short", "second", Duration.millis(200));
+  // The second time nothing changes, and the record is there all the same.
+  const again = async (name: string): Promise<boolean> =>
+    await records.renew(name, "first", Duration.minutes(1));
+  lines.push(`${await again("one")} ${await again("one")} ${await again("two")}`);
   const takers = await Promise.all(Array.from({ length: 4 }, () => records.take("one")));
   lines.push(takers.filter((record) => record !== null).join(" "));
   await sleep(Duration.millis(400));

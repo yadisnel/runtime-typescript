@@ -160,7 +160,8 @@ export class Flow {
       throw new OAuthError("the sign-in did not start in this browser", "ERR_OAUTH_STATE");
     }
     const issuer = query.get("iss");
-    if (issuer === null ? this.#provider.saysIssuer : issuer !== this.#provider.issuer) {
+    const { saysIssuer, answersAs = this.#provider.issuer } = this.#provider;
+    if (issuer === null ? saysIssuer : issuer !== answersAs) {
       throw new OAuthError("the answer is of another provider", "ERR_OAUTH_STATE");
     }
     const reason = query.get("error");

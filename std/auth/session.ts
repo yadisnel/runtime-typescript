@@ -32,6 +32,8 @@ export interface SessionIdentity {
 export interface SessionStore {
   load(name: string): Promise<string | null>;
   save(name: string, record: string, ttl: Duration): Promise<void>;
+  /** Changes the record `name`, and says whether it was there. One that has been taken out stays out. */
+  renew(name: string, record: string, ttl: Duration): Promise<boolean>;
   remove(name: string): Promise<void>;
 }
 
@@ -145,7 +147,9 @@ export class SessionManager<S> implements SessionIdentity {
     const isRenewed = this.#isRolling && left < this.#ttl.totalMillis() / 2;
     if (isRenewed || isOld) {
       const expires = isRenewed ? Date.now() + this.#ttl.totalMillis() : record.expires;
-      await this.#keep(ctx, { ...record, expires });
+      if (!await this.#renew(ctx, { ...record, expires })) {
+        return null;
+      }
     }
     return record.data;
   }
@@ -154,18 +158,17 @@ export class SessionManager<S> implements SessionIdentity {
   async write(ctx: SessionContext, data: S): Promise<void> {
     const before = (await this.#find(ctx))?.record;
     const now = Date.now();
-    await this.#keep(ctx, {
-      id: before?.id ?? randomToken(),
-      data,
-      created: before?.created ?? now,
-      expires: now + this.#ttl.totalMillis(),
-    });
+    const expires = now + this.#ttl.totalMillis();
+    if (before === undefined || !await this.#renew(ctx, { ...before, data, expires })) {
+      await this.#keep(ctx, { id: randomToken(), data, created: now, expires });
+    }
   }
 
   async destroy(ctx: SessionContext): Promise<void> {
-    const found = await this.#find(ctx);
-    if (found !== null) {
-      await this.#store?.remove(nameOf(found.record.id));
+    // Also a record that the program no longer reads, as one from before a deployment that changed its type.
+    const opened = this.#store === null ? null : this.#opened(ctx);
+    if (opened !== null) {
+      await this.#store?.remove(nameOf(opened.text));
     }
     ctx.cookies.delete(this.#cookie);
   }
@@ -191,10 +194,15 @@ export class SessionManager<S> implements SessionIdentity {
     });
   }
 
+  /** What the cookie of the request seals: a session, or its id in the store. */
+  #opened(ctx: SessionContext): { text: string; isOld: boolean } | null {
+    const cookie = ctx.cookies.get(this.#cookie);
+    return cookie === undefined ? null : this.#sealer().open(cookie);
+  }
+
   /** The session of the cookie when it has not ended, and whether it is of an old secret. */
   async #find(ctx: SessionContext): Promise<{ record: Kept<S>; isOld: boolean } | null> {
-    const cookie = ctx.cookies.get(this.#cookie);
-    const opened = cookie === undefined ? null : this.#sealer().open(cookie);
+    const opened = this.#opened(ctx);
     if (opened === null) {
       return null;
     }
@@ -205,15 +213,34 @@ export class SessionManager<S> implements SessionIdentity {
 
   async #keep(ctx: SessionContext, record: Kept<S>): Promise<void> {
     const text = JSON.stringify(record);
-    if (this.#store !== null) {
-      await this.#store.save(nameOf(record.id), text, Duration.millis(record.expires - Date.now()));
+    await this.#store?.save(nameOf(record.id), text, timeOf(record.expires));
+    this.#give(ctx, record, text);
+  }
+
+  /** Keeps a session that was there. It says no when another request has ended it since this one read it. */
+  async #renew(ctx: SessionContext, record: Kept<S>): Promise<boolean> {
+    const text = JSON.stringify(record);
+    const isThere = await this.#store?.renew(nameOf(record.id), text, timeOf(record.expires));
+    if (isThere === false) {
+      return false;
     }
+    this.#give(ctx, record, text);
+    return true;
+  }
+
+  /** Puts in the cookie the session `text`, or its id when it is in the store. */
+  #give(ctx: SessionContext, record: Kept<S>, text: string): void {
     const value = this.#sealer().seal(this.#store === null ? text : record.id);
     if (this.#cookie.length + value.length + ATTRIBUTES > LARGEST_COOKIE) {
       throw new SessionError("the session does not fit in a cookie: give it a store");
     }
     ctx.cookies.set(this.#cookie, value, { expires: new Date(record.expires) });
   }
+}
+
+/** What is left until `expires`. */
+function timeOf(expires: number): Duration {
+  return Duration.millis(expires - Date.now());
 }
 
 /** The name of a session in its store. Who reads the store cannot use the sessions that it has. */

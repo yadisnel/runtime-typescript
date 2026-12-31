@@ -36,6 +36,8 @@ function parsed(): void {
     '{"kty":"oct","k":"AA"}',
     '{"kty":"EC","crv":"secp256k1","x":"AA","y":"AA"}',
     '{"kty":"RSA","n":"","e":"AQAB"}',
+    // 1024 bits, which are too few to sign.
+    `{"kty":"RSA","n":"${"_".repeat(170)}8","e":"AQAB"}`,
     "7",
   ];
   show("left out", keysOf(`{"keys":[${left.join(",")}]}`)?.length);

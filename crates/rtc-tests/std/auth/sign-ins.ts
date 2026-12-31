@@ -242,7 +242,7 @@ async function named(): Promise<void> {
   }
 }
 
-async function github(user: string): Promise<void> {
+async function github(user: string, issuer = "https://github.com/login/oauth"): Promise<void> {
   const asked: string[] = [];
   const answers = new Map([
     ["/login/oauth/access_token", '{"access_token":"g1","token_type":"bearer","scope":"read:user"}'],
@@ -261,7 +261,7 @@ async function github(user: string): Promise<void> {
   const page = new Page();
   const response = await client.authorize(page);
   const state = new URL(response.headers.get("location") ?? "").searchParams.get("state") ?? "";
-  page.url = new URL(`${REDIRECT}?code=c&state=${state}`);
+  page.url = new URL(`${REDIRECT}?code=c&state=${state}&iss=${encodeURIComponent(issuer)}`);
   try {
     const { profile, tokens } = await client.callback(page);
     show("profile", `${JSON.stringify(profile)} ${tokens.scope}`);
@@ -278,5 +278,6 @@ export async function run(): Promise<string> {
   await named();
   await github('{"id":42,"login":"ana","name":"Ana","email":null}');
   await github("<html>");
+  await github("{}", "https://evil.example");
   return lines.join("\n");
 }

@@ -77,6 +77,14 @@ class Memory implements RecordServer, RecordStore {
     this.records.set(name, record);
   }
 
+  async renew(name: string, record: string, _ttl: Duration): Promise<boolean> {
+    if (!this.records.has(name)) {
+      return false;
+    }
+    this.records.set(name, record);
+    return true;
+  }
+
   async remove(name: string): Promise<void> {
     this.records.delete(name);
   }
