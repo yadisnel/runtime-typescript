@@ -126,36 +126,81 @@ pub fn method_arguments(
         Some(called?.params.get(position)?.ty)
     };
     let given: Vec<Option<TypeId>> = info.type_params.iter().map(given).collect();
-    given.into_iter().map(|ty| ty.map_or(well_known::UNKNOWN, |ty| open(types, ty))).collect()
+    let given: Vec<TypeId> = given.into_iter().map(|ty| ty.map_or(well_known::UNKNOWN, |ty| open(types, ty))).collect();
+    let Some(class) = info.class.filter(|_| !info.is_static) else { return given };
+    let params = method_params(model, types, class, &info.name);
+    if params.len() != given.len() {
+        return given;
+    }
+    params.into_iter().zip(given).map(|(param, given)| among_keys(types, (param, env), given)).collect()
+}
+
+/// The type parameters of the only signature of the method `name` of the objects of `class`; none when it has others.
+fn method_params(model: &Model<'_>, types: &mut Interner, class: ClassId, name: &str) -> Vec<u32> {
+    let instance = open(types, model.program.classes[class].instance);
+    let Type::Object { properties, .. } = types.get(instance) else { return Vec::new() };
+    let Some(method) = properties.iter().find(|property| property.name == name).map(|property| property.ty) else {
+        return Vec::new();
+    };
+    let method = open(types, method);
+    match types.get(method) {
+        Type::Object { calls, .. } if calls.len() == 1 => calls[0].type_params.clone(),
+        _ => Vec::new(),
+    }
+}
+
+fn is_literal(types: &Interner, ty: TypeId) -> bool {
+    matches!(types.get(ty), Type::StringLiteral(_) | Type::NumberLiteral(_))
+}
+
+/// The literals that the constraint of `param` admits where the type arguments of `env` are in force, as the names of an
+/// object that is known; none when it admits any other type.
+fn keys_of(types: &mut Interner, param: u32, env: &Env) -> Option<Vec<TypeId>> {
+    let constraint = types.constraint(param)?;
+    let constraint = apply(types, constraint, env);
+    let constraint = open(types, constraint);
+    if constraint == well_known::NEVER {
+        return Some(Vec::new());
+    }
+    let keys = types.members(constraint);
+    keys.iter().all(|key| is_literal(types, *key)).then_some(keys)
+}
+
+/// What `param` is when a call through another type gives it `given`: a `get<K extends keyof T>` called through a
+/// `get(key: string)` takes the names of its own `T`, and `never` when `T` has none.
+fn among_keys(types: &mut Interner, (param, env): (u32, &Env), given: TypeId) -> TypeId {
+    let members = types.members(given);
+    if members.iter().all(|member| is_literal(types, *member)) {
+        return given;
+    }
+    let Some(mut keys) = keys_of(types, param, env) else { return given };
+    if given != well_known::UNKNOWN {
+        keys.retain(|key| members.contains(key) || members.contains(&types.widen(*key)));
+    }
+    types.union(&keys)
 }
 
 /// Whether the constraints of the type parameters of the method `name`, of the class `class` with the type arguments
-/// `env`, have no place for `arguments`: a call of it on another object gave them. A `set<K extends keyof T>` takes the
-/// keys of its own `T` alone.
+/// `env`, have no place for those of a call that gives `arguments` through the signature `called`: it is made on another
+/// object. A `set<K extends keyof T>` takes the keys of its own `T` alone.
 pub fn is_of_another(
     model: &Model<'_>,
     types: &mut Interner,
     (class, name, env): (ClassId, &str, &Env),
-    arguments: &[TypeId],
+    (arguments, called): (&[TypeId], Option<&Signature>),
 ) -> bool {
-    let instance = open(types, model.program.classes[class].instance);
-    let Type::Object { properties, .. } = types.get(instance) else { return false };
-    let Some(method) = properties.iter().find(|property| property.name == name).map(|property| property.ty) else {
-        return false;
+    let params = method_params(model, types, class, name);
+    let is_through = arguments.len() < params.len();
+    let methods = model.classes[class].iter().flat_map(|info| &info.methods);
+    let function = methods.filter(|method| !method.is_static && method.name == name).find_map(|method| method.function);
+    let arguments = match function.filter(|_| is_through) {
+        Some(function) => method_arguments(model, types, (function, env), (arguments, called)),
+        None => arguments.to_vec(),
     };
-    let method = open(types, method);
-    let params = match types.get(method) {
-        Type::Object { calls, .. } if calls.len() == 1 => calls[0].type_params.clone(),
-        _ => return false,
-    };
-    params.iter().zip(arguments).any(|(param, argument)| {
-        let Some(constraint) = types.constraint(*param) else { return false };
-        let constraint = apply(types, constraint, env);
-        let constraint = open(types, constraint);
-        let keys = types.members(constraint);
-        let is_literal = |ty: &TypeId| matches!(types.get(*ty), Type::StringLiteral(_) | Type::NumberLiteral(_));
-        let is_known = constraint == well_known::NEVER || keys.iter().all(is_literal);
-        is_known && types.members(*argument).iter().any(|given| is_literal(given) && !keys.contains(given))
+    params.into_iter().zip(arguments).any(|(param, argument)| {
+        let Some(keys) = keys_of(types, param, env) else { return false };
+        let is_other = |given: &TypeId| is_literal(types, *given) && !keys.contains(given);
+        (is_through && argument == well_known::NEVER) || types.members(argument).iter().any(is_other)
     })
 }
 

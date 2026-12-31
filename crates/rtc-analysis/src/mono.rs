@@ -647,17 +647,18 @@ impl Maker<'_, '_> {
         }
         let mut calls = self.methods.iter().filter(|call| call.name == method.name).cloned().collect::<Vec<_>>();
         calls.retain(|call| of.is_none_or(|class| self.reaches(call.receiver, class)));
-        let (model, types) = (self.model, &mut self.mono.types);
-        let given = calls.iter().map(|call| (&*call.arguments, call.called.as_ref()));
-        let given: Vec<Vec<TypeId>> =
-            given.map(|call| method_arguments(model, types, (function, &env), call)).collect();
-        for arguments in given {
-            let types = &mut self.mono.types;
-            if of.is_some_and(|class| is_of_another(model, types, (class, &method.name, &env), &arguments)) {
+        let (model, types, mut made) = (self.model, &mut self.mono.types, Vec::<Env>::new());
+        for MethodCall { arguments, called, .. } in calls {
+            let call = (&*arguments, called.as_ref());
+            if of.is_some_and(|class| is_of_another(model, types, (class, &method.name, &env), call)) {
                 continue;
             }
+            let arguments = method_arguments(model, types, (function, &env), call);
             let own = own.iter().cloned().zip(arguments);
-            self.instance(function, env.iter().cloned().chain(own).collect());
+            made.push(env.iter().cloned().chain(own).collect());
+        }
+        for env in made {
+            self.instance(function, env);
         }
     }
 

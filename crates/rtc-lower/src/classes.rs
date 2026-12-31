@@ -123,7 +123,7 @@ impl<'a> ModuleCx<'a> {
         let Some(owner) = self.owner(key, member) else { return false };
         let ClassInstance { class, env, .. } = self.instance(owner);
         let types = &mut *self.shared.types.borrow_mut();
-        is_of_another(self.shared.model, types, (*class, member.name, env), member.args)
+        is_of_another(self.shared.model, types, (*class, member.name, env), (member.args, member.called))
     }
 
     /// The member `member` that the class `key` declares itself.
