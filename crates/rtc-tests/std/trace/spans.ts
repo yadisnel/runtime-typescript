@@ -31,6 +31,25 @@ async function nested(): Promise<void> {
   lines.push(`ended ${given} ${trace.current() === undefined}`);
 }
 
+/** What goes on after its span has ended has no span, also while another one runs. */
+async function late(): Promise<void> {
+  const left: Promise<boolean>[] = [];
+  for (const name of ["first", "second", "third"]) {
+    const isOwn = await trace.span(name, async (span) => {
+      await Promise.all(left);
+      left.push(waited());
+      return trace.current() === span;
+    });
+    lines.push(`${name} ${isOwn}`);
+  }
+  lines.push(`late ${(await Promise.all(left)).join(" ")}`);
+}
+
+async function waited(): Promise<boolean> {
+  await new Promise<void>((done) => { setTimeout(done, 5); });
+  return trace.current() === undefined;
+}
+
 async function failures(): Promise<void> {
   try {
     await trace.span("fails", async () => {
@@ -60,6 +79,7 @@ function headers(): void {
 
 export async function run(): Promise<string> {
   await nested();
+  await late();
   await failures();
   headers();
   return lines.join("\n");

@@ -1,7 +1,7 @@
 // `Span` and the span of the running code (`contracts/api-observability.md`).
 
 import type { HashMap } from "../collections/mod.ts";
-import { TaskLocal } from "../core/task_local.ts";
+import { inside, TaskLocal } from "../core/task_local.ts";
 import { type SpanContext, parentText, parsed, randomId } from "./context.ts";
 import { timeNow } from "./native.ts";
 import { type Sampler, isKept } from "./sampler.ts";
@@ -178,17 +178,15 @@ export async function span<T>(
   options?: SpanOptions,
 ): Promise<T> {
   const own = started(name, options);
-  return await spans.run(own, () => followed(own, f), options?.rest);
-}
-
-async function followed<T>(own: Span, f: (span: Span) => Promise<T>): Promise<T> {
+  const call = spans.open(own);
   try {
-    return await f(own);
+    return await inside(call.number, () => f(own));
   } catch (error) {
     own.recordError(error instanceof Error ? error : new Error(String(error)));
     throw error;
   } finally {
     exported(own);
+    spans.close(call, options?.rest);
   }
 }
 
