@@ -1,0 +1,8 @@
+start,pull 1,pull 0
+1,2
+cancel Error: enough
+RangeError: start
+start
+write a
+close
+first,B,last
