@@ -48,6 +48,7 @@ pub(crate) fn expr_rules(rules: &mut Rules<'_>, expr: &Expr) {
     crate::class_reads::rule(rules, expr);
     crate::detached::rule(rules, expr);
     crate::class_values::rule(rules, expr);
+    crate::inherited_members::rule(rules, expr);
     match expr {
         Expr::Call(call) => call_rules(rules, call),
         Expr::New(new) => {

@@ -176,6 +176,7 @@ pub const STRICT: &[&str] = &[
     "strict::global-object",
     "strict::global-write",
     "strict::index-signature",
+    "strict::inherited-member",
     "strict::label",
     "strict::legacy-decorator",
     "strict::loose-equality",

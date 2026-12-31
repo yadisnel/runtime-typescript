@@ -81,6 +81,7 @@ program per accepted row and one rejected program per code.
 | `X.prototype`, and `value.constructor` outside of `value.constructor === X`. `Object.prototype.toString.call(value)` stays | `strict::prototype` | `value.method()`, `value.constructor === X` or `value instanceof X` |
 | Prototype mutation (`__proto__`, `Object.setPrototypeOf`, `X.prototype.m = …`, `Object.defineProperty`), and the members of `Object` that read a prototype, a descriptor or whether an object can change (`create`, `getPrototypeOf`, `getOwnPropertyNames`, `seal` and the rest) | `strict::prototype` | Composition or a subclass |
 | `Object.fromEntries`, `Object.groupBy` | `strict::index-signature` | `HashMap<string, T>` |
+| A method of `Object` that a type declares, called or read on a constant whose literal or class has none: `const sized: { valueOf(): unknown } = {}; sized.valueOf()`. A call of `toString` or `toLocaleString` without arguments gives the text | `strict::inherited-member` | The method written in the object or in its class |
 | Members of Annex B of ECMAScript (`substr`, `escape`, `getYear`, `__defineGetter__`) | `strict::annex-b` | The member that replaces it |
 | A type or a value of the library of TypeScript that rt does not have (`XMLHttpRequest`, `document`, `localStorage`) | `strict::missing-library` | The module of rt that does the same, when there is one |
 | `Object.assign` onto an object | `strict::object-assign` | Object spread to a new object of a known type |

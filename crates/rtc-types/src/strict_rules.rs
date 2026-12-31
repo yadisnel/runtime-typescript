@@ -86,6 +86,8 @@ pub(crate) struct Rules<'a> {
     pub settled: Vec<Span>,
     /// The functions of the program, for the `length` and the `name` of one.
     pub functions_told: &'a std::cell::OnceCell<Functions<'a>>,
+    /// What `strict::inherited-member` knows of the module.
+    pub inherited: crate::inherited_members::Known,
 }
 
 impl<'a> Rules<'a> {
@@ -114,6 +116,7 @@ impl<'a> Rules<'a> {
             module_names: Vec::new(),
             settled: Vec::new(),
             functions_told,
+            inherited: crate::inherited_members::Known::default(),
             satisfies: 0,
             decorators: Vec::new(),
         }
@@ -529,6 +532,7 @@ impl<'a> Visit<'a> for Rules<'a> {
                 }
                 self.unique_symbol_constants(var);
                 crate::class_values::declared(self, var);
+                crate::inherited_members::note_constants(self, var);
             }
             Decl::Fn(function) => {
                 self.function_names.push(function.ident.sym.to_string());

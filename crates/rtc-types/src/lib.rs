@@ -103,6 +103,7 @@ mod index_errors;
 mod indexed_types;
 mod infer;
 mod inferred_members;
+mod inherited_members;
 mod instance_tests;
 mod instantiated_queries;
 pub mod intern;

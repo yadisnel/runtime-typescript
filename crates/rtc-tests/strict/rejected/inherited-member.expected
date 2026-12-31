@@ -1,0 +1,9 @@
+error[strict::inherited-member]: the object of 'apple' has no 'valueOf' of its own
+ --> src/main.ts:9:19
+  |
+9 | console.log(apple.valueOf());
+  |                   ^^^^^^^ only its type declares it
+  |
+  = help: Write the method in the object or in its class.
+
+1 error
