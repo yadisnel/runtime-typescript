@@ -70,9 +70,13 @@ impl Set {
 }
 
 impl Graph {
-    /// Adds what the value of `var` may be when it is called; whether it was new.
+    /// Adds what the value of `var` may be when it is called; whether it was new. A text or a number is no function,
+    /// wherever it was read from.
     pub fn target(&mut self, var: Var, target: Target) -> bool {
         let var = self.find(var);
+        if self.nodes[var].is_bare {
+            return false;
+        }
         let number = self.numbered.number(target);
         let is_new = self.nodes[var].targets.insert(number);
         if is_new {
@@ -105,7 +109,7 @@ impl Graph {
             let flows = std::mem::take(&mut self.nodes[var].flows);
             for to in &flows {
                 let to = self.find(*to);
-                if to != var && self.nodes[to].targets.join(&targets) {
+                if to != var && !self.nodes[to].is_bare && self.nodes[to].targets.join(&targets) {
                     self.unspread.insert(to);
                 }
             }
@@ -132,6 +136,20 @@ mod tests {
 
     /// More than the bits of a word.
     const MANY: usize = 150;
+
+    #[test]
+    fn a_text_is_no_function_nor_is_what_it_flows_to() {
+        let mut graph = Graph::default();
+        let [thrown, text, shown, direct] = std::array::from_fn(|_| graph.node());
+        graph.set_bare(text);
+        graph.target(thrown, Target::Unknown);
+        graph.flow(thrown, text);
+        graph.flow(text, shown);
+        graph.flow(thrown, direct);
+        graph.spread_targets();
+        assert!(!graph.target(text, Target::Unknown));
+        assert_eq!([thrown, text, shown, direct].map(|var| graph.count_targets(var)), [1, 0, 0, 1]);
+    }
 
     #[test]
     fn a_node_has_what_flows_to_it_through_circles_and_merges() {

@@ -841,10 +841,10 @@ fn @"main.ts#counter.set value"(v0: struct<10>, v1: str) -> void span(main.ts:34
     local next v1
 block0:
     v2 = strconst "<" span(35:14)
-    v3 = iconst.i8 0
+    v3 = iconst.i8 1
     v4 = call_runtime rt_string_concat(v2, v1, v3)
     v5 = strconst ">"
-    v6 = iconst.i8 0
+    v6 = iconst.i8 1
     v7 = call_runtime rt_string_concat(v4, v5, v6)
     v8 = load_field v0, 0 span(35:7)
     v9 = load_field v8, 1
