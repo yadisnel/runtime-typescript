@@ -19,12 +19,13 @@ export async function run(): Promise<string> {
     ctx.waitUntil(new Promise<void>((resolve) => goOn.push(resolve)));
     return ctx.notFound();
   };
-  const root = { route: -1, fixed: [], after: [], parameter: -1, rest: -1, scope: 0 };
-  host(() => routed({ hosts: [], tree: [root], routes: [] }, answer, (_, __, inner) => inner()));
+  const root = { route: 0, fixed: [], after: [], parameter: -1, rest: -1, scope: 0 };
+  const routes = [{ pattern: "/", methods: ["GET"], scope: 0 }];
+  host(() => routed({ hosts: [], tree: [root], routes }, answer, (_, __, inner) => inner()));
   const server = await testServer();
-  await server.fetch("/one");
+  await server.fetch("/");
   lines.push(`in the test: ${trace.current() !== undefined}`);
-  await server.fetch("/two");
+  await server.fetch("/");
   for (const go of goOn) {
     go();
   }
