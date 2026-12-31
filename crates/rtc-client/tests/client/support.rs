@@ -69,6 +69,16 @@ pub fn checked(files: &[(&str, &str)]) -> Checked {
 
 /// The JavaScript of the exports `wanted` of the first file.
 pub fn client(files: &[(&str, &str)], wanted: &[&str], is_release: bool) -> Client {
+    client_served(files, wanted, is_release, &|name, _| format!("{name}.js"))
+}
+
+/// The same with the names that `served` gives to the files.
+pub fn client_served(
+    files: &[(&str, &str)],
+    wanted: &[&str],
+    is_release: bool,
+    served: &dyn Fn(&str, &[u8]) -> String,
+) -> Client {
     let checked = checked(files);
     let wanted: Vec<Wanted> =
         wanted.iter().map(|name| Wanted { file: 0, export: (*name).to_owned(), props: None }).collect();
@@ -80,7 +90,7 @@ pub fn client(files: &[(&str, &str)], wanted: &[&str], is_release: bool) -> Clie
         stubs: &NoStubs,
         has_links: false,
         first: &[],
-        served: &|name, _| format!("{name}.js"),
+        served,
     };
     write(&checked.program, &wanted, &settings)
 }

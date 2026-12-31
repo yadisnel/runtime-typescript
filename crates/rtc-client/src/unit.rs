@@ -17,6 +17,7 @@ use crate::emit::{self, Problem};
 use crate::names::{self, Numbering, binding};
 use crate::stubs::Stubs;
 use crate::{Settings, props, tree, web_globals};
+pub(crate) mod loads;
 mod server;
 
 /// The folder of the runtime of the browser in `std/`.
@@ -96,6 +97,8 @@ pub(crate) struct Item {
     pub uses: Vec<u32>,
     /// Whether it does something when nothing uses what it declares.
     pub has_effect: bool,
+    /// The files that it loads with `import()`, each with the place of the text that names it.
+    pub loads: Vec<(usize, Span)>,
     /// The function of the module that it only gives a member to, as in `i32.MAX = 1`: who needs one needs the other.
     pub member_of: Option<u32>,
     /// Whether the browser needs it.
@@ -118,7 +121,8 @@ impl Item {
             }
         });
         let has_effect = !is_pure_statement(&stmt);
-        Self { stmt, place, declares, uses, has_effect, member_of: None, is_live: false }
+        let loads = loads::of(&stmt);
+        Self { stmt, place, declares, uses, loads, has_effect, member_of: None, is_live: false }
     }
 }
 
@@ -202,6 +206,7 @@ impl<'p> Loader<'p> {
             emit::module((self.program, &mut self.types), file, self.messages, (self.is_release, self.is_hot));
         self.problems.append(&mut problems);
         let mut outside = Outside::default();
+        let ast = loads::marked(self.program, file, ast);
         let ast = split(ast, &mut outside, &|_| Imported::Symbols(file));
         let mut unit = self.unit(Key::Program(file), ast, outside);
         let Some(module) = self.program.module(file) else { return unit };
@@ -231,7 +236,7 @@ impl<'p> Loader<'p> {
         self.unit(Key::Runtime(path.to_owned()), ast, outside)
     }
 
-    fn key_of(&self, file: usize) -> Key {
+    pub fn key_of(&self, file: usize) -> Key {
         key_of(self.program, file)
     }
 

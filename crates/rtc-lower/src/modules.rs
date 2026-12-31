@@ -73,7 +73,8 @@ pub(crate) fn lower(
         instances,
         parses: program.modules.iter().any(|module| matches!(module.name.as_str(), JSON | OBJECTS | REGEXPS)),
     };
-    let initializers = modules.iter().map(|m| (initializer(&m.name), model.waits_at_top(m.file))).collect();
+    let initializers = modules.iter().filter(|module| program.runs(module.file));
+    let initializers = initializers.map(|m| (initializer(&m.name), model.waits_at_top(m.file))).collect();
     let done = in_parallel(workers, modules.len(), |at| lowered(&facts, modules[at], files));
     let (mut out, mut notes) = (Lowered::default(), Notes::default());
     for module in done {
@@ -280,7 +281,9 @@ impl ModuleCx<'_> {
             }
         }
         self.env.clear();
-        if let Err(error) = self.top_level(module) {
+        if program.runs(file)
+            && let Err(error) = self.top_level(module)
+        {
             self.unsupported.push(error);
         }
         self.preparations(module);

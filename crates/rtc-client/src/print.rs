@@ -14,17 +14,19 @@ use rtc_swc::common::{BytePos, DUMMY_SP, SourceMap};
 use rtc_syntax::parse::{FileKind, parse_whole};
 
 use crate::link::Chunk;
-use crate::{Code, Mapping, parens, privates, rename, tree};
+use crate::unit::loads;
+use crate::{Mapping, parens, privates, rename, tree};
 
 /// The tree of a file of `std/`.
 pub(crate) fn parse(text: &str) -> Option<Module> {
     parse_whole(text, FileKind::Ts)
 }
 
-/// The text of `chunk`, whose imports are of `modules`, which export `exports`, and where its code comes from.
+/// The text of `chunk`, where the modules of the browser have the names `served` and export `exports`, and where its code
+/// comes from.
 pub(crate) fn chunk(
     chunk: Chunk,
-    modules: &[Code],
+    served: &[String],
     exports: &[BTreeMap<u32, String>],
     is_release: bool,
 ) -> (String, Vec<Mapping>) {
@@ -33,6 +35,7 @@ pub(crate) fn chunk(
     let imported = chunk.imports.iter().flat_map(|(from, numbers)| numbers.iter().map(move |number| (from, number)));
     let imported: Vec<(u32, &str)> =
         imported.map(|(from, number)| (*number, exports[*from].get(number).map_or("", String::as_str))).collect();
+    loads::named(&mut module, served);
     let names = rename::rename(&mut module, &imported, is_release);
     if is_release {
         privates::shorten(&mut module);
@@ -41,7 +44,7 @@ pub(crate) fn chunk(
     let imports = chunk.imports.iter().map(|(from, numbers)| {
         let specifiers =
             numbers.iter().filter_map(|number| Some(import(exports[*from].get(number)?, names.get(number)?)));
-        import_from(&modules[*from].name, specifiers.collect())
+        import_from(&served[*from], specifiers.collect())
     });
     let imports: Vec<ModuleItem> = imports.collect();
     let before = imports.len();

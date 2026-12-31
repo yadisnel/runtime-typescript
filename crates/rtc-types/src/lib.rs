@@ -136,6 +136,7 @@ mod late;
 mod late_returns;
 mod later_parameters;
 mod layers;
+mod lazy_imports;
 mod lib_types;
 mod library;
 mod library_classes;
@@ -627,12 +628,17 @@ fn typed_ir(checker: &mut binder::Checker, modules: Vec<Option<rtc_swc::ast::Mod
             let exported_types = checker.types_of_exported_values(file);
             let info = &checker.modules[file];
             let run_imports = ast.as_ref().map(|ast| run_imports(&checker.links, file, ast)).unwrap_or_default();
+            let loads = ast.as_ref().map(|ast| lazy_imports::loaded(&checker.links, file, ast)).unwrap_or_default();
+            let only_typed =
+                ast.as_ref().map(|ast| lazy_imports::only_typed(&checker.links, file, ast)).unwrap_or_default();
             ast.map(|ast| ir::ModuleIr {
                 file,
                 name: info.name.clone(),
                 ast,
                 imports: info.imports.clone(),
                 run_imports,
+                loads,
+                only_typed,
                 exports,
                 exported_types,
                 export_symbols,

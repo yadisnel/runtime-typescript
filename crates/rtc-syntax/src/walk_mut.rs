@@ -63,6 +63,11 @@ pub fn change_expressions(module: &mut Module, change: &mut dyn FnMut(&mut Expr)
     change_module(module, &mut Each(change));
 }
 
+/// Gives each expression and each declaration of `expr` to `change`, their parts before them, and `expr` last.
+pub fn change_within(expr: &mut Expr, change: &mut dyn Change) {
+    Walk { change }.expr(expr);
+}
+
 /// Gives `expr` to `change`, its parts before it.
 pub fn change_expression(expr: &mut Expr, change: &mut dyn FnMut(&mut Expr)) {
     Walk { change: &mut Each(change) }.expr(expr);

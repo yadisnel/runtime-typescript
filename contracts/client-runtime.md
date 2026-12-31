@@ -130,6 +130,18 @@ pub fn writer(program: &Program, types: &mut Interner, ty: TypeId) -> Option<Exp
 These are the types `contracts/serializable.md` without the objects of the classes of a program, whose code the other
 side may not have.
 
+## Modules that an island loads
+
+`import("./chart.ts")` in the code of an island gives the promise of the object of what the module exports. The path is a
+text that is written there; a computed one is `strict::dynamic-import`. The module, with what only it imports, has files
+of its own, which the browser asks for the first time that a call needs them. Modules that load each other have names
+that change when the text of any of them does.
+
+The call is in a function that the browser calls: a handler, `onMount`, `effect` or what they call. One in the top level
+of a module, in a class outside its methods, in the value of a parameter, in a component that returns an element or in
+code that no island has is `strict::dynamic-import`. On the server a function that loads a module throws an `Error` when
+something calls it, and a module that only `import()` leads to does not run, although others import its types.
+
 ## Server functions
 
 An import of a `query`, an `action` or a `stream` of a `*.server.ts` becomes a stub that the emitter asks for:
@@ -146,5 +158,5 @@ In the browser it is `const like = <function>("<url>", writer, reader)`, where `
 `useQuery` and `useStream`, and the implementation of `Stubs`.
 
 The browser never gets another part of a `*.server.ts`, whatever way leads to it: a name, a member of `import * as`, a
-re-export of another module, `import "./x.server.ts"` or an island declared there. Each one is
+re-export of another module, `import "./x.server.ts"`, `import("./x.server.ts")` or an island declared there. Each one is
 `module::server-in-client`, and an `import type` is right.

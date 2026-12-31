@@ -1,7 +1,7 @@
 //! The imports of a module (data model `imports`): static imports and re-exports with their specifier, its
 //! span, the kind `value` or `type`, and whether they carry `with { type: "json" }`.
 
-use rtc_syntax::imports::ImportKind::{Type, Value};
+use rtc_syntax::imports::ImportKind::{Lazy, Type, Value};
 use rtc_syntax::imports::{Import, ImportKind, imports};
 use rtc_syntax::parse::{FileKind, PARSER_STACK, parse_file};
 
@@ -101,4 +101,13 @@ fn attributes_that_are_not_a_type_pair_are_not_json() {
     let found = found.expect("the attributes parse");
     assert_eq!(found.len(), 3);
     assert!(found.iter().all(|i| !i.json), "{found:?}");
+}
+
+#[test]
+fn a_call_of_import_is_found_wherever_it_is_and_only_with_a_text() {
+    let src = "import a from \"./a\";\nconst f = async (path: string) => {\n  await import((\"./b\"));\n  \
+               await import(path);\n  return import(\"./c.json\", { with: { type: \"json\" } });\n};\n";
+    let found = of(src);
+    let listed: Vec<_> = found.iter().map(|i| (i.specifier.as_str(), i.kind, i.json)).collect();
+    assert_eq!(listed, [("./a", Value, false), ("./b", Lazy, false), ("./c.json", Lazy, true)]);
 }

@@ -317,6 +317,7 @@ mod tests {
     fn the_codes_of_the_emitter_are_in_the_catalogue() {
         assert_eq!(Code::from_name(rtc_client::NOT_IN_BROWSER), Some(Code::UiNotInBrowser));
         assert_eq!(Code::from_name(rtc_client::CLIENT_ONLY), Some(Code::UiClientOnly));
+        assert!(Code::from_name(rtc_client::DYNAMIC_IMPORT).is_some());
         assert_eq!(Code::from_name(rtc_client::SERVER_IN_CLIENT), Some(Code::ModuleServerInClient));
     }
 }

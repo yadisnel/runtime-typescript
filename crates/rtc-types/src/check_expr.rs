@@ -49,17 +49,7 @@ impl Checker {
             Expr::Call(call) => match &call.callee {
                 Callee::Expr(callee) => self.call_expr(call, callee, expected),
                 Callee::Super(_) => self.super_call(call),
-                Callee::Import(_) => {
-                    // `import("./m")` names a module of the program (TS2307).
-                    if let Some(Expr::Lit(Lit::Str(source))) = call.args.first().map(|a| a.expr.as_ref()) {
-                        self.resolve_source(source);
-                    }
-                    for arg in &call.args {
-                        self.check_in_context(&arg.expr);
-                    }
-                    // What the module exports is not known here.
-                    self.library_instance("Promise", vec![well_known::ERROR])
-                }
+                Callee::Import(_) => self.import_call(call),
             },
             Expr::Bin(binary) => self.binary(binary, expected),
             Expr::Unary(unary) => {

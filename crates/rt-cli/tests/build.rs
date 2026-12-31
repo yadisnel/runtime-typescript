@@ -121,6 +121,19 @@ fn a_component_that_waits_has_on_the_heap_what_its_promise_holds() {
     assert!(page.iter().any(|one| one.contains(" on the heap: nothing waits for the promise")), "{page:#?}");
 }
 
+/// A variable of the module of the contexts holds it while the children are written.
+#[test]
+fn what_a_provider_gives_is_on_the_heap() {
+    let list = "import { createContext, type JSX, useContext } from \"rt:ui\";\n\
+        const Size = createContext({ width: 1 });\n\
+        function Shown(): JSX.Element { return <b>{useContext(Size).width}</b>; }\n\
+        export function List(): JSX.Element {\n\
+        \x20 const size = { width: 2 }; // given\n\
+        \x20 return <Size.Provider value={size}><Shown /></Size.Provider>;\n}\n";
+    let given = places(list, "// given");
+    assert!(given.iter().any(|one| one.contains(" on the heap")), "{given:#?}");
+}
+
 #[test]
 fn the_cache_of_the_user_keeps_its_size() {
     let main = "export default { fetch(): string { return [1, 2].map((n) => n + 1).join(); } };\n";

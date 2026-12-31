@@ -128,8 +128,7 @@ fn may_wait_at_top(name: &str) -> bool {
 fn call_rules(rules: &mut Rules<'_>, call: &CallExpr) {
     generic_rules(rules, call.span);
     if is_import(&call.callee) {
-        let literal = call.args.first().is_some_and(|a| matches!(strip(&a.expr), Expr::Lit(Lit::Str(_))));
-        if !literal {
+        if rtc_syntax::imports::import_source(call).is_none() {
             let label = match call.args.first().map(|a| strip(&a.expr)) {
                 Some(Expr::Ident(ident)) => format!("the path is the value of '{}'", ident.sym),
                 _ => "a computed path".to_owned(),

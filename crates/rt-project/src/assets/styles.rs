@@ -96,7 +96,7 @@ impl<'s> Styles<'s> {
     /// The modules that `id` imports for more than their types.
     fn imported(&self, id: usize) -> impl Iterator<Item = usize> {
         let edges = self.graph.modules[id].imports.iter();
-        edges.filter(|edge| edge.kind == ImportKind::Value).filter_map(|edge| edge.target)
+        edges.filter(|edge| edge.kind != ImportKind::Type).filter_map(|edge| edge.target)
     }
 
     /// The modules with the islands that load with a page of the modules `roots`. What an island imports is a part of it, so

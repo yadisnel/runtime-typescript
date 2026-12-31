@@ -147,6 +147,15 @@ pub(crate) fn giving(params: &[&str], value: Expr) -> Expr {
     arrow(params, ArrowFunctionBody::Expr(Box::new(value)))
 }
 
+/// `(param) => value`, where `param` has its number.
+pub(crate) fn giving_of(param: Ident, value: Expr) -> Expr {
+    let mut made = giving(&[&param.sym], value);
+    if let Expr::Arrow(arrow) = &mut made {
+        arrow.params = vec![Pat::Ident(BindingIdent { id: param, type_ann: None })];
+    }
+    made
+}
+
 /// `(params) => { stmts }`
 pub(crate) fn doing(params: &[&str], stmts: Vec<Stmt>) -> Expr {
     arrow(params, ArrowFunctionBody::FunctionBody(FunctionBody { span: DUMMY_SP, stmts }))

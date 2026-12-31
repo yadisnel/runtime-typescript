@@ -1,0 +1,3 @@
+<button>none</button>
+import("./chart.ts") works only in the browser, and the server called it
+import("./chart.ts") works only in the browser, and the server called it

@@ -2,6 +2,7 @@
 //! of the repository.
 
 mod hot;
+mod loads;
 mod messages;
 mod server;
 

@@ -4,7 +4,7 @@
 //! keep their spans, which key the tables.
 
 pub use crate::enum_objects::EnumIr;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::mem::Discriminant;
 
 use rtc_swc::ast::{CallExpr, Expr, Ident, Module};
@@ -153,6 +153,10 @@ pub struct ModuleIr {
     pub imports: Vec<usize>,
     /// The files that it imports without names, only for what they do, each with the place of the text that names it.
     pub run_imports: Vec<(Span, usize)>,
+    /// The files that it loads with `import()`, each with the place of the text that names it. They are not in `imports`.
+    pub loads: Vec<(Span, usize)>,
+    /// The files of `imports` that it imports only for their types.
+    pub(crate) only_typed: Vec<usize>,
     /// Its exported names, each with the type of its value, or the type it names.
     pub exports: Vec<(String, TypeId)>,
     /// The exported names that are a value and also a type (a class, or a constant and an alias with one name), each
@@ -160,6 +164,13 @@ pub struct ModuleIr {
     pub exported_types: Vec<(String, TypeId)>,
     /// The exported names that have a value, each with its symbol.
     pub export_symbols: Vec<(String, SymbolId)>,
+}
+
+impl ModuleIr {
+    /// The files that it leads to, whenever they run.
+    pub(crate) fn leads(&self) -> impl Iterator<Item = usize> {
+        self.imports.iter().copied().chain(self.loads.iter().map(|(_, file)| *file))
+    }
 }
 
 /// The key of an expression node: its file, its span and its kind, since a node and its only child may share a span.
@@ -542,6 +553,8 @@ pub struct Program {
     /// The modules of the toolchain that nothing leads to. [`Checked::link`](crate::Checked::link) uses those of the
     /// members that the program calls.
     unused: Vec<ModuleIr>,
+    /// The files that no server runs.
+    asleep: BTreeSet<usize>,
     /// The files of the entry points: the modules no other module imports, or the first one when every module is
     /// in a cycle.
     pub entries: Vec<usize>,
@@ -693,6 +706,7 @@ impl Program {
         let mut out = Self {
             modules: Vec::new(),
             unused: Vec::new(),
+            asleep: BTreeSet::new(),
             entries: Vec::new(),
             symbols,
             types,
@@ -717,11 +731,19 @@ impl Program {
         out
     }
 
+    /// Whether a server runs the module of `file`: only the browser runs one that nothing but `import()` leads to.
+    #[must_use]
+    pub fn runs(&self, file: usize) -> bool {
+        !self.asleep.contains(&file)
+    }
+
     fn put_in_order(&mut self, mut modules: Vec<ModuleIr>) {
         // The order depends on where a cycle is entered: at the first of the files.
         modules.sort_by_key(|m| m.file);
+        self.asleep = crate::lazy_imports::asleep(&modules);
         let imports: Vec<(usize, Vec<usize>)> = modules.iter().map(|m| (m.file, m.imports.clone())).collect();
-        let (order, entries) = initialization_order(&imports);
+        let (order, mut entries) = initialization_order(&imports);
+        entries.retain(|file| self.runs(*file));
         modules.sort_by_key(|m| order.iter().position(|f| *f == m.file));
         (self.modules, self.entries) = (modules, entries);
     }
@@ -737,7 +759,7 @@ impl Program {
         while let Some(file) = next.pop() {
             if !reached.contains(&file) {
                 reached.push(file);
-                next.extend(modules.iter().filter(|m| m.file == file).flat_map(|m| &m.imports));
+                next.extend(modules.iter().filter(|m| m.file == file).flat_map(ModuleIr::leads));
             }
         }
         let (used, unused) = modules.into_iter().partition(|m| reached.contains(&m.file));

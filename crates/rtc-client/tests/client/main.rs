@@ -6,6 +6,7 @@ mod events;
 mod fields;
 mod hot;
 mod islands;
+mod loads;
 mod mappings;
 mod numbers;
 mod props;

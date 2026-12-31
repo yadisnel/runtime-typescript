@@ -107,3 +107,8 @@ export function declarations(value: StyleProperties): string {
   }
   return text;
 }
+
+/** What a function of an island that loads a module with `import()` does on the server, where nothing calls it. */
+export function absent(path: string): never {
+  throw new Error(`import("${path}") works only in the browser, and the server called it`);
+}

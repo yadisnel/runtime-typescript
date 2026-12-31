@@ -7,7 +7,7 @@ use rtc_swc::ast::{Ident, Stmt};
 use rtc_swc::common::Span;
 
 use crate::names::{self, binding};
-use crate::unit::{Item, Key, Loader, Source, Unit};
+use crate::unit::{Item, Key, Loader, Source, Unit, loads};
 use crate::{Wanted, members, tree};
 
 /// A module of the browser: one of the program, those that import each other in a circle, or the runtime.
@@ -20,6 +20,8 @@ pub(crate) struct Chunk {
     pub files: Vec<(usize, usize)>,
     /// The variables that it takes from each other chunk, by its index: all of them are before this one.
     pub imports: BTreeMap<usize, BTreeSet<u32>>,
+    /// The chunks that its code loads with `import()`, which may be any of them.
+    pub loads: BTreeSet<usize>,
     /// The variables that others take, each with the name that it has for them.
     pub exports: BTreeMap<u32, String>,
 }
@@ -272,6 +274,29 @@ impl<'p, 'r> Linker<'p, 'r> {
             }
             self.pending.push(used);
         }
+        for (file, span) in self.units[unit].items[item].loads.clone() {
+            self.load(unit, (file, span));
+        }
+    }
+
+    /// Asks for all that the module `file` exports, which `unit` loads with the `import()` at `span`.
+    fn load(&mut self, unit: usize, (file, span): (usize, Span)) {
+        if self.loader.is_of_server(file) {
+            if let Key::Program(from) = self.units[unit].key {
+                self.loader.refuse(from, (None, file), span);
+            }
+            return;
+        }
+        let key = self.loader.key_of(file);
+        if let Some(loaded) = self.unit(&key) {
+            let object = self.whole(loaded);
+            self.pending.push(object);
+        }
+    }
+
+    /// The variable with the object of the module `file`, when something loads it.
+    fn loaded(&self, file: usize) -> Option<u32> {
+        self.wholes.get(self.by_key.get(&self.loader.key_of(file))?).copied()
     }
 
     /// The statements that give the members of what the statement `item` of `unit` declares.
@@ -312,7 +337,9 @@ impl<'p, 'r> Linker<'p, 'r> {
             found.extend(self.members_of(unit, item).into_iter().map(|member| (unit, member)));
             for (unit, item) in found {
                 if items.insert((unit, item)) {
-                    pending.extend(&self.units[unit].items[item].uses);
+                    let item = &self.units[unit].items[item];
+                    pending.extend(&item.uses);
+                    pending.extend(item.loads.iter().filter_map(|(file, _)| self.loaded(*file)));
                 }
             }
         }
@@ -465,8 +492,23 @@ impl<'p, 'r> Linker<'p, 'r> {
                 }
             }
         }
+        self.name_loads(&mut out, &of_unit);
         linked.chunks = out;
         linked
+    }
+
+    /// Writes in each `import()` of `chunks` the chunk that it loads and the name of the object that it takes there.
+    fn name_loads(&mut self, chunks: &mut [Chunk], of_unit: &HashMap<usize, usize>) {
+        for at in 0..chunks.len() {
+            let stmts = std::mem::take(&mut chunks[at].stmts);
+            let stmts = loads::linked(stmts, &mut |file| {
+                let object = self.loaded(file)?;
+                let to = *of_unit.get(&self.owners.get(&object)?.0)?;
+                chunks[at].loads.insert(to);
+                Some((to, exported(&mut chunks[to], object, "module"), self.loader.numbering.next()))
+            });
+            chunks[at].stmts = stmts;
+        }
     }
 
     /// The name that the variable `number` has where it is declared.

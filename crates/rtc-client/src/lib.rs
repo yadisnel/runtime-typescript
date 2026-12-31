@@ -19,6 +19,7 @@ mod privates;
 pub mod props;
 mod rename;
 mod said;
+mod served;
 mod stubs;
 mod tree;
 mod unit;
@@ -31,7 +32,7 @@ use rtc_swc::common::Span;
 use rtc_types::intern::TypeId;
 use rtc_types::ir::Program;
 
-pub use client_only::CLIENT_ONLY;
+pub use client_only::{CLIENT_ONLY, DYNAMIC_IMPORT};
 pub use emit::{NOT_IN_BROWSER, Problem};
 pub use hmr::shape;
 pub use link::Live;
@@ -39,6 +40,7 @@ pub use said::{Said, module as said_module};
 pub use stubs::{Functions, NoStubs, SERVER_IN_CLIENT, Stub, Stubs};
 
 use link::{Linked, Linker};
+use served::{Names, Written};
 use unit::{Key, Loader, RUNTIME};
 
 /// What runs on each page with an island.
@@ -102,7 +104,7 @@ pub struct Code {
     pub name: String,
     /// Its text.
     pub text: String,
-    /// The names of the modules that it imports.
+    /// The names of the modules that it imports, without those that it loads with `import()`.
     pub imports: Vec<String>,
     /// Where its code comes from, in the order of its text; nothing for the runtime.
     pub mappings: Vec<Mapping>,
@@ -159,23 +161,19 @@ pub fn misplaced(program: &Program, files: impl Iterator<Item = usize>, live: &L
 }
 
 fn written(program: &Program, linked: Linked, settings: &Settings<'_>) -> Client {
-    let mut modules: Vec<Code> = Vec::new();
-    let mut exports = Vec::new();
-    let mut runtime = None;
-    for chunk in linked.chunks {
-        let own = chunk.file.and_then(|file| program.module(file));
-        if own.is_none() {
-            runtime = Some(modules.len());
-        }
-        let name = own.map_or_else(|| RUNTIME_NAME.to_owned(), |module| short_name(&module.name));
-        let used: Vec<usize> = chunk.imports.keys().copied().collect();
-        let known = chunk.exports.clone();
-        let (text, mappings) = print::chunk(chunk, &modules, &exports, settings.is_release);
-        let imports = used.iter().map(|other| modules[*other].name.clone()).collect();
-        modules.push(Code { name: (settings.served)(&name, text.as_bytes()), text, imports, mappings });
-        exports.push(known);
-    }
-    Client { modules, wanted: linked.wanted, runtime, ..Client::default() }
+    let runtime = linked.chunks.iter().position(|chunk| chunk.file.is_none());
+    let exports: Vec<_> = linked.chunks.iter().map(|chunk| chunk.exports.clone()).collect();
+    let own = linked.chunks.iter().map(|chunk| {
+        let path = chunk.file.and_then(|file| program.module(file)).map(|module| module.name.clone());
+        (path.as_deref().map_or_else(|| RUNTIME_NAME.to_owned(), short_name), path.unwrap_or_default())
+    });
+    let names = Names::new(own, settings.served);
+    let written = linked.chunks.into_iter().map(|chunk| {
+        let (imports, loads) = (chunk.imports.keys().copied().collect(), chunk.loads.iter().copied().collect());
+        let (text, mappings) = print::chunk(chunk, names.marks(), &exports, settings.is_release);
+        Written { text, mappings, imports, loads }
+    });
+    Client { modules: names.give(&written.collect::<Vec<_>>()), wanted: linked.wanted, runtime, ..Client::default() }
 }
 
 /// The name of the file `path` without its folders and its extension.

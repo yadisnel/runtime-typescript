@@ -246,6 +246,7 @@ pub(crate) fn link(program: &mut Program) {
     crate::global_object::change(program, &mut modules);
     crate::arities::change(program, &mut modules, &constants);
     crate::detached::change(program, &mut modules);
+    crate::lazy_imports::change(program, &mut modules);
     crate::jsx_calls::change(program, &mut modules);
     crate::enum_objects::change(program, &mut modules);
     crate::function_properties::change(program, &mut modules);

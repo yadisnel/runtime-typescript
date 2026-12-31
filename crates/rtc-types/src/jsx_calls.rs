@@ -35,7 +35,7 @@ use crate::jsx_html::{self, Written};
 use crate::jsx_tree::Tree;
 
 /// The module with the functions that the elements call.
-const ELEMENTS: &str = "rt:ui/elements.ts";
+pub(crate) const ELEMENTS: &str = "rt:ui/elements.ts";
 /// The functions of that module.
 const FUNCTIONS: [&str; 11] =
     ["element", "waiting", "raw", "child", "rawChild", "component", "attribute", "truth", "url", "urls", "style"];
