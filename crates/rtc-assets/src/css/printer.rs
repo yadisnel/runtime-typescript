@@ -5,8 +5,9 @@ use std::borrow::Cow;
 use crate::css::parser::{Body, Item, Rule, Sheet};
 use crate::css::tokens::{Kind, Token};
 
-/// The rules that count also when they are empty: a layer keeps its place among the others.
-const KEPT_WHEN_EMPTY: [&str; 1] = ["layer"];
+/// The rules that count also when they are empty: a layer keeps its place among the others, and an animation that changes
+/// nothing tells the page when it starts.
+const KEPT_WHEN_EMPTY: [&str; 3] = ["layer", "keyframes", "-webkit-keyframes"];
 
 /// Where some tokens are, which says what spaces they need.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -144,7 +145,8 @@ fn is_free(before: Kind, after: Kind, place: Place, is_in_call: bool) -> bool {
     match place {
         // In a formula `+` stays apart only from what it would join.
         Place::Selector => is_one_of(b">~=|^$") || !is_in_call && is_one_of(b"+"),
-        Place::Query => before == Kind::Colon || after == Kind::Colon || is_one_of(b"<>="),
+        // Before a `:` it may be the one of a selector, as in `@scope (.a :hover)`.
+        Place::Query => before == Kind::Colon || is_one_of(b"<>="),
         Place::Value => is_one_of(b"/!"),
         Place::Custom => false,
     }

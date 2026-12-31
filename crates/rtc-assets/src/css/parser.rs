@@ -94,6 +94,17 @@ fn problem(message: &str, token: &Token<'_>) -> Problem {
     Problem { message: message.to_owned(), start: token.start, end: token.start + token.text.len() }
 }
 
+/// The problem of a `:global` or a `:local` that other tools take and no browser does.
+fn of_other_tools(pair: &[Token<'_>]) -> Option<Problem> {
+    let [colon, name] = pair else { return None };
+    let message = match (colon.kind, &*name.text) {
+        (Kind::Colon, "global") => "`:global` takes what it leaves as it is between brackets: `:global(.name)`",
+        (Kind::Colon, "local" | "local(") => "The classes of a module are its own without `:local`",
+        _ => return None,
+    };
+    Some(problem(message, name))
+}
+
 /// What closes `open`; nothing when it opens nothing.
 const fn closing(open: Kind) -> Option<Kind> {
     match open {
@@ -224,6 +235,9 @@ impl<'a> Parser<'a> {
             return None;
         }
         self.at += 1;
+        if name.text.eq_ignore_ascii_case("composes") {
+            self.problems.push(problem("No browser reads `composes`: give the element both classes", &name));
+        }
         let mut value = self.until(Kind::Semicolon);
         let is_custom = name.text.starts_with("--");
         if !is_custom && value.iter().any(|token| token.kind == Kind::OpenCurly) {
@@ -243,6 +257,9 @@ impl<'a> Parser<'a> {
     fn rule(&mut self, at: Option<Token<'a>>, depth: usize) -> Option<Rule<'a>> {
         let start = self.at;
         let prelude = self.until(Kind::OpenCurly);
+        if at.is_none() {
+            self.problems.extend(prelude.windows(2).filter_map(of_other_tools));
+        }
         if self.kind() == Some(Kind::OpenCurly) {
             if depth == DEEPEST {
                 self.wrong("There are too many blocks one inside another");
