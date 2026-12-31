@@ -43,7 +43,7 @@ impl Links {
 
     /// Makes `specifier` lead from the file `from` to the module `target`, in a program that has a module graph.
     pub fn lead(&mut self, from: usize, specifier: &str, target: usize) {
-        if let Self::Resolved(of_file) = self {
+        if let Self::Resolved(of_file, _) = self {
             of_file[from].insert(specifier.to_owned(), target);
         }
     }
