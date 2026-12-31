@@ -5,6 +5,7 @@
 
 use std::collections::BTreeMap;
 
+mod data;
 mod edits;
 pub mod express;
 pub mod next;

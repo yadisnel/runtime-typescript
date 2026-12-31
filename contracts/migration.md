@@ -18,6 +18,57 @@ At its end it has the npm packages that the new project still imports, with the 
 modules of [npm-alternatives.md](./npm-alternatives.md), or a package of the registry, a crate or a C library when no module does what the
 package did. The packages of the framework are not there, because each part that is left has its reason.
 
+## Zod
+
+The schemas are converted before the framework, in the projects of all of them.
+
+A constant with a schema of `z`, of Zod 3 or 4, becomes a type of its file, in the place of the constant and of its
+`z.infer`. The type has the name of that `z.infer`, or the one of the constant without `Schema`. Where the program uses
+the schema it validates with `rt:validate`. A schema is converted with all that uses it, in all the files, or it stays in
+all of them, where `rt check` gives `habit::zod-schema`.
+
+| Zod | rt |
+|-----|----|
+| `z.object({ … })`, `z.infer<typeof User>` | `interface User { … }` |
+| `z.string()`, `z.number()`, `z.boolean()`, `z.null()`, `z.unknown()`, `z.any()` | `string`, `number`, `boolean`, `null`, `unknown` |
+| `z.literal("a")`, `z.enum(["a", "b"])` | `"a"`, `"a" \| "b"` |
+| `z.array(…)`, `….array()`, `z.tuple([…])` | `T[]`, `[A, B]` |
+| `z.discriminatedUnion("kind", […])`, `z.union([…])`, `….or(…)` | a union |
+| `.optional()`, `.nullable()`, `.nullish()` | `name?: T`, `T \| null`, both |
+| `.default(value)` of a field | a field that may be missing in the type of the input, and a function that gives it its value |
+| `.min(n)`, `.max(n)`, `.length(n)`, `.nonempty()` of a text or a list | `MinLength<n>`, `MaxLength<n>` |
+| `.min(n)`, `.gte(n)`, `.max(n)`, `.lte(n)`, `.nonnegative()`, `.nonpositive()` of a number | `Min<n>`, `Max<n>` |
+| `.int()`, `z.int()`, and with them `.positive()`, `.negative()`, `.gt(n)`, `.lt(n)` | `Integer`, `Min<n + 1>`, `Max<n - 1>` |
+| `.trim()` before the other checks | `Trim` |
+| `.regex(/…/)` | `Pattern<"…">` |
+| `z.email()`, `z.uuid()`, `z.iso.datetime({ offset: true })`, and the same after `z.string()` | `Email`, `Uuid`, `Iso8601` |
+| `A.extend({ … })`, `A.merge(B)`, `A.partial()`, `A.pick({ … })`, `A.omit({ … })` | a type with the fields that are left |
+| `User.parse(value)` | `validate<User>(value)`, or `ctx.body<User>()` for the body of the request |
+| `const read = User.safeParse(value)`, `read.success`, `read.data`, `read.error.issues` | `tryValidate<User>(value)`, `read.ok`, `read.value`, `read.error.issues` |
+
+These things are not the same, and the report says so in each schema that has them:
+
+- a message of its own is not in the type, and the messages, the codes and the paths of the issues are those of rt;
+- `MinLength` and `MaxLength` count graphemes, Zod 3 counts UTF-16 units and Zod 4.5 code points;
+- `Integer` takes an integer over 2^53, which `int` of Zod 4 refuses;
+- `Email` is the format of `<input type="email">`, which takes some addresses that Zod refuses, such as `ana@example`.
+
+These parts are left:
+
+- `refine`, `superRefine`, `check`, `transform`, `pipe`, `preprocess`, `catch`, `brand` and `coerce`, which run code of the
+  program or change the value: `custom` of `rt:validate` declares a check;
+- `z.date`, `z.bigint`, `z.map`, `z.set`, `z.record`, `z.lazy`, `z.instanceof`, `z.strictObject`, `z.looseObject`, `strict`,
+  `passthrough` and `catchall`, whose types `rt:validate` does not have or reads in another way;
+- `url`, which takes every scheme in Zod and `http` and `https` in rt, the other formats of a text, a text that is
+  changed, and a limit that is not a number written there;
+- `positive`, `gt` and the like of a number that may have decimals, and `multipleOf`;
+- a regular expression with flags, or with an escape that the flag `u` refuses;
+- a union of objects without a field that tells them apart, because Zod takes the first one that fits;
+- a default that is not a value written there, or in an object that another schema has inside;
+- a schema that the program gives to a function, reads the `shape` of or makes inside a function;
+- the result of `safeParse` when the program does something else with it, such as `error.flatten()` or the `path` of an
+  issue, which is a text in rt.
+
 ## Express
 
 The program is read from each `express()` through the routers that it mounts with `use`, also those of other files.

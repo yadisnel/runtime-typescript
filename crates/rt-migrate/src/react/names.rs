@@ -30,7 +30,7 @@ pub struct Alias {
 
 impl Alias {
     /// The file that `specifier` names from the file at `from`.
-    fn found(&self, from: &str, specifier: &str, is_there: impl Fn(&str) -> bool) -> Option<String> {
+    pub fn found(&self, from: &str, specifier: &str, is_there: impl Fn(&str) -> bool) -> Option<String> {
         if specifier.starts_with('.') {
             return resolved(from, specifier, is_there);
         }

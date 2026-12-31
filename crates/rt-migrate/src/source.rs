@@ -42,6 +42,13 @@ impl<'a> Visit<'a> for Texts {
         if let Expr::Lit(Lit::Str(text)) = expr {
             self.0.push(range(text));
         }
+        // What is between the values of a template, whether it has a tag or not.
+        let template = match expr {
+            Expr::Tpl(own) => Some(own),
+            Expr::TaggedTpl(own) => Some(own.tpl.as_ref()),
+            _ => None,
+        };
+        self.0.extend(template.into_iter().flat_map(|own| &own.quasis).map(|part| range(&part.span)));
         walk_expr(self, expr);
     }
 

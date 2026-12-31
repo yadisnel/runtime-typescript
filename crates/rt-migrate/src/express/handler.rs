@@ -10,6 +10,7 @@ use rtc_syntax::walk::{Visit, walk_decl, walk_expr, walk_function, walk_stmt};
 
 use crate::edits::{Edits, range, text_of};
 use crate::react::pages::is_string;
+use crate::react::values::validated;
 use crate::source::names;
 
 /// Why a function stays as it was.
@@ -510,6 +511,16 @@ impl Converter<'_> {
             if is_name(obj, &self.req) && &*name.sym == "body")
     }
 
+    /// Whether a call is `validate<T>(req.body)`.
+    fn is_validated(&self, call: &CallExpr) -> bool {
+        validated(call, "validate").is_some_and(|(given, _)| self.is_body(given))
+    }
+
+    /// The same of `tryValidate`, whose errors are for the program.
+    fn is_tried(&self, call: &CallExpr) -> bool {
+        ["tryValidate", "is"].iter().any(|name| validated(call, name).is_some_and(|(given, _)| self.is_body(given)))
+    }
+
     /// The body as the type `ty`.
     fn read_body(&mut self, ty: &str) -> String {
         if self.depth > 0 {
@@ -582,6 +593,16 @@ impl<'a> Visit<'a> for Converter<'_> {
             Expr::TsAs(cast) if self.is_body(&cast.expr) => {
                 let read = self.read_body(text_of(self.text, &cast.type_ann));
                 return self.edits.replace(range(expr), format!("({read})"));
+            }
+            Expr::Call(call) if self.is_validated(call) => {
+                let ty =
+                    call.type_args.as_deref().map_or("", |own| text_of(self.text, own.params[0].as_ref())).to_owned();
+                let read = self.read_body(&ty);
+                return self.edits.replace(range(expr), format!("({read})"));
+            }
+            Expr::Call(call) if self.is_tried(call) => {
+                let read = self.read_body("unknown");
+                return self.edits.replace(range(call.args[0].expr.as_ref()), read);
             }
             // The text of the query may not be there, and the program says that it is.
             Expr::TsAs(cast) if is_string(&cast.type_ann) => match cast.expr.as_ref() {

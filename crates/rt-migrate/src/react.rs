@@ -11,7 +11,7 @@ pub mod places;
 mod remix;
 mod server;
 mod statements;
-mod values;
+pub mod values;
 
 use std::collections::{HashMap, HashSet};
 

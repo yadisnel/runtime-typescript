@@ -33,7 +33,7 @@ fn local(specifier: &ImportSpecifier) -> String {
 }
 
 /// The text of a specifier.
-fn written<'t>(text: &'t str, specifier: &ImportSpecifier) -> &'t str {
+pub fn written<'t>(text: &'t str, specifier: &ImportSpecifier) -> &'t str {
     match specifier {
         ImportSpecifier::Named(own) => text_of(text, &own.span),
         ImportSpecifier::Default(own) => text_of(text, &own.span),

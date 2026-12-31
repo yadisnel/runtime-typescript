@@ -8,6 +8,7 @@ mod plan;
 
 use std::collections::HashSet;
 
+use crate::data;
 use crate::edits::range;
 use crate::packages;
 use crate::place::{import_lines, moved, specifier};
@@ -24,6 +25,11 @@ const MAIN: &str = "src/main.ts";
 /// Converts the TypeScript files of an Express project, by their paths from its root.
 #[must_use]
 pub fn migrate(files: &[File]) -> Migrated {
+    data::through(files, None, routed)
+}
+
+/// Converts the routes of a project.
+fn routed(files: &[File]) -> Migrated {
     let modules: Vec<Read<'_>> = files.iter().filter_map(read).collect();
     let facts = facts(&modules);
     let mut plan = Plan::new(&modules, &facts);

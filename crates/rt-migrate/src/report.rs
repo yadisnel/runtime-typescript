@@ -55,6 +55,17 @@ impl Report {
         files.insert(format!("`{file}`"));
     }
 
+    /// Adds what the conversion after this one says of the same project.
+    pub fn join(&mut self, next: Self) {
+        self.packages.extend(next.packages);
+        for (file, parts) in next.files {
+            let own = self.files.entry(file).or_default();
+            own.converted.extend(parts.converted);
+            own.left.extend(parts.left);
+            own.lines.extend(parts.lines);
+        }
+    }
+
     /// How many parts are converted, and how many are left.
     #[must_use]
     pub fn counts(&self) -> (usize, usize) {

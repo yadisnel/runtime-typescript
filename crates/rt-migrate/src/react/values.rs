@@ -81,6 +81,14 @@ pub fn member(expr: &Expr) -> Option<(&Expr, String)> {
     Some((&own.obj, name))
 }
 
+/// The value that a call of `name` of `rt:validate` checks, and the type that it has to be of.
+pub fn validated<'e>(call: &'e CallExpr, name: &str) -> Option<(&'e Expr, &'e TsType)> {
+    let Callee::Expr(callee) = &call.callee else { return None };
+    let is_it = matches!(callee.as_ref(), Expr::Ident(own) if &*own.sym == name);
+    let ty = call.type_args.as_deref().filter(|_| is_it)?.params.first()?;
+    if let [given] = arguments(call)?.as_slice() { Some((*given, ty.as_ref())) } else { None }
+}
+
 /// The object, the method and the arguments of a call of a method.
 pub fn method(expr: &Expr) -> Option<(&Expr, String, Vec<&Expr>)> {
     let Expr::Call(call) = expr else { return None };
@@ -128,8 +136,9 @@ impl Code<'_> {
             Expr::TsAs(cast) => self.cast(&cast.expr, &cast.type_ann),
             Expr::TsTypeAssertion(cast) => self.cast(&cast.expr, &cast.type_ann),
             Expr::Member(_) | Expr::OptChain(_) => self.read_member(expr),
-            Expr::Call(_) => self
-                .act(expr)
+            Expr::Call(own) => self
+                .checked(own)
+                .or_else(|| self.act(expr))
                 .or_else(|| self.of_remix(expr))
                 .or_else(|| self.goes(expr))
                 .or_else(|| self.answer(expr))
@@ -216,6 +225,17 @@ impl Code<'_> {
         }
         let ty = text_of(self.text, ty).to_owned();
         Some(self.ctx(&format!("await ctx.body<{ty}>()")))
+    }
+
+    /// `validate<T>(await request.json())`, which `ctx.body` does. The errors of `tryValidate` are for the program.
+    fn checked(&mut self, call: &CallExpr) -> Option<String> {
+        if let Some((given, ty)) = validated(call, "validate") {
+            return self.body_as(given, ty);
+        }
+        let (given, ty) = ["tryValidate", "is"].iter().find_map(|name| validated(call, name))?;
+        self.body_as(given, ty)?;
+        let before = self.text.get(range(call).start..range(given).start)?.to_owned();
+        Some(format!("{before}await ctx.body<unknown>())"))
     }
 
     fn cast(&mut self, expr: &Expr, ty: &TsType) -> Option<String> {
