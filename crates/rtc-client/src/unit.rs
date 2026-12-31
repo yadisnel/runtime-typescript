@@ -8,7 +8,7 @@ use rtc_swc::ast::{
     Ident, ImportSpecifier, MemberProp, Module, ModuleDecl, ModuleExportName, ModuleItem, ObjectPatProp, Pat, Prop,
     PropOrSpread, Stmt, UnaryOp, VarDecl,
 };
-use rtc_swc::common::{DUMMY_SP, Span, SyntaxContext};
+use rtc_swc::common::{DUMMY_SP, Span, Spanned, SyntaxContext};
 use rtc_syntax::walk_mut::{Change, change_module};
 use rtc_types::intern::Interner;
 use rtc_types::ir::{Program, SymbolId};
@@ -17,7 +17,7 @@ use crate::emit::{self, Problem};
 use crate::names::{self, Numbering, binding};
 use crate::stubs::{SERVER_IN_CLIENT, Stubs, is_server_only};
 use crate::wire::{self, Missing, Way};
-use crate::{props, tree};
+use crate::{Settings, props, tree};
 use rtc_types::WireForm;
 
 /// The folder of the runtime of the browser in `std/`.
@@ -26,10 +26,13 @@ pub(crate) const RUNTIME: &str = "ui/client/";
 const EMITTED: &str = "ui/client/emitted.ts";
 /// What the program gets from `rt:ui`.
 const UI: &str = "ui/client/mod.ts";
-/// The modules of `std/` that the browser has in another way, by how their names start.
-const IN_BROWSER: [(&str, &str); 2] = [("rt:ui", UI), ("rt:auth/passkey.ts", "ui/client/passkey.ts")];
+/// What it gets from `rt:i18n`.
+const I18N: &str = "ui/client/i18n.ts";
 /// The calls of the server functions.
 const SERVER_FUNCTIONS: &str = "ui/client/fn.ts";
+/// The modules of `std/` that the browser has in another way, by how their names start.
+const IN_BROWSER: [(&str, &str); 3] =
+    [("rt:ui", UI), ("rt:i18n", I18N), ("rt:auth/passkey.ts", "ui/client/passkey.ts")];
 /// The name, in what the emitter makes, of a variable whose number is known.
 const OTHER: &str = "@other";
 const DEFAULT: &str = "default";
@@ -62,6 +65,8 @@ pub(crate) enum Source {
 #[derive(Debug)]
 pub(crate) struct Item {
     pub stmt: Stmt,
+    /// Its place in the file.
+    pub place: Span,
     /// The numbers of the variables that it declares.
     pub declares: Vec<u32>,
     /// The numbers of those that it names, in the order in which it names them.
@@ -74,6 +79,7 @@ pub(crate) struct Item {
 
 impl Item {
     pub fn new(mut stmt: Stmt) -> Self {
+        let place = place_of(&stmt);
         let mut declares = Vec::new();
         if let Stmt::Decl(decl) = &stmt {
             names::of_decl(decl, &mut declares);
@@ -87,7 +93,7 @@ impl Item {
             }
         });
         let has_effect = !is_pure_statement(&stmt);
-        Self { stmt, declares, uses, has_effect, is_live: false }
+        Self { stmt, place, declares, uses, has_effect, is_live: false }
     }
 }
 
@@ -114,6 +120,7 @@ pub(crate) struct Unit {
 pub(crate) struct Loader<'p> {
     pub program: &'p Program,
     stubs: &'p dyn Stubs,
+    messages: &'p HashMap<(usize, Span), String>,
     /// The types of the program, and those that the emitter makes of them.
     types: Interner,
     /// The symbol declared at each place of the program.
@@ -136,16 +143,17 @@ struct Outside {
 }
 
 impl<'p> Loader<'p> {
-    pub fn new(program: &'p Program, stubs: &'p dyn Stubs, is_release: bool) -> Self {
+    pub fn new(program: &'p Program, settings: &Settings<'p>) -> Self {
         let symbols = program.symbols.iter().enumerate();
         let symbols = symbols.map(|(id, symbol)| ((symbol.file, symbol.decl), id)).collect();
         let types = program.types.clone();
         Self {
             program,
-            stubs,
+            stubs: settings.stubs,
+            messages: settings.messages,
             types,
             symbols,
-            is_release,
+            is_release: settings.is_release,
             numbering: Numbering::default(),
             problems: Vec::new(),
             imported: HashSet::new(),
@@ -158,7 +166,7 @@ impl<'p> Loader<'p> {
 
     /// The unit of a file of the program.
     pub fn of_program(&mut self, file: usize) -> Unit {
-        let (ast, mut problems) = emit::module(self.program, &mut self.types, file, self.is_release);
+        let (ast, mut problems) = emit::module((self.program, &mut self.types), file, self.messages, self.is_release);
         self.problems.append(&mut problems);
         let mut outside = Outside::default();
         let ast = split(ast, &mut outside, &|_| Imported::Symbols(file));
@@ -405,7 +413,7 @@ fn split(ast: Module, outside: &mut Outside, find: &dyn Fn(&str) -> Imported) ->
             }
             ModuleDecl::ExportDefaultExpr(export) => {
                 outside.exports.push((DEFAULT.to_owned(), UNNAMED.to_owned()));
-                body.push(tree::constant(UNNAMED, *export.expr));
+                body.push(placed(tree::constant(UNNAMED, *export.expr), export.span));
             }
             ModuleDecl::ExportDefaultDecl(export) => body.extend(default_of(export.decl, outside)),
             _ => {}
@@ -415,6 +423,22 @@ fn split(ast: Module, outside: &mut Outside, find: &dyn Fn(&str) -> Imported) ->
     let imports = tree::declared(imported.into_iter().map(|name| (name, tree::truth(true))).collect());
     let body = body.into_iter().chain([imports]).map(ModuleItem::Stmt).collect();
     Module { body, ..Module::default() }
+}
+
+/// `stmt`, a constant, at `place`.
+fn placed(mut stmt: Stmt, place: Span) -> Stmt {
+    if let Stmt::Decl(Decl::Var(var)) = &mut stmt {
+        var.decls.iter_mut().for_each(|declarator| declarator.span = place);
+    }
+    stmt
+}
+
+/// The place of a statement: that of its variable when it declares only one.
+fn place_of(stmt: &Stmt) -> Span {
+    match stmt {
+        Stmt::Decl(Decl::Var(var)) => var.decls.first().map_or(var.span, |declarator| declarator.span),
+        _ => stmt.span(),
+    }
 }
 
 /// A statement for each variable.
@@ -593,8 +617,8 @@ fn is_pure_class(class: &Class) -> bool {
 
 /// The classes of the browser that do nothing else when they make an object of values.
 const PURE_CLASSES: [&str; 5] = ["Map", "Set", "WeakMap", "WeakSet", "AbortController"];
-/// The functions that only make an object: those of the emitter, and those of `rt:ui`.
-const PURE_CALLS: [&str; 6] = ["element", "@element", "Symbol", "signal", "store", "createContext"];
+/// The functions that only make an object: those of the emitter, and those of the library.
+const PURE_CALLS: [&str; 7] = ["element", "@element", "Symbol", "signal", "store", "createContext", "defineMessages"];
 
 /// Whether `expr` does nothing but give its value.
 pub(crate) fn is_pure(expr: &Expr) -> bool {

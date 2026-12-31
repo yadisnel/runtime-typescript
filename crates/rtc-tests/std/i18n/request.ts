@@ -59,7 +59,7 @@ export async function run(): Promise<string> {
 // @filename: app.tsx
 import type { Ctx } from "rt:http";
 import { defineMessages, useT } from "rt:i18n";
-import type { JSX } from "rt:ui";
+import { island, type JSX } from "rt:ui";
 import { Arriving, begun, drawn, Suspense } from "rt:ui/page";
 
 const texts = defineMessages(
@@ -85,6 +85,13 @@ async function pause(): Promise<string> {
   return "paused";
 }
 
+/** Its code of the browser has a file with its texts in each language. */
+const LiveItems = island(
+  Items,
+  {},
+  "/_a/rt.js#/_a/a.js#LiveItems#/_a/a.texts.js#es#/_a/a.es.js#fr#",
+);
+
 /** It has the locale of its page after its `await` too. */
 async function Total({ sum }: { sum: f64 }): Promise<JSX.Element> {
   const t = useT(texts);
@@ -98,6 +105,7 @@ function content(): JSX.Element {
       <Items count={1} />
       <Items count={2} />
       <Total sum={12345.5} />
+      <LiveItems count={1} />
     </main>
   );
 }

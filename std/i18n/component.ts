@@ -1,5 +1,6 @@
 // The messages in the components of a page.
 import { requestOfComponent } from "../ui/component.ts";
+import { followLanguage } from "../ui/language.ts";
 import type { KeyOf, Messages } from "./messages.ts";
 import { locale } from "./request.ts";
 
@@ -18,3 +19,6 @@ export function useT<M>(messages: Messages<M>): (key: KeyOf<M>, vars?: object) =
   const tag = locale(requestOfComponent() ?? undefined);
   return (key, vars) => messages.t(key, vars, tag);
 }
+
+// The browser gets the texts of an island in the language of its page.
+followLanguage((ctx) => locale(ctx ?? undefined));

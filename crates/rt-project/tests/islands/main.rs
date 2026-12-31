@@ -1,6 +1,8 @@
 //! The modules that the browser gets for the islands of a project, with the standard library
 //! of the repository.
 
+mod messages;
+
 use std::fs;
 use std::path::{Path, PathBuf};
 

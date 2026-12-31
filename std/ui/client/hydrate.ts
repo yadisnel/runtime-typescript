@@ -10,13 +10,16 @@ import {
 import { close, type Element, inside, Place, put } from "./elements.ts";
 import { fail } from "./failures.ts";
 import { tell } from "./kept.ts";
-import { Mismatch, onError, root, untrack } from "./signals.ts";
+import { Mismatch, onError, own, root, untrack } from "./signals.ts";
+import { LANGUAGE, say } from "./texts.ts";
 
 export const TAG = "rt-island";
 /** The module of an island and its name there. */
 export const MODULE = "data-i";
 const LOAD = "data-l";
 export const PROPS = "data-p";
+/** The language of the page and the file with the texts of the island in it. */
+export const TEXTS = "data-t";
 /** The name that the program gave it. */
 const NAME = "data-n";
 /** It is interactive. */
@@ -28,6 +31,11 @@ const islands = new WeakMap<DomElement, () => void>();
 function partsOf(node: DomElement): [file: string, name: string] {
   const [file = "", name = ""] = (node.getAttribute(MODULE) ?? "").split("#");
   return [file, name];
+}
+
+function textsOf(node: DomElement): [language: string, file: string] {
+  const [language = "", file = ""] = (node.getAttribute(TEXTS) ?? "").split(" ");
+  return [language, file];
 }
 
 /** The island of the page with the name `id`: the one of its `name` option, or of its component. */
@@ -46,6 +54,8 @@ function mount(node: DomElement, render: () => Element, isWritten: boolean): () 
   try {
     root((dispose) => {
       end = dispose;
+      const island = own();
+      [island.key, island.value] = [LANGUAGE, textsOf(node)[0]];
       onError((error) => fail(node, error));
       const place = new Place(node, isWritten ? node.firstChild : null, isWritten);
       untrack(() => put(place, inside(node, render)));
@@ -89,7 +99,13 @@ export async function hydrate(node: DomElement): Promise<void> {
   const waits = (): void => {};
   islands.set(node, waits);
   const [file, name] = partsOf(node);
-  const component = (await importModule(file))[name] as (props: unknown) => Element;
+  const said = textsOf(node)[1];
+  const loaded = [importModule(file), ...said === "" ? [] : [importModule(said)]];
+  const [module, texts] = await Promise.all(loaded);
+  const component = module?.[name] as (props: unknown) => Element;
+  if (texts !== undefined) {
+    say(texts.default as Parameters<typeof say>[0]);
+  }
   if (islands.get(node) !== waits) {
     // It was taken out of the page.
     return;

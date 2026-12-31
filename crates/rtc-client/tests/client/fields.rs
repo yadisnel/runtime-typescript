@@ -4,8 +4,8 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
-use crate::runs::node;
 use crate::support::client;
+use xtask::strict_suite::node_of_tests;
 
 const PAGE: &str = include_str!("fields.mjs");
 
@@ -60,7 +60,8 @@ fn printed(is_release: bool, change: &str) -> Vec<String> {
         fs::write(folder.join(&module.name), &module.text).expect("a module");
     }
     let (_, name) = made.wanted[0].as_ref().expect("the island");
-    let ran = Command::new(node()).arg(folder.join("fields.mjs")).args([name, change]).output().expect("Node.js runs");
+    let node = node_of_tests(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")).expect("Node.js");
+    let ran = Command::new(node).arg(folder.join("fields.mjs")).args([name, change]).output().expect("Node.js runs");
     assert!(ran.status.success(), "{}", String::from_utf8_lossy(&ran.stderr));
     String::from_utf8(ran.stdout).expect("a text").lines().map(str::to_owned).collect()
 }

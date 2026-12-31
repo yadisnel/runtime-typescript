@@ -1,7 +1,7 @@
 // Makes a part of the page say what the server says of it now, without touching what is the same (`refresh`).
 import { document, type DomElement, type DomNode, type DomText } from "./dom.ts";
 import { ELEMENT } from "./elements.ts";
-import { MODULE, PROPS, release, TAG } from "./hydrate.ts";
+import { MODULE, PROPS, release, TAG, TEXTS } from "./hydrate.ts";
 import type { Part } from "./marks.ts";
 
 /** Whether `node` may become `wanted`. */
@@ -10,7 +10,7 @@ function isAlike(node: DomNode, wanted: DomNode): boolean {
     return node.nodeType === wanted.nodeType;
   }
   const [one, other] = [node as DomElement, wanted as DomElement];
-  const names = one.localName === TAG ? [MODULE, PROPS] : ["id"];
+  const names = one.localName === TAG ? [MODULE, PROPS, TEXTS] : ["id"];
   return one.localName === other.localName &&
     names.every((name) => one.getAttribute(name) === other.getAttribute(name));
 }

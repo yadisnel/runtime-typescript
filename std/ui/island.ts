@@ -2,6 +2,7 @@
 import { writeComponent } from "./component.ts";
 import { escapedValue } from "./escape.ts";
 import { type Element, Html } from "./html.ts";
+import { TextFiles } from "./language.ts";
 import { tellParams } from "./navigation.ts";
 import { wired } from "./wire.ts";
 
@@ -16,12 +17,12 @@ export interface IslandOptions {
   name?: string;
 }
 
-/** Between the module of the runtime, that of the island and its name there. */
+/** Between the module of the runtime, that of the island, its name there and the files with its texts. */
 const SEPARATOR = "#";
 
 /**
  * Makes `component` interactive in the browser. The compiler gives `module$`: the module of the runtime, the one of the
- * island and its name there.
+ * island, its name there and, when it has messages of `rt:i18n`, the files with their texts in each language.
  *
  * @example
  * ```ts
@@ -44,10 +45,11 @@ export function island<P extends object>(
   if (load === "never" || module$ === "") {
     return component;
   }
-  const [runtime = "", file = "", own = ""] = module$.split(SEPARATOR);
+  const [runtime = "", file = "", own = "", ...texts] = module$.split(SEPARATOR);
+  const files = texts.length === 0 ? null : new TextFiles(texts);
   const loads = load === "load" ? "" : ` data-l="${load}"`;
   const named = name === undefined ? "" : ` data-n="${escapedValue(name)}"`;
-  const start = `<rt-island data-i="${file}${SEPARATOR}${own}"${loads}${named} data-p="`;
+  const start = `<rt-island data-i="${file}${SEPARATOR}${own}"${loads}${named}`;
   return (props) => new Html((to) => {
     if (to.isIsland) {
       // Its code is a part of the island around it.
@@ -59,7 +61,15 @@ export function island<P extends object>(
     if (load === "load") {
       to.page.preload(file, to);
     }
-    to.raw(`${start}${escapedValue(JSON.stringify(props, wired))}">`);
+    to.raw(start);
+    if (files !== null) {
+      const [language, said] = files.of(to.page.ctx);
+      if (load === "load" && said !== "") {
+        to.page.preload(said, to);
+      }
+      to.raw(` data-t="${escapedValue(`${language} ${said}`)}"`);
+    }
+    to.raw(` data-p="${escapedValue(JSON.stringify(props, wired))}">`);
     const content = to.inner(to.scope);
     content.isIsland = true;
     writeComponent(content, () => component(props));

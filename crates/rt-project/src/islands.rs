@@ -4,7 +4,7 @@ use rtc_assets::manifest::address;
 use rtc_assets::output::{Output, hashed};
 use rtc_client::islands::{Island, follow, found, has_links, keep_maps, mark, place};
 use rtc_client::props::{NotSerializable, check};
-use rtc_client::{Client, Functions, Live, Problem, Settings, Wanted, misplaced, write};
+use rtc_client::{Client, Functions, Live, Problem, Settings, Wanted, misplaced, said_module, write};
 use rtc_diag::Code;
 use rtc_resolve::graph::Graph;
 use rtc_resolve::hosted::function_name;
@@ -16,12 +16,17 @@ use rtc_types::ir::{Callable, Program, ServerFunction};
 
 use crate::assets::Making;
 use crate::beacons::Beacons;
+use crate::messages::{Extracted, TextFile, extracted};
 use crate::project::Project;
 use crate::source_maps::{self, Written};
 use crate::text_names::Misfit;
 
 /// What the end of the address of a module says before the name of its island.
 const SEPARATOR: &str = "#";
+/// The file of `std/` with the language of what no page asks for.
+const USUAL: &str = "ui/client/usual.ts";
+/// What the name of the file with the texts of the base locale has in the place of a language.
+const BASE: &str = "texts";
 /// The module that serves the functions in the program of the tests.
 const HOSTED: &str = "rt:test/hosted.ts";
 
@@ -68,6 +73,9 @@ pub(crate) fn browser<'a>(
         if let Some(text) = beacons.module(path) {
             return Some(text);
         }
+        if path == USUAL {
+            return Some(format!("export const usual = {:?};\n", project.manifest.text("i18n.default")));
+        }
         let folder = root_folder(context, &Root::Std).ok()?;
         String::from_utf8(files.read(&format!("{folder}/{path}"))?).ok()
     };
@@ -79,7 +87,16 @@ pub(crate) fn browser<'a>(
     let callable = callable(&checked.program);
     let stubs = Functions { all: &callable.all, forms: &callable.forms, base: base_path };
     let first = beacons.files();
-    let settings = Settings { is_release, library: &library, stubs: &stubs, has_links, first: &first, served: &served };
+    let messages = extracted(&checked.program);
+    let settings = Settings {
+        is_release,
+        library: &library,
+        messages: &messages.ids,
+        stubs: &stubs,
+        has_links,
+        first: &first,
+        served: &served,
+    };
     let exported: Vec<(&Island, Wanted)> =
         islands.iter().filter_map(|island| Some((island, wanted(island)?))).collect();
     let all: Vec<Wanted> = exported.iter().map(|(_, wanted)| wanted.clone()).collect();
@@ -92,7 +109,7 @@ pub(crate) fn browser<'a>(
     let outputs = if !matches!(making, Making::Types) && misfits.is_empty() {
         tell_server(&mut checked.program, &client, (has_links, base), written);
         let exported = exported.iter().map(|(island, _)| *island);
-        outputs(checked, exported, client, base)
+        outputs(checked, exported, (client, &messages), (base, is_release))
     } else {
         Vec::new()
     };
@@ -133,15 +150,40 @@ fn tell_server<'a>(
 fn outputs<'i>(
     checked: &mut Checked,
     islands: impl Iterator<Item = &'i Island>,
-    client: Client,
-    base: &str,
+    (client, messages): (Client, &Extracted),
+    (base, is_release): (&str, bool),
 ) -> Vec<Output> {
-    for (island, at) in islands.zip(&client.wanted) {
+    let mut texts: Vec<Output> = Vec::new();
+    for ((island, at), reached) in islands.zip(&client.wanted).zip(&client.reached) {
         if let Some(text) = at.as_ref().and_then(|at| place_of(&client, at, base)) {
+            let name = checked.program.module(island.file).map_or("", |module| module.name.as_str());
+            let files = messages.files(reached).unwrap_or_default();
+            let files = files.iter().map(|file| texts_of(file, name, (base, is_release), &mut texts));
+            let text = [text].into_iter().chain(files).collect::<Vec<_>>().join(SEPARATOR);
             place(&mut checked.program, island.file, island.span, &text);
         }
     }
-    client.modules.into_iter().map(|module| Output::named(module.name, module.text.into_bytes())).collect()
+    let modules = client.modules.into_iter().map(|module| Output::named(module.name, module.text.into_bytes()));
+    modules.chain(texts).collect()
+}
+
+/// What the call of an island of `module` says of the file with its texts in a language: the language, which the base
+/// locale does not say, and its address, which is empty without texts. The file goes to `outputs`.
+fn texts_of(file: &TextFile, module: &str, (base, is_release): (&str, bool), outputs: &mut Vec<Output>) -> String {
+    let place = if file.said.is_empty() {
+        String::new()
+    } else {
+        let stem = module.rsplit('/').next().and_then(|name| name.split('.').next()).unwrap_or_default();
+        let language = if file.locale.is_empty() { BASE } else { &file.locale };
+        let made = Output::new(&format!("{stem}.{language}.js"), said_module(&file.said, is_release).into_bytes());
+        let place = address(&made.name, base);
+        // Two islands may use the same texts.
+        if outputs.iter().all(|output| output.name != made.name) {
+            outputs.push(made);
+        }
+        place
+    };
+    if file.locale.is_empty() { place } else { [file.locale.as_str(), &place].join(SEPARATOR) }
 }
 
 fn misfit(problem: &Problem) -> Misfit {

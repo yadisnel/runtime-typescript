@@ -1,6 +1,8 @@
 //! The islands that a program has, the values that go to them and the server functions that they
 //! call.
 
+use std::collections::HashMap;
+
 use crate::support::{checked, client, text};
 use rtc_client::islands::{found, mark, place};
 use rtc_client::props::{NotSerializable, check};
@@ -54,6 +56,7 @@ fn with_props(props: &str) -> String {
     let settings = Settings {
         is_release: true,
         library: &library,
+        messages: &HashMap::new(),
         stubs: &Likes(WireForm::Same, WireForm::Same),
         has_links: false,
         first: &[],
@@ -160,6 +163,7 @@ fn a_server_function_is_a_stub_and_the_rest_of_its_module_stays() {
         let settings = Settings {
             is_release: false,
             library: &library,
+            messages: &HashMap::new(),
             stubs: &stubs,
             has_links: false,
             first: &[],

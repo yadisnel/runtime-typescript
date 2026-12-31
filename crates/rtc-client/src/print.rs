@@ -139,7 +139,7 @@ fn export(exports: &BTreeMap<u32, String>, names: &HashMap<u32, String>) -> Modu
 }
 
 /// The text of `module`, and which byte of its file each place comes from.
-fn text(module: &Module, is_release: bool) -> (String, Vec<(BytePos, LineCol)>) {
+pub(crate) fn text(module: &Module, is_release: bool) -> (String, Vec<(BytePos, LineCol)>) {
     let map = Lrc::new(SourceMap::default());
     let (mut out, mut places) = (Vec::new(), Vec::new());
     let mut emitter = Emitter {

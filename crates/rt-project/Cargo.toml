@@ -40,3 +40,4 @@ rtc-types = { path = "../rtc-types" }
 
 [dev-dependencies]
 rt-font = { path = "../rt-font" }
+xtask = { path = "../xtask" }

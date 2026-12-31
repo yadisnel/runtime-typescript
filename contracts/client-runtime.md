@@ -15,8 +15,14 @@ The server writes each island like this:
 an island, each value that a program gives as a child is between the comments `<!--[-->` and `<!--]-->`, because a browser
 joins two texts that follow one another.
 
+An island with messages of `rt:i18n` has one more attribute, as in `data-t="es-MX /_a/likes.es.51d0a7f2.js"`: the language
+of the page and the file with its texts in it, which is left out when the island has none. The file has only the texts that
+the code of the island uses, and the runtime loads it at the same time as the module. A program may ask for a key that the
+compiler does not know, or give its messages to another function; the file then has every text of those messages. A tree
+with a spread or a computed value goes whole in the module.
+
 A page with an island has one more script, `<script type="module" src="/_a/rt.<hash>.js"></script>`, and a
-`modulepreload` for the module of each island with the strategy `load`.
+`modulepreload` for the module of each island with the strategy `load` and for the file with its texts.
 
 ## Modules
 
@@ -63,6 +69,11 @@ function release(root: HTMLElement): void;
 `hydrate` loads the module of `root`, reads its props and makes it interactive, without waiting for its strategy.
 `release` ends its effects. A module that puts HTML in the page calls `scan(inside: ParentNode): void` for the islands of
 that HTML, and `release` for each island that it takes out.
+
+A field that the person changed before its island was interactive keeps the text, the tick or the option that it has, and
+does not go back to the first value of its component. When the island starts, each changed field gets the events `input`
+and `change`, so a handler that copies the field to a signal has the value that the page shows. A field that nobody
+touched gets no event.
 
 An island that is ready has the attribute `data-r`, and gets the event `rt:ready`, which bubbles.
 

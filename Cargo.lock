@@ -428,6 +428,7 @@ dependencies = [
  "rtc-swc",
  "rtc-syntax",
  "rtc-types",
+ "xtask",
 ]
 
 [[package]]

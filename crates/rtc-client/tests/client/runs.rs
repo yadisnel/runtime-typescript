@@ -1,8 +1,10 @@
 //! What the JavaScript of a program does in an engine, with the names of the program and with the short ones.
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
+
+use xtask::strict_suite::node_of_tests;
 
 use crate::support::{client, text};
 
@@ -98,18 +100,6 @@ const SCOPES: [(&str, &str, &str); 13] = [
     ),
 ];
 
-/// The engine of `RT_NODE`, or the pinned one, which is for Linux: another machine has its own.
-pub fn node() -> PathBuf {
-    match std::env::var_os("RT_NODE") {
-        Some(node) => PathBuf::from(node),
-        None if cfg!(target_os = "linux") => {
-            let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-            xtask::strict_suite::pinned_node(&root).expect("the pinned Node.js")
-        }
-        None => PathBuf::from("node"),
-    }
-}
-
 #[test]
 fn each_scope_reads_the_variables_around_it() {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("client-runs");
@@ -127,7 +117,9 @@ fn each_scope_reads_the_variables_around_it() {
             names.push(name);
         }
     }
-    let ran = Command::new(node()).arg(&runner).args(&names).output().expect("Node.js runs");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let ran =
+        Command::new(node_of_tests(&root).expect("Node.js")).arg(&runner).args(&names).output().expect("Node.js runs");
     assert!(ran.status.success(), "{}", String::from_utf8_lossy(&ran.stderr));
     let printed = String::from_utf8(ran.stdout).expect("a text");
     assert_eq!(printed.lines().collect::<Vec<_>>(), expected);

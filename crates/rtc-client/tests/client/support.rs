@@ -1,5 +1,6 @@
 //! A program with the modules of `std/ui/`, and its JavaScript.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use rtc_client::{Client, NoStubs, Settings, Wanted, write};
@@ -74,6 +75,7 @@ pub fn client(files: &[(&str, &str)], wanted: &[&str], is_release: bool) -> Clie
     let settings = Settings {
         is_release,
         library: &library_text,
+        messages: &HashMap::new(),
         stubs: &NoStubs,
         has_links: false,
         first: &[],

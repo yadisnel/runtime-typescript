@@ -255,6 +255,20 @@ pub fn pinned_node(root: &Path) -> Result<PathBuf, String> {
     find_node(&dir).ok_or(format!("{archive} has no bin/node"))
 }
 
+/// The engine that the tests run JavaScript with: the one of `RT_NODE`, or the pinned one, which is for Linux. Another
+/// machine has its own.
+///
+/// # Errors
+///
+/// Those of [`pinned_node`].
+pub fn node_of_tests(root: &Path) -> Result<PathBuf, String> {
+    match std::env::var_os("RT_NODE") {
+        Some(node) => Ok(PathBuf::from(node)),
+        None if cfg!(target_os = "linux") => pinned_node(root),
+        None => Ok(PathBuf::from("node")),
+    }
+}
+
 /// The `bin/node` of the extracted release in `dir`.
 fn find_node(dir: &Path) -> Option<PathBuf> {
     std::fs::read_dir(dir).ok()?.flatten().map(|e| e.path().join("bin/node")).find(|node| node.is_file())

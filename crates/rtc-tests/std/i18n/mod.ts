@@ -4,7 +4,7 @@ import type { Ctx } from "rt:http";
 import type { decimal } from "rt:num";
 import type { Duration, PlainDate, Timestamp, ZonedDateTime } from "rt:time";
 
-export declare function defineMessages<M extends MessageTree<M>, L extends string>(base: M, translations: Record<L, DeepPartial<M> | (() => Promise<DeepPartial<M>>)>): Messages<M>;
+export declare function defineMessages<M extends MessageTree<M>, L extends string>(base: M, translations: Record<L, DeepPartial<M>>): Messages<M>;
 
 export declare function useT<M>(messages: Messages<M>): (key: KeyOf<M>, vars?: object) => string;
 

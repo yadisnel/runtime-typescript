@@ -1,6 +1,8 @@
 //! A module of the program as JavaScript: without its types, with its elements as calls, its enums as objects and its
 //! operators on native numbers as `numbers` writes them.
 
+use std::collections::HashMap;
+
 use rtc_swc::ast::{
     AssignExpr, AssignTarget, BindingIdent, CallExpr, Callee, Class, ClassMember, Constructor, Decl, Expr, Function,
     Ident, Import, ImportPhase, Lit, Module, OptChainBase, ParamOrTsParamProp, Pat, Prop, PropOrSpread,
@@ -36,8 +38,14 @@ pub const NOT_IN_BROWSER: &str = "ui::not-in-browser";
 const ISLAND: &str = "island";
 pub(crate) const UI: &str = "rt:ui";
 
-/// The module of `file` as JavaScript, whose imports and exports are still those of the program.
-pub(crate) fn module(program: &Program, types: &mut Interner, file: usize, is_release: bool) -> (Module, Vec<Problem>) {
+/// The module of `file` as JavaScript, whose imports and exports are still those of the program. `messages` are the names
+/// of those that its calls make.
+pub(crate) fn module(
+    (program, types): (&Program, &mut Interner),
+    file: usize,
+    messages: &HashMap<(usize, Span), String>,
+    is_release: bool,
+) -> (Module, Vec<Problem>) {
     let facts = crate::facts::read(program, types, file);
     let Some(module) = program.module(file) else { return (Module::default(), Vec::new()) };
     let mut ast = module.ast.clone();
@@ -47,6 +55,7 @@ pub(crate) fn module(program: &Program, types: &mut Interner, file: usize, is_re
         facts: &facts,
         numbers: Numbers { is_release },
         elements: Elements::new(&facts.spreads),
+        messages: Some(messages),
         problems: Vec::new(),
     };
     change_module(&mut ast, &mut emit);
@@ -62,6 +71,7 @@ pub(crate) fn plain(mut ast: Module, is_release: bool) -> Module {
         facts: &facts,
         numbers: Numbers { is_release: true },
         elements: Elements::new(&facts.spreads),
+        messages: None,
         problems: Vec::new(),
     };
     change_module(&mut ast, &mut emit);
@@ -119,6 +129,7 @@ struct Emit<'p> {
     facts: &'p Facts,
     numbers: Numbers,
     elements: Elements<'p>,
+    messages: Option<&'p HashMap<(usize, Span), String>>,
     problems: Vec<Problem>,
 }
 
@@ -224,13 +235,7 @@ impl Emit<'_> {
                 *expr = tree::runtime("present", vec![std::mem::take(&mut *e.expr)]);
                 return;
             }
-            Expr::Call(call) => {
-                call.type_args = None;
-                if let Some(given) = self.facts.addresses.get(&call.span) {
-                    call.args = tree::given(given.clone());
-                }
-                return;
-            }
+            Expr::Call(call) => return self.call(call),
             Expr::New(new) => {
                 new.type_args = None;
                 return;
@@ -264,6 +269,17 @@ impl Emit<'_> {
             _ => return,
         };
         *expr = std::mem::take(&mut **inside);
+    }
+
+    /// A call without its types. The addresses of `href` and the messages of `rt:i18n` are others in the browser.
+    fn call(&self, call: &mut CallExpr) {
+        call.type_args = None;
+        if let Some(given) = self.facts.addresses.get(&call.span) {
+            call.args = tree::given(given.clone());
+        }
+        if let Some(name) = self.messages.and_then(|messages| messages.get(&(self.file, call.span))) {
+            call.args = tree::given(vec![tree::text(name)]);
+        }
     }
 
     /// `{ count }`, where the `count` that goes in is another one.

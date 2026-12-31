@@ -2,10 +2,17 @@
 
 Exports of `rt:i18n`.
 
+### In an island
+
+The browser gets the texts that the code of the island uses, in the language of the page alone. Everything here is there
+except `setLocale` and `formatRelative` (`ui::not-in-browser`). A date is a `Date`: the browser has no values of `rt:time`
+and no `decimal`. `locale()`, and a call of `Messages.prototype.t` without a locale, have the default of the project, and
+`useT` has the locale of the page.
+
 ### `defineMessages`
 
 ```ts
-function defineMessages<M extends MessageTree<M>, L extends string>(base: M, translations: Record<L, DeepPartial<M> | (() => Promise<DeepPartial<M>>)>): Messages<M>;
+function defineMessages<M extends MessageTree<M>, L extends string>(base: M, translations: Record<L, DeepPartial<M>>): Messages<M>;
 ```
 
 Messages are texts in the syntax of ICU MessageFormat 1, in a tree of any depth. A placeholder is one of these:
@@ -56,8 +63,7 @@ function useT<M>(messages: Messages<M>): (key: KeyOf<M>, vars?: object) => strin
 ```
 
 The texts in the locale of the page of a component: that of its request, as `locale(ctx)` gives it, or the one of the
-project for a page that no route has. In an island it is the locale of the page, and the browser gets only the keys that the
-island uses.
+project for a page that no route has. In an island it is the locale of the page.
 
 A component calls it before its first `await`, or else it throws `ERR_UI_CONTEXT`. The function that it gives keeps its locale
 after that. Its calls are checked as those of `Messages.prototype.t`.

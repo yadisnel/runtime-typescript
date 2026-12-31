@@ -17,17 +17,22 @@ mod print;
 mod privates;
 pub mod props;
 mod rename;
+mod said;
 mod stubs;
 mod tree;
 mod unit;
 mod wire;
 
+use std::collections::HashMap;
+
+use rtc_swc::common::Span;
 use rtc_types::intern::TypeId;
 use rtc_types::ir::Program;
 
 pub use client_only::CLIENT_ONLY;
 pub use emit::{NOT_IN_BROWSER, Problem};
 pub use link::Live;
+pub use said::{Said, module as said_module};
 pub use stubs::{Functions, NoStubs, SERVER_IN_CLIENT, Stub, Stubs};
 
 use link::{Linked, Linker};
@@ -57,6 +62,9 @@ pub struct Settings<'a> {
     pub is_release: bool,
     /// The text of a file of `std/`, by its path there.
     pub library: &'a dyn Fn(&str) -> Option<String>,
+    /// The name of the messages of `rt:i18n` that a call makes, by its file and its place: their texts come beside the
+    /// islands.
+    pub messages: &'a HashMap<(usize, Span), String>,
     /// What the imports of the modules that run only on the server are.
     pub stubs: &'a dyn Stubs,
     /// Whether the runtime has the client router: the program has links or actions.
@@ -101,6 +109,8 @@ pub struct Client {
     /// The module of each thing wanted, by its index, and its name there; none when its file exports nothing with that
     /// name.
     pub wanted: Vec<Option<(usize, String)>>,
+    /// The declarations of the program that each thing wanted needs, by their file and their place.
+    pub reached: Vec<Vec<(usize, Span)>>,
     /// The index of the module that each page with an island or a link runs.
     pub runtime: Option<usize>,
     /// What the browser cannot run.
@@ -114,12 +124,13 @@ pub struct Client {
 pub fn write(program: &Program, wanted: &[Wanted], settings: &Settings<'_>) -> Client {
     let runtime = |path: &str| (settings.library)(path).and_then(|text| print::parse(&text));
     let start = if settings.has_links { PAGES } else { START };
-    let mut linker = Linker::new(Loader::new(program, settings.stubs, settings.is_release), &runtime);
+    let mut linker = Linker::new(Loader::new(program, settings), &runtime);
     let run = settings.first.iter().chain([&start]).map(|file| Key::Runtime(format!("{RUNTIME}{file}")));
     let found = linker.link(wanted, &run.collect::<Vec<_>>());
     let problems = std::mem::take(&mut linker.loader.problems);
     let live = linker.live();
-    Client { problems, live, ..written(program, found, settings) }
+    let reached = found.found.iter().map(|one| linker.reach(*one)).collect();
+    Client { problems, live, reached, ..written(program, found, settings) }
 }
 
 /// The uses, in the files `files` of `program`, of what only the browser runs where no island has them.

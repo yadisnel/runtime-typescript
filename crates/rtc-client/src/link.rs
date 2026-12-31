@@ -30,6 +30,8 @@ pub(crate) struct Linked {
     pub chunks: Vec<Chunk>,
     /// The chunk of each thing wanted and its name there, in the order of the list; none when nothing has that name.
     pub wanted: Vec<Option<(usize, String)>>,
+    /// The variable of each one.
+    pub found: Vec<Option<u32>>,
 }
 
 /// What the islands reach of the program.
@@ -85,7 +87,7 @@ impl<'p, 'r> Linker<'p, 'r> {
         while let Some(needed) = self.pending.pop() {
             self.need(needed);
         }
-        self.chunks(&found, wanted)
+        Linked { found: found.clone(), ..self.chunks(&found, wanted) }
     }
 
     /// The variable of what the browser loads by its name: an island takes its props as they come in the page.
@@ -243,6 +245,31 @@ impl<'p, 'r> Linker<'p, 'r> {
                 self.loader.only_on_server(&self.units[unit], &name, span);
             }
         }
+    }
+
+    /// The declarations of the program that the variable `number` needs, with those that its modules run.
+    pub fn reach(&self, number: Option<u32>) -> Vec<(usize, Span)> {
+        let mut units = HashSet::new();
+        let mut items = HashSet::new();
+        let mut pending: Vec<u32> = number.into_iter().collect();
+        while let Some(next) = pending.pop() {
+            let Some((unit, item)) = self.owners.get(&self.target(next)).copied() else { continue };
+            let mut found = vec![(unit, item)];
+            if units.insert(unit) {
+                let all = self.units[unit].items.iter().enumerate();
+                found.extend(all.filter(|(_, item)| item.has_effect).map(|(at, _)| (unit, at)));
+            }
+            for (unit, item) in found {
+                if items.insert((unit, item)) {
+                    pending.extend(&self.units[unit].items[item].uses);
+                }
+            }
+        }
+        let place = |(unit, item): (usize, usize)| match self.units[unit].key {
+            Key::Program(file) => Some((file, self.units[unit].items[item].place)),
+            Key::Runtime(_) => None,
+        };
+        items.into_iter().filter_map(place).collect()
     }
 
     /// What the browser gets of the program.
