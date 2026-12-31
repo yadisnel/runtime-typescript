@@ -203,6 +203,25 @@ its weights, `inter-400-700-latin.woff2`. Without options, the weight is 400 and
 of the repository of Google Fonts, and a family with another license is refused before any font is downloaded. A folder
 that is there already is left as it is, and the command says so.
 
+### `rt check --seo`
+
+```ts
+rt check --seo [--format text|json|sarif] [--deny-warnings]
+```
+
+Does what `rt check` does, and also looks for pages with the same canonical URL. A search engine keeps one page for each
+canonical URL and leaves the others out of its results.
+
+- Each group of pages with the same URL is a warning, `route::same-canonical`, with the route of each page and the places
+  that give the URL. The exit code is 0 with warnings, and 1 with `--deny-warnings` or `build.deny_warnings`.
+- The URL of a page is the one it has once its metadata are merged with those of its layouts. The pages that take the
+  `canonical` of a layout have the same one.
+- A path and a whole URL are compared with the address of `build.site`. A page in the folder of a host has the address of that
+  host.
+- A URL that is known only while the program runs is not compared: one made with `ctx`, or metadata that come from another
+  module.
+- It looks at all the pages of the project, so it takes no paths, and it does not go with `--boundaries` or `--security`.
+
 ### `service worker`
 
 ```ts

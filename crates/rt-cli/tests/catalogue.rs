@@ -18,7 +18,7 @@ mod library;
 use library::{checked, root};
 
 /// The codes whose program is not a text a page can hold, with the suite that has it and what the suite calls it.
-const ELSEWHERE: [(Code, &str, &str); 55] = [
+const ELSEWHERE: [(Code, &str, &str); 56] = [
     (Code::AssetFont, "crates/rt-project/tests/assets.rs", "Code::AssetFont"),
     (Code::BuildAssetsTooLarge, "crates/rtc-link/tests/sections.rs", "Code::BuildAssetsTooLarge.name()"),
     (Code::BuildDynamicLib, "crates/rtc-link/tests/inputs.rs", "Code::BuildDynamicLib.name()"),
@@ -69,6 +69,7 @@ const ELSEWHERE: [(Code, &str, &str); 55] = [
     (Code::RouteHost, "crates/rtc-resolve/tests/entries.rs", "ROUTE_HOST"),
     (Code::RouteMiddleware, "crates/rt-cli/tests/routes.rs", "route::middleware"),
     (Code::RouteParameter, "crates/rt-cli/tests/routes.rs", "route::parameter"),
+    (Code::RouteSameCanonical, "crates/rt-cli/tests/seo.rs", "route::same-canonical"),
     (Code::SqlConcatenation, "crates/rtc-tests/sql/rejected/concatenation.expected", "sql::concatenation"),
     (Code::SqlQuotedParameter, "crates/rtc-tests/sql/rejected/quotes.expected", "sql::quoted-parameter"),
     (Code::SyntaxInvalidUtf8, "crates/rtc-tests/syntax/211-invalid-utf8-lone-continuation.expected", "invalid-utf8"),

@@ -23,6 +23,7 @@ rt-names = { path = "../rt-names" }
 rt-pkg = { path = "../rt-pkg" }
 rt-std-text = { path = "../rt-std-text" }
 rt-std-time = { path = "../rt-std-time" }
+rt-std-web = { path = "../rt-std-web" }
 rt-tz = { path = "../rt-tz" }
 rt-toml = { path = "../rt-toml" }
 rtc-assets = { path = "../rtc-assets" }

@@ -9,6 +9,7 @@ use rt_project::disk::Disk;
 use rt_project::links;
 use rt_project::pool::{Threads, deep};
 use rt_project::project::{Project, ProjectError, toolchain};
+use rt_project::seo;
 use rt_project::templates::{RT_ENV, RT_ENV_FILE};
 use rt_project::types::{self, TYPES};
 use rtc_diag::{Code, Report, Source, json, sarif, terminal};
@@ -22,12 +23,30 @@ use crate::commands::{Output, exit};
 use crate::crates;
 use crate::watch;
 
+/// The option that compares the pages of the site.
+const SEO: &str = "--seo";
+
 /// Checks the project and prints what it finds, once or after each change.
 pub fn run(invocation: &Invocation) -> Output {
     if invocation.has("--watch") { watch::repeat(invocation, || once(invocation)) } else { once(invocation) }
 }
 
+/// What the command line asks for that does not go with `--seo`.
+fn against_seo(invocation: &Invocation) -> Option<Output> {
+    let other = ["--boundaries", "--security"].into_iter().find(|name| invocation.has(name));
+    let message = match other {
+        _ if !invocation.has(SEO) => return None,
+        Some(other) => format!("`{SEO}` does not go with `{other}`"),
+        None if invocation.arguments.is_empty() => return None,
+        None => format!("`{SEO}` looks at all the pages, so it takes no paths"),
+    };
+    Some(Output::usage(&UsageError { message, command: Some("check") }))
+}
+
 fn once(invocation: &Invocation) -> Output {
+    if let Some(wrong) = against_seo(invocation) {
+        return wrong;
+    }
     let result = members(invocation).and_then(|members| {
         if let Some(file) = invocation.value("--explain") {
             return Ok(layer(invocation, &members, file));
@@ -59,7 +78,9 @@ pub(super) fn whole(invocation: &Invocation, members: &[Member]) -> Result<Outpu
             graphs.extend(member.path.iter().map(|path| format!("# {path}\n")));
             graphs.push_str(&analysis.graph_text());
         }
-        merged.add(member, analysis.found, analysis.sources);
+        let of_pages =
+            if invocation.has(SEO) { deep(|| seo::findings(&member.project, &analysis, &Disk))? } else { Vec::new() };
+        merged.add(member, [analysis.found, of_pages].concat(), analysis.sources);
         let (found, sources) = crates::warnings(&member.project)?;
         merged.add(member, found, sources);
     }

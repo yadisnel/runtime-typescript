@@ -72,7 +72,7 @@ pub struct Analysis {
 }
 
 /// The address of the site, for the pages that the build makes.
-const SITE: &str = "build.site";
+pub(crate) const SITE: &str = "build.site";
 
 /// Checks the modules the entry points of the project reach; with `paths`, the files of those paths and what they
 /// reach, and only the diagnostics of those files. The source files are read through `files`.

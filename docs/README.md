@@ -3,6 +3,7 @@
 - [Install rt](install.md)
 - [First steps](getting-started.md)
 - [The language](language.md): what rt accepts and what it does not
+- [Pages for search engines](search-engines.md): titles, canonical URLs and `rt check --seo`
 - [Differences from JavaScript](js-divergences.md), one by one
 - [The keys of `rt.toml`](../contracts/manifest-schema.md)
 - [The variables of the environment and the flags of an executable](../contracts/api-lifecycle.md)

@@ -30,6 +30,7 @@ mod routing;
 pub mod rtx;
 mod schedules;
 pub mod schema;
+pub mod seo;
 pub mod settings;
 mod source_maps;
 pub mod sql;

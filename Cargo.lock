@@ -416,6 +416,7 @@ dependencies = [
  "rt-pkg",
  "rt-std-text",
  "rt-std-time",
+ "rt-std-web",
  "rt-toml",
  "rt-tz",
  "rtc-analysis",

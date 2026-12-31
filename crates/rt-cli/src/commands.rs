@@ -236,6 +236,7 @@ pub const COMMANDS: &[CommandSpec] = &[
             OptionSpec { name: "--watch", value: None, help: "check again after each change" },
             OptionSpec { name: "--boundaries", value: None, help: "check only what the modules import" },
             OptionSpec { name: "--security", value: None, help: "print the settings that protect the program" },
+            OptionSpec { name: "--seo", value: None, help: "find the pages with the same canonical URL too" },
             OptionSpec {
                 name: "--explain",
                 value: Some("file"),

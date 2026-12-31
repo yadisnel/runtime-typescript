@@ -3,6 +3,7 @@
 
 #![forbid(unsafe_code)]
 
+mod canonical;
 mod functions;
 mod module;
 pub mod names;
@@ -16,6 +17,7 @@ use std::collections::HashMap;
 use rtc_diag::Diagnostic;
 use rtc_types::ir::Program;
 
+pub use canonical::Canonical;
 use module::Module;
 pub use queries::{Piece, Query};
 
@@ -59,6 +61,14 @@ pub fn lint_alone(program: &Program, files: &[SourceFile<'_>], file: &SourceFile
 pub fn queries(program: &Program, files: &[SourceFile<'_>]) -> Vec<Query> {
     let texts = texts(files);
     files.iter().filter_map(|file| Module::of(program, file, &texts)).flat_map(|one| queries::queries(&one)).collect()
+}
+
+/// What the metadata of each file say of its canonical URL, by the index of its source.
+#[must_use]
+pub fn canonicals(program: &Program, files: &[SourceFile<'_>]) -> HashMap<usize, Canonical> {
+    let texts = texts(files);
+    let modules = files.iter().filter_map(|file| Module::of(program, file, &texts));
+    modules.map(|module| (module.file.source, canonical::canonical(&module))).collect()
 }
 
 /// What the rules find in the files of a project, in no order.
