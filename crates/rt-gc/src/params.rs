@@ -80,6 +80,11 @@ impl GcParams {
         }
     }
 
+    /// The bytes allocated that start the next collection when the heap may grow `growth` bytes.
+    pub(crate) fn threshold(&self, growth: usize) -> usize {
+        if self.stress { 0 } else { growth.max(self.min_threshold) }
+    }
+
     /// The bytes a heap of `live` bytes may grow between two major collections.
     pub(crate) fn growth_of(&self, live: usize) -> usize {
         (live / 100).saturating_mul(self.heap_growth_percent as usize)

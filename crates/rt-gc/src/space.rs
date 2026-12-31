@@ -4,13 +4,14 @@
 use std::alloc::Layout;
 use std::ptr::NonNull;
 
+use crate::cells::Cells;
 use crate::chunk_map::ChunkMap;
 use crate::header::Flags;
 use crate::memory::Memory;
-use crate::params::{CHUNK_SIZE, SMALL_MAX};
+use crate::params::CHUNK_SIZE;
 use crate::run::{CollectKind, Pages, Place, Run};
 use crate::secret::wipe;
-use crate::size_class::{COUNT, class_of, class_size};
+use crate::size_class::{COUNT, class_size};
 
 /// A page of a segment.
 pub(crate) const PAGE: usize = 16 << 10;
@@ -88,28 +89,43 @@ impl Space {
         self.runs.iter().flatten()
     }
 
-    /// Takes a cell for an object of `size` bytes, not cleared; gives it with its bytes. `None` without memory.
-    pub(crate) fn take(&mut self, size: usize, memory: &Memory) -> Option<(NonNull<u8>, usize)> {
-        if size > SMALL_MAX {
-            return self.take_large(size, memory);
-        }
-        let class = class_of(size);
-        loop {
-            if let Some(id) = self.classes[class].current {
-                let run = self.run_mut(id);
-                let was_young = run.young;
-                if let Some(cell) = run.take() {
-                    if !was_young {
-                        self.young.push(id);
-                    }
-                    self.bytes += class_size(class);
-                    return Some((cell, class_size(class)));
+    /// Gives `cells` more free cells of `class` and takes one, not cleared. `None` without memory.
+    pub(crate) fn refill(&mut self, class: usize, cells: &Cells, memory: &Memory) -> Option<NonNull<u8>> {
+        self.settle_class(class, cells);
+        let id = match self.classes[class].current {
+            Some(id) if self.run(id).has_room() => id,
+            full => {
+                if let Some(full) = full {
+                    self.run_mut(full).place = Place::Full;
                 }
-                run.place = Place::Full;
+                let next = self.next_run(class, memory);
+                self.classes[class].current = next;
+                next?
             }
-            let next = self.next_run(class, memory);
-            self.classes[class].current = next;
-            self.run_mut(next?).place = Place::Current;
+        };
+        let run = self.run_mut(id);
+        run.place = Place::Current;
+        let was_young = std::mem::replace(&mut run.young, true);
+        cells.give(class, run.hand_over());
+        if !was_young {
+            self.young.push(id);
+        }
+        cells.take(class)
+    }
+
+    /// Gives the current run of `class` the cells that are left in `cells`, and counts those that were taken.
+    fn settle_class(&mut self, class: usize, cells: &Cells) {
+        let (left, taken) = cells.end(class);
+        if let Some(id) = self.classes[class].current {
+            self.run_mut(id).take_back(left, taken);
+            self.bytes += taken * class_size(class);
+        }
+    }
+
+    /// Leaves `cells` empty, before the current runs change.
+    pub(crate) fn settle(&mut self, cells: &Cells) {
+        for class in 0..COUNT {
+            self.settle_class(class, cells);
         }
     }
 
@@ -326,7 +342,7 @@ impl Space {
 
     /// Takes the cell of the new run `id`.
     pub(crate) fn take_from(&mut self, id: u32) -> Option<NonNull<u8>> {
-        self.run_mut(id).take()
+        self.run_mut(id).take_new()
     }
 
     /// Gives every segment back, when the core stops.

@@ -7,6 +7,7 @@
 
 pub mod arena;
 mod cards;
+mod cells;
 pub mod census;
 pub mod chunk_map;
 mod collect;

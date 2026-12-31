@@ -162,8 +162,9 @@ impl Collector {
             self.major_at = self.stats.live_bytes + params.growth_of(self.stats.live_bytes).max(params.min_threshold);
         }
         let growth = if params.generational { 0 } else { params.growth_of(self.stats.live_bytes) };
-        cell.threshold.set(growth.max(params.min_threshold));
+        cell.threshold.set(params.threshold(growth));
         self.stats.allocated_bytes += cell.allocated.replace(0) as u64;
+        self.space.settle(&cell.cells);
         self.space.begin_sweep(kind);
     }
 

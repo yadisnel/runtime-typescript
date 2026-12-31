@@ -109,7 +109,8 @@ mod stack {
         // SAFETY: `f` runs below this frame, and the null base comes back before it ends.
         unsafe {
             Heap::set_stack((&raw const base).cast());
-            f();
+            // Inlined here, its variables could be above `base`.
+            std::hint::black_box(f)();
             assert_eq!(Heap::set_stack(std::ptr::null()), (&raw const base).cast());
         }
         std::hint::black_box(&base);

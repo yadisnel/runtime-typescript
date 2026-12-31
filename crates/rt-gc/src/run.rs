@@ -17,6 +17,9 @@ pub enum CollectKind {
     Major,
 }
 
+/// The bytes of the cells never used that a run frees at a time.
+const NEW_CELLS_BYTES: usize = 4 << 10;
+
 /// The run of a large object has this class.
 pub(crate) const LARGE: usize = usize::MAX;
 
@@ -98,24 +101,58 @@ impl Run {
         unsafe { header(self.cell_at(index)) }
     }
 
-    /// Takes a free cell; its bytes are not cleared.
-    pub(crate) fn take(&mut self) -> Option<NonNull<u8>> {
-        let cell = if let Some(cell) = self.free {
-            // SAFETY: a free cell has at least 16 bytes, and `release` wrote the link in the second word.
-            self.free = unsafe { cell.cast::<Option<NonNull<u8>>>().add(1).read() };
-            cell
-        } else if self.bump < self.count {
-            self.bump += 1;
-            self.cell_at(self.bump - 1)
-        } else {
+    /// Takes a cell never used; its bytes are not initialized.
+    pub(crate) fn take_new(&mut self) -> Option<NonNull<u8>> {
+        if self.bump == self.count {
             return None;
-        };
+        }
+        self.bump += 1;
         self.used += 1;
         self.young = true;
-        Some(cell)
+        Some(self.cell_at(self.bump - 1))
     }
 
-    /// Whether [`take`](Self::take) would give a cell.
+    /// Gives the list of its free cells, with some that were never used when it has no other.
+    pub(crate) fn hand_over(&mut self) -> Option<NonNull<u8>> {
+        if self.free.is_none() {
+            self.free_new_cells();
+        }
+        self.free.take()
+    }
+
+    /// Takes back what is left of the list it handed over, of which the program took `taken` cells.
+    pub(crate) fn take_back(&mut self, left: Option<NonNull<u8>>, taken: usize) {
+        self.free = left;
+        self.used += taken;
+    }
+
+    /// Puts the next cells never used in the free list, lowest address first: no more than a few KiB, so that a run does
+    /// not touch memory long before it needs it.
+    fn free_new_cells(&mut self) {
+        let from = self.bump;
+        self.bump = self.count.min(from + (NEW_CELLS_BYTES / self.cell).max(1));
+        for index in (from..self.bump).rev() {
+            let cell = self.cell_at(index);
+            // SAFETY: a cell that nothing uses.
+            unsafe { self.link(cell) };
+        }
+    }
+
+    /// Puts `cell` first in the free list.
+    ///
+    /// # Safety
+    ///
+    /// It is a cell of the run and nothing uses it.
+    unsafe fn link(&mut self, cell: NonNull<u8>) {
+        // SAFETY: the caller gives a cell that nothing uses, and it has at least 16 bytes.
+        unsafe {
+            set_header(cell, Header::new(kind::FREE, Region::Heap));
+            cell.cast::<Option<NonNull<u8>>>().add(1).write(self.free);
+        }
+        self.free = Some(cell);
+    }
+
+    /// Whether it has free cells, apart from those it handed over.
     pub(crate) fn has_room(&self) -> bool {
         self.free.is_some() || self.bump < self.count
     }
@@ -150,13 +187,8 @@ impl Run {
                     // SAFETY: a dead object, whose cell nothing uses.
                     unsafe { wipe(cell, self.cell) };
                 }
-                // SAFETY: nothing uses the cell: it was free, or the collection found no way to it. It has at least 16
-                // bytes.
-                unsafe {
-                    set_header(cell, Header::new(kind::FREE, Region::Heap));
-                    cell.cast::<Option<NonNull<u8>>>().add(1).write(self.free);
-                }
-                self.free = Some(cell);
+                // SAFETY: nothing uses the cell: it was free, or the collection found no way to it.
+                unsafe { self.link(cell) };
             } else {
                 // SAFETY: a live object of the heap.
                 unsafe { set_header(cell, header.without(Flags::MARK).with(Flags::OLD)) };

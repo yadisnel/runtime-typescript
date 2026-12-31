@@ -7,6 +7,7 @@ use std::ptr::NonNull;
 use std::time::Duration;
 
 use crate::arena::Arena;
+use crate::cells::Cells;
 use crate::census::Census;
 use crate::collect::Collector;
 use crate::core_ctx;
@@ -20,7 +21,7 @@ use crate::parked::ParkedStack;
 use crate::pool::Pool;
 use crate::roots::{RootHandle, RootSource};
 use crate::run::CollectKind;
-use crate::size_class::class_of;
+use crate::size_class::{class_of, class_size};
 use crate::stats::HeapStats;
 
 /// What `RT_CORE` points to: the heap and the arenas of a core, each borrowed on its own, because a collection reads
@@ -29,6 +30,7 @@ use crate::stats::HeapStats;
 pub(crate) struct HeapCell {
     pub(crate) params: GcParams,
     pub(crate) memory: Memory,
+    pub(crate) cells: Cells,
     pub(crate) collector: RefCell<Collector>,
     pub(crate) pool: RefCell<Pool>,
     /// The stacks that wait.
@@ -88,11 +90,12 @@ impl Heap {
         let cell = Box::new(HeapCell {
             params,
             memory: Memory::new(limit_bytes),
+            cells: Cells::new(),
             collector: RefCell::new(Collector::new(params.verify)),
             pool: RefCell::new(Pool::new(params.arena_block)),
             stacks: RefCell::default(),
             allocated: Cell::new(0),
-            threshold: Cell::new(params.min_threshold),
+            threshold: Cell::new(params.threshold(0)),
         });
         core_ctx::with(|context| {
             assert!(!context.has_heap(), "the core {core} has a heap");
@@ -242,7 +245,7 @@ impl Heap {
         with_cell(|cell| {
             let (collector, pool) = (cell.collector.borrow(), cell.pool.borrow());
             HeapStats {
-                heap_bytes: collector.space.bytes,
+                heap_bytes: collector.space.bytes + cell.cells.taken_bytes(),
                 allocated_bytes: collector.stats.allocated_bytes + cell.allocated.get() as u64,
                 reserved_bytes: cell.memory.used(),
                 arena_bytes: pool.finished,
@@ -264,22 +267,79 @@ impl Drop for RootHandle {
 }
 
 impl HeapCell {
+    #[inline]
     fn alloc(&self, type_id: u32, size: usize) -> Option<NonNull<u8>> {
-        if self.allocated.get() >= self.threshold.get() || self.params.stress {
-            let mut collector = self.collector.borrow_mut();
-            let kind = collector.next_kind(self);
-            collector.collect(self, kind);
+        if self.allocated.get() >= self.threshold.get() {
+            self.collect_next();
         }
-        let (object, cell) = self.with_pressure(|| self.collector.borrow_mut().space.take(size, &self.memory))?;
+        if size > SMALL_MAX {
+            return self.alloc_large(type_id, size);
+        }
+        let class = class_of(size);
+        let object = match self.cells.take(class) {
+            Some(object) => object,
+            None => self.refill(class)?,
+        };
+        // SAFETY: a new cell of the class.
+        unsafe { clear(object, class_size(class)) };
+        // The collector's bits say the size class, from 1; 0 is a large object. There are 56 classes.
+        self.begin_object(object, class_size(class), type_id, u16::try_from(class + 1).unwrap_or(0));
+        Some(object)
+    }
+
+    #[cold]
+    fn collect_next(&self) {
+        let mut collector = self.collector.borrow_mut();
+        let kind = collector.next_kind(self);
+        collector.collect(self, kind);
+    }
+
+    #[cold]
+    fn refill(&self, class: usize) -> Option<NonNull<u8>> {
+        self.with_pressure(|| self.collector.borrow_mut().space.refill(class, &self.cells, &self.memory))
+    }
+
+    #[cold]
+    fn alloc_large(&self, type_id: u32, size: usize) -> Option<NonNull<u8>> {
+        let (object, cell) = self.with_pressure(|| self.collector.borrow_mut().space.take_large(size, &self.memory))?;
+        // SAFETY: a new cell of `cell` bytes, which nothing uses.
+        unsafe { object.write_bytes(0, cell) };
+        self.begin_object(object, cell, type_id, 0);
+        Some(object)
+    }
+
+    /// Counts a new object of `cell` bytes and writes its header.
+    #[inline]
+    fn begin_object(&self, object: NonNull<u8>, cell: usize, type_id: u32, class: u16) {
         self.allocated.set(self.allocated.get() + cell);
         Arena::count_heap_object();
-        // The collector's bits say the size class, from 1; 0 is a large object. There are 56 classes.
-        let class = if size <= SMALL_MAX { u16::try_from(class_of(size) + 1).unwrap_or(0) } else { 0 };
-        // SAFETY: a new cell of `cell` bytes, which nothing uses.
-        unsafe {
-            object.write_bytes(0, cell);
-            set_header(object, Header::new(type_id, Region::Heap).with_collector_bits(class));
+        // SAFETY: a new cell, which nothing uses.
+        unsafe { set_header(object, Header::new(type_id, Region::Heap).with_collector_bits(class)) };
+    }
+}
+
+/// Clears a cell of `size` bytes, a multiple of 16. The small ones, which are most,
+/// take a few stores that may overlap instead of a call.
+///
+/// # Safety
+///
+/// `cell` has `size` writable bytes, at least 16.
+#[inline]
+unsafe fn clear(cell: NonNull<u8>, size: usize) {
+    const SMALL: usize = size_of::<[u128; 4]>();
+    let parts = |part: usize| [0, part.min(size - part), (2 * part).min(size - part), size - part];
+    // SAFETY: every part is inside the cell, whose bytes the caller gives.
+    unsafe {
+        if size <= SMALL {
+            for at in parts(16) {
+                cell.add(at).cast::<[u8; 16]>().write_unaligned([0; 16]);
+            }
+        } else if size <= 2 * SMALL {
+            for at in parts(32) {
+                cell.add(at).cast::<[u8; 32]>().write_unaligned([0; 32]);
+            }
+        } else {
+            cell.write_bytes(0, size);
         }
-        Some(object)
     }
 }
