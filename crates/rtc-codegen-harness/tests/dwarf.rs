@@ -42,6 +42,7 @@ block0:
     v8 = call @src/db.ts#total(v2, v3)
     v9 = call @src/app.ts#sums(v4)
     v10 = call @src/app.ts#local(v6)
+    v11 = call @src/app.ts#stops(v4)
     return
 }
 
@@ -109,6 +110,30 @@ block0:
     v2 = load_field v1, 0
     return v2
 }
+
+fn @src/app.ts#stops(v0: i64) -> i64 span(src/app.ts:80:1) {
+    local total v1
+    local user v4
+block0:
+    v2 = iconst.i64 0
+    jump block1(v2)
+block1(v1: i64):
+    v3 = icmp.slt v1, v0
+    branch v3, block2, block3
+block2:
+    v7 = iadd.wrapping v1, v0
+    jump block1(v7)
+block3:
+    v5 = alloc_stack struct<0>
+    v8 = strconst "Ada"
+    store_field v5, 0, v8
+    v4 = cast.ptr v5
+    breakpoint span(81:3)
+    v6 = call @src/db.ts#save(v5) span(82:3)
+    v9 = cast.struct<0> v4
+    v10 = load_field v9, 0
+    return v1
+}
 "#;
 const DATABASE: &str = r#"module "src/db.ts"
 file "src/db.ts"
@@ -119,6 +144,12 @@ fn @src/db.ts#save(v0: struct<0>) -> i64 span(src/db.ts:100:3) {
 block0:
     v1 = iconst.i64 1 span(src/db.ts:101:7)
     return v1
+}
+
+fn @rt_debugger_attached() -> i1 span(src/db.ts:120:1) {
+block0:
+    v0 = iconst.i1 0
+    return v0
 }
 
 fn @src/db.ts#total(v0: bigint, v1: null) -> undefined span(src/db.ts:110:1) {
@@ -253,6 +284,29 @@ fn an_object_of_the_frame_is_known_up_to_the_end_of_its_function() {
         assert_eq!((cell[0], cell[2..].to_vec()), (dw::DW_OP_fbreg.0, vec![dw::DW_OP_stack_value.0]));
         assert_eq!((held[0], held.len()), (dw::DW_OP_fbreg.0, 2));
         assert_eq!(held[1], cell[1] + 8);
+    });
+}
+
+#[test]
+fn the_variables_are_known_where_a_debugger_statement_stops() {
+    on_both(|objects, file, dwarf, units| {
+        // The code that stops is in a block out of the way of the rest, at the end of the function.
+        let function = objects[0].lines.functions.iter().find(|f| f.symbol == "src/app.ts#stops").expect("the lines");
+        let start = address_of(file, "src/app.ts::stops");
+        let row_at = |offset: u32| function.rows.iter().rev().find(|row| row.offset <= offset).expect("a row");
+        let returns = (0..function.size).rev().find(|offset| row_at(*offset).line == 82).expect("the return");
+        let stop = (returns..function.size).find(|offset| row_at(*offset).line == 81).expect("the stop");
+        // Before it the code asks for the debugger, and the variables stay where that call leaves them.
+        let after = (0..returns).rev().find(|offset| row_at(*offset).line == 81).expect("the question");
+        for name in ["total", "user"] {
+            let place = units[0].child("src/app.ts::stops").child(name).number(dw::DW_AT_location);
+            let places = dwarf.list(".debug_loclists", place);
+            let at = |offset: u32| {
+                let address = start + u64::from(offset);
+                places.iter().find(|(from, to, _)| (*from..*to).contains(&address)).map(|(.., place)| place)
+            };
+            assert!(at(stop).is_some() && at(stop) == at(after), "{name} at {stop} and {after}: {places:?}");
+        }
     });
 }
 

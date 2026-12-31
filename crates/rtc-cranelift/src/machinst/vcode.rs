@@ -792,12 +792,14 @@ impl<I: VCodeInst> VCode<I> {
         let mut cur_srcloc = None;
         let mut last_offset = None;
         let mut inst_offsets = vec![];
+        let mut block_ends = vec![];
         let mut state = I::State::new(&self.abi, core::mem::take(ctrl_plane));
 
         let mut disasm = String::new();
 
         if !self.debug_value_labels.is_empty() {
             inst_offsets.resize(self.insts.len(), NO_INST_OFFSET);
+            block_ends.resize(self.num_blocks(), NO_INST_OFFSET);
         }
 
         // Count edits per block ahead of time; this is needed for
@@ -939,17 +941,7 @@ impl<I: VCodeInst> VCode<I> {
                             // record the offset of each instruction
                             // so that we can translate value-label
                             // ranges to machine-code offsets.
-
-                            // Cold blocks violate monotonicity
-                            // assumptions elsewhere (that
-                            // instructions in inst-index order are in
-                            // order in machine code), so we omit
-                            // their offsets here. Value-label range
-                            // generation below will skip empty ranges
-                            // and ranges with to-offsets of zero.
-                            if !self.block_order.is_cold(block) {
-                                inst_offsets[iix.index()] = buffer.cur_offset();
-                            }
+                            inst_offsets[iix.index()] = buffer.cur_offset();
                         }
 
                         // Update the srcloc at this point in the buffer.
@@ -1142,6 +1134,10 @@ impl<I: VCodeInst> VCode<I> {
                 cur_srcloc = None;
             }
 
+            if let Some(end) = block_ends.get_mut(block.index()) {
+                *end = buffer.cur_offset();
+            }
+
             // Insert padding, if configured, to stress the `MachBuffer`'s
             // relocation and island calculations.
             //
@@ -1208,9 +1204,14 @@ impl<I: VCodeInst> VCode<I> {
             }
         }
 
-        self.monotonize_inst_offsets(&mut inst_offsets[..], func_body_len);
+        self.monotonize_inst_offsets(
+            &final_order,
+            &mut inst_offsets[..],
+            &mut block_ends[..],
+            func_body_len,
+        );
         let value_labels_ranges =
-            self.compute_value_labels_ranges(regalloc, &inst_offsets[..], func_body_len);
+            self.compute_value_labels_ranges(regalloc, &inst_offsets[..], &block_ends[..]);
 
         // Store metadata about frame layout in the MachBuffer.
         buffer.set_frame_layout(self.abi.frame_slot_metadata());
@@ -1234,49 +1235,89 @@ impl<I: VCodeInst> VCode<I> {
         })
     }
 
-    fn monotonize_inst_offsets(&self, inst_offsets: &mut [CodeOffset], func_body_len: u32) {
+    /// Makes the offsets of the instructions, and those of the ends of
+    /// the blocks, grow in the order `emitted` of the blocks.
+    ///
+    /// During emission, branch removal can make them incorrect. Consider
+    /// the following sequence: [insi][jmp0][jmp1][jmp2][insj]
+    /// It will be recorded as (say):    [30]  [34]  [38]  [42]  [<would be 46>]
+    /// When the jumps get removed we are left with (in "inst_offsets"):
+    /// [insi][jmp0][jmp1][jmp2][insj][...]
+    /// [30]  [34]  [38]  [42]  [34]
+    /// Which violates the monotonicity invariant. This method sets offsets of these
+    /// removed instructions such as to make them appear zero-sized:
+    /// [insi][jmp0][jmp1][jmp2][insj][...]
+    /// [30]  [34]  [34]  [34]  [34]
+    fn monotonize_inst_offsets(
+        &self,
+        emitted: &[BlockIndex],
+        inst_offsets: &mut [CodeOffset],
+        block_ends: &mut [CodeOffset],
+        func_body_len: u32,
+    ) {
         if self.debug_value_labels.is_empty() {
             return;
         }
 
-        // During emission, branch removal can make offsets of instructions incorrect.
-        // Consider the following sequence: [insi][jmp0][jmp1][jmp2][insj]
-        // It will be recorded as (say):    [30]  [34]  [38]  [42]  [<would be 46>]
-        // When the jumps get removed we are left with (in "inst_offsets"):
-        // [insi][jmp0][jmp1][jmp2][insj][...]
-        // [30]  [34]  [38]  [42]  [34]
-        // Which violates the monotonicity invariant. This method sets offsets of these
-        // removed instructions such as to make them appear zero-sized:
-        // [insi][jmp0][jmp1][jmp2][insj][...]
-        // [30]  [34]  [34]  [34]  [34]
-        //
         let mut next_offset = func_body_len;
-        for inst_index in (0..(inst_offsets.len() - 1)).rev() {
-            let inst_offset = inst_offsets[inst_index];
-
-            // Not all instructions get their offsets recorded.
-            if inst_offset == NO_INST_OFFSET {
-                continue;
+        for block in emitted.iter().rev() {
+            let end = &mut block_ends[block.index()];
+            *end = next_offset.min(*end);
+            next_offset = *end;
+            for inst_offset in inst_offsets[self.block_ranges.get(block.index())]
+                .iter_mut()
+                .rev()
+            {
+                *inst_offset = next_offset.min(*inst_offset);
+                next_offset = *inst_offset;
             }
-
-            if inst_offset > next_offset {
-                trace!(
-                    "Fixing code offset of the removed Inst {}: {} -> {}",
-                    inst_index, inst_offset, next_offset
-                );
-                inst_offsets[inst_index] = next_offset;
-                continue;
-            }
-
-            next_offset = inst_offset;
         }
+    }
+
+    /// The parts of the code between two instructions, which are more
+    /// than one when a cold block, whose code is after that of all the
+    /// others, is in between.
+    fn code_between(
+        &self,
+        insts: Range<usize>,
+        inst_offsets: &[CodeOffset],
+        block_ends: &[CodeOffset],
+    ) -> SmallVec<[Range<CodeOffset>; 4]> {
+        let mut parts: SmallVec<[Range<CodeOffset>; 4]> = smallvec![];
+        // The first block that ends after the start.
+        let (mut block, mut last) = (0, self.num_blocks());
+        while block < last {
+            let middle = block + (last - block) / 2;
+            if self.block_ranges.get(middle).end <= insts.start {
+                block = middle + 1;
+            } else {
+                last = middle;
+            }
+        }
+        for block in block..self.num_blocks() {
+            let own = self.block_ranges.get(block);
+            if own.start >= insts.end {
+                break;
+            }
+            let start = inst_offsets[own.start.max(insts.start)];
+            let end = if insts.end < own.end {
+                inst_offsets[insts.end]
+            } else {
+                block_ends[block]
+            };
+            match parts.iter_mut().find(|part| part.end == start) {
+                Some(part) => part.end = end,
+                None => parts.push(start..end),
+            }
+        }
+        parts
     }
 
     fn compute_value_labels_ranges(
         &self,
         regalloc: &crate::regalloc2::Output,
         inst_offsets: &[CodeOffset],
-        func_body_len: u32,
+        block_ends: &[CodeOffset],
     ) -> ValueLabelsRanges {
         if self.debug_value_labels.is_empty() {
             return ValueLabelsRanges::default();
@@ -1297,26 +1338,8 @@ impl<I: VCodeInst> VCode<I> {
                 }
                 inst.index()
             };
-            let inst_to_offset = |inst_index: usize| {
-                // Skip over cold blocks.
-                for offset in &inst_offsets[inst_index..] {
-                    if *offset != NO_INST_OFFSET {
-                        return *offset;
-                    }
-                }
-                func_body_len
-            };
             let from_inst_index = prog_point_to_inst(from);
             let to_inst_index = prog_point_to_inst(to);
-            let from_offset = inst_to_offset(from_inst_index);
-            let to_offset = inst_to_offset(to_inst_index);
-
-            // Empty ranges or unavailable offsets can happen
-            // due to cold blocks and branch removal (see above).
-            if from_offset == to_offset {
-                continue;
-            }
-
             let loc = if let Some(preg) = alloc.as_reg() {
                 LabelValueLoc::Reg(Reg::from(preg))
             } else {
@@ -1333,29 +1356,33 @@ impl<I: VCodeInst> VCode<I> {
                 }
             };
 
-            // Coalesce adjacent ranges that for the same location
-            // to minimize output size here and for the consumers.
-            if let Some(last_loc_range) = ranges.last_mut() {
-                if last_loc_range.loc == loc && last_loc_range.end == from_offset {
-                    trace!(
-                        "Extending debug range for {:?} in {:?} to Inst {} ({})",
-                        label, loc, to_inst_index, to_offset
-                    );
-                    last_loc_range.end = to_offset;
+            for part in self.code_between(from_inst_index..to_inst_index, inst_offsets, block_ends)
+            {
+                // Branch removal can leave nothing of a part.
+                if part.is_empty() {
                     continue;
                 }
+
+                // Coalesce adjacent ranges that for the same location
+                // to minimize output size here and for the consumers.
+                if let Some(last_loc_range) = ranges.last_mut() {
+                    if last_loc_range.loc == loc && last_loc_range.end == part.start {
+                        last_loc_range.end = part.end;
+                        continue;
+                    }
+                }
+
+                trace!(
+                    "Recording debug range for {:?} in {:?}: [Inst {}..Inst {}) [{}..{})",
+                    label, loc, from_inst_index, to_inst_index, part.start, part.end
+                );
+
+                ranges.push(ValueLocRange {
+                    loc,
+                    start: part.start,
+                    end: part.end,
+                });
             }
-
-            trace!(
-                "Recording debug range for {:?} in {:?}: [Inst {}..Inst {}) [{}..{})",
-                label, loc, from_inst_index, to_inst_index, from_offset, to_offset
-            );
-
-            ranges.push(ValueLocRange {
-                loc,
-                start: from_offset,
-                end: to_offset,
-            });
         }
 
         value_labels_ranges
