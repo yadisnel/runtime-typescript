@@ -18,8 +18,8 @@ async function told(asked: Promise<Response>): Promise<string> {
     if (!(error instanceof Error)) {
       return "another error";
     }
-    const cause = error.cause;
-    return String(error.code ?? (cause instanceof Error ? cause.code : error.name));
+    const { cause } = error;
+    return String((cause instanceof Error ? cause.code : undefined) ?? error.code ?? error.name);
   }
 }
 
