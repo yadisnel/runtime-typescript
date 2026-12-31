@@ -51,10 +51,40 @@ fn of_query(query: &str) -> impl Fn(rt_sqlite::Error) -> Failure {
     move |error| Failure::of_sqlite(code::QUERY, &error, query)
 }
 
+/// The words that say what a statement does.
+const STATEMENTS: [&str; 5] = ["select", "insert", "replace", "update", "delete"];
+
+/// The word of a statement that says what it does, which comes after its comments and after the tables of `with`.
+fn verb(query: &str) -> Option<&str> {
+    let (mut rest, mut depth) = (query, 0);
+    loop {
+        rest = rest.trim_start();
+        let first = rest.chars().next()?;
+        let length = match first {
+            '-' if rest.starts_with("--") => rest.find('\n').unwrap_or(rest.len()),
+            '/' if rest.starts_with("/*") => rest[2..].find("*/").map_or(rest.len(), |end| end + 4),
+            // Two quotes inside are the end of a text and the start of another one.
+            '\'' | '"' | '`' => rest[1..].find(first).map_or(rest.len(), |end| end + 2),
+            '[' => rest.find(']').map_or(rest.len(), |end| end + 1),
+            c if c.is_alphabetic() || c == '_' => {
+                let end = rest.find(|c: char| !c.is_alphanumeric() && c != '_').unwrap_or(rest.len());
+                if depth == 0 && STATEMENTS.iter().any(|name| rest[..end].eq_ignore_ascii_case(name)) {
+                    return Some(&rest[..end]);
+                }
+                end
+            }
+            c => {
+                depth += i32::from(c == '(') - i32::from(c == ')');
+                c.len_utf8()
+            }
+        };
+        rest = &rest[length..];
+    }
+}
+
 /// Whether a text puts rows: SQLite does not say it, and it keeps the last `rowid` of a query before.
 fn inserts(query: &str) -> bool {
-    let word = query.trim_start().split(|c: char| !c.is_ascii_alphabetic()).next().unwrap_or_default();
-    ["insert", "replace"].iter().any(|name| word.eq_ignore_ascii_case(name))
+    verb(query).is_some_and(|verb| ["insert", "replace"].iter().any(|name| verb.eq_ignore_ascii_case(name)))
 }
 
 /// Packs the rows of a query, whose columns have these names, in the fields that the program wants.
