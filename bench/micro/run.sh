@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# The micro-benchmarks of the language and of its modules:
-# builds each program of this folder with rt and runs it alone on one CPU. Runs inside Linux, after `cargo test --release -p rt-e2e --test
-# m0_hello` installed the toolchain. `run.sh <name>…` runs those only. `json` also runs on Node 24. `judge.py` writes
+# The micro-benchmarks of the language and of its modules: builds each program of this folder with rt and runs it alone on
+# one CPU. Runs inside Linux, after `cargo test --release -p rt-e2e --test m0_hello` installed the toolchain.
+# `run.sh <name>…` runs those only. `json` also runs on Node 24, and `calls` has a program of its own for it.
+# `cores` takes 16 cores, and `reads` is compared with the same loop in Rust. `judge.py` writes
 # bench/results/<date>-micro-<name>.json and fails when a limit is not met.
 set -euo pipefail
 
@@ -24,7 +25,7 @@ tar -xJf "$archive" -C "$folder" --strip-components=1
 
 names=("$@")
 if ((${#names[@]} == 0)); then
-  names=(exceptions chains json hashmap typed-json validate)
+  names=(exceptions chains json hashmap typed-json validate calls cores reads)
 fi
 failed=0
 for name in "${names[@]}"; do
@@ -38,10 +39,34 @@ for name in "${names[@]}"; do
   if [[ $name == typed-json ]]; then
     scripts/fetch-pinned.sh twitter-json "$project" >/dev/null
   fi
-  (cd "$project" && RT_CORES=1 taskset -c "$cpu" "dist/$name" >rt.json)
+  settings=(RT_CORES=1)
+  if [[ $name == calls ]]; then
+    # A span costs nothing without a place to send it. Nobody listens at this one.
+    settings+=(OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:9)
+  fi
+  pinned=(taskset -c "$cpu")
+  if [[ $name == cores ]]; then
+    settings=(RT_CORES=16)
+    pinned=()
+  fi
+  if [[ $name == reads ]]; then
+    head -c 1G /dev/zero >"$project/zeros"
+    settings+=(FILE=zeros)
+    rustc --edition 2024 -C opt-level=3 -o "$project/numbers" "$project/src/numbers.rs"
+  fi
+  (cd "$project" && env "${settings[@]}" "${pinned[@]}" "dist/$name" >rt.json)
   given=("$project/rt.json")
-  if [[ $name == json ]]; then
-    taskset -c "$cpu" "$folder/bin/node" "$project/src/main.ts" >"$project/node.json"
+  if [[ $name == reads ]]; then
+    taskset -c "$cpu" "$project/numbers" >"$project/rust.json"
+    given+=("$project/rust.json")
+    rm "$project/zeros"
+  fi
+  if [[ $name == json || $name == calls ]]; then
+    program=main.ts
+    if [[ $name == calls ]]; then
+      program=node.mjs
+    fi
+    taskset -c "$cpu" "$folder/bin/node" "$project/src/$program" >"$project/node.json"
     given+=("$project/node.json")
   fi
   python3 -I bench/micro/judge.py "$name" "${given[@]}" || failed=1

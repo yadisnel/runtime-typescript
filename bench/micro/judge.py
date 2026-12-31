@@ -1,6 +1,6 @@
 """Compares the medians of a micro-benchmark with its limit, writes them down and fails when it is not met.
 
-Usage: judge.py <name> <rt.json> [<node.json>]
+Usage: judge.py <name> <rt.json> [<other.json>], where the other one is of Node or of Rust.
 """
 
 import datetime
@@ -16,6 +16,28 @@ THROWS = 1_000_000
 VALIDATIONS = 1_000_000
 MICROSECONDS_OF_A_MILLISECOND = 1_000
 NANOSECONDS_OF_A_MILLISECOND = 1_000_000
+# The nanoseconds that a call may take. Those of a text are of each of its bytes: 1 is 1 GB/s.
+CALLS = {
+    "url": 300.0,
+    "cache": 30.0,
+    "regex": 1.0,
+    "format": 200.0,
+    "base64": 0.25,
+    "httpDate": 20.0,
+    "day": 200.0,
+    "tryParse": 5.0,
+    "log": 1.0,
+    "message": 150.0,
+    "counter": 3.0,
+    "session": 2_000.0,
+}
+SPAN = 200.0
+TRIP = 2_000.0
+BROADCAST = 10_000.0
+# The cores that the limit of a broadcast is for.
+CORES = 16
+MEBIBYTE = 1024 * 1024
+CSV_MEBIBYTES = 32.0
 
 
 def median(times: dict, series: str) -> float:
@@ -31,7 +53,7 @@ def ratio(times: dict, one: str, other: str) -> float:
     return median(times, one) / median(times, other)
 
 
-def measures(name: str, rt: dict, node: dict | None) -> list[tuple[str, float, float]]:
+def measures(name: str, rt: dict, other: dict | None) -> list[tuple[str, float, float]]:
     """What was measured, its value and the most that it may be."""
     if name == "exceptions":
         cost = median(rt, "thrown") * MICROSECONDS_OF_A_MILLISECOND / THROWS
@@ -40,10 +62,10 @@ def measures(name: str, rt: dict, node: dict | None) -> list[tuple[str, float, f
         return [("chain / loop", ratio(rt, "chain", "loop"), 1.05)]
     if name == "hashmap":
         return [("generic / by hand", ratio(rt, "generic", "byHand"), 1.02)]
-    if name == "json" and node is not None:
-        if rt["length"] != node["length"]:
+    if name == "json" and other is not None:
+        if rt["length"] != other["length"]:
             sys.exit(f"micro: the texts have {rt['length']} and {node['length']} characters")
-        return [("rt / node", median(rt, "stringify") / median(node, "stringify"), 1 / 3)]
+        return [("rt / node", median(rt, "stringify") / median(other, "stringify"), 1 / 3)]
     if name == "typed-json":
         work = [("read", "parse", 1.0), ("written", "stringify", 1.5)]
         # A nanosecond for each byte is 1 GB/s.
@@ -60,6 +82,26 @@ def measures(name: str, rt: dict, node: dict | None) -> list[tuple[str, float, f
     if name == "validate":
         cost = median(rt, "validate") * NANOSECONDS_OF_A_MILLISECOND / VALIDATIONS
         return [("nanoseconds of a validation", cost, 100.0)]
+    if name == "calls" and other is not None:
+        return [
+            *((f"nanoseconds of {series}", median(rt, series), limit) for series, limit in CALLS.items()),
+            ("nanoseconds of a span", median(rt, "span") - median(rt, "awaited"), SPAN),
+            ("tryParse / thrown", median(rt, "tryParse") / median(rt, "thrown"), 1 / 100),
+            ("map of rt / of node", median(rt, "map") / median(other, "map"), 1 / 2),
+        ]
+    if name == "cores":
+        if rt["cores"] != CORES:
+            sys.exit(f"micro: the limits of cores are for {CORES}, and it ran on {rt['cores']}")
+        return [
+            ("nanoseconds of a round trip", median(rt, "trip"), TRIP),
+            ("nanoseconds of a broadcast", median(rt, "broadcast"), BROADCAST),
+        ]
+    if name == "reads" and other is not None:
+        return [
+            ("u32le of rt / of Rust", median(rt, "u32le") / median(other, "u32le"), 1.2),
+            ("nanoseconds of a byte of a file", median(rt, "file"), 1 / 4),
+            ("MiB that a CSV of 1 GB takes", rt["grown"] / MEBIBYTE, CSV_MEBIBYTES),
+        ]
     sys.exit(f"micro: no limit for {name}")
 
 

@@ -1,0 +1,78 @@
+"""Tests of the judge of the micro-benchmarks: what it takes from the rounds of `calls` and which limits it applies."""
+
+import importlib.util
+import pathlib
+import re
+import unittest
+
+MICRO = pathlib.Path(__file__).resolve().parents[1] / "micro"
+ROUNDS = 7
+
+
+def load():
+    spec = importlib.util.spec_from_file_location("judge", MICRO / "judge.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+judge = load()
+
+
+def rounds(value: float) -> list[float]:
+    """The first round is slow: the caches are cold."""
+    return [value * 100, *[value] * (ROUNDS - 1)]
+
+
+def times(**changed: float) -> dict:
+    """What a program that is at half of each limit gives."""
+    own = {series: limit / 2 for series, limit in judge.CALLS.items()}
+    own |= {"thrown": 1_000.0, "map": 10.0, "awaited": 50.0, "span": 150.0}
+    return {series: rounds(value) for series, value in (own | changed).items()}
+
+
+def over(rt: dict, node: float = 40.0) -> list[str]:
+    found = judge.measures("calls", rt, {"map": rounds(node)})
+    return [what for what, value, limit in found if value > limit]
+
+
+class Calls(unittest.TestCase):
+    def test_a_program_under_its_limits_passes(self):
+        self.assertEqual(over(times()), [])
+
+    def test_each_series_has_its_limit(self):
+        for series, limit in judge.CALLS.items():
+            # A slower `throw` keeps its ratio with `tryParse`.
+            found = over(times(**{series: limit * 1.1, "thrown": 10_000.0}))
+            self.assertEqual(found, [f"nanoseconds of {series}"])
+
+    def test_a_span_is_without_what_its_await_costs(self):
+        self.assertEqual(over(times(awaited=1_000.0, span=1_199.0)), [])
+        self.assertEqual(over(times(awaited=1_000.0, span=1_201.0)), ["nanoseconds of a span"])
+
+    def test_the_ratios_are_those_of_a_throw_and_of_the_map_of_node(self):
+        self.assertEqual(over(times(thrown=100.0)), ["tryParse / thrown"])
+        self.assertEqual(over(times(), node=19.0), ["map of rt / of node"])
+
+    def test_the_program_measures_every_series_that_has_a_limit(self):
+        text = (MICRO / "calls/src/main.ts").read_text(encoding="utf-8")
+        measured = set(re.findall(r'^await measure\("(\w+)"', text, re.MULTILINE))
+        self.assertEqual(set(times()) - measured, set())
+
+
+class Machine(unittest.TestCase):
+    def test_a_broadcast_is_measured_on_the_cores_of_its_limit(self):
+        given = {"trip": rounds(1_999.0), "broadcast": rounds(10_001.0)}
+        found = judge.measures("cores", {"cores": 16, **given}, None)
+        self.assertEqual([value <= limit for _, value, limit in found], [True, False])
+        with self.assertRaisesRegex(SystemExit, "for 16, and it ran on 4"):
+            judge.measures("cores", {"cores": 4, **given}, None)
+
+    def test_the_reads_are_judged_by_the_loop_of_rust_the_file_and_the_memory(self):
+        given = {"u32le": rounds(1.1), "file": rounds(0.3), "grown": 33 * 1024 * 1024}
+        found = judge.measures("reads", given, {"u32le": rounds(1.0)})
+        self.assertEqual([value <= limit for _, value, limit in found], [True, False, False])
+
+
+if __name__ == "__main__":
+    unittest.main()
