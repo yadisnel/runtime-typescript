@@ -143,7 +143,10 @@ impl RequestReader {
             State::Large { incoming, framing } => {
                 let known = match framing {
                     Framing::Length(left) => left,
-                    Framing::Chunked(chunks) => incoming.request.body.len() + chunks.left(),
+                    // The client writes the size of a chunk, which may be the largest number.
+                    Framing::Chunked(chunks) => {
+                        incoming.request.body.len().saturating_add(chunks.left())
+                    }
                 };
                 self.allowed = Some(max_body);
                 if known > max_body {

@@ -261,6 +261,20 @@ fn http2_refuses_what_passes_the_limit_of_the_server() {
 }
 
 #[test]
+fn a_chunk_of_any_size_counts_against_the_limit() {
+    for size in ["7", "fffffffffffffffe", "ffffffffffffffff", "fffffffffffffffffffffffff"] {
+        for in_parts in [false, true] {
+            let mut c = conn(Protocol::Http1);
+            let mut bytes = head("Transfer-Encoding: chunked");
+            bytes.extend(format!("1\r\na\r\n{size}\r\n").into_bytes());
+            let id = large(&c.feed(&bytes, 0));
+            let found = if in_parts { c.allow_parts(id, 6, 0) } else { c.allow(id, 6, 0) };
+            assert_eq!(found, too_large(id), "{size}");
+        }
+    }
+}
+
+#[test]
 fn http2_sends_100_when_the_server_takes_the_body() {
     let mut c = conn(Protocol::Http2);
     let found = c.feed(&post(&[("content-length", "5"), ("expect", "100-continue")]), 0);
