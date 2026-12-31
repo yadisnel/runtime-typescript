@@ -31,6 +31,14 @@ GOALS = {
     "profile": Goal(
         "profiled requests_per_second", 0.98, program="rt profiled", at_least=True, metric="idle requests_per_second"
     ),
+    "log": Goal("logged requests_per_second", 0.95, "limits", at_least=True, metric="plaintext requests_per_second"),
+    "still": Goal("p99_ms", 1, "limits"),
+    "shell": Goal("p99_ms", 5, "fullstack server"),
+    "reads": Goal("p99_ms", 2, "limits"),
+    # A million WebSockets that say nothing in 4 GiB, and a message to 10,000 of them in 5 ms.
+    "sockets": (Goal("bytes for each socket", 4 * 2**30 / 1_000_000, "limits"), Goal("publish_ms", 5, "limits")),
+    "release": Goal("requests_per_second", 1.3, at_least=True, other="rt development"),
+    "command": Goal("command_ms", 20, "rt command"),
 }
 
 
@@ -49,8 +57,12 @@ def compared(goal: Goal, name: str, targets: dict) -> tuple[float | None, str]:
 
 def lines(result: dict) -> list[str]:
     """A line for each metric with a goal: what it has to be and whether it is."""
-    goal, targets = GOALS.get(result["scenario"]), result["targets"]
-    if goal is None or goal.program not in targets:
+    own = GOALS.get(result["scenario"], ())
+    return [line for goal in (own if isinstance(own, tuple) else (own,)) for line in lines_of(goal, result["targets"])]
+
+
+def lines_of(goal: Goal, targets: dict) -> list[str]:
+    if goal.program not in targets:
         return []
     found = []
     for name, numbers in targets[goal.program]["metrics"].items():

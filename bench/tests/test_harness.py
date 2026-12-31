@@ -32,7 +32,8 @@ SERVER = """
 import http.server, os
 class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
-        body = {"/plaintext": b"Hello, World!", "/json": b'{"message":"Hello, World!"}'}.get(self.path, b"")
+        page = b"<!DOCTYPE html><html></html>"
+        body = {"/": page, "/still": page, "/read": b"5", "/logged": b"Hello, World!", "/plaintext": b"Hello, World!", "/json": b'{"message":"Hello, World!"}'}.get(self.path, b"")
         self.send_response(200)
         self.send_header("content-length", str(len(body)))
         self.end_headers()
@@ -310,6 +311,59 @@ class Harness(unittest.TestCase):
         targets = self.result()["targets"]
         self.assertEqual(targets["rt client"]["metrics"]["requests_per_second"]["mean"], 15.0)
         self.assertEqual(targets["reqwest"]["reason"], "the client ended with 3: broken")
+
+    def metrics_of(self, scenario: str, program: str, command: list[str] | None = None) -> dict[str, float]:
+        """The numbers of a round of `scenario`, whose program is `command` or the small server."""
+        own = command or [sys.executable, str(self.folder / "server.py")]
+        self.made[program] = {"command": own, "version": "1"}
+        code, out = self.run_bench(scenario, "--rounds", "1")
+        self.assertEqual(code, 0, out)
+        found = self.result()["targets"][program]
+        self.assertNotIn("reason", found)
+        return {name: numbers["mean"] for name, numbers in found["metrics"].items()}
+
+    def test_a_line_of_the_log_is_measured_next_to_the_same_answer_without_it(self):
+        metrics = self.metrics_of("log", "limits")
+        self.assertEqual(set(metrics), {"plaintext requests_per_second", "logged requests_per_second"})
+        self.assertFalse((self.folder / "servers.log").exists(), "the lines of the server are kept")
+
+    def test_a_page_has_its_latency_at_half_of_its_own_maximum(self):
+        for scenario, program, load in (("still", "limits", "still"), ("shell", "fullstack server", "home")):
+            self.assertEqual(self.metrics_of(scenario, program)[f"{load} at 50 % p99_ms"], 2.0)
+            (self.folder / "results" / next(iter(os.listdir(self.folder / "results")))).unlink()
+        self.assertIn("-q 500 --latency-correction", self.calls.read_text(encoding="utf-8"))
+
+    def test_the_short_requests_go_while_the_server_reads(self):
+        slow = f"#!/bin/sh\nsleep 0.5\ncat {self.folder / 'oha.json'}\n"
+        (self.folder / "oha").write_text(slow, encoding="utf-8")
+        metrics = self.metrics_of("reads", "limits")
+        self.assertEqual(metrics["p99_ms"], 2.0)
+        self.assertGreater(metrics["reads"], 0)
+
+    def test_a_server_that_does_not_read_is_not_measured(self):
+        text = SERVER.replace("send_response(200)", "send_response(500 if self.path == '/read' else 200)")
+        (self.folder / "server.py").write_text(text, encoding="utf-8")
+        self.made["limits"] = {"command": [sys.executable, str(self.folder / "server.py")], "version": "1"}
+        self.assertEqual(self.run_bench("reads", "--rounds", "1")[0], 0)
+        self.assertIn("does not read its file: HTTP Error 500", self.result()["targets"]["limits"]["reason"])
+
+    def test_the_clients_of_the_sockets_say_how_long_a_message_takes(self):
+        clients = "import os; print('ready'); print(4.5 if os.environ['SERVER'].endswith('/socket') else 0)"
+        self.made["sockets"] = {"command": [sys.executable, "-c", clients], "version": "1"}
+        with mock.patch.object(special, "resident", side_effect=[1_000, 20_001_000]):
+            metrics = self.metrics_of("sockets", "limits")
+        self.assertEqual(metrics, {"bytes for each socket": 2000.0, "publish_ms": 4.5})
+
+    def test_clients_that_fail_measure_no_socket(self):
+        with mock.patch.object(special, "resident", return_value=0):
+            for code, reason in (("print(1)", "do not open"), ("print('ready'); raise SystemExit(3)", "ended with 3")):
+                with self.assertRaisesRegex(loads.FailedLoad, reason):
+                    special.sockets(1, [sys.executable, "-c", code], [0], 1)
+
+    def test_a_command_is_measured_from_its_start_to_its_end(self):
+        self.assertGreaterEqual(self.metrics_of("command", "rt command", ["sleep", "0.01"])["command_ms"], 10.0)
+        with self.assertRaisesRegex(loads.FailedLoad, "ended with 1"):
+            special.command_ms(["false"], [0])
 
     def test_the_size_is_the_one_of_the_file(self):
         file = self.folder / "fullstack"

@@ -11,6 +11,8 @@ import zipfile
 import special
 
 ONLINE = {"CARGO_NET_OFFLINE": "false"}
+# The bytes of the file that `limits` reads.
+LARGE = 100_000_000
 PROFILING = "\n[observability]\nprofiling = true\n"
 
 
@@ -76,15 +78,20 @@ def crate(root: pathlib.Path, folder: str) -> dict:
     return {"command": [str(target / "release" / f"bench-{folder}")], "version": version}
 
 
-def copied(root: pathlib.Path, folder: str) -> tuple[pathlib.Path, pathlib.Path]:
-    """The toolchain of the end-to-end tests, and a new copy of a project."""
+def installed(root: pathlib.Path) -> pathlib.Path:
     rt = root / "target/tmp/toolchain/bin/rt"
     if not rt.is_file():
         raise NotReady("run 'cargo test --release -p rt-e2e --test m0_hello' first, which installs the toolchain")
+    return rt
+
+
+def copied(root: pathlib.Path, folder: str, place: str = "") -> tuple[pathlib.Path, pathlib.Path]:
+    """The toolchain of the end-to-end tests, and a new copy of a project."""
+    rt = installed(root)
     source = root / folder
     if not source.is_dir():
         raise NotReady(f"there is no {folder}")
-    copy = root / "target/bench" / source.name
+    copy = root / "target/bench" / place / source.name
     shutil.rmtree(copy, ignore_errors=True)
     shutil.copytree(source, copy)
     return rt, copy
@@ -96,8 +103,41 @@ def project(root: pathlib.Path, folder: str, settings: str = "") -> dict:
     if settings:
         with (copy / "rt.toml").open("a", encoding="utf-8") as manifest:
             manifest.write(settings)
-    output([rt, "build", "--release", "-C", copy], root)
-    return {"command": [str(copy / "dist" / copy.name)], "version": output([rt, "--version"], root)}
+    return built(rt, copy, "--release")
+
+
+def built(rt: pathlib.Path, copy: pathlib.Path, *way: str) -> dict:
+    output([rt, "build", *way, "-C", copy], copy)
+    return {"command": [str(copy / "dist" / copy.name)], "version": output([rt, "--version"], copy)}
+
+
+def unoptimized(root: pathlib.Path, folder: str) -> dict:
+    """A project of rt, built as during its development."""
+    return built(*copied(root, folder, "development"))
+
+
+def given(program: dict, name: str, value: pathlib.Path) -> dict:
+    """The same program with a variable of the environment."""
+    return program | {"command": ["env", f"{name}={value}", *program["command"]]}
+
+
+def limits(root: pathlib.Path) -> dict:
+    """The server of the scenarios with a limit of their own, and the file that it reads."""
+    program = project(root, "bench/apps/limits")
+    file = root / "target/bench/large"
+    file.write_bytes(bytes(LARGE))
+    return given(program, "LARGE", file)
+
+
+def fullstack_server(root: pathlib.Path) -> dict:
+    """`examples/fullstack` with an empty database."""
+    program = project(root, "examples/fullstack")
+    return given(program, "DATABASE", root / "target/bench/fullstack/bench.db")
+
+
+def command(root: pathlib.Path) -> dict:
+    rt = installed(root)
+    return {"command": [str(rt), "--version"], "version": output([rt, "--version"], root)}
 
 
 def development(root: pathlib.Path, folder: str) -> dict:
@@ -118,6 +158,11 @@ MAKERS = {
     "rt client": lambda root: project(root, "bench/apps/client"),
     "modules-200": lambda root: development(root, "examples/modules-200"),
     "fullstack": lambda root: project(root, "examples/fullstack"),
+    "fullstack server": fullstack_server,
+    "rt development": lambda root: unoptimized(root, "examples/techempower"),
+    "rt command": command,
+    "limits": limits,
+    "sockets": lambda root: project(root, "bench/apps/sockets"),
 }
 
 

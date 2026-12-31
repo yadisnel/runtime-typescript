@@ -5,6 +5,8 @@ import dataclasses
 import pathlib
 import statistics
 import subprocess
+import threading
+import urllib.error
 import urllib.request
 
 import answers
@@ -17,6 +19,14 @@ WARM_UP_SECONDS = 5
 PROFILE_PATIENCE = 30
 PIPELINE = pathlib.Path(__file__).with_name("pipeline.lua")
 MOST_THREADS = 64
+# How long the latency of a page is measured.
+LIMIT_SECONDS = 60
+# The short requests of a server that reads a large file for another one: few enough to leave the cores free.
+SHORT = "/plaintext"
+SHORT_CONNECTIONS = 64
+SHORT_RATE = 2000
+READ = "/read"
+READ_PATIENCE = 30
 
 
 @dataclasses.dataclass(frozen=True)
@@ -36,11 +46,17 @@ class Scenario:
     loads: dict[str, Load]
     rates: tuple[float, ...] = ()
     rate_seconds: int = 600
+    # The load at whose rates the latency counts.
+    steady: str = "json"
     startup: bool = False
     needs_database: bool = False
     # The programs of a scenario that does not compare the four applications, and what they need besides.
     programs: tuple[str, ...] = ()
     helpers: tuple[str, ...] = ()
+    # The address that says that a program has started.
+    ready: str = servers.Target.ready
+    # Whether the server writes a line for each request, which nobody keeps.
+    writes_much: bool = False
 
 
 JSON = Load("/json")
@@ -63,6 +79,13 @@ ALL = {
     "dev-cycle": Scenario({}, programs=("modules-200",)),
     "client": Scenario({}, programs=("rt client", "reqwest"), helpers=("axum",)),
     "profile": Scenario({}, programs=("rt profiled",)),
+    "log": Scenario({"plaintext": Load("/plaintext"), "logged": Load("/logged")}, programs=("limits",), writes_much=True),
+    "still": Scenario({"still": Load("/still")}, (0.5,), LIMIT_SECONDS, "still", programs=("limits",)),
+    "shell": Scenario({"home": Load("/")}, (0.5,), LIMIT_SECONDS, "home", programs=("fullstack server",), ready="/"),
+    "reads": Scenario({}, programs=("limits",)),
+    "sockets": Scenario({}, programs=("limits",), helpers=("sockets",)),
+    "release": Scenario({"json": JSON}, programs=("rt", "rt development")),
+    "command": Scenario({}, programs=("rt command",)),
     "reference": Scenario(
         {"plaintext": PLAINTEXT["256 connections"], "json": JSON},
         rates=(0.5,),
@@ -109,12 +132,21 @@ class Client:
         return loads.of_oha(self._run([self.oha, *written, *asked, "--latency-correction", address]))
 
 
+def take(path: str, patience: int) -> None:
+    """Asks the server for `path` and reads what it gives."""
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{servers.PORT}{path}", timeout=patience) as given:
+            given.read()
+    except urllib.error.HTTPError as error:
+        # The error has the connection.
+        error.close()
+        raise
+
+
 def take_profile(seconds: int) -> None:
     """Asks the server for a profile of its cores, and waits for it."""
-    address = f"http://127.0.0.1:{servers.PORT}/_rt/debug/profile?seconds={seconds}"
     try:
-        with urllib.request.urlopen(address, timeout=seconds + PROFILE_PATIENCE) as given:
-            given.read()
+        take(f"/_rt/debug/profile?seconds={seconds}", seconds + PROFILE_PATIENCE)
     except OSError as error:
         raise loads.FailedLoad(f"the server gives no profile: {error}") from error
 
@@ -135,6 +167,32 @@ def profiled(client: Client) -> dict[str, float]:
     return {f"{name} requests_per_second": statistics.fmean(rates) for name, rates in found.items()}
 
 
+def read_until(over: threading.Event) -> int:
+    """Asks the server to read its large file again and again, and says how many times it did."""
+    count = 0
+    while not over.is_set():
+        take(READ, READ_PATIENCE)
+        count += 1
+    return count
+
+
+def beside_reads(client: Client) -> dict[str, float]:
+    """The latencies of short requests while another request reads a large file."""
+    answers.check(servers.PORT, SHORT)
+    load, over = Load(SHORT, SHORT_CONNECTIONS), threading.Event()
+    with concurrent.futures.ThreadPoolExecutor(1) as pool:
+        reader = pool.submit(read_until, over)
+        try:
+            numbers = client.steady(load, SHORT_RATE, load.seconds)
+        finally:
+            over.set()
+        try:
+            count = reader.result()
+        except OSError as error:
+            raise loads.FailedLoad(f"the server does not read its file: {error}") from error
+    return {"reads": count} | {name: value for name, value in numbers.items() if name.endswith("_ms")}
+
+
 def round_of(scenario: Scenario, client: Client, startup_ms: float) -> dict[str, float]:
     """The metrics of a round against the server that runs, which `startup_ms` took to answer."""
     found = {"startup_ms": startup_ms} if scenario.startup else {}
@@ -144,7 +202,9 @@ def round_of(scenario: Scenario, client: Client, startup_ms: float) -> dict[str,
         rate = client.most(load, load.seconds)["requests_per_second"]
         found[f"{name} requests_per_second"] = rate
     for part in scenario.rates:
-        numbers = client.steady(JSON, found["json requests_per_second"] * part, scenario.rate_seconds)
+        numbers = client.steady(
+            scenario.loads[scenario.steady], found[f"{scenario.steady} requests_per_second"] * part, scenario.rate_seconds
+        )
         times = {name: value for name, value in numbers.items() if name.endswith("_ms")}
-        found |= {f"json at {part * 100:.0f} % {name}": value for name, value in times.items()}
+        found |= {f"{scenario.steady} at {part * 100:.0f} % {name}": value for name, value in times.items()}
     return found

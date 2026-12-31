@@ -121,6 +121,63 @@ a profile and alone. The number of each kind is the mean of its two times.
 
 With a profile, at least 98 % of the requests per second that it has without one.
 
+### `scenario log`
+
+```ts
+The same answer from an address that writes an `info` line of the log for each request and from one that writes none
+```
+
+At least 95 % of the requests per second without the line. The lines go to `/dev/null`.
+
+### `scenario still`
+
+```ts
+A prerendered page, at 50 % of the measured maximum
+```
+
+p99 under 1 ms.
+
+### `scenario shell`
+
+```ts
+The home page of `examples/fullstack`, at 50 % of the measured maximum
+```
+
+p99 under 5 ms, until the last byte of the page.
+
+### `scenario reads`
+
+```ts
+2,000 short requests per second while another request reads a file of 100 MB, again and again
+```
+
+p99 of the short requests under 2 ms.
+
+### `scenario sockets`
+
+```ts
+10,000 WebSockets that say nothing for 5 s, and then a message of one that the server gives to all of them
+```
+
+The memory of the server for each WebSocket under 4,294 bytes, which is 4 GiB for a million, and under 5 ms from the message
+until the last WebSocket has it. The clients are a program of rt, and their time to send and to receive counts.
+
+### `scenario release`
+
+```ts
+TechEmpower JSON serialization, built with `rt build --release` and with `rt build`
+```
+
+The release build has at least 1.3 times the requests per second of the other.
+
+### `scenario command`
+
+```ts
+`rt --version`, from its start to its end
+```
+
+The median of 21 runs is under 20 ms.
+
 ### `scenario reference`
 
 ```ts

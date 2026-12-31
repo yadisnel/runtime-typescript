@@ -144,6 +144,29 @@ class Programs(unittest.TestCase):
         self.assertEqual(built, "[server]\nport = 8080\n\n[observability]\nprofiling = true\n")
         self.assertEqual(own.read_text(encoding="utf-8"), "[server]\nport = 8080\n")
 
+    def test_the_servers_with_a_limit_get_the_files_that_they_need(self):
+        write(self.root / "target/tmp/toolchain/bin/rt", TOOL.format(answer="rt 0.1.0"))
+        write(self.root / "bench/apps/limits/rt.toml", "")
+        write(self.root / "examples/fullstack/rt.toml", "")
+        with mock.patch.object(prepare, "LARGE", 10):
+            made = prepare.make(self.root, ["limits", "fullstack server"])
+        built = self.root / "target/bench"
+        self.assertEqual((built / "large").read_bytes(), bytes(10))
+        self.assertEqual(made["limits"]["command"], ["env", f"LARGE={built / 'large'}", f"{built}/limits/dist/limits"])
+        database = f"DATABASE={built / 'fullstack/bench.db'}"
+        self.assertEqual(made["fullstack server"]["command"], ["env", database, f"{built}/fullstack/dist/fullstack"])
+
+    def test_a_program_is_built_for_release_and_as_in_its_development(self):
+        rt = write(self.root / "target/tmp/toolchain/bin/rt", TOOL.format(answer="rt 0.1.0"))
+        write(self.root / "examples/techempower/rt.toml", "")
+        made = prepare.make(self.root, ["rt", "rt development", "rt command"])
+        built = self.root / "target/bench"
+        self.assertEqual(made["rt development"]["command"], [f"{built}/development/techempower/dist/techempower"])
+        self.assertEqual(made["rt command"]["command"], [str(rt), "--version"])
+        calls = self.calls.read_text(encoding="utf-8")
+        self.assertIn(f"{rt} build --release -C {built}/techempower\n", calls)
+        self.assertIn(f"{rt} build -C {built}/development/techempower\n", calls)
+
     def test_a_project_in_development_has_the_route_that_is_saved(self):
         rt = write(self.root / "target/tmp/toolchain/bin/rt", TOOL.format(answer="rt 0.1.0"))
         write(self.root / "examples/modules-200/src/routes/index.tsx", "")

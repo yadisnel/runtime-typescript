@@ -63,9 +63,16 @@ def measured(asked, target: servers.Target, client, cpus: list[int], made: dict)
             with servers.running(developed, cpus, LOG):
                 saves = 1 if asked.smoke else special.SAVES
                 return special.dev_cycle(pathlib.Path(target.command[-1]), servers.PORT, saves)
-        with servers.running(target, cpus, LOG) as (process, startup_ms):
+        if name == "command":
+            return special.command_ms(list(target.command), cpus)
+        log = pathlib.Path(os.devnull) if scenarios.ALL[name].writes_much else LOG
+        with servers.running(target, cpus, log) as (process, startup_ms):
             if name == "slow-clients":
                 return special.slow_clients(process.pid, servers.PORT)
+            if name == "reads":
+                return scenarios.beside_reads(client)
+            if name == "sockets":
+                return special.sockets(process.pid, made["sockets"]["command"], client.cpus, servers.PORT)
             if name == "profile":
                 return scenarios.profiled(client)
             with slowdown.slowed(process.pid, asked.slowed):
@@ -148,7 +155,7 @@ def ended(problems: list[str], right: str) -> int:
 
 def ready_at(scenario: scenarios.Scenario, name: str) -> str:
     """The address whose first answer says that a program has started."""
-    return servers.HEALTH if scenario.startup and name == "rt" else servers.Target.ready
+    return servers.HEALTH if scenario.startup and name == "rt" else scenario.ready
 
 
 def run(given: list[str]) -> int:

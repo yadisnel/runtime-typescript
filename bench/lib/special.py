@@ -32,6 +32,10 @@ BUILD_SECONDS = 300.0
 SAVES = 10
 SAVE_SECONDS = 30.0
 STEP_SECONDS = 0.001
+SOCKETS = 10_000
+# What the clients wait between the last WebSocket and the first message.
+IDLE_SECONDS = 5
+COMMANDS = 21
 
 
 def family(process: int, folder: pathlib.Path = PROCESSES) -> list[int]:
@@ -91,6 +95,37 @@ def slow_clients(process: int, port: int, count: int = CONNECTIONS, seconds: int
     if lost:
         raise loads.FailedLoad(f"the server drops {lost} of {count} slow clients")
     return {"bytes for each request": (after - before) / count}
+
+
+def sockets(process: int, command: list[str], cpus: list[int], port: int, count: int = SOCKETS) -> dict[str, float]:
+    """The memory of each WebSocket that says nothing, and the time from a message to the last one that gets it."""
+    cores = str(len(cpus))
+    address = f"ws://127.0.0.1:{port}/socket"
+    given = os.environ | {"SERVER": address, "SOCKETS": str(count), "IDLE_SECONDS": str(IDLE_SECONDS), "RT_CORES": cores}
+    before = resident(process)
+    pinned = ["taskset", "-c", machine.text_of(cpus), *command]
+    with subprocess.Popen(pinned, env=given, stdout=subprocess.PIPE, text=True) as clients:
+        if clients.stdout.readline().strip() != "ready":
+            clients.kill()
+            raise loads.FailedLoad("the clients do not open their WebSockets")
+        after = resident(process)
+        written = clients.stdout.read()
+    if clients.returncode != 0:
+        raise loads.FailedLoad(f"the clients ended with {clients.returncode}")
+    return {"bytes for each socket": (after - before) / count, "publish_ms": float(written)}
+
+
+def command_ms(command: list[str], cpus: list[int]) -> dict[str, float]:
+    """The median of the time that a command takes, from its start to its end."""
+    pinned = ["taskset", "-c", machine.text_of(cpus), *command]
+    times = []
+    for _ in range(COMMANDS):
+        begin = time.monotonic()
+        ran = subprocess.run(pinned, stdout=subprocess.DEVNULL, check=False)
+        times.append((time.monotonic() - begin) * 1000)
+        if ran.returncode != 0:
+            raise loads.FailedLoad(f"the command ended with {ran.returncode}")
+    return {"command_ms": statistics.median(times)}
 
 
 def size(executable: pathlib.Path) -> dict[str, float]:

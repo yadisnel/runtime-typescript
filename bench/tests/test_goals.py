@@ -56,6 +56,11 @@ class Goals(unittest.TestCase):
         what = "- profiled requests_per_second of rt profiled: at least 0.98 times idle requests_per_second"
         self.assertEqual([found(98.5), found(97.5)], [[f"{what}, met"], [f"{what}, not met"]])
 
+    def test_a_scenario_with_two_limits_has_both(self):
+        found = goals.lines(result("sockets", limits={"bytes for each socket": 4000.0, "publish_ms": 5.5}))
+        wanted = ["- bytes for each socket of limits: under 4294.97, met", "- publish_ms of limits: under 5, not met"]
+        self.assertEqual(found, wanted)
+
     def test_a_result_without_the_program_has_no_goals(self):
         self.assertEqual(goals.lines(result("json", node={"json requests_per_second": 1.0})), [])
         self.assertEqual(goals.lines(result("reference", rt={"startup_ms": 1.0})), [])

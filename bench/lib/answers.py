@@ -35,11 +35,13 @@ def is_row(value: object) -> bool:
 def is_right(address: str, body: str) -> bool:
     """Whether `body` is what `address`, a path with its query, gives."""
     parts = urllib.parse.urlsplit(address)
-    if parts.path == "/plaintext":
+    if parts.path in ("/plaintext", "/logged"):
         return body == HELLO
     if parts.path == "/fortunes":
         has_all = all(text in body for text in (ESCAPED, ADDED)) and body.count("<tr><td>") == FORTUNES
         return has_all and body.startswith(FORTUNES_BEGIN) and body.endswith(JAPANESE)
+    if parts.path in ("/still", "/"):
+        return body.startswith("<!DOCTYPE html>") and body.endswith("</html>")
     value = json.loads(body)
     if parts.path == "/json":
         return value == {"message": HELLO}
