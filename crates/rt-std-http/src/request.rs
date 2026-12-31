@@ -8,7 +8,8 @@ use std::rc::Rc;
 
 use rt_abi::calls::{Answer, Asked, AtEnd, Buffer, Ended, Module};
 use rt_abi::request_entry::{
-    Left, Logged, hint, hold, keep, kept, left, left_now, read, release, set_limit, set_logged, set_route, take_body,
+    Left, Logged, hint, hold, keep, kept, kept_of, left, left_now, read, release, set_limit, set_logged, set_route,
+    take_body,
 };
 use rt_std_assets::media::media_type;
 use rt_std_fs::Error;
@@ -24,6 +25,7 @@ use crate::figures;
 use crate::files::{Opened, open};
 use crate::limits::BodyLimits;
 use crate::sending::Sending;
+use crate::servers::{self, Own};
 use crate::still_calls;
 use crate::traffic;
 use crate::upload::{self, Upload};
@@ -47,10 +49,12 @@ pub static MODULE: Module = Module { start, now, stop, at_end: AtEnd::stops };
 const HINT: i64 = 33;
 /// The operation that waits for the next bytes of a body that is on its way, and takes the most bytes of it. Gives them as
 /// [`DATA`], none at the end, or the status as [`Operation::Allow`] does.
-const PART: i64 = 34;
+const PART: i64 = 44;
+// Each operation has a number of its own.
+const _: () = assert!(ahead_calls::LEAVE < servers::FIRST && servers::LAST < PART);
 
 /// An operation; its number is its place. After them come those of [`accepted_calls`], [`HINT`],
-/// those of [`still_calls`] and those of [`ahead_calls`].
+/// those of [`still_calls`], those of [`ahead_calls`] and those of [`servers`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Operation {
     /// Takes also the milliseconds that the request has from its start.
@@ -108,7 +112,7 @@ pub enum Operation {
     Figures,
     /// Waits for the next error of a promise that nobody awaits, as [`rt_abi::stray::listen`] gives it.
     Stray,
-    /// Gives 1 when the server of the core begins to end. It waits.
+    /// Gives 1 when the server of the request begins to end. It waits.
     Drain,
 }
 
@@ -293,9 +297,10 @@ fn arrived_answer(arrived: Result<Vec<u8>, u16>) -> Answer {
     }
 }
 
-/// Runs [`Operation::Decode`] for `body`, which is in the coding `name`.
-fn decode(name: &str, body: &[u8], limit: Option<usize>) -> Answer {
-    let limit = limit.unwrap_or_else(|| usize::try_from(BodyLimits::current().body).unwrap_or(usize::MAX));
+/// Runs [`Operation::Decode`] for `body`, which came with the request `id` in the coding `name`.
+fn decode(id: i64, name: &str, body: &[u8], limit: Option<usize>) -> Answer {
+    let of_server = || kept_of::<Own>(id).map_or_else(|| BodyLimits::current().body, |own| own.body);
+    let limit = limit.unwrap_or_else(|| usize::try_from(of_server()).unwrap_or(usize::MAX));
     arrived_answer(decoded(name, body, limit))
 }
 
@@ -322,6 +327,9 @@ pub async fn wait(asked: Asked) -> Ended {
     if still_calls::has(&asked) {
         return still_calls::wait(asked).await;
     }
+    if servers::has(&asked) {
+        return servers::wait(asked).await;
+    }
     let Some(operation) = Operation::of(&asked) else { return accepted_calls::wait(asked).await };
     let mut given = asked.arguments();
     let id = given.number();
@@ -332,7 +340,10 @@ pub async fn wait(asked: Asked) -> Ended {
         Operation::Write => write(id, given.given(), given.data()).await,
         Operation::Allow => Ok(allow(id, given.given()).await),
         Operation::Drain => {
-            drain::begun().await;
+            match kept_of::<Own>(id) {
+                Some(own) => own.drain.begun().await,
+                None => drain::begun().await,
+            }
             Ok(Answer::of_numbers(vec![1]))
         }
         _ => Err(Answer::default()),
@@ -346,12 +357,8 @@ fn hinted(asked: Asked) -> Answer {
     Answer::default()
 }
 
-/// Runs an operation that never waits.
-///
-/// # Errors
-///
-/// An empty answer for one that waits.
-pub fn now(asked: Asked) -> Ended {
+/// Runs one that never waits of those that come after [`Operation`].
+fn now_of_others(asked: Asked) -> Ended {
     if asked.operation == HINT {
         return Ok(hinted(asked));
     }
@@ -361,12 +368,19 @@ pub fn now(asked: Asked) -> Ended {
     if still_calls::has(&asked) {
         return still_calls::now(asked);
     }
-    let Some(operation) = Operation::of(&asked) else { return accepted_calls::now(asked) };
-    run(operation, asked)
+    if servers::has(&asked) {
+        return servers::now(asked);
+    }
+    accepted_calls::now(asked)
 }
 
-/// Runs `operation`, which takes what `asked` has.
-fn run(operation: Operation, asked: Asked) -> Ended {
+/// Runs an operation that never waits.
+///
+/// # Errors
+///
+/// An empty answer for one that waits.
+pub fn now(asked: Asked) -> Ended {
+    let Some(operation) = Operation::of(&asked) else { return now_of_others(asked) };
     let mut given = asked.arguments();
     let id = given.number();
     match operation {
@@ -391,7 +405,7 @@ fn run(operation: Operation, asked: Asked) -> Ended {
         Operation::Body => return Ok(body(id)),
         Operation::Decode => {
             let limit = given.given();
-            return Ok(decode(&given.text(), &given.data(), limit));
+            return Ok(decode(id, &given.text(), &given.data(), limit));
         }
         Operation::Sizes => return Ok(sizes()),
         Operation::Traffic => return Ok(traffic::current()),

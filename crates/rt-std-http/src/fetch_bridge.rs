@@ -22,6 +22,7 @@ use rt_runtime::{Alarm, ListenOptions, Listener, Owner, app, core_id, listen, re
 use rt_std_assets::pages::Page;
 
 use crate::accepted::Accepted;
+use crate::address::Taken;
 use crate::assets::{FileBody, ServedAssets};
 use crate::connection::{self, Asking, Shared};
 use crate::dev::{self, Dev};
@@ -37,9 +38,11 @@ pub use crate::limits::Limits;
 use crate::message::{problem, received, response};
 use crate::request_log::RequestLog;
 use crate::routing::{Found, Routing};
+use crate::secure::Tls;
 use crate::security::{Allowed, Security};
 use crate::sender::{Client, Proxies};
 use crate::sending::Sending;
+use crate::servers::{self, Own};
 use crate::shell::Shell;
 use crate::stills;
 use crate::target::settle;
@@ -83,6 +86,10 @@ pub struct Options {
     pub protocol: Option<Protocol>,
     /// The certificate of a server with TLS, whose clients choose the protocol.
     pub https: Option<&'static Served>,
+    /// What the connections get in place of the certificate of `https`.
+    pub tls: Option<Tls>,
+    /// The server of the program that this one is, unless it is the one of `src/main.ts`.
+    pub server: Option<Rc<Own>>,
     /// For the port of plain HTTP, the site and the port of HTTPS where it sends its clients.
     pub redirects: Option<(&'static Served, u16)>,
     /// The limits of the server.
@@ -114,7 +121,26 @@ pub struct Options {
 ///
 /// The system error of listening on the address.
 pub async fn serve(address: SocketAddr, options: Options) -> io::Result<()> {
+    let taken = Taken::of(address)?;
     let listener = listen(address, ListenOptions::default())?;
+    begin(&options).await;
+    let limit = drain_limit(&options);
+    let drain = Rc::new(Drain::default());
+    if let Some(served) = options.https {
+        keep_site(served, address, &options, &drain);
+    }
+    accept_all(&listener, &drain, shared_of(address, options)).await;
+    drain.start();
+    finish(&drain, limit).await;
+    drop(taken);
+    // Those that the program started end with the process too.
+    servers::ended().await;
+    Ok(())
+}
+
+/// Runs the hooks of the start of this core, whose servers take connections from now on, or once the process before leaves
+/// them.
+pub(crate) async fn begin(options: &Options) {
     options.limits.bodies.enter();
     let is_replacing = app::is_replacing();
     let starts = async {
@@ -133,24 +159,35 @@ pub async fn serve(address: SocketAddr, options: Options) -> io::Result<()> {
     {
         dev_link::follow(dev.socket.clone());
     }
-    let longest = if options.dev.is_some() { dev::DRAIN_MS } else { u64::MAX };
-    let limit = Duration::from_millis(options.limits.drain_ms.min(longest));
-    let drain = Rc::new(Drain::default());
-    if let Some(served) = options.https {
-        if core_id().0 == 0 {
-            spawn(keep(served));
-        }
-        if let Some(port) = served.http_port {
-            listen_plain(SocketAddr::new(address.ip(), port), address.port(), &options, &drain);
-        }
-    }
-    accept_all(&listener, &drain, shared_of(address, options)).await;
-    drain.start();
-    finish(&drain, limit).await;
-    Ok(())
+    servers::begin();
 }
 
-fn shared_of(address: SocketAddr, options: Options) -> Rc<Shared> {
+/// How long the connections of a server have to finish.
+pub(crate) fn drain_limit(options: &Options) -> Duration {
+    let longest = if options.dev.is_some() { dev::DRAIN_MS } else { u64::MAX };
+    Duration::from_millis(options.limits.drain_ms.min(longest))
+}
+
+thread_local! {
+    /// Whether a server of this core keeps the certificate of the project.
+    static KEEPS: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Keeps the certificate of the project and sends to HTTPS who comes to the port of plain HTTP. The first server that has
+/// the certificate, at `address`, does it for all.
+pub(crate) fn keep_site(served: &'static Served, address: SocketAddr, options: &Options, drain: &Rc<Drain>) {
+    if KEEPS.replace(true) {
+        return;
+    }
+    if core_id().0 == 0 {
+        spawn(keep(served));
+    }
+    if let Some(port) = served.http_port {
+        listen_plain(SocketAddr::new(address.ip(), port), address.port(), options, drain);
+    }
+}
+
+pub(crate) fn shared_of(address: SocketAddr, options: Options) -> Rc<Shared> {
     let log = RefCell::new(options.log.clone());
     Rc::new(Shared { options, log, host: address.to_string().into(), start: Instant::now() })
 }
@@ -168,7 +205,7 @@ fn listen_plain(address: SocketAddr, port: u16, options: &Options, drain: &Rc<Dr
     };
     let redirects = options.https.map(|served| (served, port));
     let protocol = Some(Protocol::Http1);
-    let shared = shared_of(address, Options { https: None, redirects, protocol, ..options.clone() });
+    let shared = shared_of(address, Options { https: None, tls: None, redirects, protocol, ..options.clone() });
     let drain = Rc::clone(drain);
     spawn(async move { accept_all(&listener, &drain, shared).await });
 }
@@ -213,7 +250,7 @@ async fn keep(served: &'static Served) {
 }
 
 /// Serves the connections of `listener` until it stops accepting them.
-async fn accept_all(listener: &Listener, drain: &Rc<Drain>, shared: Rc<Shared>) {
+pub(crate) async fn accept_all(listener: &Listener, drain: &Rc<Drain>, shared: Rc<Shared>) {
     loop {
         match listener.accept().await {
             Ok((stream, peer)) => spawn(connection::serve(stream, (peer.ip(), drain.enter()), Rc::clone(&shared))),
@@ -231,7 +268,7 @@ async fn accept_all(listener: &Listener, drain: &Rc<Drain>, shared: Rc<Shared>) 
 }
 
 /// Waits for the connections that are open, and no more than `limit`.
-async fn finish(drain: &Drain, limit: Duration) {
+pub(crate) async fn finish(drain: &Drain, limit: Duration) {
     let mut finished = pin!(drain.finished());
     let mut alarm = Alarm::default();
     alarm.set(limit);
@@ -392,6 +429,10 @@ async fn made(
     if let Some(upload) = upload {
         // It is the first thing that the request keeps: `upload::PLACE`.
         exchange.keep(upload);
+    }
+    if let Some(own) = &options.server {
+        let own: Rc<Own> = Rc::clone(own);
+        exchange.keep(own);
     }
     let _ = place.set(Rc::clone(&exchange));
     let program = Arena::run(TaskKind::Request, run(Rc::clone(&exchange), owner, Rc::clone(shared), since_ms));

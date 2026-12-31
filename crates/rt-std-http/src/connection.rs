@@ -17,7 +17,7 @@ use rt_http_proto::early::Early;
 use rt_http_proto::http1::Request;
 use rt_http_proto::http2::Protocol;
 use rt_http_proto::server::{Conn, Incoming, Part, Response};
-use rt_runtime::{Alarm, Reader, TcpStream, Writer, spawn, spawn_blocking};
+use rt_runtime::{Alarm, Reader, Stopper, TcpStream, Writer, spawn, spawn_blocking};
 
 use crate::accepted::Accepted;
 use crate::accepted_link;
@@ -28,7 +28,7 @@ use crate::drain::Entered;
 use crate::fetch_bridge::{Answered, Apart, Options, answer};
 use crate::record::Record;
 use crate::request_log::RequestLog;
-use crate::secure::{Agreed, Secure};
+use crate::secure::{Agreed, Secure, Tls};
 use crate::sending::{Sending, Taken};
 use crate::traffic::{self, Kind, Open};
 use crate::upload::{BAD_REQUEST, Upload};
@@ -172,7 +172,10 @@ pub(crate) struct Connection {
 
 /// Serves a connection until one of the sides ends it. An error of the socket ends it: there is nobody to tell.
 pub(crate) async fn serve(mut stream: TcpStream, (peer, entered): (IpAddr, Entered), shared: Rc<Shared>) {
-    let tls = shared.options.https.map(|https| Secure::new(https.site.config())).transpose();
+    let (kind, settings) = (shared.options.protocol, shared.options.limits.connections);
+    let Options { tls, https, .. } = &shared.options;
+    let config = tls.as_ref().map(Tls::config).or_else(|| https.map(|https| https.site.config()));
+    let tls = config.map(Secure::new).transpose();
     let Ok(tls) = tls else {
         rt_abi::console_entry::complain("error: a connection has no TLS: the system gave no random bytes");
         let _ = stream.close().await;
@@ -235,6 +238,9 @@ impl Connection {
                 self.has_moved.set(false);
                 self.protocol.borrow_mut().set_time(self.shared.now_ms());
                 self.poll_end(context);
+                if self.entered.is_cut() {
+                    return Poll::Ready(());
+                }
                 has_read = has_read || reading.as_mut().poll(context).is_ready();
                 has_linked = has_linked || linking.as_mut().poll(context).is_ready();
                 self.poll_answers(context);
@@ -255,17 +261,7 @@ impl Connection {
             traffic::abuse(abuse, 1);
         }
         if !has_read && self.protocol.borrow().is_closed() {
-            // Closing with bytes that nobody has read resets the connection, and the client would lose the answer
-            // (RFC 9112, section 9.6).
-            self.is_draining.set(true);
-            stopper.stop_writing();
-            let mut alarm = Alarm::default();
-            alarm.set(DRAIN);
-            poll_fn(|context| {
-                has_read = reading.as_mut().poll(context).is_ready();
-                if has_read { Poll::Ready(()) } else { alarm.poll_rung(context) }
-            })
-            .await;
+            has_read = self.read_rest(reading.as_mut(), &stopper).await;
         }
         self.is_over.set(true);
         if !has_linked {
@@ -276,6 +272,22 @@ impl Connection {
             stopper.stop_reading();
             reading.await;
         }
+    }
+
+    /// Reads for a while what the client still sends, and says whether `reading` ended. Closing with bytes that nobody has
+    /// read resets the connection, and the client would lose the answer (RFC 9112, section 9.6).
+    async fn read_rest(&self, mut reading: Pin<&mut impl Future<Output = ()>>, stopper: &Stopper) -> bool {
+        self.is_draining.set(true);
+        stopper.stop_writing();
+        let mut alarm = Alarm::default();
+        alarm.set(DRAIN);
+        let mut has_read = false;
+        poll_fn(|context| {
+            has_read = reading.as_mut().poll(context).is_ready();
+            if has_read { Poll::Ready(()) } else { alarm.poll_rung(context) }
+        })
+        .await;
+        has_read
     }
 
     /// Finishes when the server ends.

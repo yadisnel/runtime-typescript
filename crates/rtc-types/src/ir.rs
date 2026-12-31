@@ -619,6 +619,8 @@ pub struct Program {
     /// The file of `src/main.ts`, in a program whose default export the server calls. Its module may have another name
     /// by then: the one that people read.
     pub application: Option<usize>,
+    /// Whether the program has no application, and its code starts servers.
+    pub serves_in_code: bool,
     /// The text of the router, in a program with route files.
     pub router: Option<String>,
     /// The modules that were written with decorators, by their file: the rest of the program is of these texts.
@@ -762,6 +764,7 @@ impl Program {
             rewritten: std::collections::BTreeMap::new(),
             refused: None,
             application: None,
+            serves_in_code: false,
             tables,
         };
         out.put_in_order(modules);

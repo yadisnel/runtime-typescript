@@ -66,8 +66,6 @@ export declare function renderToString(element: JSX.Element): Promise<string>;
 
 export declare function island<P extends Serializable>(component: Component<P>, options?: { load?: "load" | "visible" | "idle" | "interaction" | "never"; name?: string }): Component<P>;
 
-export declare function claim(id: string): HTMLElement;
-
 export interface ActionState<O> { pending: () => boolean; error: () => Error | undefined; result: () => O | undefined }
 export type ActionCall<I, O> = [call: (input: I) => Promise<O>, state: ActionState<O>];
 export declare function useAction<I, O>(action: Action<I, O>): ActionCall<I, O>;

@@ -5,6 +5,7 @@ import { inAction } from "../cache/tags.ts";
 import type { Ctx } from "../web/context.ts";
 import { HttpError } from "../web/http_error.ts";
 import type { Application } from "../web/serve.ts";
+import { servers } from "../web/servers.ts";
 import { refusal } from "./fn/error.ts";
 import { AnyQuery, checkMethod, PATH, type ServerFunction } from "./fn/function.ts";
 import { observed } from "./fn/observed.ts";
@@ -102,6 +103,17 @@ class Functions {
     return ctx.json({ functions: [...this.#functions.keys()].sort() });
   }
 
+  /** What answers the request of `ctx`, when it is to one of them or to their list. */
+  asked(ctx: Ctx): (() => Promise<Response>) | undefined {
+    const { pathname } = ctx.url;
+    if (pathname === PATH) {
+      return async () => this.list(ctx);
+    }
+    return pathname.startsWith(`${PATH}/`)
+      ? () => this.answer(ctx, pathname.slice(PATH.length + 1))
+      : undefined;
+  }
+
   async answer(ctx: Ctx, name: string): Promise<Response> {
     const found = this.#functions.get(name);
     if (found === undefined) {
@@ -123,21 +135,18 @@ class Functions {
 /** `app` with the URLs of the functions `all`, inside the middleware of the root of its routes. */
 export function withFunctions(all: readonly Exported[], app: Application): Application {
   const functions = new Functions(all);
+  servers.functions = (ctx): (() => Promise<Response>) | undefined => functions.asked(ctx);
   return {
     // The functions ask for their bodies once they have said how long one may be.
     takesBodies$: true,
     async fetch(req: Request, ctx: Ctx): Promise<Response> {
-      const { pathname } = ctx.url;
-      if (pathname !== PATH && !pathname.startsWith(`${PATH}/`)) {
+      const inner = functions.asked(ctx);
+      if (inner === undefined) {
         if (app.takesBodies$ !== true) {
           await ctx.whole$();
         }
         return await app.fetch(req, ctx);
       }
-      const inner = async (): Promise<Response> =>
-        pathname === PATH
-          ? functions.list(ctx)
-          : await functions.answer(ctx, pathname.slice(PATH.length + 1));
       return app.around === undefined ? await inner() : await app.around(ctx, inner);
     },
   };

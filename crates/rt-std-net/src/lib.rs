@@ -21,5 +21,5 @@ pub mod wait;
 
 pub use error::NetError;
 pub use names::configure;
-pub use secured::client_options;
+pub use secured::{client_options, server_config};
 pub use tls::options::{ClientOptions, Staples, allow_unchecked};

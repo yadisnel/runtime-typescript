@@ -219,9 +219,10 @@ fn settings_of(project: &Project, lowered: &Lowered, settings: &Settings) -> Str
     let build = format!("package.version={version}\nbuild.rt={rt}\nbuild.target={target}\n");
     // The runtime takes the first line of each key.
     let config = if defines_settings(lowered) { "config.defined=true\n" } else { "" };
+    let server = if lowered.serves_in_code { "server.in_code=true\n" } else { "" };
     // The policy of the answers lets the pages have their assets from there.
     let cdn = settings.cdn.as_deref().map(|cdn| format!("build.assets.cdn={}\n", origin(cdn))).unwrap_or_default();
-    settings.runtime.to_owned() + &rt_project::settings::of(&project.manifest) + mode + &build + &cdn + config
+    settings.runtime.to_owned() + &rt_project::settings::of(&project.manifest) + mode + &build + &cdn + config + server
 }
 
 /// The scheme and the host of an address.

@@ -53,9 +53,9 @@ pub fn handover_of(mut arguments: Vec<OsString>) -> Result<(Vec<OsString>, Optio
 }
 
 #[cfg(target_os = "linux")]
-pub(crate) use on_cores::{configure, ending, follow_reloads, wake_all};
+pub(crate) use on_cores::{configure, follow_reloads, wake_all};
 #[cfg(target_os = "linux")]
-pub use on_cores::{core_is_ready, is_ready, is_replacing, ready, start_hooks, stop_hooks, take_listeners};
+pub use on_cores::{core_is_ready, ending, is_ready, is_replacing, ready, start_hooks, stop_hooks, take_listeners};
 
 #[cfg(target_os = "linux")]
 mod on_cores {
@@ -130,7 +130,7 @@ mod on_cores {
     }
 
     /// Waits until the process has to end.
-    pub(crate) async fn ending() {
+    pub async fn ending() {
         until(|| phase() >= Phase::Draining).await;
     }
 
@@ -259,6 +259,7 @@ mod on_cores {
         // When another process serves, this one drains.
         let server = handover_listen_and(path, || {
             advance(Phase::Draining);
+            wake_all();
         })?;
         std::thread::Builder::new().name("rt-replaced".into()).spawn(move || {
             if let Err(error) = server.wait() {

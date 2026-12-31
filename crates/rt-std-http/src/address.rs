@@ -1,6 +1,8 @@
 //! Where the server listens.
 
+use std::cell::RefCell;
 use std::fmt;
+use std::io;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 
 /// The variable of the environment that changes the port.
@@ -8,6 +10,12 @@ pub const PORT_VARIABLE: &str = "PORT";
 
 /// `server.hostname` and `server.port` of a program without them in its `rt.toml`.
 pub const DEFAULT: SocketAddr = SocketAddr::new(IpAddr::V4(Ipv4Addr::UNSPECIFIED), 3000);
+
+/// `EADDRINUSE` of `<errno.h>`.
+#[cfg(target_os = "linux")]
+const EADDRINUSE: i32 = 98;
+#[cfg(not(target_os = "linux"))]
+const EADDRINUSE: i32 = 48;
 
 /// `PORT` is not a port.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -20,6 +28,43 @@ impl fmt::Display for WrongPort {
 }
 
 impl std::error::Error for WrongPort {}
+
+thread_local! {
+    /// The addresses where this core listens.
+    static TAKEN: RefCell<Vec<SocketAddr>> = const { RefCell::new(Vec::new()) };
+}
+
+/// The address of a server of this core, which no other one can have until this is dropped. The kernel shares the
+/// connections between two sockets of one process at the same address, so nobody else would tell.
+#[derive(Debug)]
+pub struct Taken(SocketAddr);
+
+impl Taken {
+    /// Takes `address`. With the port 0 each server gets another one.
+    ///
+    /// # Errors
+    ///
+    /// `EADDRINUSE` when a server of this core has it.
+    pub fn of(address: SocketAddr) -> io::Result<Self> {
+        TAKEN.with_borrow_mut(|taken| {
+            if address.port() != 0 && taken.contains(&address) {
+                return Err(io::Error::from_raw_os_error(EADDRINUSE));
+            }
+            taken.push(address);
+            Ok(Self(address))
+        })
+    }
+}
+
+impl Drop for Taken {
+    fn drop(&mut self) {
+        TAKEN.with_borrow_mut(|taken| {
+            if let Some(place) = taken.iter().position(|own| *own == self.0) {
+                taken.swap_remove(place);
+            }
+        });
+    }
+}
 
 /// `configured` with the port that `variable`, the value of `PORT`, says. An empty value is as none.
 ///

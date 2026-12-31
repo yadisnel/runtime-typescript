@@ -243,6 +243,12 @@ async fn until_the_end(limit: std::time::Duration) {
     if first(work_ends(true), app::ending()).await {
         return;
     }
+    rest_ends(limit).await;
+}
+
+/// Waits until what is under way on the core ends, without its timers, and no more than `limit`.
+#[cfg(target_os = "linux")]
+pub async fn rest_ends(limit: std::time::Duration) {
     let mut alarm = crate::Alarm::default();
     alarm.set(limit);
     first(work_ends(false), std::future::poll_fn(|context| alarm.poll_rung(context))).await;
@@ -264,7 +270,7 @@ async fn first(one: impl Future<Output = ()>, other: impl Future<Output = ()>) -
 /// answer to come from another core and, unless `has_timers` says that they do not count, no timer that may still run a
 /// callback.
 #[cfg(target_os = "linux")]
-async fn work_ends(has_timers: bool) {
+pub async fn work_ends(has_timers: bool) {
     use rt_abi::{calls, ffi_entry, jobs, smp_entry, timers};
     let is_idle = || {
         (!has_timers || timers::is_idle())

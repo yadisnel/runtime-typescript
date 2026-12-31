@@ -5,10 +5,29 @@ Exports of `rt:http` for serving. [Server functions](api-server-functions.md) ha
 ### `serve`
 
 ```ts
-function serve(app: FetchApp | Router, options?: ServeOptions): Server;
+function serve(app: FetchApp, options?: ServeOptions): Server;
 ```
 
-Starts the HTTP server on every core: `port`, `hostname`, `tls` (a `TlsServerConfig`), `http2` (`true` by default with TLS; `"h2c"` for prior knowledge), the limits, `trustProxy` (CIDRs whose `X-Forwarded-*` and `Forwarded` headers are trusted). `src/main.ts` with a default export is served this way without calling `serve`.
+Starts a server of `app` in this core. Every core runs the same modules, so a call at the top level of one starts it
+in all of them. A program may have several servers, also beside the default export of `src/main.ts`, which needs no
+`serve`. Each one listens when `serve` returns and answers once the modules of its core have run, with a 503 until the
+hooks of `onStart` end. The process goes on while one is open.
+
+What the options do not give is as `rt.toml` says, `PORT` included:
+
+| Option | Value |
+| --- | --- |
+| `port` | an `i32` from 0 to 65535; with 0 the system chooses one, the same for every core |
+| `hostname` | the IP address where it listens |
+| `tls` | the certificate, from `tls.serverConfig` of `rt:net`; `http2` says its protocols, and not its `alpn` |
+| `http2` | `true` (the default) lets the clients choose HTTP/2 in TLS, and `"h2c"` also takes it in plain text |
+| `limits` | `body`, `headers`, `headerCount`, `headerTimeout`, `idleTimeout` and `requestTimeout`, as those of `[limits]` |
+| `trustProxy` | the blocks of addresses whose `X-Forwarded-*` and `Forwarded` headers count |
+
+The limits of the parts of a form are those of `rt.toml` for all the servers. A port that is none throws a `RangeError` with
+the code `ERR_SOCKET_BAD_PORT`, and another option that is wrong a `TypeError` with the code `ERR_SERVE_OPTIONS`. A server
+that cannot listen throws the `NetError` of `rt:net`, with the code `EADDRINUSE` when another server of the program has the
+address.
 
 ### `Server.prototype.port`
 
@@ -16,37 +35,50 @@ Starts the HTTP server on every core: `port`, `hostname`, `tls` (a `TlsServerCon
 readonly port: i32;
 ```
 
+Where it listens. With the option `port: 0` it is the port that the system chose.
+
 ### `Server.prototype.stop`
 
 ```ts
-stop(options?: { drain?: Duration }): Promise<void>;
+stop(options?: StopOptions): Promise<void>;
 ```
 
-Graceful: stops accepting and drains.
+Takes no more connections in this core and waits for the requests under way as long as `drain`, a `Duration`, or
+`shutdown.drain` says. Then it closes the connections that are left. Each core stops its own server. The calls after
+the first wait for the same end.
 
 ### `FetchApp`
 
 ```ts
-interface FetchApp { fetch(req: Request, ctx: Ctx): Response | Promise<Response> }
+interface FetchApp { fetch(req: Request, ctx: Ctx): Promise<Response> | Response }
 ```
 
-The handler of section 6.3.
+What answers the requests: the application of `serve` and of the default export of `src/main.ts`.
 
 ### `route`
 
 ```ts
-function route<P extends object>(pattern: string, handlers: MethodHandlers<P>): RouteDef<P>;
+function route<T extends object | string>(pattern: T extends string ? T : string, handlers: MethodHandlers<ParamsOf<T>>): RouteDef;
 ```
 
-Programmatic routes for applications that do not use `src/routes/`; the pattern syntax is that of the route mapping (`/users/:id`, `/files/*path`).
+A route for an application that does not use `src/routes/`; the pattern syntax is that of the route mapping
+(`/users/:id`, `/files/*path`). `ctx.params` has the types of the pattern: a `string` for `:id` and a `string[]` for `*path`.
+`route<{ id: i64 }>("/users/:id", …)` gives them others. `GET` answers a `HEAD` when there is no other. A pattern that
+is wrong is the error `route::pattern` when it is a literal, and otherwise a `TypeError` with the code
+`ERR_ROUTE_PATTERN`.
 
 ### `router`
 
 ```ts
-function router(routes: RouteDef<object>[], options?: { middleware?: Middleware[]; notFound?: Handler; onError?: ErrorHandler }): Router;
+function router(routes: readonly RouteDef[], options?: RouterOptions): Router;
 ```
 
-Compiled to a decision tree at build time when the routes are a literal array (no regular expressions at run time).
+The application of some routes, which each core puts in a decision tree when it calls `router`. A segment of text goes
+before a parameter, and a parameter before a catch-all. Two routes for the same paths are the error `route::duplicate`
+when the array and the patterns are literals, and otherwise a `TypeError` with the code `ERR_ROUTE_DUPLICATE`.
+
+`middleware` goes around every answer, `notFound` answers the paths without a route, and `onError` the requests whose
+handler throws and those that the router refuses.
 
 ### `middleware`
 

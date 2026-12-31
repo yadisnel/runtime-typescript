@@ -10,7 +10,7 @@ use std::collections::{BTreeMap, HashMap};
 use rtc_syntax::imports::{ImportKind, imports};
 use rtc_syntax::parse::{FileKind, parse_file};
 
-pub use application::{APPLICATION, HANDLE, Origin, Router};
+pub use application::{APPLICATION, HANDLE, Origin, Router, wrong_parameter};
 pub use enum_constants::is_number_name;
 pub use functions::{ANSWERS, FUNCTIONS};
 pub use lang::{text_of, written_text};
@@ -623,7 +623,7 @@ fn check_texts<'r>(
     let callable = functions::callable(&mut checker, &files, functions.as_ref());
     let mut program = typed_ir(&mut checker, modules);
     program.callable = callable;
-    program.application = served.and_then(|application| application.main());
+    (program.application, program.serves_in_code) = served.map_or((None, false), |served| served.called());
     program.router = router.map(|router| router.text.clone());
     program.functions = functions.filter(|_| served.is_some() || application.is_none());
     tidy(&mut diagnostics, &std::mem::take(&mut checker.declared.parse_errors));

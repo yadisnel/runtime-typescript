@@ -1,10 +1,11 @@
 //! The operations of `tls`.
 
 use std::rc::Rc;
+use std::sync::Arc;
 use std::time::Duration;
 
 use rt_abi::calls::{Answer, Arguments, Buffer};
-use rt_tls::{Connection, Version};
+use rt_tls::{Connection, ServerConfig, Version};
 use rt_x509::Certificate;
 use rt_x509::ext::GeneralName;
 
@@ -146,6 +147,13 @@ pub(crate) fn new_server(given: &mut Arguments) -> Given {
     };
     let server = Server::of(options)?;
     Ok(Answer::of_numbers(vec![OPEN.with_borrow_mut(|open| open.servers.add(server))]))
+}
+
+/// What gives the configuration of the server with the number `id`, as the program has left it when somebody asks.
+#[must_use]
+pub fn server_config(id: i64) -> Option<impl Fn() -> Arc<ServerConfig> + 'static> {
+    let server = OPEN.with_borrow(|open| open.servers.get(id).cloned())?;
+    Some(move || server.config())
 }
 
 pub(crate) fn reload(given: &mut Arguments) -> Given {

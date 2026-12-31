@@ -298,6 +298,8 @@ fn run_server(port: u16) -> i32 {
             handler: fetch,
             protocol: None,
             https,
+            tls: None,
+            server: None,
             redirects: None,
             limits: Limits { connections, request_ms, ..Limits::default() },
             shows_errors: false,

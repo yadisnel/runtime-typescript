@@ -44,6 +44,15 @@ impl Blocks {
         Self(text.split(',').filter_map(|block| Block::read(block.trim())).collect())
     }
 
+    /// The blocks of `texts`.
+    ///
+    /// # Errors
+    ///
+    /// The text that is no block.
+    pub fn of(texts: &[String]) -> Result<Self, &str> {
+        texts.iter().map(|text| Block::read(text).ok_or(text.as_str())).collect::<Result<_, _>>().map(Self)
+    }
+
     /// Whether `address` is of one of them.
     #[must_use]
     pub fn has(&self, address: IpAddr) -> bool {

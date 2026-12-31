@@ -4,6 +4,6 @@ error[route::duplicate]: src/routes/about.ts and src/routes/about/index.ts both 
 1 | export const GET = (): Response => new Response("two");
   | ^
   |
-  = help: Remove one of the files or rename it.
+  = help: Remove one of the routes or change its path.
 
 1 error

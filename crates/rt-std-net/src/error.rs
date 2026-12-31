@@ -18,7 +18,8 @@ pub struct NetError {
 
 impl NetError {
     /// The error `e` of the system in `syscall`, on an address, a path or nothing.
-    pub(crate) fn system(e: &io::Error, syscall: &'static str, place: &str) -> Self {
+    #[must_use]
+    pub fn system(e: &io::Error, syscall: &'static str, place: &str) -> Self {
         if let Some(e) = e.get_ref().and_then(|e| e.downcast_ref::<rt_tls::Error>()) {
             return Self::of_tls(*e, syscall);
         }

@@ -10,14 +10,6 @@ function island<P extends Serializable>(component: Component<P>, options?: { loa
 
 Marks a component as interactive: the server renders its HTML inside `<rt-island>` with its serialized props; the client loads its JavaScript by `load` strategy (`load` default, `visible` with IntersectionObserver, `idle` with `requestIdleCallback`, `interaction` on first pointer or focus) and hydrates by claiming the existing nodes (section 8.4).
 
-### `claim`
-
-```ts
-function claim(id: string): HTMLElement;
-```
-
-Client runtime: returns the island root the server rendered, without recreating it (section 8.2).
-
 ### `ActionState`
 
 ```ts

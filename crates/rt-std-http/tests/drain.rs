@@ -72,3 +72,27 @@ fn the_core_waits_for_the_last_connection() {
     assert!(finished.as_mut().poll(&mut context).is_ready());
     assert!(pin!(drain.finished()).poll(&mut context).is_ready(), "nobody is there");
 }
+
+#[test]
+fn one_server_of_several_ends_alone() {
+    let drain = Rc::new(Drain::default());
+    let (count, waker) = Count::new();
+    let mut context = Context::from_waker(&waker);
+    let (mut own, mut of_core) = (pin!(drain.begun()), pin!(begun()));
+    assert!(own.as_mut().poll(&mut context).is_pending() && of_core.as_mut().poll(&mut context).is_pending());
+    drain.start_alone();
+    assert_eq!(count.get(), 1);
+    assert!(own.poll(&mut context).is_ready() && of_core.poll(&mut context).is_pending());
+}
+
+#[test]
+fn a_connection_that_is_cut_is_told() {
+    let drain = Rc::new(Drain::default());
+    let (count, waker) = Count::new();
+    let one = drain.enter();
+    drain.start_alone();
+    assert!(one.has_to_finish(&waker) && !one.is_cut());
+    drain.cut();
+    assert!(one.is_cut());
+    assert_eq!(count.get(), 1, "it was waiting");
+}

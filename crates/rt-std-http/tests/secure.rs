@@ -1,9 +1,9 @@
 //! The TLS of the connections of a server, with the client of `rt-tls` at the other side.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use rt_http_proto::http2::Protocol;
-use rt_std_http::secure::{Agreed, Opened, PROTOCOLS, Secure};
+use rt_std_http::secure::{Agreed, Opened, PROTOCOLS, Secure, Tls};
 use rt_std_net::acme::Solver;
 use rt_std_net::acme::challenges::{ALPN, Kind, Proof};
 use rt_std_net::acme::site::Site;
@@ -87,4 +87,19 @@ fn the_authority_finds_the_proof_of_a_domain_and_nothing_else() {
     // The proof is shown at once.
     drop(site.show(&proof));
     assert_eq!(open(&site, &[ALPN]).2, Agreed::Proof);
+}
+
+#[test]
+fn a_server_gives_its_protocols_with_the_certificate_of_another() {
+    let site = Arc::new(site());
+    let current = Arc::new(Mutex::new(site.config()));
+    let given = Arc::clone(&current);
+    let of_server = move || Arc::clone(&given.lock().expect("a certificate"));
+    let tls = Tls::new(of_server, false);
+    let first = tls.config();
+    assert_eq!(first.alpn, [b"http/1.1"]);
+    assert!(Arc::ptr_eq(&first, &tls.config()), "it is made once for each certificate");
+    *current.lock().expect("a certificate") = Arc::new((*site.config()).clone());
+    assert!(!Arc::ptr_eq(&first, &tls.config()), "the certificate is another one");
+    assert_eq!(Tls::new(move || site.config(), true).config().alpn, PROTOCOLS);
 }

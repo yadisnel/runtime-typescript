@@ -288,7 +288,7 @@ impl Exchange {
     /// The first `T` that [`keep`] left with the request.
     #[must_use]
     pub fn kept_of<T: 'static>(&self) -> Option<Rc<T>> {
-        with_request(self.0, |open| open.kept.iter().find_map(|kept| Rc::clone(kept).downcast().ok()))
+        kept_of(self.0)
     }
 
     /// Calls `reader` with the request.
@@ -447,6 +447,12 @@ pub fn keep(id: i64, thing: Rc<dyn Any>) -> Option<usize> {
 #[must_use]
 pub fn kept<T: 'static>(id: i64, place: usize) -> Option<Rc<T>> {
     with_request(id, |open| open.kept.get(place).cloned()).and_then(|kept| kept.downcast().ok())
+}
+
+/// The first `T` that [`keep`] left with the request `id`.
+#[must_use]
+pub fn kept_of<T: 'static>(id: i64) -> Option<Rc<T>> {
+    with_request(id, |open| open.kept.iter().find_map(|kept| Rc::clone(kept).downcast().ok()))
 }
 
 /// The bytes of the body of the request `id`, which are given once.

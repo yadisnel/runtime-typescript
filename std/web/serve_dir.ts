@@ -64,7 +64,8 @@ async function listed(ctx: Ctx, path: string): Promise<Response> {
 }
 
 /**
- * Gives the files of `dir`: that of the parameter `[...name]` of the route, or that of the path of the URL.
+ * Gives the files of `dir`: that of the parameter `[...name]` of the route, which is `*name` in a pattern, or that of the
+ * path of the URL.
  * @example
  * ```ts
  * export const GET = serveDir("public", { immutable: true });

@@ -1,0 +1,7 @@
+RangeError ERR_SOCKET_BAD_PORT: A port is between 0 and 65535, and this one is 70000
+RangeError ERR_SOCKET_BAD_PORT: A port is between 0 and 65535, and this one is -1
+TypeError ERR_SERVE_OPTIONS: The limit 'body' is more than zero, and this one is 0
+TypeError ERR_SERVE_OPTIONS: The limit 'headerCount' is more than zero, and this one is -3
+TypeError ERR_SERVE_OPTIONS: The limit 'idleTimeout' is more than zero, and this one is 0
+TypeError ERR_SERVE_OPTIONS: 'example.com' is no IP address where a server can listen
+TypeError ERR_SERVE_OPTIONS: '10.0.0.0/33' is no block of IP addresses

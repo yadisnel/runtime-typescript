@@ -161,6 +161,9 @@ every code of `std/`, `rt-std-*`, the runtime and compiled code is in this table
 | `ERR_MAIL_ADDRESS` | `MailError` | A text that is not an address of mail |
 | `ERR_MAIL_CONFIG` | `MailError` | A port, a DKIM key or another option that `mail.smtp` cannot use |
 | `ERR_MAIL_MESSAGE` | `MailError` | A message without recipients, or with a wrong header or file |
+| `ERR_ROUTE_DUPLICATE` | `TypeError` | Two routes of `router` for the same paths |
+| `ERR_ROUTE_PATTERN` | `TypeError` | A text given to `route` that is not the pattern of a route |
+| `ERR_SERVE_OPTIONS` | `TypeError` | An option of `serve` that is wrong: a limit, the address or a block of addresses |
 | `ERR_SMTP_LOGIN` | `MailError` | The SMTP server has no way to log in that fits the options |
 | `ERR_SMTP_PROTOCOL` | `MailError` | Bytes of the server that are not of SMTP |
 | `ERR_SMTP_REFUSED` | `MailError` | The SMTP server refused the message, the login or the connection; `status` has its answer |

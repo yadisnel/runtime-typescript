@@ -19,6 +19,7 @@ pub mod internal;
 mod marks;
 pub mod npm;
 mod pages;
+pub mod patterns;
 mod pictures;
 pub mod provider;
 mod refusals;

@@ -18,7 +18,7 @@ const BODY: i64 = 15;
 const ALLOW: i64 = 16;
 const DECODE: i64 = 17;
 const SIZES: i64 = 18;
-const PART: i64 = 34;
+const PART: i64 = 44;
 /** The limit of a program that says none: `limits.body`. */
 const USUAL: i64 = -1;
 /** The kinds of a body, as the server gives them. */

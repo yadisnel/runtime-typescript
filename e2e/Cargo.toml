@@ -422,3 +422,7 @@ path = "cli/editors.rs"
 [[test]]
 name = "application"
 path = "security/application.rs"
+
+[[test]]
+name = "several"
+path = "tests/several.rs"

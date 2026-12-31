@@ -2,8 +2,8 @@
 //! `import("…")`, in the order of the file.
 
 use rtc_swc::ast::{
-    CallExpr, Callee, Expr, ImportSpecifier, Lit, Module, ModuleDecl, ModuleItem, ObjectLit, Prop, PropName,
-    PropOrSpread, Str, TsImportType,
+    CallExpr, Callee, Expr, ImportSpecifier, Lit, Module, ModuleDecl, ModuleExportName, ModuleItem, ObjectLit, Prop,
+    PropName, PropOrSpread, Str, TsImportType,
 };
 
 use crate::walk::{Visit, type_args, walk_expr, walk_module};
@@ -56,6 +56,31 @@ pub fn imports(module: &Module) -> Vec<Import> {
     let mut found: Vec<Import> = declared.chain(types).chain(calls).collect();
     found.sort_by_key(|import| import.start);
     found
+}
+
+/// The module with the function that starts a server, and its name.
+const HTTP: &str = "rt:http";
+const SERVE: &str = "serve";
+
+/// Whether a module may start servers in its code: it imports `serve` of `rt:http`, or everything that it has.
+#[must_use]
+pub fn starts_servers(module: &Module) -> bool {
+    let brings = |specifier: &ImportSpecifier| match specifier {
+        ImportSpecifier::Named(named) => {
+            let name = match &named.imported {
+                Some(ModuleExportName::Ident(name)) => &*name.sym,
+                Some(ModuleExportName::Str(name)) => return name.value.as_str() == Some(SERVE),
+                None => &*named.local.sym,
+            };
+            !named.is_type_only && name == SERVE
+        }
+        ImportSpecifier::Namespace(_) => true,
+        ImportSpecifier::Default(_) => false,
+    };
+    module.body.iter().any(|item| {
+        matches!(item, ModuleItem::ModuleDecl(ModuleDecl::Import(import))
+            if !import.type_only && import.src.value.as_str() == Some(HTTP) && import.specifiers.iter().any(brings))
+    })
 }
 
 /// The `import("…")`s written in the types of a module, `typeof import("…")` included: imports of types only.

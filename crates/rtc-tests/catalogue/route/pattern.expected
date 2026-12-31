@@ -1,0 +1,9 @@
+error[route::pattern]: `users/:id` is not the pattern of a route: it does not begin with `/`
+ --> src/main.ts:2:27
+  |
+2 | export const user = route("users/:id", { GET: (ctx) => ctx.text(ctx.params.id) });
+  |                           ^^^^^^^^^^^
+  |
+  = help: Begin with `/`, and write each parameter as a whole segment: `/users/:id`, or `/files/*path` at the end for all the segments that are left.
+
+1 error

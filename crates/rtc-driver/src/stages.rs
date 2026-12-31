@@ -80,6 +80,8 @@ pub struct Lowered {
     pub zones: Option<BTreeSet<String>>,
     /// The section with its server functions ([`functions`]).
     pub functions: String,
+    /// Whether its servers are only those that its code starts.
+    pub serves_in_code: bool,
     /// How long it took.
     pub timings: Timings,
 }
@@ -219,6 +221,7 @@ impl Driver<'_> {
             evaluated: lowered.evaluated.into_iter().chain(pages.iter().map(PageRoute::evaluated)).collect(),
             zones: None,
             functions: functions(program),
+            serves_in_code: program.serves_in_code,
             timings,
         })
     }

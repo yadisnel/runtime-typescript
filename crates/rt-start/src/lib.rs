@@ -34,6 +34,7 @@ use rt_std_http::request_log::{RequestLog, are_levels};
 use rt_std_http::routing::Routing;
 use rt_std_http::security::Security;
 use rt_std_http::sender::Proxies;
+use rt_std_http::servers::{self, Base};
 use rt_std_http::stills;
 use rt_std_lang::regexp;
 
@@ -190,44 +191,61 @@ fn set_pages() {
     stills::set_section(unsafe { between(&raw const PAGES_START, &raw const PAGES_STOP) });
 }
 
+/// How the servers of the program serve their connections.
+fn options() -> Result<Options, String> {
+    set_pages();
+    let settings = settings();
+    let limits = Limits::of(|key| settings.value(key));
+    let routing = Routing::of(|key| settings.text(key));
+    let is_development = is_development(settings);
+    let dev = Dev::of(|name| variable_of_dev(settings, name));
+    let proxies = Proxies::read(settings.text("server.trust_proxy").unwrap_or_default());
+    let health = Health::of(|key| settings.text(key));
+    let security = Security::of(|key| settings.text(key));
+    let levels = std::env::var(LEVELS_VARIABLE).unwrap_or_default();
+    WARNED.call_once(|| warn(&security, &levels));
+    Ok(Options {
+        handler: handle,
+        protocol: Some(Protocol::Http1),
+        https: https(settings)?,
+        tls: None,
+        server: None,
+        redirects: None,
+        limits,
+        shows_errors: is_development,
+        assets: assets(),
+        routing,
+        proxies,
+        health,
+        inspectors: Inspectors { profile: profile::profile, heap: heaps },
+        dev,
+        security,
+        log: RequestLog::of(|key| settings.text(key), Some(&levels)),
+    })
+}
+
+/// Where a server of the program listens that says no other place.
+fn place_of_server() -> Result<SocketAddr, String> {
+    let settings = settings();
+    let asked = variable_of_dev(settings, dev::HOST_VARIABLE).and_then(|host| host.parse().ok());
+    address_of(settings, asked)
+}
+
+/// Serves the application of the program, or the ones that its code gives to `serve`.
+async fn served() -> Result<(), String> {
+    let options = options()?;
+    if settings().value("server.in_code") == Some(true) {
+        servers::serve_in_code(options).await;
+        return Ok(());
+    }
+    let address = place_of_server()?;
+    let ended = fetch_bridge::serve(address, options).await;
+    ended.map_err(|error| format!("the server cannot listen on {address}: {error}"))
+}
+
 fn serve() -> Serving {
     Box::pin(async {
-        set_pages();
-        let settings = settings();
-        let limits = Limits::of(|key| settings.value(key));
-        let routing = Routing::of(|key| settings.text(key));
-        let is_development = is_development(settings);
-        let asked = variable_of_dev(settings, dev::HOST_VARIABLE).and_then(|host| host.parse().ok());
-        let dev = Dev::of(|name| variable_of_dev(settings, name));
-        let proxies = Proxies::read(settings.text("server.trust_proxy").unwrap_or_default());
-        let health = Health::of(|key| settings.text(key));
-        let security = Security::of(|key| settings.text(key));
-        let levels = std::env::var(LEVELS_VARIABLE).unwrap_or_default();
-        WARNED.call_once(|| warn(&security, &levels));
-        let options = Options {
-            handler: handle,
-            protocol: Some(Protocol::Http1),
-            https: None,
-            redirects: None,
-            limits,
-            shows_errors: is_development,
-            assets: assets(),
-            routing,
-            proxies,
-            health,
-            inspectors: Inspectors { profile: profile::profile, heap: heaps },
-            dev,
-            security,
-            log: RequestLog::of(|key| settings.text(key), Some(&levels)),
-        };
-        let place = https(settings).and_then(|https| Ok((address_of(settings, asked)?, https)));
-        let error = match place {
-            Ok((address, https)) => match fetch_bridge::serve(address, Options { https, ..options }).await {
-                Ok(()) => return 0,
-                Err(error) => format!("the server cannot listen on {address}: {error}"),
-            },
-            Err(error) => error,
-        };
+        let Err(error) = served().await else { return 0 };
         FAILED.call_once(|| eprintln!("error: {error}"));
         CONFIGURATION_EXIT_CODE
     })
@@ -446,6 +464,10 @@ pub unsafe extern "C" fn main(count: c_int, values: *const *const c_char) -> c_i
     };
     ahead_calls::set_files(own_files);
     process::install(settings());
+    if serves {
+        let number = |key: &str| settings().value(key);
+        servers::set_base(Base { address: place_of_server, options, number, is_check });
+    }
     let serve: Option<fn() -> Serving> = if is_check { Some(is_right) } else { serves.then_some(serve) };
     let settings = settings();
     if let Some(steps) = settings.value("limits.regex_max_steps") {

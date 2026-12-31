@@ -1,5 +1,8 @@
 //! TLS between the socket of a connection and its protocol: bytes in and bytes out, without any I/O.
 
+use std::cell::RefCell;
+use std::fmt;
+use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -30,6 +33,47 @@ pub struct Opened {
     pub bytes: Vec<u8>,
     /// Whether the client says nothing more, or cannot be understood.
     pub is_over: bool,
+}
+
+/// The certificate that a server gives, with the protocols that it speaks.
+#[derive(Clone)]
+pub struct Tls(Rc<Certified>);
+
+struct Certified {
+    current: Box<dyn Fn() -> Arc<ServerConfig>>,
+    protocols: &'static [&'static [u8]],
+    /// The last configuration that `current` gave, and the same with the protocols.
+    made: RefCell<Option<[Arc<ServerConfig>; 2]>>,
+}
+
+impl fmt::Debug for Tls {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Tls").field("protocols", &self.0.protocols).finish_non_exhaustive()
+    }
+}
+
+impl Tls {
+    /// What `current` gives when a connection comes, for a server that may speak HTTP/2 or not.
+    pub fn new(current: impl Fn() -> Arc<ServerConfig> + 'static, has_http2: bool) -> Self {
+        let protocols = if has_http2 { &PROTOCOLS[..] } else { &PROTOCOLS[1..] };
+        Self(Rc::new(Certified { current: Box::new(current), protocols, made: RefCell::default() }))
+    }
+
+    /// The configuration for a connection.
+    #[must_use]
+    pub fn config(&self) -> Arc<ServerConfig> {
+        let current = (self.0.current)();
+        let mut made = self.0.made.borrow_mut();
+        if let Some([of, with_protocols]) = &*made
+            && Arc::ptr_eq(of, &current)
+        {
+            return Arc::clone(with_protocols);
+        }
+        let alpn = self.0.protocols.iter().map(|name| name.to_vec()).collect();
+        let with_protocols = Arc::new(ServerConfig { alpn, ..(*current).clone() });
+        *made = Some([current, Arc::clone(&with_protocols)]);
+        with_protocols
+    }
 }
 
 /// The TLS of one connection of a server.

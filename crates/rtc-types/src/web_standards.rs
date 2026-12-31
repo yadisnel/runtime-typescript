@@ -78,6 +78,7 @@ pub(crate) const MODULES: [(&str, &str); 76] = [
     ("rt:web/security.ts", include_str!("../../../std/web/security.ts")),
     ("rt:web/serve.ts", include_str!("../../../std/web/serve.ts")),
     ("rt:web/served.ts", include_str!("../../../std/web/served.ts")),
+    ("rt:web/servers.ts", include_str!("../../../std/web/servers.ts")),
     ("rt:web/strategies.ts", include_str!("../../../std/web/strategies.ts")),
     ("rt:web/stream_parts.ts", include_str!("../../../std/web/stream_parts.ts")),
     ("rt:web/tee.ts", include_str!("../../../std/web/tee.ts")),

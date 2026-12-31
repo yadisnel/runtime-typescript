@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, HashMap, VecDeque};
 
 use rtc_swc::ast::{Decl, Expr, ImportSpecifier, Lit, Module, ModuleDecl, ModuleItem, Pat};
 use rtc_swc::common::BytePos;
-use rtc_syntax::imports::{Import, ImportKind, imports};
+use rtc_syntax::imports::{Import, ImportKind, imports, starts_servers};
 use rtc_syntax::order::Order;
 use rtc_syntax::parse::{FileKind, Parsed, parse_file};
 
@@ -214,14 +214,14 @@ const SOCIAL_IMAGES: &str = "rt:ui/social_route";
 const MAIN: &str = "src/main.ts";
 const ROUTES: &str = "src/routes/";
 
-/// Whether the module of the project at `path` may be part of an application: a route, or a `src/main.ts` with a default
-/// export.
+/// Whether the module of the project at `path` may be part of an application: a route, a `src/main.ts` with a default
+/// export, or one that starts servers.
 fn is_of_an_application(path: &str, program: &Module) -> bool {
     let is_default = |item: &ModuleItem| {
         let ModuleItem::ModuleDecl(decl) = item else { return false };
         matches!(decl, ModuleDecl::ExportDefaultExpr(_) | ModuleDecl::ExportDefaultDecl(_))
     };
-    path.starts_with(ROUTES) || (path == MAIN && program.body.iter().any(is_default))
+    path.starts_with(ROUTES) || (path == MAIN && program.body.iter().any(is_default)) || starts_servers(program)
 }
 
 fn is_tsx(path: &str) -> bool {

@@ -1,0 +1,45 @@
+GET /: 200 home
+HEAD /: 200 home
+GET /users/7: 200 user 7
+GET /users/new: 200 a new user
+DELETE /users/7: 204 
+POST /users/7: refused 405 GET, HEAD, DELETE, OPTIONS
+OPTIONS /users/7: 204 
+GET /posts/2026/hi: 200 hi of 2027
+GET /posts/new/hi: refused 404 -
+GET /files/a/b%2Fc: 200 a + b/c
+GET /files: refused 404 -
+GET /caf%C3%A9/2: 200 2
+GET /nowhere: refused 404 -
+GET /fails: threw the handler failed
+POST /echo: 200 a body
+25 in /, out 200, in /, out 200 … out 200, in /nowhere, in /fails, in /echo, out 200
+GET /pages/3: 200 {"page":3}
+GET /pages/x: 404 no /pages/x
+GET /other: 404 no /other
+PUT /pages/3: 405 The method PUT is not one of GET, HEAD, OPTIONS!
+GET /secret: 403 not for you!
+ERR_ROUTE_PATTERN: 'users' is not the pattern of a route: it does not begin with '/'
+ERR_ROUTE_PATTERN: '' is not the pattern of a route: it does not begin with '/'
+ERR_ROUTE_PATTERN: '/users/' is not the pattern of a route: it has an empty segment
+ERR_ROUTE_PATTERN: '/a//b' is not the pattern of a route: it has an empty segment
+ERR_ROUTE_PATTERN: '/../a' is not the pattern of a route: no path has the segment '..'
+ERR_ROUTE_PATTERN: '/:' is not the pattern of a route: ':' has no name of a parameter
+ERR_ROUTE_PATTERN: '/:1st' is not the pattern of a route: ':1st' has no name of a parameter
+ERR_ROUTE_PATTERN: '/:a-b' is not the pattern of a route: ':a-b' has no name of a parameter
+ERR_ROUTE_PATTERN: '/*rest/more' is not the pattern of a route: '*rest' is not at the end
+ERR_ROUTE_PATTERN: '/v:id' is not the pattern of a route: the parameter in 'v:id' is not a whole segment
+ERR_ROUTE_PATTERN: '/:id/x/:id' is not the pattern of a route: it has the parameter 'id' twice
+ERR_ROUTE_PATTERN: '/a?b' is not the pattern of a route: it has '?'
+ERR_ROUTE_PATTERN: '/a%20b' is not the pattern of a route: it has '%'
+ERR_ROUTE_PATTERN: '/_rt/health' is not the pattern of a route: the runtime answers the paths under '/_rt/'
+right
+right
+right
+right
+right
+right
+ERR_ROUTE_DUPLICATE: '/a/:id' and '/a/:name' are the same route
+ERR_ROUTE_DUPLICATE: '/*a' and '/*b' are the same route
+ERR_ROUTE_DUPLICATE: '/a' and '/a' are the same route
+right

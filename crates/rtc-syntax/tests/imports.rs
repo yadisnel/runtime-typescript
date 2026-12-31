@@ -1,17 +1,26 @@
 //! The imports of a module (data model `imports`): static imports and re-exports with their specifier, its
 //! span, the kind `value` or `type`, and whether they carry `with { type: "json" }`.
 
+use rtc_swc::ast::Module;
 use rtc_syntax::imports::ImportKind::{Lazy, Type, Value};
-use rtc_syntax::imports::{Import, ImportKind, imports};
+use rtc_syntax::imports::{Import, ImportKind, imports, starts_servers};
 use rtc_syntax::parse::{FileKind, PARSER_STACK, parse_file};
 
 fn of(src: &'static str) -> Vec<Import> {
+    read(src, imports)
+}
+
+fn starts(src: &'static str) -> bool {
+    read(src, starts_servers)
+}
+
+fn read<T: Send + 'static>(src: &'static str, what: fn(&Module) -> T) -> T {
     std::thread::Builder::new()
         .stack_size(PARSER_STACK)
         .spawn(move || {
             let parsed = parse_file(src.as_bytes(), FileKind::Ts);
             assert!(parsed.diagnostics.is_empty(), "{:?}", parsed.diagnostics);
-            imports(&parsed.program.expect("a module"))
+            what(&parsed.program.expect("a module"))
         })
         .expect("a thread")
         .join()
@@ -110,4 +119,25 @@ fn a_call_of_import_is_found_wherever_it_is_and_only_with_a_text() {
     let found = of(src);
     let listed: Vec<_> = found.iter().map(|i| (i.specifier.as_str(), i.kind, i.json)).collect();
     assert_eq!(listed, [("./a", Value, false), ("./b", Lazy, false), ("./c.json", Lazy, true)]);
+}
+
+#[test]
+fn a_module_that_brings_serve_may_start_servers() {
+    for src in [
+        "import { serve } from \"rt:http\";\n",
+        "import { serve as start } from \"rt:http\";\n",
+        "import { \"serve\" as start } from \"rt:http\";\n",
+        "import * as http from \"rt:http\";\n",
+    ] {
+        assert!(starts(src), "{src}");
+    }
+    for src in [
+        "import { router as serve } from \"rt:http\";\n",
+        "import { type serve } from \"rt:http\";\n",
+        "import type * as http from \"rt:http\";\n",
+        "import { serve } from \"./serve.ts\";\n",
+        "import \"rt:http\";\n",
+    ] {
+        assert!(!starts(src), "{src}");
+    }
 }

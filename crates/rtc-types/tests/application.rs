@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use rtc_syntax::parse::{FileKind, parse_file};
-use rtc_types::{APPLICATION, Checked, File, Linked, Origin, Router, check, check_routed};
+use rtc_types::{APPLICATION, Checked, File, Linked, Origin, Router, check, check_linked, check_routed};
 
 fn check_main(text: &str) -> Checked {
     check(&[File { name: "main.ts", text }])
@@ -165,4 +165,36 @@ fn a_handler_takes_the_parameters_of_its_pattern() {
     assert_eq!(messages("{ name?: string }"), ["the pattern of the route has no parameter `name`"]);
     let list = "`path` takes all the segments that are left, so its type is a list, such as `string[]`";
     assert_eq!(messages("{ path: string }"), [list]);
+}
+
+#[test]
+fn a_program_whose_code_starts_servers_serves() {
+    let app = "const app = { fetch: (req: Request) => new Response(req.url) };\nserve(app, { port: 0 });";
+    let main = format!("import {{ serve }} from \"rt:http\";\n{app}");
+    let checked = check_with_serve(&main);
+    assert_eq!(checked.diagnostics, []);
+    let program = checked.link().program;
+    assert!(program.serves_in_code && program.application.is_none());
+    let both = check_with_serve(&format!("{main}\nexport default app;"));
+    assert_eq!(both.diagnostics, []);
+    let program = both.link().program;
+    assert!(!program.serves_in_code && program.application.is_some());
+}
+
+/// Checks a program that imports the function of the library that starts a server.
+fn check_with_serve(main: &str) -> Checked {
+    const LIBRARY: &str = "interface App { fetch: (req: Request) => Response }
+export function serve(app: App, options: { port: number }): number { return app.fetch === undefined ? 0 : options.port; }";
+    let linked = |name, text: &'static str, imports| Linked {
+        file: File { name, text },
+        module: parse_file(text.as_bytes(), FileKind::Ts).program,
+        imports,
+    };
+    let imports = HashMap::from([("rt:http".to_owned(), 1)]);
+    let main = Linked {
+        file: File { name: "main.ts", text: main },
+        module: parse_file(main.as_bytes(), FileKind::Ts).program,
+        imports,
+    };
+    check_linked(vec![main, linked("rt:http/mod.ts", LIBRARY, HashMap::new())], "")
 }

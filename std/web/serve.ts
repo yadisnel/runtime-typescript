@@ -19,6 +19,7 @@ import type { Request as Asked } from "./request.ts";
 import { Response as Answer } from "./response.ts";
 import { scrape } from "./scrape.ts";
 import { Served } from "./served.ts";
+import { servers } from "./servers.ts";
 import { traced } from "./traced.ts";
 
 /** The parts of a request, by their number in the runtime. */
@@ -42,11 +43,22 @@ const NOT_FOUND = 404;
 const METRICS_TYPE = "text/plain; version=0.0.4; charset=utf-8";
 const JSON_TYPE = "application/json";
 
-/** The default export of `src/main.ts`, with the types that a program writes. */
-export interface Application {
+/**
+ * What answers the requests of a server: the default export of `src/main.ts`, or what a program gives to `serve`.
+ * @example
+ * ```ts
+ * const app: FetchApp = { fetch: (req) => new Response(`${req.method} ${req.url}`) };
+ * export default app;
+ * ```
+ */
+export interface FetchApp {
+  fetch(req: Request, ctx: Ctx): Promise<Response> | Response;
+}
+
+/** An application with what those of the library say of themselves. */
+export interface Application extends FetchApp {
   /** Whether it asks for the bodies that pass `limits.body`, as the router does before each handler. */
   readonly takesBodies$?: boolean;
-  fetch(request: Request, ctx: Ctx): Promise<Response> | Response;
   /** Calls `inner` inside the middleware around all the routes. */
   around?: (ctx: Ctx, inner: () => Promise<Response>) => Promise<Response>;
 }
@@ -67,11 +79,7 @@ function received(id: number, served: Served): Request {
   return request;
 }
 
-async function answer(id: number, ctx: Ctx, served: Served, app: Application): Promise<void> {
-  if (app.takesBodies$ !== true) {
-    await ctx.whole$();
-  }
-  const response = await app.fetch(ctx.req, ctx);
+async function answer(id: number, ctx: Ctx, served: Served, response: Response): Promise<void> {
   // What comes now is of the answer: its body, or what goes on after it.
   ctx.kind$ = "endpoint";
   if (response.type === "error") {
@@ -189,7 +197,16 @@ export async function serve(app: Application): Promise<void> {
   const end = traced.begin?.(ctx, served);
   const publish = drafts.begin?.(ctx);
   try {
-    await answer(id, ctx, served, app);
+    // Nothing says how long what comes from there lives, so it is apart from what `app` gives, which is in the arena.
+    const given = servers.answer?.(id, ctx);
+    if (given !== undefined) {
+      await answer(id, ctx, served, await given);
+    } else {
+      if (app.takesBodies$ !== true) {
+        await ctx.whole$();
+      }
+      await answer(id, ctx, served, await app.fetch(ctx.req, ctx));
+    }
   } catch (error) {
     fail(id, ctx, served, error);
   }

@@ -322,6 +322,19 @@ fn a_program_that_answers_requests_is_lowered_with_the_library() {
 }
 
 #[test]
+fn an_application_made_with_routes_is_lowered_as_the_default_export_and_in_a_server_of_the_code() {
+    let list = "import { route, router, serve } from \"rt:http\";\n\
+                const app = router([route(\"/users/:id\", { GET: (ctx) => ctx.text(ctx.params.id) })]);\n";
+    for end in ["export default app;", "serve(app, { port: 0 });"] {
+        let project = Project::app(&[("src/main.ts", &format!("{list}{end}\n"))]);
+        install(&project);
+        install_library(&project);
+        let ran = project.rt("build --emit ir");
+        assert_eq!((ran.code, &*ran.err), (0, ""), "{end}");
+    }
+}
+
+#[test]
 fn what_a_request_makes_is_in_its_arena() {
     let bodies =
         ["fetch: () => new Response(`${[1].length}`)", "async fetch() { return new Response(`${[1].length}`); }"];

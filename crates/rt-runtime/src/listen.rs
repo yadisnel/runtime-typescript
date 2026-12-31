@@ -177,13 +177,15 @@ pub fn listen(address: SocketAddr, options: ListenOptions) -> io::Result<Listene
         inherit::close_rest(&name);
     }
     let socket = listened?;
-    if let Some(fd) = socket.listening_fd() {
-        inherit::register(Entry { name, address }, fd)?;
+    if address.port() == 0 {
+        // The cores that listen where the system says join the group of that address.
+        joined(std_address(&socket.local_address().map_err(|e| io_error(&e))?)?, core, core == 0);
     }
+    let entry = socket.listening_fd().map(|fd| inherit::register(Entry { name, address }, fd)).transpose()?;
     if steer == Steer::Cpu && last {
         steer_by_cpu(&socket, ordered);
     }
-    let state = Rc::new(ListenerState { socket: RefCell::new(socket), stopped: Cell::new(false) });
+    let state = Rc::new(ListenerState { socket: RefCell::new(socket), stopped: Cell::new(false), entry });
     LISTENERS.with(|l| l.borrow_mut().push(Rc::downgrade(&state)));
     Ok(Listener { state })
 }
@@ -192,6 +194,8 @@ pub fn listen(address: SocketAddr, options: ListenOptions) -> io::Result<Listene
 struct ListenerState {
     socket: RefCell<ServerSocket>,
     stopped: Cell<bool>,
+    /// Its number among those for a successor.
+    entry: Option<u64>,
 }
 
 /// The listening socket of one core.
@@ -241,6 +245,9 @@ impl Listener {
     /// Accepts no more: a pending `accept` fails with `ECONNABORTED`, and so does every later one.
     pub fn close(&self) {
         self.state.stopped.set(true);
+        if let Some(entry) = self.state.entry {
+            inherit::forget(entry);
+        }
         self.state.socket.borrow_mut().abort_accept();
     }
 

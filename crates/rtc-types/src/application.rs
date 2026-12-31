@@ -5,6 +5,7 @@ use std::collections::HashMap;
 
 use rtc_swc::ast::{ExportSpecifier, Module, ModuleDecl, ModuleExportName, ModuleItem};
 use rtc_swc::common::{BytePos, Span, Spanned as _};
+use rtc_syntax::imports::starts_servers;
 
 use crate::binder::{Checker, offset};
 use crate::functions::{SERVE, SERVE_SPECIFIER};
@@ -23,6 +24,8 @@ const MAIN: &str = "main.ts";
 const MAIN_SPECIFIER: &str = "rt:main";
 /// The folders of the modules that the application imports, and of the one that calls it.
 const FOLDERS: [&str; 3] = ["rt:web/", "rt:ui/", "rt:http/"];
+/// What the names of the modules of the library begin with.
+const LIBRARY: &str = "rt:";
 /// The property of the default export that makes it an application.
 const FETCH: &str = "fetch";
 const DEFAULT: &str = "default";
@@ -39,6 +42,15 @@ import { serve } from \"rt:web/serve\";
 
 export function handle(): Promise<void> {
   return serve(application);
+}
+";
+
+/// The text of [`APPLICATION`] in a program whose servers are those that its code starts: `std/http/serve.ts` has their
+/// applications.
+const TEXT_IN_CODE: &str = "import { serve } from \"rt:web/serve\";
+
+export function handle(): Promise<void> {
+  return serve({ fetch: () => new Response(null, { status: 404 }) });
 }
 ";
 
@@ -86,10 +98,12 @@ pub(crate) struct Application<'r> {
     pub file: usize,
     main: Option<Main>,
     router: Option<&'r Router>,
+    /// Whether the code of the program starts servers.
+    has_servers: bool,
 }
 
 /// Finds the application among the first modules of a program, which are those that are written: its `router`, or the
-/// default export of `src/main.ts`. [`APPLICATION`] is to be the module `file`.
+/// default export of `src/main.ts`, or the servers that its code starts. [`APPLICATION`] is to be the module `file`.
 pub(crate) fn find<'r>(
     files: &[File<'_>],
     modules: &[Option<Module>],
@@ -106,7 +120,10 @@ pub(crate) fn find<'r>(
         let at = modules[file].as_ref()?.body.iter().find_map(default_export)?;
         Some(Main { file, at })
     });
-    (main.is_some() || router.is_some()).then_some(Application { file, main, router })
+    let own = files.iter().zip(modules).filter(|(file, _)| !file.name.starts_with(LIBRARY));
+    let has_servers = own.filter_map(|(_, module)| module.as_ref()).any(starts_servers);
+    let is_there = main.is_some() || router.is_some() || has_servers;
+    is_there.then_some(Application { file, main, router, has_servers })
 }
 
 fn default_export(item: &ModuleItem) -> Option<Span> {
@@ -126,7 +143,8 @@ fn default_export(item: &ModuleItem) -> Option<Span> {
 impl<'r> Application<'r> {
     /// The text of the module.
     pub fn text(&self) -> &'r str {
-        self.router.map_or(TEXT, |router| &router.text)
+        let usual = if self.is_in_code() { TEXT_IN_CODE } else { TEXT };
+        self.router.map_or(usual, |router| &router.text)
     }
 
     /// The modules that its imports lead to. The one of the server functions, `functions`, is between it and the server.
@@ -140,13 +158,23 @@ impl<'r> Application<'r> {
         web.chain(main).chain(routes).chain(between).collect()
     }
 
+    /// Whether the program has only the servers that its code starts.
+    pub fn is_in_code(&self) -> bool {
+        self.main.is_none() && self.router.is_none()
+    }
+
+    /// What the server calls: the file that [`Self::main`] gives, and whether it is only what the code starts.
+    pub fn called(&self) -> (Option<usize>, bool) {
+        (self.main(), self.is_in_code())
+    }
+
     /// The file of `src/main.ts`, when its default export is what the server calls.
     pub fn main(&self) -> Option<usize> {
         self.main.filter(|_| self.router.is_none()).map(|main| main.file)
     }
 
-    /// Whether the server has something to call: a router, or a default export of `src/main.ts` with a `fetch`. A
-    /// program with both has an error.
+    /// Whether the server has something to call: a router, a default export of `src/main.ts` with a `fetch`, or what the
+    /// code gives to its servers. A program with the first two has an error.
     pub fn is_served(&self, checker: &mut Checker) -> bool {
         let exported = self.main.filter(|main| main.serves(checker));
         if let Some(main) = exported.filter(|_| self.router.is_some()) {
@@ -157,7 +185,8 @@ impl<'r> Application<'r> {
         if let Some(router) = self.router {
             router.check_parameters(self.file, checker);
         }
-        exported.is_some() || self.router.is_some()
+        // A default export that is no application is then an error, or the requests of the servers would go nowhere.
+        exported.is_some() || self.router.is_some() || self.has_servers
     }
 
     /// Puts at what the program exports the errors of the module, which nobody has written: that the server cannot call
@@ -186,7 +215,8 @@ fn diagnostic(code: &'static str, message: String, (file, start, end): (usize, u
 
 /// What is wrong with the parameter `name`, which is a list or not, of a function whose patterns have `parameters`. The
 /// one of a function that has to do without it in some pattern `is_needed` when its type does not say so.
-fn wrong_parameter(name: &str, is_list: bool, is_needed: bool, parameters: &[&[String]]) -> Option<String> {
+#[must_use]
+pub fn wrong_parameter(name: &str, is_list: bool, is_needed: bool, parameters: &[&[String]]) -> Option<String> {
     let has = |own: &[String]| own.iter().any(|own| own == name);
     if parameters.iter().copied().any(has) {
         (is_needed && !parameters.iter().copied().all(has)).then(|| {

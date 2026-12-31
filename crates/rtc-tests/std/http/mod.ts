@@ -12,13 +12,13 @@ import { AnyAction, AnyQuery, ServerFunction } from "./fn/function.ts";
 
 export { AnyAction, AnyQuery, ServerFunction };
 
-export declare function serve(app: FetchApp | Router, options?: ServeOptions): Server;
+export declare function serve(app: FetchApp, options?: ServeOptions): Server;
 
-export interface FetchApp { fetch(req: Request, ctx: Ctx): Response | Promise<Response> }
+export interface FetchApp { fetch(req: Request, ctx: Ctx): Promise<Response> | Response }
 
-export declare function route<P extends object>(pattern: string, handlers: MethodHandlers<P>): RouteDef<P>;
+export declare function route<T extends object | string>(pattern: T extends string ? T : string, handlers: MethodHandlers<ParamsOf<T>>): RouteDef;
 
-export declare function router(routes: RouteDef<object>[], options?: { middleware?: Middleware[]; notFound?: Handler; onError?: ErrorHandler }): Router;
+export declare function router(routes: readonly RouteDef[], options?: RouterOptions): Router;
 
 export declare function middleware<In extends object = object, Out extends object = object>(f: (ctx: Ctx<object, In, Out>, next: () => Promise<Response>) => Promise<Response> | Response): Middleware<In, Out>;
 
@@ -84,7 +84,7 @@ export declare function onRequestError(f: (error: Error, request: { method: stri
 
 export declare class Server {
   readonly port: i32;
-  stop(options?: { drain?: Duration }): Promise<void>;
+  stop(options?: StopOptions): Promise<void>;
 }
 
 export declare class Ctx<P extends object = object, S extends object = object, A extends object = object> {
@@ -200,14 +200,17 @@ export interface ServeOptions { port?: i32; hostname?: string; http2?: boolean |
 export type Handler<P extends object = object, S extends object = object> = (ctx: Ctx<P, S>) => Response | Promise<Response>;
 export type ErrorHandler = (error: Error, ctx: Ctx) => Response | Promise<Response>;
 export interface MethodHandlers<P extends object> { GET?: Handler<P>; POST?: Handler<P>; PUT?: Handler<P>; PATCH?: Handler<P>; DELETE?: Handler<P> }
-export interface RouteDef<P extends object> { readonly pattern: string; readonly params?: P }
-export interface Router { readonly routes: RouteDef<object>[] }
+type ParamsOf<T extends object | string> = T extends object ? T : object;
+export interface RouteDef { readonly pattern: string }
+export interface RouterOptions { middleware?: Middleware[]; notFound?: Handler; onError?: ErrorHandler }
+export interface StopOptions { drain?: Duration }
+export interface Router extends FetchApp { readonly around?: Handler }
 export interface Middleware<In extends object = object, Out extends object = object> { readonly step: (ctx: Ctx<object, In, Out>, next: () => Promise<Response>) => Promise<Response> | Response; readonly adds: readonly string[] }
 export interface Cookie { readonly name: string; readonly value: string; readonly domain: string; readonly hostOnly: boolean; readonly path: string; readonly secure: boolean; readonly httpOnly: boolean; readonly expires?: number }
 export interface CookieJarData { readonly cookies: readonly Cookie[] }
 export interface CookieOptions { domain?: string; path?: string; expires?: Date; maxAge?: Duration; secure?: boolean; httpOnly?: boolean; sameSite?: "strict" | "lax" | "none"; partitioned?: boolean; }
 export interface SecurityHeaderOptions { csp?: string | false; hsts?: Duration | false; frame?: "deny" | "sameorigin" | false; referrerPolicy?: string | false; openerPolicy?: string | false; }
-export interface ClientOptions { baseUrl?: string; headers?: HeadersInit; timeout?: Duration; connectTimeout?: Duration; retries?: i32; allowPrivate?: boolean }
+export interface ClientOptions { baseUrl?: string; headers?: HeadersInit; timeout?: Duration; connectTimeout?: Duration; retry?: RetryOptions; allowPrivate?: boolean }
 export interface OutboundPolicy { readonly allowPrivate: boolean; readonly allow: readonly string[]; readonly deny: readonly string[]; readonly strict: boolean }
 export type RedisBackend = Redis;
 export type NatsBackend = NatsClient;

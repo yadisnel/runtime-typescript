@@ -44,4 +44,5 @@ pub mod tsconfig;
 pub mod types;
 mod validated_types;
 pub mod worker;
+mod written_routes;
 pub mod zones;

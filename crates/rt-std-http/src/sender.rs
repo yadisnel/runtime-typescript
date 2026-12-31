@@ -51,8 +51,18 @@ impl Proxies {
         Self(Blocks::read(text))
     }
 
+    /// The proxies of the blocks `texts`.
+    ///
+    /// # Errors
+    ///
+    /// The text that is no block.
+    pub fn of(texts: &[String]) -> Result<Self, &str> {
+        Blocks::of(texts).map(Self)
+    }
+
     /// Whether one of the blocks has `address`.
-    pub(crate) fn has(&self, address: IpAddr) -> bool {
+    #[must_use]
+    pub fn has(&self, address: IpAddr) -> bool {
         self.0.has(address)
     }
 

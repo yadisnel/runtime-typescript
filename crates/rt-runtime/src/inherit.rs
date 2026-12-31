@@ -3,8 +3,9 @@
 //! arrived, until [`listen`](crate::listen) on core `k` takes the `k`-th one; the last core closes the ones no core
 //! took. Each listener a core opens is registered here with a duplicate of its descriptor, for a successor.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::os::fd::{AsFd, OwnedFd};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, PoisonError};
 
 use crate::handover::Entry;
@@ -16,7 +17,8 @@ struct Waiting {
 }
 
 static POOL: Mutex<Option<HashMap<String, Waiting>>> = Mutex::new(None);
-static REGISTERED: Mutex<Vec<(Entry, OwnedFd)>> = Mutex::new(Vec::new());
+/// The listeners of this process, by a number that [`register`] gives.
+static REGISTERED: Mutex<BTreeMap<u64, (Entry, OwnedFd)>> = Mutex::new(BTreeMap::new());
 
 /// Adds inherited descriptors, each with its listener's name and address, in the order they arrived.
 pub(crate) fn offer(descriptors: Vec<(Entry, OwnedFd)>) {
@@ -53,15 +55,24 @@ pub(crate) fn close_all() {
     POOL.lock().unwrap_or_else(PoisonError::into_inner).take();
 }
 
-/// Registers a listener of this process for a successor, with a duplicate of its descriptor.
+/// Registers a listener of this process for a successor, with a duplicate of its descriptor. Gives the number with which
+/// [`forget`] takes it away.
 ///
 /// # Errors
 ///
 /// The error of duplicating the descriptor.
-pub(crate) fn register(entry: Entry, fd: impl AsFd) -> std::io::Result<()> {
+pub(crate) fn register(entry: Entry, fd: impl AsFd) -> std::io::Result<u64> {
+    // No other listener has it later, so closing one twice never takes away another.
+    static NEXT: AtomicU64 = AtomicU64::new(0);
     let duplicate = fd.as_fd().try_clone_to_owned()?;
-    REGISTERED.lock().unwrap_or_else(PoisonError::into_inner).push((entry, duplicate));
-    Ok(())
+    let number = NEXT.fetch_add(1, Ordering::Relaxed);
+    REGISTERED.lock().unwrap_or_else(PoisonError::into_inner).insert(number, (entry, duplicate));
+    Ok(number)
+}
+
+/// Takes away a listener that the program closed: its socket would go on in the kernel, and to a successor.
+pub(crate) fn forget(number: u64) {
+    REGISTERED.lock().unwrap_or_else(PoisonError::into_inner).remove(&number);
 }
 
 /// The registered listeners, each with a new duplicate of its descriptor, in the order the cores opened them.
@@ -71,12 +82,12 @@ pub(crate) fn register(entry: Entry, fd: impl AsFd) -> std::io::Result<()> {
 /// The error of duplicating a descriptor.
 pub(crate) fn registered() -> std::io::Result<Vec<(Entry, OwnedFd)>> {
     let registered = REGISTERED.lock().unwrap_or_else(PoisonError::into_inner);
-    registered.iter().map(|(entry, fd)| Ok((entry.clone(), fd.try_clone()?))).collect()
+    registered.values().map(|(entry, fd)| Ok((entry.clone(), fd.try_clone()?))).collect()
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{close_all, close_rest, offer, register, registered, take};
+    use super::{close_all, close_rest, forget, offer, register, registered, take};
     use crate::handover::Entry;
     use std::os::fd::{AsRawFd, OwnedFd};
 
@@ -115,5 +126,15 @@ mod tests {
         let theirs: Vec<_> = second.iter().filter(|(e, _)| e.name == "registry-http").collect();
         assert_ne!(mine[0].1.as_raw_fd(), theirs[0].1.as_raw_fd());
         assert_ne!(mine[0].1.as_raw_fd(), original.as_raw_fd());
+    }
+
+    #[test]
+    fn a_listener_that_is_closed_goes_to_nobody() {
+        let number = register(entry("registry-closed"), fd()).expect("register");
+        let has_it = || registered().expect("registered").iter().any(|(e, _)| e.name == "registry-closed");
+        assert!(has_it());
+        forget(number);
+        assert!(!has_it());
+        assert_ne!(register(entry("registry-other"), fd()).expect("register"), number, "it may be closed again");
     }
 }

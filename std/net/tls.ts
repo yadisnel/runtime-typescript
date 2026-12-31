@@ -150,7 +150,6 @@ export async function upgrade(stream: TcpStream, options: TlsClientOptions = {})
   return await secureFrom(withOptions(call, options));
 }
 
-let numberOfConfig: (config: TlsServerConfig) => i64;
 let configured: (id: i64) => TlsServerConfig;
 
 /**
@@ -170,7 +169,7 @@ export async function accept(
 ): Promise<TlsStream> {
   const call = netCall(ACCEPT_TLS)
     .number(takenFrom(stream))
-    .number(numberOfConfig(config))
+    .number(config.number$)
     .number(nanosOf(options.timeout));
   return await secureFrom(call);
 }
@@ -188,12 +187,19 @@ export class TlsServerConfig {
   readonly #id: i64;
 
   static {
-    numberOfConfig = (config) => config.#id;
     configured = (id) => new TlsServerConfig(id);
   }
 
   private constructor(id: i64) {
     this.#id = id;
+  }
+
+  /**
+   * Its number among those of the core.
+   * @internal
+   */
+  get number$(): i64 {
+    return this.#id;
   }
 
   reload(options: ReloadOptions): void {

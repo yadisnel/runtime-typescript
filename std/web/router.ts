@@ -322,7 +322,15 @@ export async function called<P extends object, S extends object>(
   names: readonly string[],
   values: readonly string[],
 ): Promise<Response> {
-  const own = ofRoute<P, S>(ctx, names, values);
+  return await answered(ctx, ofRoute<P, S>(ctx, names, values), handler);
+}
+
+/** Calls `handler` with `own`, the context of the route for the request of `ctx`, once the whole body is here. */
+export async function answered<P extends object, S extends object>(
+  ctx: Ctx<object, S>,
+  own: Ctx<P, S>,
+  handler: (ctx: Ctx<P, S>) => Promise<Response> | Response,
+): Promise<Response> {
   const arriving = ctx.whole$();
   if (arriving !== undefined) {
     await arriving;

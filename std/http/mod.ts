@@ -56,6 +56,19 @@ export type {
 export type { RobotsRule, RobotsRules } from "../web/robots.ts";
 export type { ChangeFrequency, SitemapEntry } from "../web/sitemap.ts";
 export { requestTimeout } from "../web/request_timeout.ts";
+export {
+  type ErrorHandler,
+  type Handler,
+  type MethodHandlers,
+  type PatternParams,
+  route,
+  type RouteDef,
+  type Router,
+  router,
+  type RouterOptions,
+} from "../web/route_list.ts";
+export type { FetchApp } from "../web/serve.ts";
+export { serve, type ServeLimits, type ServeOptions, Server, type StopOptions } from "./serve.ts";
 export { serveDir, type ServeDirOptions } from "../web/serve_dir.ts";
 export { type SecurityHeaderOptions, securityHeaders } from "../web/security.ts";
 export { HttpError, type HttpErrorOptions } from "../web/http_error.ts";
