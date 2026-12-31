@@ -93,9 +93,45 @@ pub fn to_string(x: f64) -> String {
     if x.is_infinite() {
         return if x > 0.0 { "Infinity" } else { "-Infinity" }.to_owned();
     }
+    if let Some(text) = short(x) {
+        return text;
+    }
     if x < 0.0 {
         return format!("-{}", to_string(-x));
     }
+    of_digits(x)
+}
+
+/// What [`of_digits`] gives for the integers and for the numbers with few decimals, which are nearly all that a program
+/// writes, without looking for their shortest digits.
+fn short(x: f64) -> Option<String> {
+    /// Every integer under it is a `f64`.
+    const INTEGERS: f64 = (1u64 << f64::MANTISSA_DIGITS) as f64;
+    /// Two numbers of 15 digits or fewer are never the same `f64`, so one that reads back as `x` is the shortest.
+    const FIFTEEN_DIGITS: f64 = 1e15;
+    const POWERS: [f64; 4] = [1e1, 1e2, 1e3, 1e4];
+    let sign = if x < 0.0 { "-" } else { "" };
+    let x = x.abs();
+    if x < INTEGERS && x.trunc() == x {
+        let whole = (x as u64).to_string();
+        return Some(if sign.is_empty() { whole } else { sign.to_owned() + &whole });
+    }
+    for (power, places) in POWERS.into_iter().zip(1..) {
+        // The product may be rounded. The quotient is the `f64` that the decimal is read as.
+        let scaled = (x * power).round();
+        if scaled >= FIFTEEN_DIGITS {
+            return None;
+        }
+        if scaled / power == x {
+            let (scaled, power) = (scaled as u64, power as u64);
+            return Some(format!("{sign}{}.{:0places$}", scaled / power, scaled % power));
+        }
+    }
+    None
+}
+
+/// `Number::toString(x)` in base 10 of a finite number over 0, from its shortest digits.
+fn of_digits(x: f64) -> String {
     let (d, n) = digits(x);
     let k = d.len() as i32;
     if k <= n && n <= 21 {

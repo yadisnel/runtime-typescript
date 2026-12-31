@@ -1,6 +1,6 @@
 //! The numbers whose exact digits are written, which takes long, are few, and every tie is among them.
 
-use super::{digits, may_be_halfway, nearest_even};
+use super::{digits, may_be_halfway, nearest_even, of_digits, short, to_string};
 
 /// Checks that `x` has the digits that its exact value gives.
 fn check(x: f64) {
@@ -48,5 +48,57 @@ fn the_numbers_that_people_write_need_no_exact_digits() {
     for x in [11.0, 101.0, 1_234_567.0, 9_007_199_254_740_991.0, 0.1, 1.5, 123.456] {
         let (found, n) = digits(x);
         assert!(!may_be_halfway(x, found.len() as i32, n), "{x}");
+    }
+}
+
+/// Whether `x` has a short text, which has to be the one that its shortest digits give.
+fn has_short(x: f64) -> bool {
+    let text = short(x);
+    let sign = if x < 0.0 { "-" } else { "" };
+    if let Some(text) = &text {
+        assert_eq!(*text, format!("{sign}{}", of_digits(x.abs())), "{x:e}");
+    }
+    text.is_some()
+}
+
+#[test]
+fn a_short_text_is_the_one_of_the_shortest_digits() {
+    let mut state = 7;
+    for _ in 0..100_000 {
+        let bits = next(&mut state);
+        for shift in [11, 20, 40, 54] {
+            let whole = ((bits >> shift) | 1) as f64;
+            for divisor in [1.0, 2.0, 10.0, 16.0, 100.0, 1e3, 1e4, 1e5] {
+                has_short(whole / divisor);
+                has_short(-whole / divisor);
+                has_short((whole / divisor).next_up());
+            }
+        }
+    }
+    let short_ones = [
+        1.0,
+        -1.0,
+        7.0,
+        1e15,
+        9_007_199_254_740_991.0,
+        0.5,
+        0.07,
+        -0.0001,
+        1.005,
+        59.95,
+        1_234.567_8,
+        100.01,
+    ];
+    assert!(short_ones.into_iter().all(has_short));
+    let others = [9_007_199_254_740_992.0, 1e21, 0.1 + 0.2, 1e-5, 1.0 / 3.0, 5e-324, 1e15 + 0.5];
+    assert!(!others.into_iter().any(has_short));
+}
+
+#[test]
+fn a_short_text_keeps_its_zeros_and_its_sign() {
+    for (x, text) in
+        [(-1.05, "-1.05"), (0.0001, "0.0001"), (20.0, "20"), (-0.0, "0"), (3.007, "3.007")]
+    {
+        assert_eq!(to_string(x), text);
     }
 }
