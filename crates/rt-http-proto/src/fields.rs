@@ -65,9 +65,15 @@ pub(crate) fn values<'a, 'n>(
     headers.iter().filter(move |(n, _)| n.eq_ignore_ascii_case(name)).map(|(_, v)| v.as_str())
 }
 
+/// The members of the list `value`. Only spaces and tabs go around them (RFC 9110, section 5.6.3): a reader that drops
+/// other blanks sees a coding where the one before it saw none.
+pub(crate) fn members(value: &str) -> impl Iterator<Item = &str> {
+    value.split(',').map(|member| member.trim_matches([' ', '\t']))
+}
+
 /// Whether a field `name` lists `option`, ignoring case.
 pub(crate) fn lists(headers: &[(String, String)], name: &str, option: &str) -> bool {
-    values(headers, name).flat_map(|v| v.split(',')).any(|o| o.trim().eq_ignore_ascii_case(option))
+    values(headers, name).flat_map(members).any(|o| o.eq_ignore_ascii_case(option))
 }
 
 /// The name and value of the line of a field of HTTP/1.1 (RFC 9112, section 5), or what is wrong.

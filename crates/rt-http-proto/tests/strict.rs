@@ -94,6 +94,20 @@ fn the_transfer_coding_is_read_from_all_its_fields() {
 }
 
 #[test]
+fn only_spaces_and_tabs_go_around_a_coding_or_an_option() {
+    for space in ["\u{a0}", "\u{85}", "\u{2003}", "\u{3000}"] {
+        for coding in [format!("{space}chunked"), format!("chunked{space}")] {
+            let fields = format!("Transfer-Encoding: {coding}\r\n");
+            assert_eq!(status(&post(&fields, "0\r\n\r\n")), 400, "{coding:?}");
+        }
+        let head = format!("GET / HTTP/1.1\r\nHost: a\r\nConnection: close{space}\r\n\r\n");
+        let r = RequestReader::default().feed(head.as_bytes()).expect("a request").expect("whole");
+        assert!(r.keep_alive, "{space:?}");
+    }
+    assert_eq!(status(&post("Transfer-Encoding: \t chunked\t \r\n", "0\r\n\r\n")), 200);
+}
+
+#[test]
 fn the_connection_options_are_read_from_all_their_fields() {
     let bytes = b"GET / HTTP/1.1\r\nHost: a\r\nConnection: x\r\nConnection: Close\r\n\r\n";
     let r = RequestReader::default().feed(bytes).expect("a request").expect("whole");

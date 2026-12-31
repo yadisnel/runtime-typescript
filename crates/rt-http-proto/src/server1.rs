@@ -314,8 +314,7 @@ impl RequestReader {
 /// How the body of a request ends (RFC 9112, section 6.3): in chunks, by its length, or at once.
 fn body_framing(incoming: &Incoming) -> Result<Framing, Refused> {
     let headers = &incoming.request.headers;
-    let codings: Vec<&str> =
-        values(headers, TRANSFER_ENCODING).flat_map(|v| v.split(',')).map(str::trim).collect();
+    let codings: Vec<&str> = values(headers, TRANSFER_ENCODING).flat_map(fields::members).collect();
     let mut lengths = values(headers, CONTENT_LENGTH);
     let length = lengths.next();
     let Some((last, others)) = codings.split_last() else {
