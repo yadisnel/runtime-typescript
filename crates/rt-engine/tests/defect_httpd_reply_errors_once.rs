@@ -90,8 +90,6 @@ rt_engine::engine_test_case!(a_failing_body_writer_counts_one_reply_error, {
             .port();
         let mut lo = ListenOptions { reuse_address: true, ..ListenOptions::default() };
         lo.set_fixed_cpu(this_shard_id());
-        // listen_opts, not listen_with: the latter takes TLS credentials and exists only with
-        // the tls feature.
         s.as_mut().listen_opts(make_ipv4_address_ip_port(LOCALHOST, port), lo).get()?;
 
         let before = s.reply_errors();

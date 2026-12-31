@@ -26,6 +26,8 @@ const PARTS: &str = "parts";
 const CONNECTIONS: usize = 40;
 /// How long the server waits for a client that says `wait`.
 const LIMIT: Duration = Duration::from_millis(50);
+/// How much a server writes to a client that does not read.
+const UNREAD: usize = 64 << 20;
 
 /// How many bytes come before an alarm rings, which stops the read that waits.
 async fn read_until_the_alarm(stream: &mut TcpStream) -> io::Result<usize> {
@@ -43,6 +45,26 @@ async fn read_until_the_alarm(stream: &mut TcpStream) -> io::Result<usize> {
     })
     .await
     .map(|bytes| bytes.len())
+}
+
+/// What a write gives when nobody reads it and an alarm ends it, and the write after it.
+async fn write_until_the_alarm(stream: &mut TcpStream) -> [io::Result<()>; 2] {
+    // More than what the buffers of both sides of the connection hold.
+    let bytes = vec![0; UNREAD];
+    let (_reader, mut writer, stopper) = stream.split();
+    let mut alarm = Alarm::default();
+    alarm.set(LIMIT);
+    let first = {
+        let mut writing = pin!(writer.write_all(&bytes));
+        poll_fn(|context| {
+            if alarm.poll_rung(context).is_ready() {
+                stopper.stop_writing();
+            }
+            writing.as_mut().poll(context)
+        })
+        .await
+    };
+    [first, writer.write_all(b"more").await]
 }
 
 /// Serves connections on this core until one says `stop`: each gets `<core at accept> <core after an await>
@@ -87,6 +109,14 @@ async fn serve(address: SocketAddr) -> i32 {
     }
 }
 
+/// A connection to `address` on a socket that the engine makes.
+async fn connect(address: SocketAddr) -> TcpStream {
+    let to = SocketAddress::from_ipv4_addr(Ipv4Addr::from_string(&address.to_string()).expect("an address"));
+    let mut socket = make_socket();
+    let connecting = socket.connect(to, SocketAddress::default(), Transport::TCP);
+    TcpStream::over(connecting.await.expect("connects"))
+}
+
 /// Uses the two directions of a connection apart, on a socket that the engine connected, and closes the listener under an
 /// `accept` that waits.
 async fn use_parts() -> i32 {
@@ -94,10 +124,7 @@ async fn use_parts() -> i32 {
     let address = listener.local_address().expect("an address");
     assert!(address.port() != 0 && address.ip().is_loopback(), "{address}");
 
-    let to = SocketAddress::from_ipv4_addr(Ipv4Addr::from_string(&address.to_string()).expect("an address"));
-    let mut socket = make_socket();
-    let connecting = socket.connect(to, SocketAddress::default(), Transport::TCP);
-    let mut client = TcpStream::over(connecting.await.expect("connects"));
+    let mut client = connect(address).await;
     let (accepted, _) = listener.accept().await.expect("accepts");
     let (server, mut input, mut output) = accepted.into_parts();
     client.write_all(b"ping").await.expect("writes");
@@ -110,6 +137,10 @@ async fn use_parts() -> i32 {
     assert!(input.read().await.expect("the end").as_slice().is_empty());
     output.close().await.expect("closes");
     input.close().await.expect("closes");
+
+    let _silent = connect(address).await;
+    let (mut unread, _) = listener.accept().await.expect("accepts");
+    assert!(write_until_the_alarm(&mut unread).await.iter().all(io::Result::is_err));
 
     let mut waiting = pin!(listener.accept());
     let first = poll_fn(|context| std::task::Poll::Ready(waiting.as_mut().poll(context).is_pending())).await;

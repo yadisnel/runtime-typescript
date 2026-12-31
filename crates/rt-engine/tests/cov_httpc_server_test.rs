@@ -1,17 +1,11 @@
-//! Tests of the HTTP server over real TCP connections: the control object that runs a
-//! server on every shard and listens with options, without and with TLS; a single server
-//! with its TLS credentials set beforehand; listen errors with and without TLS; a request
-//! that cannot be parsed, a content length with a sign, a streamed body the handler does not
-//! read, and a reply whose body writer fails.
-//!
-//! Plain requests come from plain threads with blocking sockets; TLS requests come from the
-//! engine's HTTP client. The reactor runs two shards (set before `main`).
+//! Tests of the HTTP server over real TCP connections: a server on one shard and what it answers
+//! to a request that cannot be parsed, a content length with a sign, a streamed body the handler
+//! does not read, and a reply whose body writer fails. Requests come from plain threads with
+//! blocking sockets. The reactor runs two shards (set before `main`).
 #![cfg(target_os = "linux")]
 #![allow(unsafe_code)]
 
 rt_engine::use_engine_allocator!();
-// Without the tls feature only the plain-HTTP case is built; the helpers it shares with the
-// TLS cases stay.
 
 use std::io::Read as _;
 use std::io::Write as _;

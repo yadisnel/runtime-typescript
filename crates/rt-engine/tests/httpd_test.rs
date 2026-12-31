@@ -113,14 +113,9 @@ fn system_error_code(e: &ExceptionPtr) -> Option<i32> {
     e.downcast_ref::<SystemError>().map(|err| err.code())
 }
 
-/// Whether `e` is a system error; gnutls errors count as system errors too.
+/// Whether `e` is a system error.
 fn is_system_error(e: &ExceptionPtr) -> bool {
-    system_error_code(e).is_some() || is_tls_error(e)
-}
-
-/// Without the feature `tls` there are no gnutls errors.
-fn is_tls_error(_e: &ExceptionPtr) -> bool {
-    false
+    system_error_code(e).is_some()
 }
 
 /// Whether `e` is a runtime error, or one of the library errors built on it.
