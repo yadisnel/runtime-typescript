@@ -30,6 +30,10 @@ READ = "/read"
 READ_PATIENCE = 30
 # The names of the server functions of a program, and the address of each one.
 FUNCTIONS = "/_rt/fn"
+# A page whose shell is made in the build, what its hole waits and its requests in a second.
+HOLES = "/holes"
+HOLES_WAIT_MS = 100
+HOLES_RATE = 1000
 IMAGE = "/_rt/img?src=picture&w=640"
 
 
@@ -87,6 +91,7 @@ ALL = {
     "still": Scenario({"still": Load("/still")}, (0.5,), LIMIT_SECONDS, "still", programs=("limits",)),
     "image": Scenario({"image": Load(IMAGE)}, (0.5,), LIMIT_SECONDS, "image", programs=("limits",)),
     "query": Scenario({}, programs=("limits",)),
+    "holes": Scenario({}, programs=("limits",)),
     "shell": Scenario({"home": Load("/")}, (0.5,), LIMIT_SECONDS, "home", programs=("fullstack server",), ready="/"),
     "reads": Scenario({}, programs=("limits",)),
     "sockets": Scenario({}, programs=("limits",), helpers=("sockets",)),
@@ -136,10 +141,14 @@ class Client:
 
     def steady(self, load: Load, rate: float, seconds: int) -> dict:
         """The latencies at `rate` requests per second, from when each request had to go."""
+        return loads.of_oha(self.sent(load, rate, seconds))
+
+    def sent(self, load: Load, rate: float, seconds: int) -> str:
+        """What `oha` writes after sending `rate` requests per second."""
         asked = ["-z", f"{self.lasting(seconds)}s", "-c", str(load.connections), "-q", f"{rate:.0f}"]
         address = f"http://127.0.0.1:{servers.PORT}{load.path}"
         written = ["--no-tui", "--output-format", "json"]
-        return loads.of_oha(self._run([self.oha, *written, *asked, "--latency-correction", address]))
+        return self._run([self.oha, *written, *asked, "--latency-correction", address])
 
 
 def take(path: str, patience: int) -> None:
@@ -221,6 +230,19 @@ def beside_query(client: Client) -> dict[str, float]:
         load = Load(path, SHORT_CONNECTIONS)
         found[f"{name} p50_ms"] = client.steady(load, SHORT_RATE, load.seconds)["p50_ms"]
     return found | {"added_ms": found["query p50_ms"] - found["route p50_ms"]}
+
+
+def holes(client: Client) -> dict[str, float]:
+    """The time until the first byte of a page whose holes wait, and until its last one."""
+    load = Load(HOLES)
+    answers.check(servers.PORT, load.path)
+    client.steady(load, HOLES_RATE, WARM_UP_SECONDS)
+    written = client.sent(load, HOLES_RATE, LIMIT_SECONDS)
+    whole = loads.of_oha(written)["p50_ms"]
+    if whole < HOLES_WAIT_MS:
+        raise loads.FailedLoad(f"the page ends after {whole:g} ms, before its holes")
+    times = {f"first byte {name}": value for name, value in loads.first_bytes(written).items()}
+    return times | {"whole p50_ms": whole}
 
 
 def round_of(scenario: Scenario, client: Client, startup_ms: float) -> dict[str, float]:

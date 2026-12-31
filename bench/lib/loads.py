@@ -27,6 +27,21 @@ def of_wrk(text: str) -> dict:
 
 def of_oha(text: str) -> dict:
     """The output of `oha --output-format json`."""
+    given = checked(text)
+    return {"requests_per_second": given["summary"]["requestsPerSec"]} | milliseconds(given["latencyPercentiles"])
+
+
+def first_bytes(text: str) -> dict:
+    """The times until the first byte of each answer, in the output of `oha`."""
+    return milliseconds(checked(text)["firstBytePercentiles"])
+
+
+def milliseconds(latencies: dict[str, float]) -> dict[str, float]:
+    return {f"{name}_ms": latencies[name] * MILLISECONDS for name in PERCENTILES}
+
+
+def checked(text: str) -> dict:
+    """What `oha` writes, when every answer was right."""
     given = json.loads(text)
     statuses, errors = given["statusCodeDistribution"], given["errorDistribution"]
     wrong = {status: count for status, count in statuses.items() if status != OK}
@@ -35,6 +50,4 @@ def of_oha(text: str) -> dict:
         raise FailedLoad(", ".join(f"{count} of {what}" for what, count in wrong.items()))
     if not statuses:
         raise FailedLoad("no answer")
-    latencies = given["latencyPercentiles"]
-    times = {f"{name}_ms": latencies[name] * MILLISECONDS for name in PERCENTILES}
-    return {"requests_per_second": given["summary"]["requestsPerSec"]} | times
+    return given

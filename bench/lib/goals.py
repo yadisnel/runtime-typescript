@@ -36,6 +36,7 @@ GOALS = {
     "image": Goal("p99_ms", 1, "limits"),
     # What a query from an island takes over the time of its function.
     "query": Goal("added_ms", 0.1, "limits"),
+    "holes": Goal("first byte p99_ms", 2, "limits"),
     "shell": Goal("p99_ms", 5, "fullstack server"),
     "reads": Goal("p99_ms", 2, "limits"),
     # A million WebSockets that say nothing in 4 GiB, and a message to 10,000 of them in 5 ms.

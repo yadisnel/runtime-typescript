@@ -40,6 +40,9 @@ def is_right(address: str, body: str) -> bool:
     if parts.path == "/fortunes":
         has_all = all(text in body for text in (ESCAPED, ADDED)) and body.count("<tr><td>") == FORTUNES
         return has_all and body.startswith(FORTUNES_BEGIN) and body.endswith(JAPANESE)
+    if parts.path == "/holes":
+        # The hole comes after the end of the shell.
+        return body.startswith("<!DOCTYPE html>") and "nobody" in body
     if parts.path in ("/still", "/"):
         return body.startswith("<!DOCTYPE html>") and body.endswith("</html>")
     if parts.path == "/_rt/img":

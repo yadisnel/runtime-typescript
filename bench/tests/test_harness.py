@@ -41,6 +41,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             "/_rt/img?src=picture&w=640": b"\\x89PNG",
             "/": page,
             "/still": page,
+            "/holes": page + b"<template>nobody</template>",
             "/read": b"5",
             "/logged": hello,
             "/plaintext": hello,
@@ -357,6 +358,18 @@ class Harness(unittest.TestCase):
         self.made["limits"] = {"command": [sys.executable, str(self.folder / "server.py")], "version": "1"}
         self.assertEqual(self.run_bench("query", "--rounds", "1")[0], 0)
         self.assertIn("which function it has: HTTP Error 403", self.result()["targets"]["limits"]["reason"])
+
+    def test_a_page_with_holes_is_measured_until_its_first_byte(self):
+        waits = OHA | {"latencyPercentiles": {name: 0.101 for name in OHA["latencyPercentiles"]}}
+        waits["firstBytePercentiles"] = OHA["latencyPercentiles"]
+        (self.folder / "oha.json").write_text(json.dumps(waits), encoding="utf-8")
+        metrics = self.metrics_of("holes", "limits")
+        self.assertEqual((metrics["first byte p99_ms"], metrics["whole p50_ms"]), (2.0, 101.0))
+
+    def test_a_page_that_does_not_wait_for_its_holes_is_not_measured(self):
+        self.made["limits"] = {"command": [sys.executable, str(self.folder / "server.py")], "version": "1"}
+        self.assertEqual(self.run_bench("holes", "--rounds", "1")[0], 0)
+        self.assertIn("before its holes", self.result()["targets"]["limits"]["reason"])
 
     def test_the_short_requests_go_while_the_server_reads(self):
         slow = f"#!/bin/sh\nsleep 0.5\ncat {self.folder / 'oha.json'}\n"

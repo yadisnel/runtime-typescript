@@ -28,6 +28,7 @@ class Answers(unittest.TestCase):
             "/fortunes": fortunes(),
             "/_rt/img?src=picture&w=640": "\ufffdPNG\r\n",
             "/_rt/fn/abc?i=7": "7",
+            "/holes": "<!DOCTYPE html><html></html><template>nobody</template>",
         }
         for address, body in right.items():
             self.assertTrue(answers.is_right(address, body), address)
@@ -37,6 +38,7 @@ class Answers(unittest.TestCase):
             ("/plaintext", "hello"),
             ("/_rt/img?src=picture&w=640", "no picture"),
             ("/_rt/fn/abc?i=7", "8"),
+            ("/holes", "<!DOCTYPE html><html></html>"),
             ("/json", '{"message":"hello"}'),
             ("/db", '{"id":1,"randomnumber":2}'),
             ("/db", '{"id":0,"randomNumber":2}'),

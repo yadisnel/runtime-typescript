@@ -153,6 +153,14 @@ p99 under 1 ms.
 
 The median of the query is under 100 µs over that of the route.
 
+### `scenario holes`
+
+```ts
+1,000 requests per second of a page with `prerender = "partial"` whose hole waits 100 ms
+```
+
+p99 under 2 ms until the first byte.
+
 ### `scenario shell`
 
 ```ts

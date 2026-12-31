@@ -27,6 +27,7 @@ def oha(statuses: dict, errors: dict) -> str:
         {
             "summary": {"requestsPerSec": 5000.0},
             "latencyPercentiles": latencies,
+            "firstBytePercentiles": {name: seconds / 2 for name, seconds in latencies.items()},
             "statusCodeDistribution": statuses,
             "errorDistribution": errors,
         }
@@ -61,6 +62,12 @@ class Loads(unittest.TestCase):
         late = {"aborted due to deadline": 12}
         expected = {"requests_per_second": 5000.0, "p50_ms": 1.0, "p99_ms": 2.0, "p99.9_ms": 4.0, "p99.99_ms": 8.0}
         self.assertEqual(loads.of_oha(oha({"200": 50000}, late)), expected)
+
+    def test_oha_gives_the_times_until_the_first_byte(self):
+        expected = {"p50_ms": 0.5, "p99_ms": 1.0, "p99.9_ms": 2.0, "p99.99_ms": 4.0}
+        self.assertEqual(loads.first_bytes(oha({"200": 50000}, {})), expected)
+        with self.assertRaisesRegex(loads.FailedLoad, "503"):
+            loads.first_bytes(oha({"200": 10, "503": 1}, {}))
 
     def test_an_answer_that_is_not_a_200_fails_the_load_of_oha(self):
         with self.assertRaisesRegex(loads.FailedLoad, "503"):

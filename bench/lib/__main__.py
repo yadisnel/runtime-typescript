@@ -83,6 +83,8 @@ def measured(asked, target: servers.Target, client, cpus: list[int], made: dict)
                 return scenarios.beside_reads(client)
             if name == "query":
                 return scenarios.beside_query(client)
+            if name == "holes":
+                return scenarios.holes(client)
             if name == "sockets":
                 return special.sockets(process.pid, made["sockets"]["command"], client.cpus, servers.PORT)
             if name == "profile":
