@@ -1,0 +1,20 @@
+POST	/projects	{"name": "House"}	201	{"id":1,"name":"House"}
+POST	/projects	{"name": "Garden"}	201	{"id":2,"name":"Garden"}
+GET	/projects/1/tasks		200	[]
+POST	/projects/1/tasks	{"title": "paint", "points": 3, "note": null}	201	{"title":"paint","points":3,"isDone":false}
+POST	/projects/1/tasks	{"title": "clean", "points": 5, "note": "paint first"}	201	{"title":"clean","points":5,"isDone":false}
+POST	/projects/1/tasks	{"title": "50% off", "points": 3, "note": "it's cheap"}	201	{"title":"50% off","points":3,"isDone":false}
+POST	/projects/2/tasks	{"title": "paint", "points": 1, "note": null}	201	{"title":"paint","points":1,"isDone":false}
+GET	/projects/1/tasks		200	[{"title":"clean","points":5,"note":"paint first"},{"title":"50% off","points":3,"note":"it's cheap"},{"title":"paint","points":3,"note":null}]
+GET	/projects/1/tasks?text=paint		200	[{"title":"clean","points":5,"note":"paint first"},{"title":"paint","points":3,"note":null}]
+GET	/projects/1/tasks?text=PAINT		200	[{"title":"clean","points":5,"note":"paint first"},{"title":"paint","points":3,"note":null}]
+GET	/projects/2/tasks		200	[{"title":"paint","points":1,"note":null}]
+GET	/projects/1/tasks/paint		200	{"title":"paint","points":3,"note":null,"isDone":false}
+GET	/projects/1/tasks/nothing		404	{"error":"there is no such task"}
+POST	/projects/1/tasks/paint/end		200	{"left":2}
+GET	/projects/1/tasks/paint		200	{"title":"paint","points":4,"note":null,"isDone":true}
+GET	/projects/1/tasks		200	[{"title":"clean","points":5,"note":"paint first"},{"title":"50% off","points":3,"note":"it's cheap"}]
+DELETE	/projects/1/tasks		200	{"gone":1}
+DELETE	/projects/1/tasks		200	{"gone":0}
+GET	/projects/1/tasks/paint		404	{"error":"there is no such task"}
+GET	/projects/2/tasks/paint		200	{"title":"paint","points":1,"note":null,"isDone":false}

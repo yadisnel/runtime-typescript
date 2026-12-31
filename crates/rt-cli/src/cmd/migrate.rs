@@ -117,12 +117,25 @@ impl Asked {
 fn sources(folder: &Path) -> Result<Vec<File>, (PathBuf, io::Error)> {
     let mut paths = Vec::new();
     source_files(folder, Path::new(""), &mut paths);
+    schemas(folder, &mut paths);
     let is_own = |path: &&String| !BUILT.iter().any(|built| path.starts_with(built)) && !path.ends_with(".config.ts");
     let read = |path: &String| {
         let bytes = fs::read(folder.join(path)).map_err(|error| (folder.join(path), error))?;
         Ok(File { path: path.clone(), text: readable(&bytes).replace("\r\n", "\n") })
     };
     paths.iter().filter(is_own).map(read).collect()
+}
+
+/// The files of the schema of Prisma, in their folder or in the one of the project.
+fn schemas(folder: &Path, paths: &mut Vec<String>) {
+    let mut own = Vec::new();
+    for inside in ["", "prisma", "prisma/schema"] {
+        let names = fs::read_dir(folder.join(inside)).into_iter().flatten().flatten();
+        let names = names.filter_map(|entry| Path::new(inside).join(entry.file_name()).to_str().map(str::to_owned));
+        own.extend(names.filter(|path| Path::new(path).extension().is_some_and(|end| end == "prisma")));
+    }
+    own.sort_unstable();
+    paths.extend(own);
 }
 
 /// The project converted, in the style of `rt fmt`.
@@ -133,7 +146,7 @@ fn migrated(convert: Convert, files: &[File]) -> Migrated {
         let kind = match end {
             Some("ts") => FileKind::Ts,
             Some("tsx") => FileKind::Tsx,
-            // The statements of a migration.
+            // The statements of a migration, or a schema that stays.
             _ => return file,
         };
         // One with a syntax error stays as it was, and the report has it.

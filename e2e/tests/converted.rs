@@ -91,3 +91,8 @@ fn answers_alike(name: &str) {
 fn a_program_with_drizzle_and_zod_answers_alike() {
     answers_alike("library");
 }
+
+#[test]
+fn a_program_with_prisma_answers_alike() {
+    answers_alike("tasks");
+}

@@ -127,12 +127,13 @@ fn each_sample_compiles_but_where_it_has_a_habit() {
     let of_shop: Named = &[("express-app", "src/handlers/orders.ts"), ("express-handler", "src/handlers/orders.ts")];
     let of_notes: Named = &[("next-import", "src/routes/api/notes/[id]/index.ts"), ("next-import", "src/lib/notes.ts")];
     let of_library: Named = &[("remix-import", "src/routes/(auth)/login.tsx")];
-    let samples: [(&str, &str, Named, Named); 5] = [
+    let samples: [(&str, &str, Named, Named); 6] = [
         ("express/shop", "express", &[], of_shop),
         ("next/notes", "next", OF_NOTES, of_notes),
         ("next/journal", "next", &[], &[]),
         ("remix/library", "remix", OF_LIBRARY, of_library),
         ("express/library", "express", &[], &[]),
+        ("express/tasks", "express", &[], &[]),
     ];
     let mut wrong = Vec::new();
     for (sample, framework, others, expected) in samples {
@@ -167,6 +168,11 @@ fn has_right_queries(sample: &str, url: &str, count: usize) {
 #[test]
 fn the_queries_of_drizzle_are_right_for_its_migration() {
     has_right_queries("express/library", "sqlite:library.db", 7);
+}
+
+#[test]
+fn the_queries_of_prisma_are_right_for_its_migration() {
+    has_right_queries("express/tasks", "sqlite:tasks.db", 7);
 }
 
 #[test]

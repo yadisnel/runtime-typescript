@@ -64,6 +64,12 @@ fn a_library_of_express_keeps_its_tables_and_its_checks() {
 }
 
 #[test]
+fn the_tasks_of_express_keep_the_schema_of_prisma() {
+    let made = converts("express/tasks", express::migrate);
+    assert_eq!(made.database.as_deref(), Some("sqlite:tasks.db"));
+}
+
+#[test]
 fn the_notes_of_next_become_a_project_with_pages_actions_and_islands() {
     assert_eq!(converts("next/notes", next::migrate).port, None);
 }

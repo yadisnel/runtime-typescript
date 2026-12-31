@@ -3,6 +3,7 @@
 
 mod drizzle;
 mod facts;
+mod prisma;
 mod reader;
 mod sql;
 mod zod;
@@ -47,8 +48,12 @@ const MIGRATION: &str = "migrations/0001_schema.sql";
 /// Converts the data of a project, and the rest with `framework`. Its specifiers may start with `alias`.
 pub fn through(files: &[File], alias: Option<&Alias>, framework: impl Fn(&[File]) -> Migrated) -> Migrated {
     let mut report = Report::of(files);
-    let changed = zod(files, alias, &mut report);
-    let (changed, database) = of_database(&changed, alias, &mut report);
+    let is_schema = |file: &&File| file.path.ends_with(prisma::END);
+    let (schemas, files): (Vec<&File>, Vec<&File>) = files.iter().partition(is_schema);
+    let (schemas, files): (Vec<File>, Vec<File>) =
+        (schemas.into_iter().cloned().collect(), files.into_iter().cloned().collect());
+    let changed = zod(&files, alias, &mut report);
+    let (changed, database) = of_database(&changed, &schemas, alias, &mut report);
     let mut migrated = framework(&changed);
     report.join(migrated.report);
     migrated.report = report;
@@ -56,6 +61,9 @@ pub fn through(files: &[File], alias: Option<&Alias>, framework: impl Fn(&[File]
         migrated.files.push(File { path: MIGRATION.to_owned(), text: own.migration });
         migrated.files.sort_unstable_by(|a, b| a.path.cmp(&b.path));
         migrated.database = own.url;
+    } else if !schemas.is_empty() {
+        migrated.files.extend(schemas);
+        migrated.files.sort_unstable_by(|a, b| a.path.cmp(&b.path));
     }
     migrated
 }
@@ -66,9 +74,15 @@ fn zod(files: &[File], alias: Option<&Alias>, report: &mut Report) -> Vec<File> 
     made(files, &modules, &texts, report)
 }
 
-fn of_database(files: &[File], alias: Option<&Alias>, report: &mut Report) -> (Vec<File>, Option<Database>) {
+fn of_database(
+    files: &[File],
+    schemas: &[File],
+    alias: Option<&Alias>,
+    report: &mut Report,
+) -> (Vec<File>, Option<Database>) {
     let modules: Vec<Read<'_>> = files.iter().filter_map(read).collect();
-    match drizzle::convert(&modules, alias, report) {
+    let own = drizzle::convert(&modules, alias, report);
+    match own.or_else(|| prisma::convert(schemas, &modules, alias, report)) {
         Some(own) => (made(files, &modules, &own.texts, report), Some(own.database)),
         None => (files.to_vec(), None),
     }

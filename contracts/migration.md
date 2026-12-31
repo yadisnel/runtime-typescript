@@ -4,7 +4,7 @@ What the conversion of each framework reads, what it writes and what it leaves.
 
 ## Every framework
 
-`rt migrate <folder> --from <framework>` reads the `.ts` and `.tsx` files of a folder, without `node_modules/`, `target/`,
+`rt migrate <folder> --from <framework>` reads the `.ts`, `.tsx` and `.prisma` files of a folder, without `node_modules/`, `target/`,
 `dist/`, `build/`, `coverage/`, hidden files, declarations and `*.config.ts`. The new project goes to `<folder>-rt`, or to
 the folder of `--out`, which must be empty or not exist. It has the files of the template `minimal` without its example,
 the converted files in the style of `rt fmt`, a copy of `public/` and the report, `migrate-report.md` unless `--report`
@@ -115,6 +115,44 @@ A schema is converted whole. When a table has something that is not in the lists
 
 `$default`, `$onUpdate`, `onConflictDoUpdate`, `leftJoin`, `groupBy`, a subquery, `$count`, `prepare`, `notInArray`, a
 template `sql` of Drizzle inside a query, and what a driver gives after a change without `returning` are left.
+
+### Prisma
+
+The schema is `schema.prisma`, or the files `.prisma` of `prisma/` and of `prisma/schema/`, and the client the one of
+`new PrismaClient()`, also when a global variable keeps it. The file of the client has the types of the models and of the
+enums that the program names.
+
+| Prisma | rt |
+|--------|----|
+| `model`, `enum`, `@id`, `@@id`, `@unique`, `@@unique`, `@@index`, `@map`, `@@map`, `@relation`, `@default` | the tables, their constraints and their indexes |
+| `prisma.book.findMany({ where, orderBy, take, skip, select })` | ``prisma.sql<Book>`select … from "Book"` `` |
+| `findUnique`, `findFirst` | ``(await prisma.sql<Book>`…`.maybeOne()) ?? null`` |
+| `equals`, `not`, `gt`, `gte`, `lt`, `lte`, `in`, `contains`, `startsWith`, `endsWith`, `AND`, `OR`, `NOT`, the name of a key of several columns | `where …` |
+| `create({ data })`, `update({ where, data })`, `delete({ where })` | `insert`, `update` and `delete` with `returning` and `.one()` |
+| `{ increment: n }`, `{ decrement: n }` in `data` | `"pages" = "pages" + n` |
+| `createMany`, `updateMany`, `deleteMany` | the same with `.exec()`, whose `rowsAffected` is `count` |
+| `count({ where })` | `select count(*) …` |
+| `@updatedAt`, `@default(uuid())`, `@default(now())` | a value that the program gives, as the client does |
+| `prisma.$transaction(async (tx) => …)`, `prisma.$disconnect()` | `prisma.transaction(async (tx) => …)`, `prisma.close()` |
+| `Book`, `State` and `State.NEW` of the client | an interface, a union of texts, `"NEW"` |
+
+These things are not the same:
+
+- an `update` or a `delete` of a row that is not there fails with `ERR_SQL_NO_ROWS`;
+- a variable with a negative number in `take`, which counts from the end in Prisma, is an error in PostgreSQL and in MySQL,
+  and no limit in SQLite;
+- the file of SQLite is in the folder of the project, and Prisma has it in the one of the schema.
+
+These parts are left, besides those of both libraries:
+
+- a value that may be `null` in a condition, for which Prisma asks `is null`;
+- `findUniqueOrThrow`, `findFirstOrThrow`, `upsert`, `aggregate`, `groupBy`, `cursor`, `distinct`, `notIn`, `omit`,
+  `mode: "insensitive"` and an order with `nulls`;
+- a `create` that needs a value that only the client makes, such as `cuid()`;
+- a change of one row in MySQL, which does not give the row back;
+- a transaction with options or with a list of queries, `$queryRaw`, `$executeRaw`, `$connect` and a client with
+  `$extends`;
+- the types of `Prisma`, such as `Prisma.BookWhereInput`, and the code of an error, such as `P2002`.
 
 ## Express
 
