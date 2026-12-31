@@ -31,17 +31,26 @@ struct State {
 
 #[derive(Debug)]
 struct Shared {
+    /// Taken while the thread writes, which lasts what the output needs: a core never waits for it.
     state: Mutex<State>,
+    /// The buffers that the thread does not know yet.
+    joining: Mutex<Vec<Consumer>>,
     flushed: Condvar,
     /// Whether the thread waits until somebody wakes it.
     is_asleep: AtomicBool,
     /// The entries lost because the output did not take them.
     failed: AtomicU64,
+    /// Those lost because the buffer of their core was full.
+    dropped: AtomicU64,
 }
 
 impl Shared {
     fn state(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn joining(&self) -> MutexGuard<'_, Vec<Consumer>> {
+        self.joining.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
@@ -69,6 +78,9 @@ impl CoreLog {
     /// The same for an entry of a stream.
     pub fn write_to(&mut self, stream: Stream, entry: &[u8]) -> bool {
         let is_taken = self.producer.push(stream, entry);
+        if !is_taken {
+            self.shared.dropped.fetch_add(1, Ordering::Relaxed);
+        }
         if self.shared.is_asleep.load(Ordering::SeqCst) && self.shared.is_asleep.swap(false, Ordering::SeqCst) {
             self.thread.unpark();
         }
@@ -87,9 +99,11 @@ impl Flusher {
             State { buffers: Vec::new(), output, asked: 0, done: 0, is_ending: false, is_over: false, failure: None };
         let shared = Arc::new(Shared {
             state: Mutex::new(state),
+            joining: Mutex::default(),
             flushed: Condvar::new(),
             is_asleep: AtomicBool::new(false),
             failed: AtomicU64::new(0),
+            dropped: AtomicU64::new(0),
         });
         let of_thread = Arc::clone(&shared);
         let thread = thread::Builder::new().name("rt-log".to_owned()).spawn(move || run(&of_thread))?;
@@ -104,7 +118,7 @@ impl Flusher {
     #[must_use]
     pub fn core(&self, bytes: usize) -> CoreLog {
         let (producer, consumer) = ring(bytes);
-        self.shared.state().buffers.push(consumer);
+        self.shared.joining().push(consumer);
         let thread = self.thread.as_ref().expect("the thread of the logs").thread().clone();
         CoreLog { producer, shared: Arc::clone(&self.shared), thread }
     }
@@ -144,7 +158,7 @@ impl Flusher {
     /// How many entries were dropped because the buffer of their core was full.
     #[must_use]
     pub fn dropped(&self) -> u64 {
-        self.shared.state().buffers.iter().map(Consumer::dropped).sum()
+        self.shared.dropped.load(Ordering::Relaxed)
     }
 
     /// How many entries were lost because the output did not take them.
@@ -209,6 +223,7 @@ fn turn(shared: &Shared, batch: &mut Batch) -> (bool, bool) {
 /// Writes what the buffers have, with the memory of `batch`. Gives whether there was nothing.
 fn write_all(shared: &Shared, state: &mut State, batch: &mut Batch) -> bool {
     batch.clear();
+    state.buffers.append(&mut shared.joining());
     for buffer in &mut state.buffers {
         buffer.drain(batch);
     }
@@ -226,7 +241,8 @@ fn write_all(shared: &Shared, state: &mut State, batch: &mut Batch) -> bool {
 /// Sleeps until a core or a flush wakes the thread, unless something came before it said that it sleeps.
 fn sleep(shared: &Shared) {
     shared.is_asleep.store(true, Ordering::SeqCst);
-    let state = shared.state();
+    let mut state = shared.state();
+    state.buffers.append(&mut shared.joining());
     let has_work = state.is_ending || state.done < state.asked || state.buffers.iter().any(|buffer| !buffer.is_empty());
     drop(state);
     if !has_work {

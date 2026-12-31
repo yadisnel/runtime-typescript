@@ -1,7 +1,10 @@
 //! The thread that writes the entries of several cores.
 
 use std::fs;
+use std::io::Read;
+use std::os::fd::AsRawFd;
 use std::path::Path;
+use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -107,4 +110,32 @@ fn the_entry_that_ends_the_process_goes_after_those_of_every_core() {
     assert_eq!(lines.pop(), Some("the end"));
     lines.sort_unstable();
     assert_eq!(lines, ["one", "two"]);
+}
+
+/// The most bytes that a pipe keeps for who does not read it, many times over.
+const MORE_THAN_A_PIPE: usize = 1 << 20;
+
+#[test]
+fn a_core_does_not_wait_for_an_output_that_is_slow() {
+    let (mut reader, writer) = std::io::pipe().expect("a pipe");
+    let path = format!("/dev/fd/{}", writer.as_raw_fd());
+    let output = Output::File(LogFile::open(Path::new(&path), None).expect("the pipe"));
+    let flusher = Flusher::start(output).expect("a thread");
+    let mut first = flusher.core(4 * MORE_THAN_A_PIPE);
+    assert!(first.write(&vec![b'a'; MORE_THAN_A_PIPE]));
+    // The thread is in the middle of its write once the pipe has something.
+    let mut some = [0];
+    reader.read_exact(&mut some).expect("the first byte");
+    let (told, tells) = mpsc::channel();
+    thread::scope(|scope| {
+        scope.spawn(|| {
+            let is_taken = flusher.core(64).write(b"b");
+            told.send((is_taken, flusher.dropped())).expect("who waits");
+        });
+        let early = tells.recv_timeout(Duration::from_secs(5));
+        let mut rest = vec![0; MORE_THAN_A_PIPE];
+        reader.read_exact(&mut rest).expect("what the two cores wrote");
+        assert_eq!(early, Ok((true, 0)), "the second core waited for the output");
+        assert_eq!(rest.last(), Some(&b'b'));
+    });
 }

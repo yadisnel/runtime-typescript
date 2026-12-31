@@ -26,20 +26,18 @@ fn entries_come_out_as_they_went_in() {
 }
 
 #[test]
-fn a_full_buffer_drops_the_new_entry_and_counts_it() {
+fn a_full_buffer_drops_the_new_entry() {
     // Four words: an entry of eight bytes takes two.
     let (mut core, mut flusher) = ring(32);
     assert!(core.push(Stream::Log, b"12345678"));
     assert!(core.push(Stream::Log, b"abcdefgh"));
     assert!(!core.push(Stream::Log, b""));
     assert!(!core.push(Stream::Log, b"x"));
-    assert_eq!(flusher.dropped(), 2);
     assert_eq!(texts(&mut flusher), ["12345678", "abcdefgh"]);
     assert!(core.push(Stream::Log, b"123456789012345678901234"));
     assert!(!core.push(Stream::Log, b""));
     assert_eq!(texts(&mut flusher), ["123456789012345678901234"]);
     assert!(!core.push(Stream::Log, &[b'x'; 25]), "larger than the buffer");
-    assert_eq!(flusher.dropped(), 4);
 }
 
 #[test]

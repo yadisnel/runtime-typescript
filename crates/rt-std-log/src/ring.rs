@@ -18,7 +18,6 @@ struct Shared {
     words: Box<[AtomicU64]>,
     written: Padded,
     read: Padded,
-    dropped: AtomicU64,
 }
 
 impl Shared {
@@ -89,13 +88,12 @@ pub struct Consumer {
 #[must_use]
 pub fn ring(bytes: usize) -> (Producer, Consumer) {
     let words = std::iter::repeat_with(AtomicU64::default).take(bytes.div_ceil(WORD).max(2)).collect();
-    let shared =
-        Arc::new(Shared { words, written: Padded::default(), read: Padded::default(), dropped: AtomicU64::new(0) });
+    let shared = Arc::new(Shared { words, written: Padded::default(), read: Padded::default() });
     (Producer { shared: Arc::clone(&shared), read: 0 }, Consumer { shared })
 }
 
 impl Producer {
-    /// Puts an entry in the buffer. Without room for it, it is counted as dropped and `false` is given.
+    /// Puts an entry in the buffer. Without room for it, it is dropped and `false` is given.
     pub fn push(&mut self, stream: Stream, entry: &[u8]) -> bool {
         let shared = &*self.shared;
         let start = shared.written.0.load(Ordering::Relaxed);
@@ -103,7 +101,6 @@ impl Producer {
         if end - self.read > shared.words.len() {
             self.read = shared.read.0.load(Ordering::Acquire);
             if end - self.read > shared.words.len() {
-                shared.dropped.fetch_add(1, Ordering::Relaxed);
                 return false;
             }
         }
@@ -128,12 +125,6 @@ impl Consumer {
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.shared.written.0.load(Ordering::SeqCst) == self.shared.read.0.load(Ordering::Relaxed)
-    }
-
-    /// How many entries were dropped.
-    #[must_use]
-    pub fn dropped(&self) -> u64 {
-        self.shared.dropped.load(Ordering::Relaxed)
     }
 
     /// Moves to `batch` the entries that there are now.
