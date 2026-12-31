@@ -246,6 +246,10 @@ name = "fullstack"
 path = "examples/fullstack.rs"
 
 [[test]]
+name = "search"
+path = "examples/search.rs"
+
+[[test]]
 name = "agent_session"
 path = "examples/agent_session.rs"
 
