@@ -187,7 +187,7 @@ fn a_type_that_grows_at_each_call_stops_at_the_limit() {
 
 #[test]
 fn a_generic_function_used_as_a_value_takes_anything() {
-    let text = "function id<T>(value: T): T { return value; }\nconst fs = [id];\nshow(fs.length);\n";
+    let text = "function id<T>(value: T): T { return value; }\nconst fs: unknown[] = [id];\nshow(fs.length);\n";
     assert_eq!(instances(text, "id"), ["T=unknown =0"]);
 }
 
@@ -198,7 +198,7 @@ fn a_function_called_with_an_unknown_is_not_one_that_is_only_a_value() {
         "class Named<T> extends Box<T> { name(): string { return \"\"; } }\n",
         "function id<T>(value: T): T { return value; }\nfunction only<T>(value: T): T { return id(value); }\n",
         "function both<T>(value: T): T { return value; }\n",
-        "const u: unknown = 1;\nconst fs = [only];\nconst gs = [both];\n",
+        "const u: unknown = 1;\nconst fs: ((value: number) => number)[] = [only];\nconst gs: ((value: number) => number)[] = [both];\n",
         "show(fs.length, gs.length, both(u), new Named(u).read()(), new Named(u).name());\n",
     );
     let program = program(&[("main.ts", text)]);
@@ -207,8 +207,8 @@ fn a_function_called_with_an_unknown_is_not_one_that_is_only_a_value() {
         let named = mono.instances.iter().filter(|instance| model.functions[instance.function].name == name);
         named.map(|instance| instance.is_asked).collect::<Vec<_>>()
     };
-    assert_eq!([asked("only"), asked("id")], [[false], [false]]);
-    assert_eq!([asked("both"), asked("read"), asked("name")], [[true], [true], [true]]);
+    assert_eq!([asked("only"), asked("id")], [[false, true], [false, true]]);
+    assert_eq!([asked("both"), asked("read"), asked("name")], [vec![true, true], vec![true], vec![true]]);
     let is_inside =
         |i: &&rtc_analysis::mono::Instance| model.functions[i.function].name.is_empty() && !i.env.is_empty();
     assert!(mono.instances.iter().filter(is_inside).all(|instance| instance.is_asked));

@@ -7,6 +7,7 @@
 use rtc_swc::ast::{Expr, Pat, TsEntityName, TsType, TsTypeAnn};
 use rtc_swc::common::{BytePos, Span};
 use rtc_types::intern::{Interner, Parameter, Signature, Type, TypeId, well_known};
+use rtc_types::ir::SymbolId;
 
 use crate::matching::matched;
 use crate::model::{ClassId, FunctionId, Model, Param};
@@ -87,6 +88,22 @@ pub fn function_arguments(
 ) -> Vec<TypeId> {
     let Some(own) = implementing(model, types, function, env) else { return arguments.to_vec() };
     standing(types, &own, (arguments, called))
+}
+
+/// The type arguments of the generic function that `symbol` names, in code inside `env`, where a place that tells none
+/// holds it: what each type parameter extends. None when its code depends on them.
+pub fn held_arguments(model: &Model<'_>, types: &mut Interner, symbol: SymbolId, env: &Env) -> Option<Vec<TypeId>> {
+    let function = model.function_of(symbol)?;
+    let ty = open(types, model.program.symbols[symbol].ty);
+    if types.needs_type_arguments(ty) {
+        return None;
+    }
+    if implementation(model, function).is_some() {
+        return Some(function_arguments(model, types, (function, env), (&[], None)));
+    }
+    let Type::Object { calls, .. } = types.get(ty) else { return None };
+    let params = calls.first()?.type_params.clone();
+    Some(erased(types, &params).into_iter().map(|(_, ty)| apply(types, ty, env)).collect())
 }
 
 /// The types for the type parameters of `generic`: those that make it `known`, or `arguments` when they are as many, or

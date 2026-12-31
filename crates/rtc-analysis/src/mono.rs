@@ -10,7 +10,7 @@ use rtc_types::ir::SymbolId;
 use rtc_types::lang_kinds::KindCall;
 use rtc_types::relate::Relations;
 
-use crate::called::{chosen, function_arguments, is_of_another, key_owners, method_arguments};
+use crate::called::{chosen, function_arguments, held_arguments, is_of_another, key_owners, method_arguments};
 use crate::compat::admits;
 use crate::inspect::inspected;
 use crate::model::{ClassId, FunctionId, FunctionKind, Model, Named, Node, callee_member, peel};
@@ -302,9 +302,14 @@ impl Maker<'_, '_> {
             if class.is_none() && function.is_none() {
                 continue;
             }
-            let arguments = given(model, &mut self.mono.types, (file, *span), env);
+            let mut arguments = given(model, &mut self.mono.types, (file, *span), env);
             if arguments.is_empty() {
-                continue;
+                let held = function.and_then(|target| {
+                    let around = outer(model, model.functions[target].parent, env);
+                    held_arguments(model, &mut self.mono.types, *symbol, &around)
+                });
+                let Some(held) = held else { continue };
+                arguments = held;
             }
             if let Some(class) = class {
                 let made = self.new_class(class, &arguments, env);
