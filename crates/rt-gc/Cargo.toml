@@ -11,6 +11,10 @@ publish.workspace = true
 [package.metadata.rt]
 io = false
 
+[[bench]]
+name = "pauses"
+harness = false
+
 # The lints of the workspace, with `unsafe` allowed and its comment required.
 [lints.rust]
 unsafe_code = "allow"

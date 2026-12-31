@@ -55,13 +55,23 @@ impl HeapCell {
     /// Runs `take`; when it finds no memory, collects everything, gives back what is empty and runs it again.
     pub(crate) fn with_pressure<T>(&self, mut take: impl FnMut() -> Option<T>) -> Option<T> {
         take().or_else(|| {
-            let mut collector = self.collector.borrow_mut();
-            collector.collect(self, CollectKind::Major);
-            collector.space.sweep_all(&self.memory);
-            drop(collector);
-            self.pool.borrow_mut().trim(&self.memory);
-            take()
+            // A mark under way keeps what died since it started, so one more collection may follow its end.
+            let was_marking = self.collector.borrow().is_marking();
+            self.collect_all();
+            take().or_else(|| {
+                was_marking.then(|| self.collect_all())?;
+                take()
+            })
         })
+    }
+
+    /// Collects everything and gives back what is empty.
+    fn collect_all(&self) {
+        let mut collector = self.collector.borrow_mut();
+        collector.collect(self, CollectKind::Major);
+        collector.space.sweep_all(&self.memory);
+        drop(collector);
+        self.pool.borrow_mut().trim(&self.memory);
     }
 }
 
@@ -289,9 +299,7 @@ impl HeapCell {
 
     #[cold]
     fn collect_next(&self) {
-        let mut collector = self.collector.borrow_mut();
-        let kind = collector.next_kind(self);
-        collector.collect(self, kind);
+        self.collector.borrow_mut().on_threshold(self);
     }
 
     #[cold]

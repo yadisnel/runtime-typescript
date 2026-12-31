@@ -17,6 +17,11 @@ pub enum CollectKind {
     Major,
 }
 
+/// Whether a collection of `kind` that has ended its mark left the object of this header alive.
+fn survives(header: Header, kind: CollectKind) -> bool {
+    header.has(Flags::MARK) || kind == CollectKind::Minor && header.has(Flags::OLD)
+}
+
 /// The bytes of the cells never used that a run frees at a time.
 const NEW_CELLS_BYTES: usize = 4 << 10;
 
@@ -160,11 +165,30 @@ impl Run {
     /// The object that holds `address`, an address of the run's pages.
     pub(crate) fn find(&self, address: usize) -> Option<NonNull<u8>> {
         let index = (address - self.base.addr().get()) / self.cell;
-        (index < self.bump && self.header_at(index).type_id() != kind::FREE).then(|| self.cell_at(index))
+        (index < self.bump && self.is_object(self.header_at(index))).then(|| self.cell_at(index))
+    }
+
+    /// Whether a cell with this header holds an object: it is not free, nor one that the last collection found dead and
+    /// that waits for the sweep.
+    fn is_object(&self, header: Header) -> bool {
+        header.type_id() != kind::FREE
+            && match self.place {
+                Place::Unswept(kind) => survives(header, kind),
+                _ => true,
+            }
     }
 
     /// Calls `f` with every object and its header.
     pub(crate) fn each_object(&self, mut f: impl FnMut(NonNull<u8>, Header)) {
+        self.each_used_cell(|object, header| {
+            if self.is_object(header) {
+                f(object, header);
+            }
+        });
+    }
+
+    /// Calls `f` with every object and its header, the dead ones not swept yet included.
+    pub(crate) fn each_used_cell(&self, mut f: impl FnMut(NonNull<u8>, Header)) {
         for index in 0..self.bump {
             let header = self.header_at(index);
             if header.type_id() != kind::FREE {
@@ -180,9 +204,7 @@ impl Run {
         (self.free, self.used) = (None, 0);
         for index in (0..self.bump).rev() {
             let (cell, header) = (self.cell_at(index), self.header_at(index));
-            let old = kind == CollectKind::Minor && header.has(Flags::OLD);
-            let live = header.has(Flags::MARK) || old;
-            if header.type_id() == kind::FREE || !live {
+            if header.type_id() == kind::FREE || !survives(header, kind) {
                 if header.has(Flags::SECRET) {
                     // SAFETY: a dead object, whose cell nothing uses.
                     unsafe { wipe(cell, self.cell) };
@@ -219,7 +241,7 @@ impl Run {
         let end = start + CARD_SIZE;
         for index in start / self.cell..end.div_ceil(self.cell).min(self.bump) {
             let (header, at) = (self.header_at(index), index * self.cell);
-            if header.type_id() != kind::FREE && header.has(Flags::OLD | Flags::MARK) {
+            if self.is_object(header) && header.has(Flags::OLD | Flags::MARK) {
                 f(self.cell_at(index), header, start.saturating_sub(at), (end - at).min(self.cell));
             }
         }

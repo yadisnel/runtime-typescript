@@ -17,6 +17,12 @@ use crate::type_info::Types;
 use crate::weak::WeakRoots;
 use crate::{conservative, verify};
 
+/// The bytes that the program allocates between two slices of a collection that it does not leave to an idle core.
+const STEP: usize = 1 << 20;
+/// How many times the slice of an idle core such a slice takes: with the bytes of [`STEP`], a mark of a gigabyte ends
+/// after a few hundred of them.
+const SLICES: u32 = 2;
+
 /// The collector of a heap.
 #[derive(Debug)]
 pub(crate) struct Collector {
@@ -31,8 +37,12 @@ pub(crate) struct Collector {
     pub(crate) stats: HeapStats,
     /// Whether a mark is under way.
     marking: bool,
+    /// The live bytes that the last major collection left.
+    major_live: usize,
     /// The live bytes that make the next collection a major one.
     major_at: usize,
+    /// The bytes allocated since the last collection that end the mark under way without more slices.
+    mark_by: usize,
 }
 
 impl Collector {
@@ -48,7 +58,9 @@ impl Collector {
             weak: WeakRoots::default(),
             stats: HeapStats::default(),
             marking: false,
+            major_live: 0,
             major_at: 0,
+            mark_by: 0,
         }
     }
 
@@ -80,10 +92,40 @@ impl Collector {
         self.paused(start);
     }
 
+    /// What an allocation does when as many bytes were allocated as the heap allows. A major collection of a large heap
+    /// goes in slices, one for each [`STEP`] that the program allocates, so that no allocation waits for all of it.
+    pub(crate) fn on_threshold(&mut self, cell: &HeapCell) {
+        let kind = self.next_kind(cell);
+        if cell.params.stress || !self.marking && kind == CollectKind::Minor {
+            return self.collect(cell, kind);
+        }
+        let start = Instant::now();
+        let until = start + SLICES * cell.params.slice;
+        let was_marking = self.marking;
+        // A sweep that does not end in time does so whole, before the program has taken much more.
+        let sweep_by = 2 * cell.params.min_threshold.max(self.stats.live_bytes / 8);
+        let is_late = cell.allocated.get() >= sweep_by;
+        if !was_marking && (self.space.sweep_until(&cell.memory, until) || is_late) {
+            self.begin(cell, CollectKind::Major);
+        }
+        let is_over = self.marking
+            && (self.marker.drain(&self.space, &self.types, Some(until)) || cell.allocated.get() >= self.mark_by);
+        match is_over {
+            true if was_marking => self.finish_slices(cell),
+            // The program did nothing since the roots were read.
+            true => self.finish(cell),
+            false => cell.threshold.set(cell.allocated.get() + STEP),
+        }
+        self.stats.major_pauses.add_time(start.elapsed());
+    }
+
     /// Starts a mark with the roots.
     fn begin(&mut self, cell: &HeapCell, kind: CollectKind) {
-        // The marks of the last collection are cleared by its sweep.
-        self.space.sweep_all(&cell.memory);
+        if kind == CollectKind::Major {
+            // The marks of the last collection are cleared by its sweep. A minor one adds its own to them.
+            self.space.sweep_all(&cell.memory);
+        }
+        self.mark_by = cell.allocated.get() + (self.stats.live_bytes / 2).max(cell.params.min_threshold);
         self.types.refresh();
         self.marker.start(kind);
         self.mark_roots(cell);
@@ -159,6 +201,7 @@ impl Collector {
         } else {
             self.stats.major_collections += 1;
             self.stats.live_bytes = self.marker.bytes;
+            self.major_live = self.stats.live_bytes;
             self.major_at = self.stats.live_bytes + params.growth_of(self.stats.live_bytes).max(params.min_threshold);
         }
         let growth = if params.generational { 0 } else { params.growth_of(self.stats.live_bytes) };
@@ -185,6 +228,11 @@ impl Collector {
         census
     }
 
+    /// Whether a mark is under way.
+    pub(crate) fn is_marking(&self) -> bool {
+        self.marking
+    }
+
     /// One step of the work of an idle core; `true` when more remains.
     pub(crate) fn idle_work(&mut self, cell: &HeapCell, budget: Duration) -> bool {
         let start = Instant::now();
@@ -201,9 +249,10 @@ impl Collector {
                 return true;
             }
         }
-        // Half of what would start a collection of a busy core.
-        let grown = self.stats.live_bytes.max(cell.params.min_threshold) / 2;
-        if cell.allocated.get() < grown {
+        // Half of what would start a major collection of a busy core. The minor ones since the last major one count what
+        // they kept.
+        let grown = (self.stats.live_bytes - self.major_live) + cell.allocated.get();
+        if grown < self.major_live.max(cell.params.min_threshold) / 2 {
             return false;
         }
         self.begin(cell, CollectKind::Major);

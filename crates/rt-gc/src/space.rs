@@ -3,6 +3,7 @@
 
 use std::alloc::Layout;
 use std::ptr::NonNull;
+use std::time::Instant;
 
 use crate::cells::Cells;
 use crate::chunk_map::ChunkMap;
@@ -21,6 +22,9 @@ pub(crate) const PAGES: usize = CHUNK_SIZE / PAGE;
 const ONE_PAGE_MAX: usize = 2 << 10;
 /// Empty segments kept for the next allocation.
 const SPARE_SEGMENTS: usize = 1;
+/// The runs that an allocation sweeps at most while it looks for one with room: a heap of a few gigabytes has many
+/// thousands of them full.
+const SWEEPS: usize = 32;
 
 /// Memory from the core's allocator: 1 MiB, or more for one object.
 #[derive(Debug)]
@@ -131,7 +135,8 @@ impl Space {
 
     /// A run of `class` with free cells: one swept now, one swept before, or a new one.
     fn next_run(&mut self, class: usize, memory: &Memory) -> Option<u32> {
-        while let Some(id) = self.classes[class].unswept.pop() {
+        for _ in 0..SWEEPS {
+            let Some(id) = self.classes[class].unswept.pop() else { break };
             if self.sweep(id, memory) && self.run(id).has_room() {
                 // Sweeping put it with the available ones, last.
                 self.classes[class].available.pop();
@@ -283,6 +288,16 @@ impl Space {
         waiting.is_some()
     }
 
+    /// Sweeps until the time is over; `true` when nothing waits.
+    pub(crate) fn sweep_until(&mut self, memory: &Memory, until: Instant) -> bool {
+        while self.sweep_one(memory) {
+            if Instant::now() >= until {
+                return false;
+            }
+        }
+        true
+    }
+
     /// Sweeps every run that is waiting.
     pub(crate) fn sweep_all(&mut self, memory: &Memory) {
         while self.sweep_one(memory) {}
@@ -359,7 +374,7 @@ impl Space {
     /// Overwrites the objects marked as secrets, the dead ones not swept yet included.
     pub(crate) fn wipe_secrets(&self) {
         for run in self.runs() {
-            run.each_object(|object, header| {
+            run.each_used_cell(|object, header| {
                 if header.has(Flags::SECRET) {
                     // SAFETY: the cell of an object that no code will use.
                     unsafe { wipe(object, run.cell) };

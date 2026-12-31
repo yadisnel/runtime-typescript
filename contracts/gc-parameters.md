@@ -7,6 +7,7 @@
 | Heap growth factor | 1.0 | `gc.heap_growth` |
 | Minimum collection threshold | 8 MiB | `gc.min_threshold` |
 | Incremental slice | 1 ms | `gc.slice` |
+| Slice of a major collection while the program allocates | two incremental slices for each MiB | fixed |
 | Card size | 512 bytes | fixed |
 | First arena blocks | 1,040 bytes, 512 bytes, 2 KiB and 8 KiB, one of each | fixed |
 | Arena block size, from the fifth on | 64 KiB | `gc.arena_block`, a power of two from 32 KiB to 1 MiB |
