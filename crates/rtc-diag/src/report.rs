@@ -20,8 +20,23 @@ pub struct Report {
     pub warnings: usize,
 }
 
+/// The diagnostics of a file, and how many of them are still to be shown.
+#[derive(Default)]
+struct Places {
+    found: usize,
+    errors: usize,
+    others: usize,
+}
+
+/// The file of a diagnostic, and whether it is an error; none for one of the project as a whole.
+fn placed(diagnostic: &Diagnostic) -> Option<(usize, bool)> {
+    let primary = diagnostic.primary.as_ref()?;
+    Some((primary.span.file, diagnostic.severity == Severity::Error))
+}
+
 impl Report {
-    /// Orders `found`, drops the repeated ones and keeps the first [`PER_FILE`] of each file.
+    /// Orders `found`, drops the repeated ones and keeps [`PER_FILE`] of each file: its first errors, and its first
+    /// warnings and notes in the places that the errors leave.
     #[must_use]
     pub fn new(mut found: Vec<Diagnostic>) -> Self {
         found.sort_by_key(|d| d.primary.as_ref().map(|p| p.span));
@@ -32,14 +47,26 @@ impl Report {
         });
         let count = |severity| found.iter().filter(|d| d.severity == severity).count();
         let (errors, warnings) = (count(Severity::Error), count(Severity::Warning));
-        let mut of_file: BTreeMap<usize, usize> = BTreeMap::new();
+        let mut of_file: BTreeMap<usize, Places> = BTreeMap::new();
+        for (file, is_error) in found.iter().filter_map(placed) {
+            let places = of_file.entry(file).or_default();
+            places.found += 1;
+            places.errors += usize::from(is_error);
+        }
+        for places in of_file.values_mut() {
+            places.errors = places.errors.min(PER_FILE);
+            places.others = PER_FILE - places.errors;
+        }
+        let hidden = of_file.iter().filter(|(_, p)| p.found > PER_FILE).map(|(file, p)| (*file, p.found - PER_FILE));
+        let hidden = hidden.collect();
         found.retain(|d| {
-            let Some(primary) = &d.primary else { return true };
-            let shown = of_file.entry(primary.span.file).or_default();
-            *shown += 1;
-            *shown <= PER_FILE
+            let Some((file, is_error)) = placed(d) else { return true };
+            let Some(places) = of_file.get_mut(&file) else { return true };
+            let left = if is_error { &mut places.errors } else { &mut places.others };
+            let is_shown = *left > 0;
+            *left = left.saturating_sub(1);
+            is_shown
         });
-        let hidden = of_file.into_iter().filter(|(_, n)| *n > PER_FILE).map(|(file, n)| (file, n - PER_FILE)).collect();
         Self { diagnostics: found, hidden, errors, warnings }
     }
 

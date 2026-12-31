@@ -47,6 +47,17 @@ fn a_file_shows_one_hundred_and_the_others_keep_theirs() {
 }
 
 #[test]
+fn the_errors_of_a_file_take_their_place_before_its_warnings() {
+    let mut found: Vec<Diagnostic> = (0..150).map(|n| at("lint::a", 0, n).severity(Severity::Warning)).collect();
+    found.extend([200, 201].map(|n| at("type::a", 0, n)));
+    let report = Report::new(found);
+    let starts: Vec<u32> = report.diagnostics.iter().filter_map(|d| Some(d.primary.as_ref()?.span.start)).collect();
+    assert_eq!(starts, (0..98).chain([200, 201]).collect::<Vec<u32>>());
+    assert_eq!((report.errors, report.warnings), (2, 150));
+    assert_eq!(report.hidden, [(0, 52)]);
+}
+
+#[test]
 fn a_warning_fails_the_run_only_when_warnings_are_denied() {
     let warnings = Report::new(vec![at("lint::a", 0, 0).severity(Severity::Warning)]);
     assert!(!warnings.fails(false));

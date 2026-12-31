@@ -34,5 +34,6 @@ error[type::a]: m
   `(in dependency acme/x)`.
 - A tab takes four columns and a wide character two. Control characters are printed as U+FFFD.
 - The rewrite shows the lines the edits leave; those of another file come after its path.
+- A file shows 100 diagnostics: its errors first, and its warnings in the places left.
 - After the diagnostics, a file with more than 100 has `note: 23 more diagnostics in this file are not shown`, and the
   last line counts what was found: `2 errors, 1 warning`.
