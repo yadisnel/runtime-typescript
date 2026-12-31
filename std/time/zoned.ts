@@ -2,6 +2,7 @@
 
 import { readAsText } from "../json/classes.ts";
 import {
+  checkedDays,
   daysOf,
   floorDiv,
   floorMod,
@@ -26,7 +27,15 @@ import {
 } from "./plain.ts";
 import { type OffsetParts, Reader } from "./read.ts";
 import { nanosOf, type Timestamp, timestampOf } from "./timestamp.ts";
-import { dayStart, type Disambiguation, instantIn, offsetIn, TimeZone, zoneOf } from "./zone.ts";
+import {
+  dayStart,
+  type Disambiguation,
+  instantIn,
+  offsetIn,
+  TimeZone,
+  usualInstantIn,
+  zoneOf,
+} from "./zone.ts";
 
 let made: (zone: TimeZone, timestamp: Timestamp, offset: i64) => ZonedDateTime;
 
@@ -144,9 +153,15 @@ export class ZonedDateTime {
     if (months === 0 && days === 0) {
       return this.#later(exact);
     }
-    const old = this.dateTime;
-    const date = movedDate(old.date, months, days, "constrain");
-    return zonedFrom(this.zone, new PlainDateTime(date, old.time), "compatible").#later(exact);
+    // The time of the day stays, so only its day is worked out.
+    const local = this.timestamp.epochSeconds + this.offsetSeconds;
+    const day = floorDiv(local, SECONDS_PER_DAY);
+    const other = months === 0
+      ? checkedDays(day + days)
+      : epochDays(movedDate(dateOf(day), months, days, "constrain"));
+    const second = usualInstantIn(this.zone, local + (other - day) * SECONDS_PER_DAY);
+    const moved = zonedAt(this.zone, timestampOf(second, nanosOf(this.timestamp)));
+    return exact === 0 ? moved : moved.#later(exact);
   }
 
   /** The same place some seconds later. */

@@ -87,6 +87,12 @@ export function run(): string {
   const next = start.add({ days: 1 });
   lines.push(`${next} ${start.timestamp.until(next.timestamp)} ${start.add({ hours: 24 })}`);
   lines.push(`${start.add({ months: 1, hours: 1 })} ${start.add({ years: -1, minutes: -30, seconds: 5 })}`);
+  // Some days later at the same time, which the clocks may jump over or show twice.
+  const moves: [string, i32, i32][] = [
+    ["2026-03-28T02:30[Europe/Madrid]", 1, 0], ["2026-10-24T02:30[Europe/Madrid]", 1, 0],
+    ["2026-10-26T02:30[Europe/Madrid]", -1, 1], ["1969-12-31T23:59:59.5[UTC]", 1, 0], ["2026-01-01T00:00[UTC]", 200_000_000, 0],
+  ];
+  lines.push(...moves.map(([text, days, hours]) => failure(() => ZonedDateTime.parse(text).add({ days, hours }))));
   for (const text of ["2026-03-29T02:30", "2026-10-25T02:30", "2026-06-01T12:00"]) {
     const local = PlainDateTime.parse(text);
     lines.push(...WAYS.map((way) => failure(() => local.toZoned("Europe/Madrid", way))));

@@ -30,6 +30,11 @@ export function offsetIn(zone: TimeZone, second: i64): i64 {
   return zoneOffset(placeOf(zone), second);
 }
 
+/** The instant at which the clocks of a zone show `local`, the first of two, or the one after them when they jump over it. */
+export function usualInstantIn(zone: TimeZone, local: i64): i64 {
+  return zoneInstant(placeOf(zone), local);
+}
+
 /** The instant at which the clocks of a zone show `local`, a second counted as in UTC. `shown` is its text. */
 export function instantIn(
   zone: TimeZone,
