@@ -185,6 +185,8 @@ class ServerClient implements PasskeyClient {
  *
  * @example
  * ```ts
+ * import type { PublicKeyCredentialCreationOptionsJSON, RegistrationResponseJSON } from "rt:auth";
+ *
  * export function added(options: PublicKeyCredentialCreationOptionsJSON): Promise<RegistrationResponseJSON> {
  *   return passkey.client().register(options);
  * }

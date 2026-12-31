@@ -1,6 +1,11 @@
 // `passkey` over the requests of a program: the options of each ceremony, the cookie that waits for its answer, and
 // an authenticator of the test that signs with Ed25519.
-import { passkey, PasskeyError } from "rt:auth";
+import {
+  passkey,
+  type PasskeyClient,
+  PasskeyError,
+  type PublicKeyCredentialCreationOptionsJSON,
+} from "rt:auth";
 import { Bytes } from "rt:bytes";
 import { hash, sign } from "rt:crypto";
 import { Ctx } from "rt:http";
@@ -57,13 +62,30 @@ class Authenticator {
 
   #data(flags: number, rest: Bytes): Bytes {
     this.count += 1;
-    return Bytes.concat([hash.sha256(this.#site), Bytes.from(Uint8Array.of(flags, 0, 0, 0, this.count)), rest]);
+    return Bytes.concat([
+      hash.sha256(this.#site),
+      Bytes.from(Uint8Array.of(flags, 0, 0, 0, this.count)),
+      rest,
+    ]);
   }
 
-  register(challenge: string): { id: string; rawId: string; type: string; response: { clientDataJSON: string; attestationObject: string } } {
+  register(challenge: string): {
+    id: string;
+    rawId: string;
+    type: string;
+    response: { clientDataJSON: string; attestationObject: string };
+  } {
     // The key in COSE: OKP, EdDSA, Ed25519 and `x`.
-    const key = Bytes.concat([Bytes.from(Uint8Array.fromHex("a4010103272006215820")), this.#pair.publicKey]);
-    const attested = Bytes.concat([Bytes.from(new Uint8Array(16)), Bytes.from(Uint8Array.of(0, Number(ID.length))), ID, key]);
+    const key = Bytes.concat([
+      Bytes.from(Uint8Array.fromHex("a4010103272006215820")),
+      this.#pair.publicKey,
+    ]);
+    const attested = Bytes.concat([
+      Bytes.from(new Uint8Array(16)),
+      Bytes.from(Uint8Array.of(0, Number(ID.length))),
+      ID,
+      key,
+    ]);
     const data = this.#data(this.flags | ATTESTED, attested);
     const object = Bytes.concat([
       Bytes.from(Uint8Array.fromHex("a363666d74646e6f6e656761747453746d74a068617574684461746158")),
@@ -82,10 +104,18 @@ class Authenticator {
     };
   }
 
-  signIn(challenge: string): { id: string; rawId: string; type: string; response: { clientDataJSON: string; authenticatorData: string; signature: string } } {
+  signIn(challenge: string): {
+    id: string;
+    rawId: string;
+    type: string;
+    response: { clientDataJSON: string; authenticatorData: string; signature: string };
+  } {
     const client = clientData("webauthn.get", challenge, this.#origin);
     const data = this.#data(this.flags, Bytes.empty());
-    const signature = sign.ed25519.sign(this.#pair.secretKey, Bytes.concat([data, hash.sha256(client)]));
+    const signature = sign.ed25519.sign(
+      this.#pair.secretKey,
+      Bytes.concat([data, hash.sha256(client)]),
+    );
     const id = ID.toBase64(true);
     return {
       id,
@@ -116,7 +146,10 @@ async function ceremonies(site: string, origin: string): Promise<void> {
   const device = new Authenticator(hostname, origin);
   const creation = await browser.ask((ctx) => passkey.registrationOptions(ctx, user));
   show("site", `${creation.rp.id} ${creation.pubKeyCredParams.map(({ alg }) => alg).join(" ")}`);
-  show("selection", `${creation.authenticatorSelection.residentKey} ${creation.authenticatorSelection.userVerification}`);
+  show(
+    "selection",
+    `${creation.authenticatorSelection.residentKey} ${creation.authenticatorSelection.userVerification}`,
+  );
   show("the cookie shows the challenge", browser.cookie.includes(creation.challenge));
   const answer = device.register(creation.challenge);
   const credential = await browser.ask((ctx) => passkey.verifyRegistration(ctx, answer));
@@ -126,7 +159,8 @@ async function ceremonies(site: string, origin: string): Promise<void> {
     return "accepted";
   }));
 
-  const request = await browser.ask((ctx) => passkey.authenticationOptions(ctx, { allowCredentials: [ID] }));
+  const request = await browser.ask((ctx) =>
+    passkey.authenticationOptions(ctx, { allowCredentials: [ID] }));
   show("asks for", request.allowCredentials.map(({ id }) => id === ID.toBase64(true)).join(" "));
   const signed = device.signIn(request.challenge);
   const done = await browser.ask((ctx) => passkey.verifyAuthentication(ctx, signed, credential));
@@ -138,10 +172,12 @@ async function refusals(): Promise<void> {
   const device = new Authenticator("example.org", "https://example.org");
   const browser = new Browser(site);
   const again = await browser.ask((ctx) => passkey.registrationOptions(ctx, user));
-  const credential = await browser.ask((ctx) => passkey.verifyRegistration(ctx, device.register(again.challenge)));
+  const credential = await browser.ask((ctx) =>
+    passkey.verifyRegistration(ctx, device.register(again.challenge)));
   const tried = async (from: Browser, challenge: string): Promise<string> =>
-    await outcome(async () =>
-      `count ${(await from.ask((ctx) => passkey.verifyAuthentication(ctx, device.signIn(challenge), credential))).newSignCount}`);
+    await outcome(
+      async () => `count ${(await from.ask((ctx) => passkey.verifyAuthentication(ctx, device.signIn(challenge), credential))).newSignCount}`,
+    );
 
   const first = await browser.ask((ctx) => passkey.authenticationOptions(ctx));
   show("without its cookie", await tried(new Browser(site), first.challenge));
@@ -154,19 +190,28 @@ async function refusals(): Promise<void> {
   device.flags = PRESENT;
   const strict = await browser.ask((ctx) => passkey.authenticationOptions(ctx));
   show("without the person", await tried(browser, strict.challenge));
-  const lax = await browser.ask((ctx) => passkey.authenticationOptions(ctx, { userVerification: "preferred" }));
+  const lax = await browser.ask((ctx) =>
+    passkey.authenticationOptions(ctx, { userVerification: "preferred" }));
   show("which is only preferred", await tried(browser, lax.challenge));
 
-  const waiting = await browser.ask((ctx) => passkey.authenticationOptions(ctx, { conditional: true }));
+  const waiting = await browser.ask((ctx) =>
+    passkey.authenticationOptions(ctx, { conditional: true }));
   show("in a field", `${waiting.mediation} ${waiting.timeout} ${waiting.allowCredentials.length}`);
   for (const id of [Bytes.empty(), Bytes.from(new Uint8Array(65))]) {
-    show(`an id of ${id.length} bytes`, await outcome(async () =>
-      (await browser.ask((ctx) => passkey.registrationOptions(ctx, { ...user, id }))).user.id));
+    show(
+      `an id of ${id.length} bytes`,
+      await outcome(async () =>
+        (await browser.ask((ctx) => passkey.registrationOptions(ctx, { ...user, id }))).user.id),
+    );
   }
   // The server renders the islands that have a client, and only a browser runs its ceremonies.
-  const client = passkey.client();
-  const onServer = await browser.ask((ctx) => passkey.registrationOptions(ctx, user));
-  show("a passkey made on the server", await outcome(async () => (await client.register(onServer)).id));
+  const client: PasskeyClient = passkey.client();
+  const asked = browser.ask((ctx) => passkey.registrationOptions(ctx, user));
+  const onServer: PublicKeyCredentialCreationOptionsJSON = await asked;
+  show(
+    "a passkey made on the server",
+    await outcome(async () => (await client.register(onServer)).id),
+  );
   show("one used there", await outcome(async () => (await client.authenticate(waiting)).id));
 }
 

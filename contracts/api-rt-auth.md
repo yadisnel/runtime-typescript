@@ -302,7 +302,8 @@ Checks the signature and the signature counter, with the errors of `passkey.veri
 function client(): { register(options: PublicKeyCredentialCreationOptionsJSON): Promise<RegistrationResponseJSON>; authenticate(options: PublicKeyCredentialRequestOptionsJSON): Promise<AuthenticationResponseJSON> };
 ```
 
-Island helpers around `navigator.credentials` with base64url encoding.
+Island helpers around `navigator.credentials` with base64url encoding. `rt:auth` exports the types of the options and
+of the answers. The global ones with those names are those of the DOM, which let more members be missing.
 
 An island calls them when the person asks for it, with the options that a server function gave, and sends the answer to
 another one. A second ceremony ends the first with `AbortError`, so a button works while a field offers the passkeys. What

@@ -27,6 +27,11 @@ export { type IdTokenClaims, OAuthError, type OAuthTokens } from "./oauth_flow.t
 export * as magicLink from "./magic.ts";
 export * as oauth from "./oauth_client.ts";
 export * as passkey from "./passkey.ts";
+export type {
+  PasskeyClient,
+  PublicKeyCredentialCreationOptionsJSON,
+  PublicKeyCredentialRequestOptionsJSON,
+} from "./passkey.ts";
 export {
   type AuthenticationResponseJSON,
   PasskeyError,
