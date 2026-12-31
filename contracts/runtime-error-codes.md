@@ -112,6 +112,7 @@ every code of `std/`, `rt-std-*`, the runtime and compiled code is in this table
 | `ERR_OAUTH_ID_TOKEN` | `OAuthError` | Sign-in without an ID token, or with one of another sign-in |
 | `ERR_OAUTH_PROVIDER` | `OAuthError` | Request that the provider refused, or answer that is not one of OAuth |
 | `ERR_OAUTH_STATE` | `OAuthError` | Return of a sign-in that did not start in this browser |
+| `ERR_PASSKEY_BROWSER` | `PasskeyError` | Use of `passkey.client` where there are no passkeys: on the server or in a browser without them |
 | `ERR_PASSKEY_CEREMONY` | `PasskeyError` | Answer of a passkey of another ceremony, site or page, or without the person |
 | `ERR_PASSKEY_COUNTER` | `PasskeyError` | Passkey whose count of signatures does not go on |
 | `ERR_PASSKEY_RESPONSE` | `PasskeyError` | Answer of a passkey that is not well formed, or of an algorithm that there is not |
