@@ -7,7 +7,7 @@ import type { Database } from "./database.ts";
 import { SqlError } from "./errors.ts";
 import type { Rendered, SqlFragment } from "./fragment.ts";
 import { fieldsOf, packed, Rows } from "./packed.ts";
-import { inTurn, type Runner, runnerOf, withConnection } from "./runner.ts";
+import { inTurn, type Runner, runnerOf, type Session, withConnection } from "./runner.ts";
 import { observed } from "./telemetry.ts";
 import type { Transaction } from "./transaction.ts";
 
@@ -50,6 +50,30 @@ export function rowsIn<Row>(call: Call): Row[] {
 function questionOf(operation: i64, connection: i64, asked: Rendered, fields: string): Call {
   const call = sqlCall(operation).number(connection).text(asked.text).text(fields);
   return call.bytes(partOfAny(packed(asked.values)));
+}
+
+/** The rows of the cursor `cursor`, which ends with them or before. */
+async function* rowsOf<Row>(session: Session, cursor: i64, fields: string): AsyncGenerator<
+  Row,
+  void,
+  void
+> {
+  const next = async (): Promise<Call> =>
+    await answered(sqlCall(NEXT).number(session.connection).number(cursor).text(fields));
+  try {
+    while (true) {
+      const call = await inTurn(session, next);
+      const isLast = !hasRows(call);
+      yield* rowsIn<Row>(call);
+      if (isLast) {
+        return;
+      }
+    }
+  } finally {
+    await inTurn(session, async () => {
+      (await answered(sqlCall(END).number(session.connection).number(cursor))).end();
+    });
+  }
 }
 
 /**
@@ -120,28 +144,16 @@ export class SqlQuery<Row> {
     const asked = this.#fragment.render(runner.dialect);
     const { text } = fieldsOf<Row>();
     const session = await runner.session();
-    const cursor = await inTurn(session, async () => {
-      const call = await observed(runner.dialect, runner.database, asked.text, () =>
-        answered(questionOf(START, session.connection, asked, text)));
-      const id = call.numberAt(0);
-      call.end();
-      return id;
-    });
-    const next = async (): Promise<Call> =>
-      await answered(sqlCall(NEXT).number(session.connection).number(cursor).text(text));
     try {
-      while (true) {
-        const call = await inTurn(session, next);
-        const isLast = !hasRows(call);
-        yield* rowsIn<Row>(call);
-        if (isLast) {
-          return;
-        }
-      }
-    } finally {
-      await inTurn(session, async () => {
-        (await answered(sqlCall(END).number(session.connection).number(cursor))).end();
+      const cursor = await inTurn(session, async () => {
+        const call = await observed(runner.dialect, runner.database, asked.text, () =>
+          answered(questionOf(START, session.connection, asked, text)));
+        const id = call.numberAt(0);
+        call.end();
+        return id;
       });
+      yield* rowsOf<Row>(session, cursor, text);
+    } finally {
       session.end();
     }
   }

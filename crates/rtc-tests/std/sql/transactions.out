@@ -2,6 +2,7 @@ commit: done 2
 rollback: Error: no 2
 savepoint: ERR_SQL_QUERY
 after savepoints: 4
+ended: Error: first
 together: 7
 late: ERR_SQL_CLOSED
 read only: no error 1 1 0

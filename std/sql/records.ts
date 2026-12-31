@@ -88,5 +88,9 @@ function now(): i64 {
 }
 
 async function makeTable(db: Database): Promise<void> {
-  await db.sql`create table if not exists rt_records (kind varchar(64) not null, name varchar(191) not null, content text not null, expires bigint not null, primary key (kind, name))`;
+  // The `text` of MySQL has 64 KiB at most.
+  const query = runnerOf(db).dialect === "mysql"
+    ? db.sql`create table if not exists rt_records (kind varchar(64) not null, name varchar(191) not null, content mediumtext not null, expires bigint not null, primary key (kind, name))`
+    : db.sql`create table if not exists rt_records (kind varchar(64) not null, name varchar(191) not null, content text not null, expires bigint not null, primary key (kind, name))`;
+  await query.exec();
 }

@@ -21,6 +21,7 @@ export interface Rendered {
 }
 
 const NAME = /^[A-Za-z_][A-Za-z0-9_$]*$/;
+const NOT_IN = /\bnot\s+in\s*$/i;
 /** What the protocols have room for. */
 const MOST_VALUES = 65_535;
 /** SQLite has fewer. */
@@ -108,7 +109,7 @@ export class SqlFragment {
       } else if (part.kind === "name") {
         query += dialect === "mysql" ? `\`${part.name}\`` : `"${part.name}"`;
       } else {
-        query += `(select null${dialect === "mysql" ? " from dual" : ""} where 1 = 0)`;
+        query += nothingAfter(query, dialect);
       }
     }
     if (values.length > most) {
@@ -116,6 +117,16 @@ export class SqlFragment {
     }
     return { text: query, values };
   }
+}
+
+/** What comes after the `in` that ends `query` when its list is empty: `in` is false with it, and `not in` true. */
+function nothingAfter(query: string, dialect: Dialect): string {
+  if (dialect === "postgres") {
+    // The rows of a query without rows are texts there, which it compares with no number. This is of any type: the
+    // comparison with null alone gives null.
+    return NOT_IN.test(query) ? "(null) is null" : "(null) is not null";
+  }
+  return `(select null${dialect === "mysql" ? " from dual" : ""} where 1 = 0)`;
 }
 
 function text(written: string): Part {

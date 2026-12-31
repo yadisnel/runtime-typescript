@@ -207,8 +207,8 @@ impl Records {
         self.0.values()
     }
 
-    /// Writes them all, with the hash of the migrations that they are of, and removes the files of the queries that the program does not have any more. Gives how many
-    /// files changed.
+    /// Writes them all, with the hash of the migrations that they are of, and removes the files of the queries that the
+    /// program does not have any more. Gives how many files changed.
     ///
     /// # Errors
     ///

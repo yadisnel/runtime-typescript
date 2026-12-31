@@ -74,6 +74,10 @@ export async function queries(db: Database, name: string): Promise<string[]> {
   const where = sql.join(conditions, sql.fragment` and `);
   const found = await db.sql<{ name: string }>`select ${sql.id("name")} from users where ${where}`;
   lines.push(`pieces ${found.map((row) => row.name).join(" ")}`);
+  const none: i64[] = [];
+  const nothing = await db.sql<{ id: i64 }>`select id from users where id in ${sql.in(none)} or id = ${3}`;
+  const kept = await db.sql<{ id: i64 }>`select id from users where not id in ${sql.in(none)} and id not in ${sql.in(none)}`;
+  lines.push(`empty ${nothing.length} ${kept.length}`);
   // It changes nothing, and the row was found.
   const same = await db.sql`update users set score = ${1.5} where id = ${1}`.exec();
   lines.push(`updated ${same.rowsAffected}`);

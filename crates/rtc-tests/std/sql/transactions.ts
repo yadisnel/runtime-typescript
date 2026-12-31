@@ -57,6 +57,17 @@ export async function run(): Promise<string> {
   });
   lines.push(`after savepoints: ${await count()}`);
 
+  // The end of the transaction takes its savepoints away, as a deadlock does in MySQL. The first error is the one to see.
+  const ended = await failure(() =>
+    db.transaction((tx) =>
+      tx.savepoint(async (nested) => {
+        await nested.sql`rollback`;
+        throw new Error("first");
+      })
+    )
+  );
+  lines.push(`ended: ${ended}`);
+
   // The queries of a transaction that start together go one after another, and those of others wait for its end.
   const together = db.transaction(async (tx) => {
     await Promise.all(["g", "h", "i"].map((value) => insert(tx, value).exec()));

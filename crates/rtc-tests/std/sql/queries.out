@@ -6,9 +6,11 @@ user: 3 Eva'; -- on null
 one: Eva'; --
 nobody: true
 update: 2 -
+notes: 1 1,1 2,1 -
 empty: 0
 pieces: Ana Eva'; --
 in nothing: 0
+not in nothing: 3
 identifier: ERR_SQL_IDENTIFIER "name; drop" is not a name
 no values: ERR_SQL_PARAMETER a list of values has a row and a column at least
 flag: true
@@ -43,5 +45,6 @@ syntax: ERR_SQL_QUERY near "selec": syntax error
 unique: ERR_SQL_QUERY 2067 users.name
 no default database: ERR_SQL_DATABASE there is no database for [database]
 default database: 1
+stream that fails: ERR_SQL_QUERY no such table: missing
 stream: 500500 1 1 0
 closed: ERR_SQL_CLOSED the connection is closed

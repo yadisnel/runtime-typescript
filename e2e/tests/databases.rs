@@ -31,7 +31,7 @@ fn check(databases: &[&str], name: &str, expected: &str) {
 /// All in one test, because the tables of a check are those of the others.
 #[test]
 fn every_database_answers_alike() {
-    let queries = "inserted 1\ninserted 2\n1 Ana 1.5\n2 Eva'; -- null\n3 日本 🎉 null\npieces 日本 🎉\nupdated 1\n\
+    let queries = "inserted 1\ninserted 2\n1 Ana 1.5\n2 Eva'; -- null\n3 日本 🎉 null\npieces 日本 🎉\nempty 1 3\nupdated 1\n\
                    nobody true\nmany 600\nlast 1";
     check(&DATABASES, "queries", queries);
     let types = "true\n-7\n9223372036854775807\n0.1\n-12.5000\n\"ñ\\n\"\n6162\n2026-12-29T10:20:30.123456Z\n2024-02-29\n\

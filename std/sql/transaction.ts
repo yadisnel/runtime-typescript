@@ -127,9 +127,19 @@ export class Transaction {
       await this.#lane.script(`release savepoint ${name}`, "release savepoint");
       return result;
     } catch (error) {
+      throw await this.#undone(name, error);
+    }
+  }
+
+  /** Undoes what came after the savepoint `name`, which `error` ended, and gives the error to throw. */
+  async #undone(name: string, error: unknown): Promise<unknown> {
+    try {
       await this.#lane.script(`rollback to savepoint ${name}`, "rollback to savepoint");
       await this.#lane.script(`release savepoint ${name}`, "release savepoint");
-      throw error;
+      return error;
+    } catch (second) {
+      // A deadlock in MySQL ends the whole transaction, and its savepoints with it: the first error says to try again.
+      return error instanceof Error ? error : second;
     }
   }
 }

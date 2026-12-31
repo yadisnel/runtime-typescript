@@ -61,10 +61,7 @@ const db = sqlite.open(":memory:");
 
 async function users(): Promise<void> {
   await db.sql`create table users (id integer primary key, name text not null unique, state text not null, score real)`;
-  const {
-    rowsAffected,
-    lastInsertId,
-  } = await db.sql`insert into users (name, state, score) values (${"Ana"}, ${"on"}, ${1.5})`.exec();
+  const { rowsAffected, lastInsertId } = await db.sql`insert into users (name, state, score) values (${"Ana"}, ${"on"}, ${1.5})`.exec();
   show("insert", `${rowsAffected} ${lastInsertId}`);
   const rows = [{ name: "Luis", state: "off" }, { name: "Eva'; --", state: "on" }];
   const many = await sql`insert into users (name, state) ${sql.values(rows, ["name", "state"])}`
@@ -81,6 +78,13 @@ async function users(): Promise<void> {
   show("nobody", String(nobody === undefined));
   const update = await db.sql`update users set score = 2 where id > ${1}`.exec();
   show("update", `${update.rowsAffected} ${update.lastInsertId ?? "-"}`);
+  await db.sql`create table notes (id integer primary key, text text)`;
+  const noted = [
+    await db.sql`/* insert */ insert into notes (text) values (${"a"})`.exec(),
+    await db.sql`with given (text) as (select '(insert') insert into notes (text) select text from given`.exec(),
+    await db.sql`with given (id) as (select 1) update notes set text = 'insert' where id in (select id from given)`.exec(),
+  ];
+  show("notes", noted.map((one) => `${one.rowsAffected} ${one.lastInsertId ?? "-"}`).join());
   const none = await db.sql<User>`select id, name, state, score from users where ${false}`;
   show("empty", String(none.length));
 }
@@ -89,15 +93,13 @@ async function pieces(): Promise<void> {
   const column = sql.id("name");
   const ids: i64[] = [1, 3];
   const conditions = [sql.fragment`id in ${sql.in(ids)}`, sql.fragment`state = ${"on"}`];
-  const found = await db.sql<
-    { name: string }
-  >`select ${column} from users where ${sql.join(conditions, sql.fragment` and `)} order by id`;
+  const found = await db.sql<{ name: string }>`select ${column} from users where ${sql.join(conditions, sql.fragment` and `)} order by id`;
   show("pieces", found.map((row) => row.name).join(" "));
   const missing: i32[] = [];
-  const nobody = await db.sql<
-    { name: string }
-  >`select name from users where id in ${sql.in(missing)}`;
+  const nobody = await db.sql<{ name: string }>`select name from users where id in ${sql.in(missing)}`;
   show("in nothing", String(nobody.length));
+  const all = await db.sql<{ name: string }>`select name from users where id not in ${sql.in(missing)}`;
+  show("not in nothing", String(all.length));
   await failure("identifier", async () => sql.id("name; drop"));
   const none: { a: string }[] = [];
   await failure("no values", async () => sql.values(none, ["a"]));
@@ -111,7 +113,7 @@ async function types(): Promise<void> {
     ${at} as at, ${new Date(5)} as date, ${new PlainDate(2024, 2, 29)} as day,
     ${new PlainTime(1, 2, 3)} as time, ${PlainDateTime.parse("2024-02-29T23:59:59.5")} as local,
     ${["a", "ñ"]} as tags, ${[[1, null], []]} as nested, ${[decimal.parse("0.10")]} as prices,
-    ${"{\"street\":\"Mayor\",\"numbers\":[1,2.5]}"} as address, ${null} as absent, 1 as extra`.one();
+    ${'{"street":"Mayor","numbers":[1,2.5]}'} as address, ${null} as absent, 1 as extra`.one();
   show("flag", String(row.flag));
   show("small", String(row.small));
   show("large", String(row.large));
@@ -144,8 +146,7 @@ async function failures(): Promise<void> {
     await db.sql<User>`select id, name, 'x' as state, 1 as score from users`);
   await failure("limit", async () =>
     await db.sql<Limited>`select 1 as id, ${"tea"} as name, 11 as units, 0 as rate`);
-  await failure("object", async () =>
-    await db.sql<{ a: { b: string } }>`select ${"{\"b\":1}"} as a`);
+  await failure("object", async () => await db.sql<{ a: { b: string } }>`select ${'{"b":1}'} as a`);
   await failure("no JSON", async () => await db.sql<{ a: { b: string } }>`select ${"{"} as a`);
   await failure("syntax", async () => await db.sql`selec 1`);
   try {
@@ -172,6 +173,12 @@ async function streaming(): Promise<void> {
     first = i;
     break;
   }
+  // The connection of a stream that never started is free again: SQLite has no other.
+  await failure("stream that fails", async () => {
+    for await (const { i } of db.sql<{ i: i64 }>`select i from missing`.stream()) {
+      first = i;
+    }
+  });
   const { idle, waiting } = db.stats();
   show("stream", `${sum} ${first} ${idle} ${waiting}`);
 }
