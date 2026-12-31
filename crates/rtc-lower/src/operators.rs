@@ -30,7 +30,7 @@ const BIGINT_OPERATORS: [BinaryOp; 11] = [
 ];
 
 /// What `typeof` gives for a function.
-const FUNCTION: &str = "function";
+pub(crate) const FUNCTION: &str = "function";
 
 /// What `typeof` gives for a value of type `ty`.
 pub(crate) fn type_name(ty: &Type) -> &'static str {
@@ -50,6 +50,11 @@ impl FunctionCx<'_, '_> {
     pub fn unary(&mut self, unary: &UnaryExpr) -> Lower<Value> {
         if unary.op == UnaryOp::TypeOf && self.is_declared_function(&unary.arg) {
             return Ok(self.string(FUNCTION));
+        }
+        if unary.op == UnaryOp::TypeOf
+            && let Some(name) = self.type_name_of_method(&unary.arg)?
+        {
+            return Ok(name);
         }
         let mut value = self.expr(&unary.arg)?;
         if matches!(unary.op, UnaryOp::Minus | UnaryOp::Tilde) && self.may_be_object(value) {
@@ -106,7 +111,7 @@ impl FunctionCx<'_, '_> {
     }
 
     /// `typeof value`.
-    fn type_of(&mut self, value: Value) -> Lower<Value> {
+    pub fn type_of(&mut self, value: Value) -> Lower<Value> {
         match self.ty(value) {
             Type::Union(_) => self.per_member(value, &Type::Str, |f, inner, _| f.type_of(inner).map(Some)),
             ty if self.cx.is_view(&ty) => {
@@ -446,8 +451,13 @@ impl FunctionCx<'_, '_> {
         if self.is_declared_function(operand) {
             return Ok(Some(self.boolean((name == FUNCTION) != negated)));
         }
-        let value = self.expr(operand)?;
-        let held = self.is_named(value, name)?;
+        let held = if let Some(given) = self.type_name_of_method(operand)? {
+            let name = self.string(name);
+            self.binary(Bin::Streq, given, name, Type::I1)
+        } else {
+            let value = self.expr(operand)?;
+            self.is_named(value, name)?
+        };
         Ok(Some(if negated { self.not(held) } else { held }))
     }
 

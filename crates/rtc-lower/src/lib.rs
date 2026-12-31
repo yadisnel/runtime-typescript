@@ -100,6 +100,7 @@ mod pack_codegen;
 mod places;
 pub mod preempt;
 mod primitives;
+mod promise_members;
 mod promise_reads;
 mod promises;
 mod proto_schema;

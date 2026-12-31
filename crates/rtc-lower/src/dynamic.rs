@@ -82,6 +82,9 @@ pub(crate) const OF_EVERY_ARRAY: [&str; 40] = [
 /// The members that every function has (ECMA-262 §20.2.3 and §20.2.4).
 const OF_EVERY_FUNCTION: [&str; 7] = ["length", "name", "apply", "bind", "call", "arguments", "caller"];
 
+/// The members that every promise has besides those of every object (ECMA-262 §27.2.5).
+pub(crate) const OF_EVERY_PROMISE: [&str; 4] = ["then", "catch", "finally", "[Symbol.toStringTag]"];
+
 /// The key on the left of `in`.
 enum Key {
     /// One that the program writes.
@@ -392,7 +395,8 @@ impl FunctionCx<'_, '_> {
                 self.has_index(size, key, of.1)
             }
             Type::Struct(_) | Type::Ptr => self.object_has_key(object, key, of),
-            Type::Closure(_) => Ok(self.function_has_key(key)),
+            Type::Promise(_) => Ok(self.has_known_key(key, &OF_EVERY_PROMISE)),
+            Type::Closure(_) => Ok(self.has_known_key(key, &OF_EVERY_FUNCTION)),
             // Only an `Iterable` that is a text gets here, and `in` takes objects.
             Type::Str => {
                 self.is_no("object");
@@ -411,10 +415,10 @@ impl FunctionCx<'_, '_> {
         }
     }
 
-    /// Whether a function has `key`: the members of every function and those of every object.
-    fn function_has_key(&mut self, key: &Key) -> Value {
+    /// Whether `key` is one of `names` or a member of every object.
+    fn has_known_key(&mut self, key: &Key, names: &[&str]) -> Value {
         let (join, out) = self.join(Type::I1);
-        self.known_keys(key, &OF_EVERY_FUNCTION, join);
+        self.known_keys(key, names, join);
         self.known_keys(key, &OF_EVERY_OBJECT, join);
         let none = self.boolean(false);
         self.body.jump_with(join, none);
@@ -501,6 +505,13 @@ impl FunctionCx<'_, '_> {
         let found = self.has_index(length, key, of.1)?;
         self.body.jump_with(join, found);
         self.body.go_to(other);
+        let (promise, neither) = (self.body.block(), self.body.block());
+        let is_promise = self.is_promise(object)?;
+        self.body.branch(is_promise, promise, neither);
+        self.body.go_to(promise);
+        let found = self.has_known_key(key, &OF_EVERY_PROMISE);
+        self.body.jump_with(join, found);
+        self.body.go_to(neither);
         let none = self.boolean(false);
         self.body.jump_with(join, none);
         self.body.go_to(join);

@@ -389,6 +389,7 @@ impl FunctionCx<'_, '_> {
             );
         }
         self.ask_owner(object, (receivers, name, span))?;
+        self.refuse_promise(object, receivers, name)?;
         let holders = self.holders(object, receivers, Member::method(name));
         if !holders.classes.is_empty() {
             return self.method_value((object, receivers, name), &holders, (ty, span));
