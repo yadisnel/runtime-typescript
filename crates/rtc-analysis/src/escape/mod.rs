@@ -276,6 +276,8 @@ struct Demands {
     captured: BTreeMap<FunctionId, BTreeMap<Place, Life>>,
     /// The functions whose state is in the heap, so the environment it holds must be there too.
     environments: BTreeMap<FunctionId, Reason>,
+    /// The functions that code not seen here may call: any code, or the server.
+    unseen: BTreeSet<FunctionId>,
     /// The calls, by their function and their place in its invocations, that ask a function with two versions for
     /// something that outlives the request.
     longer: BTreeSet<(FunctionId, usize)>,
@@ -335,7 +337,9 @@ impl Known<'_, '_> {
             // Code that is not known may call it, so what it asks of its captures may have no caller to go to.
             for (place, life) in demands.captured.get(&made).into_iter().flatten() {
                 // A function whose result must live as long, also a text and nothing else, is one that any code may call.
+                // Who calls `made` here has that call too, and finds what the function gives.
                 let (place, life) = match place.label {
+                    Label::CallbackReturn(..) | Label::CallbackThrow(..) if !demands.unseen.contains(&made) => continue,
                     Label::CallbackReturn(holder, _) | Label::CallbackThrow(holder, _) => {
                         (holder.first_place(), life.together())
                     }
@@ -441,6 +445,7 @@ impl Down<'_, '_> {
 
     /// Only code of a request calls `id`, and it keeps nothing after it.
     fn of_requests(&mut self, id: FunctionId) {
+        self.is_unseen(id);
         let levels = self.everywhere(id, Level::Request, Reason::Caller);
         self.join(id, &Context { levels, inside: true, outside: false });
         self.any_caller_of_given(id);
@@ -451,9 +456,19 @@ impl Down<'_, '_> {
         if !self.open.insert(id) {
             return;
         }
+        self.is_unseen(id);
         let levels = self.everywhere(id, Level::Core, Reason::UnknownCaller);
         self.join(id, &Context { levels, inside: true, outside: true });
         self.any_caller_of_given(id);
+    }
+
+    /// Notes that code not seen here may call `id`, which asks more of the functions that make it.
+    fn is_unseen(&mut self, id: FunctionId) {
+        if self.demands.unseen.insert(id) {
+            let makers = self.makers.get(&id).into_iter().flatten();
+            let known = makers.filter(|maker| self.contexts.contains_key(maker));
+            self.pending.extend(known.map(|maker| self.order.places[*maker]));
+        }
     }
 
     /// Code nothing is known of may call the functions that `id` gives to its callers.
