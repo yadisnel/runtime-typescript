@@ -6,6 +6,7 @@
 //! coding, `505` for another version).
 
 use crate::chunked::Chunked;
+use crate::early::Early;
 use crate::fields::{
     self, Answer, CLOSE, CONNECTION, CONTENT_LENGTH, HEAD, TRANSFER_ENCODING, is_host, is_token,
     lists, parse_line, values,
@@ -67,7 +68,7 @@ enum State {
         incoming: Incoming,
         framing: Framing,
     },
-    /// The body passes its limit, and the server has not said whether it takes it.
+    /// The body passes its limit or is of an early request, and the server has not said whether it takes it.
     Large {
         incoming: Incoming,
         framing: Framing,
@@ -93,6 +94,8 @@ pub struct RequestReader {
     expecting: bool,
     /// Whether a body past its limit waits for the server to take it.
     holds_large: bool,
+    /// The requests whose body waits too, whatever its length.
+    early: Early,
     /// The most bytes of the body that is arriving, once the server has said it.
     allowed: Option<usize>,
     /// The bytes of that body that the server has taken.
@@ -115,6 +118,7 @@ impl RequestReader {
             state: State::Head,
             expecting: false,
             holds_large: false,
+            early: Early::default(),
             allowed: None,
             taken: 0,
         }
@@ -123,6 +127,11 @@ impl RequestReader {
     /// Makes a request whose body passes its limit wait for [`allow`](Self::allow) instead of failing.
     pub fn hold_large(&mut self) {
         self.holds_large = true;
+    }
+
+    /// Makes the body of the requests of `early` wait as a large one, in a reader that holds those.
+    pub fn hold_early(&mut self, early: Early) {
+        self.early = early;
     }
 
     /// The request that waits for [`allow`](Self::allow), without its body.
@@ -250,7 +259,10 @@ impl RequestReader {
                     if is_large && !self.holds_large {
                         return Err(CONTENT_TOO_LARGE);
                     }
-                    self.state = if is_large {
+                    let is_early = self.holds_large
+                        && !matches!(framing, Framing::Length(0))
+                        && self.early.has(&incoming.request);
+                    self.state = if is_large || is_early {
                         State::Large { incoming, framing }
                     } else {
                         State::Body { incoming, framing }

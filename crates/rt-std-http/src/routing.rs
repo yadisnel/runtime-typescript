@@ -1,12 +1,20 @@
 //! What a request finds before the program: the redirects and the rewrites of `rt.toml`, the form of the end
 //! of a path and the path that the application is under.
 
+use std::fmt::Write as _;
+
 use rt_http_proto::http1::Request;
 use rt_http_proto::server::Response;
 
+use crate::client::policy::Block;
+use crate::target::settle;
+
 const PERMANENT: u16 = 308;
 const TEMPORARY: u16 = 307;
+const BAD_REQUEST: u16 = 400;
 const NOT_FOUND: u16 = 404;
+/// The schemes of another server, and their ports.
+const SCHEMES: [(&str, bool, u16); 2] = [("https://", true, 443), ("http://", false, 80)];
 
 /// How the canonical path of a page ends.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -55,6 +63,32 @@ pub struct Routing {
     pub trailing_slash: TrailingSlash,
     /// The redirects and the rewrites, in the order of `rt.toml`: the first one that fits is made.
     pub rules: Vec<Rule>,
+    /// The addresses where no rewrite goes, which are those of `http.client.deny`.
+    pub denied: Vec<Block>,
+}
+
+/// What a request finds.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Found {
+    /// The program, which gets the target that the request has now.
+    Program,
+    /// An answer that the program does not give.
+    Answer(Response),
+    /// Another server.
+    Elsewhere(Target),
+}
+
+/// Where a request goes in another server.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Target {
+    /// Whether it goes by HTTPS.
+    pub is_tls: bool,
+    /// The host, with brackets when it is an IPv6 address.
+    pub host: String,
+    /// The port.
+    pub port: u16,
+    /// The path with its query.
+    pub path: String,
 }
 
 /// The value of a parameter: its name, and the segments that it took.
@@ -71,34 +105,55 @@ impl Routing {
         };
         let rules = text("routing.rules").unwrap_or_default().split(RECORD).filter_map(Rule::read).collect();
         let base_path = text("routing.base_path").unwrap_or_default().trim_end_matches('/').to_owned();
-        Self { base_path, trailing_slash, rules }
+        let denied = text("http.client.deny").unwrap_or_default();
+        // The manifest has checked them.
+        let denied = denied.split(',').filter_map(|block| block.trim().parse().ok()).collect();
+        Self { base_path, trailing_slash, rules, denied }
     }
 
-    /// The answer to a request that the program does not see, or nothing: then the target of `request` is the one that
-    /// the program gets.
-    pub fn apply(&self, request: &mut Request) -> Option<Response> {
+    /// Whether some rule sends to another server.
+    #[must_use]
+    pub fn has_elsewhere(&self) -> bool {
+        self.rules.iter().any(Rule::is_elsewhere)
+    }
+
+    /// Whether `request`, which has no body yet and has the target that its client wrote, is for another server.
+    #[must_use]
+    pub fn is_elsewhere(&self, request: &Request) -> bool {
+        let mut request = request.clone();
+        settle(&mut request).is_ok() && matches!(self.apply(&mut request), Found::Elsewhere(_))
+    }
+
+    /// What `request` finds. The target that it has then is the one that the program gets.
+    pub fn apply(&self, request: &mut Request) -> Found {
         // A target that is no path has no route: `*`, or a whole URL.
         if !request.target.starts_with('/') {
-            return None;
+            return Found::Program;
         }
         let (path, query) = request.target.split_once('?').map_or((&*request.target, None), |(p, q)| (p, Some(q)));
-        let Some(own) = self.without_base(path) else { return Some(Response::problem(NOT_FOUND)) };
+        let Some(own) = self.without_base(path) else { return Found::Answer(Response::problem(NOT_FOUND)) };
         if let Some(canonical) = self.canonical(own) {
             let location = with_query(&format!("{}{canonical}", self.base_path), query);
-            return Some(redirect(PERMANENT, &location));
+            return Found::Answer(redirect(PERMANENT, &location));
         }
         let found = self.rules.iter().find_map(|rule| Some((rule, rule.fits(own, query, request)?)));
         let Some((rule, values)) = found else {
             request.target = with_query(own, query);
-            return None;
+            return Found::Program;
         };
+        if rule.is_elsewhere() {
+            // A path that leaves the one of the destination is of no right client.
+            let target = Target::of(&rule.destination, &values, query);
+            return target.map_or_else(|| Found::Answer(Response::problem(BAD_REQUEST)), Found::Elsewhere);
+        }
         let destination = with_query(&filled(&rule.destination, &values), query);
         let Some(status) = rule.status else {
             request.target = destination;
-            return None;
+            return Found::Program;
         };
         let is_own = destination.starts_with('/');
-        Some(redirect(status, &if is_own { format!("{}{destination}", self.base_path) } else { destination }))
+        let location = if is_own { format!("{}{destination}", self.base_path) } else { destination };
+        Found::Answer(redirect(status, &location))
     }
 
     /// The path under [`Routing::base_path`]; nothing for one that is not of the application.
@@ -148,11 +203,80 @@ impl Rule {
         Some(Self { status, source, destination, has: fields.filter_map(Condition::read).collect() })
     }
 
+    /// Whether it is a rewrite to another server.
+    fn is_elsewhere(&self) -> bool {
+        self.status.is_none() && !self.destination.starts_with('/')
+    }
+
     /// The parameters of a request that this rule is for.
     fn fits(&self, path: &str, query: Option<&str>, request: &Request) -> Option<Vec<Value<'_>>> {
         let values = matched(&self.source, path)?;
         self.has.iter().all(|condition| condition.holds(query, request)).then_some(values)
     }
+}
+
+impl Target {
+    /// The place that `destination` gives with `values` and with the `query` of the request, which change neither the host
+    /// nor the path before them; nothing when they would.
+    fn of(destination: &str, values: &[Value<'_>], query: Option<&str>) -> Option<Self> {
+        let (rest, is_tls, usual) = SCHEMES
+            .into_iter()
+            .find_map(|(scheme, is_tls, port)| Some((destination.strip_prefix(scheme)?, is_tls, port)))?;
+        let (authority, path) = rest.split_at(rest.find('/').unwrap_or(rest.len()));
+        let host = host_of(authority);
+        let port = match authority[host.len()..].strip_prefix(':') {
+            Some(port) => port.parse().ok()?,
+            None => usual,
+        };
+        if values.iter().any(|(_, value)| leaves(value)) {
+            return None;
+        }
+        let values: Vec<Value<'_>> = values.iter().map(|(name, value)| (*name, encoded(value, is_plain))).collect();
+        let path = filled(if path.is_empty() { "/" } else { path }, &values);
+        let path = path.split('#').next().unwrap_or_default();
+        let query = query.map(|query| encoded(query, |byte| byte.is_ascii_graphic() && byte != b'#'));
+        Some(Self { is_tls, host: host.to_owned(), port, path: with_query(path, query.as_deref()) })
+    }
+}
+
+/// Whether a byte says the same in every place of a URL: those that RFC 3986 reserves for nothing, and the `/` between
+/// two segments.
+fn is_plain(byte: u8) -> bool {
+    byte.is_ascii_alphanumeric() || b"-._~/".contains(&byte)
+}
+
+/// The value of the hexadecimal digits after a `%` that is at `at`.
+fn escape(text: &[u8], at: usize) -> Option<u8> {
+    let digits = text.get(at + 1..at + 3).filter(|digits| digits.iter().all(u8::is_ascii_hexdigit))?;
+    u8::from_str_radix(std::str::from_utf8(digits).ok()?, 16).ok().filter(|_| text[at] == b'%')
+}
+
+/// `text` with the bytes that are not `is_right` in hexadecimal, unless they are already.
+fn encoded(text: &str, is_right: impl Fn(u8) -> bool) -> String {
+    let bytes = text.as_bytes();
+    let mut out = String::with_capacity(bytes.len());
+    for (at, &byte) in bytes.iter().enumerate() {
+        if is_right(byte) || escape(bytes, at).is_some() {
+            out.push(char::from(byte));
+        } else {
+            let _ = write!(out, "%{byte:02X}");
+        }
+    }
+    out
+}
+
+/// Whether some server may read a `..` or a `.` in `value`: also when its signs are in hexadecimal, and before the `;`
+/// that some servers take away from a segment.
+fn leaves(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    let (mut read, mut at) = (Vec::with_capacity(bytes.len()), 0);
+    while let Some(&byte) = bytes.get(at) {
+        let found = escape(bytes, at);
+        read.push(found.unwrap_or(byte));
+        at += if found.is_some() { 3 } else { 1 };
+    }
+    let mut segments = read.split(|byte| matches!(byte, b'/' | b'\\'));
+    segments.any(|segment| matches!(segment.split(|&byte| byte == b';').next(), Some(b"." | b"..")))
 }
 
 impl Condition {

@@ -2,6 +2,7 @@
 //! the server reads them (`contracts/program-object.md`).
 
 use std::fmt::Write as _;
+use std::net::Ipv6Addr;
 
 use rt_toml::tree::{Item, Table, Value};
 
@@ -63,13 +64,33 @@ fn problem_of_source(source: &str) -> Option<String> {
     twice.map(|(_, name)| format!("has the source \"{source}\", with the parameter :{name} twice"))
 }
 
+/// Whether `authority` is a host with a port or without it: no user, and no parameter that a client could fill.
+fn is_authority(authority: &str) -> bool {
+    let is_name = |host: &str| {
+        !host.is_empty() && host.bytes().all(|byte| byte.is_ascii_alphanumeric() || b"-._".contains(&byte))
+    };
+    let address = authority.strip_prefix('[').and_then(|rest| rest.split_once(']'));
+    let (is_right, port) = if let Some((address, port)) = address {
+        (address.parse::<Ipv6Addr>().is_ok(), port)
+    } else {
+        let (host, port) = authority.split_at(authority.find(':').unwrap_or(authority.len()));
+        (is_name(host), port)
+    };
+    let is_port =
+        |port: &str| port.bytes().all(|byte| byte.is_ascii_digit()) && port.parse::<u16>().is_ok_and(|port| port > 0);
+    is_right && (port.is_empty() || port.strip_prefix(':').is_some_and(is_port))
+}
+
 fn problem_of_destination(source: &str, destination: &str, is_rewrite: bool) -> Option<String> {
     let origin = ["https://", "http://"].iter().find_map(|scheme| destination.strip_prefix(scheme));
-    if is_rewrite && !destination.starts_with('/') {
-        return Some(format!("has the destination \"{destination}\"; a rewrite goes to a path of the application"));
-    }
     let path = origin.map_or(destination, |rest| &rest[rest.find('/').unwrap_or(rest.len())..]);
     let host = origin.map(|rest| &rest[..rest.len() - path.len()]);
+    let is_url = |host: &str| is_authority(host) && destination.bytes().all(|byte| byte.is_ascii_graphic());
+    let is_elsewhere = is_rewrite && !destination.starts_with('/');
+    if is_elsewhere && !host.is_some_and(is_url) {
+        let right = "a path of the application, or a URL of http or https with a host and no user";
+        return Some(format!("has the destination \"{destination}\"; a rewrite goes to {right}"));
+    }
     if host.is_some_and(|host| host.is_empty() || host.contains(['*', '@']))
         || (origin.is_none() && (!destination.starts_with('/') || destination.starts_with("//")))
     {

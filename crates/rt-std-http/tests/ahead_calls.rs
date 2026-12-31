@@ -1,13 +1,17 @@
 //! The files of a program of tests, asked with the operation of the standard library. A process says once where its files
 //! are, so there is one test.
 
+use std::io::{Read as _, Write as _};
+use std::net::TcpListener;
 use std::path::PathBuf;
+use std::pin::pin;
 use std::sync::OnceLock;
+use std::task::{Context, Poll, Waker};
 
 use rt_abi::calls::{Answer, Asked, Buffer};
-use rt_std_http::ahead_calls::{AHEAD, Own, set_files};
+use rt_std_http::ahead_calls::{AHEAD, ELSEWHERE, LEAVE, MORE, Own, set_files};
 use rt_std_http::assets::ServedAssets;
-use rt_std_http::request::now;
+use rt_std_http::request::{now, wait};
 use rt_std_http::routing::Routing;
 use rtc_assets::output::Output;
 use rtc_assets::section::{Embed, beside, section};
@@ -28,12 +32,79 @@ fn folder() -> PathBuf {
 fn own() -> Own {
     let section = section(outputs(), Embed::UpTo(LARGE / 2)).expect("it fits");
     let rules = "permanent\u{1f}/old/:id\u{1f}/new/:id\u{1e}rewrite\u{1f}/say/:word\u{1f}/echo?word=:word";
+    let rules = format!("{rules}\u{1e}rewrite\u{1f}/else/:id\u{1f}http://127.0.0.1:{}/:id", other());
     let routing = Routing::of(|key| match key {
         "routing.base_path" => Some("/shop"),
         "routing.trailing_slash" => Some("never"),
-        _ => Some(rules),
+        "routing.rules" => Some(&*rules),
+        _ => None,
     });
-    Own { assets: ServedAssets::new(section.leak(), folder()), routing }
+    Own { assets: ServedAssets::new(section.leak(), folder()), routing, request_ms: 300 }
+}
+
+/// The port of another server, which answers each connection with what it got.
+fn other() -> u16 {
+    static PORT: OnceLock<u16> = OnceLock::new();
+    *PORT.get_or_init(|| {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("a port");
+        let port = listener.local_addr().expect("its address").port();
+        std::thread::spawn(move || {
+            for mut stream in listener.incoming().map_while(Result::ok) {
+                let mut got = vec![0; 4096];
+                let length = stream.read(&mut got).unwrap_or(0);
+                let got = String::from_utf8_lossy(&got[..length]).into_owned();
+                let head = "HTTP/1.1 201 Made\r\nConnection: close, X-Hop\r\nX-Hop: 1\r\nX-Own: 1";
+                let _ = write!(stream, "{head}\r\nContent-Length: {}\r\n\r\n{got}", got.len());
+            }
+        });
+        port
+    })
+}
+
+/// Runs an operation that waits. Without a core, it waits for the system.
+fn waited(operation: i64, numbers: Vec<i64>, texts: &[&str], bytes: &[u8]) -> Result<Answer, Answer> {
+    let texts = texts.iter().map(|text| (*text).to_owned()).collect();
+    let mut work = pin!(wait(Asked { operation, numbers, texts, bytes: vec![bytes.to_vec()], ..Asked::default() }));
+    loop {
+        if let Poll::Ready(ended) = work.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
+            return ended;
+        }
+        std::thread::yield_now();
+    }
+}
+
+fn a_request_goes_to_another_server() {
+    let none = ("accept", "*/*");
+    assert_eq!(asked("GET", "/shop/else/a", none).0, Some(1));
+    let texts = ["POST", "/shop/else/a?x=1", "host", "a.test", "te", "trailers"];
+    let answer = waited(ELSEWHERE, vec![0], &texts, b"hi").expect("an answer");
+    let place = answer.numbers[0];
+    assert!(place > 0 && answer.numbers[1..] == [201, 0], "{:?}", answer.numbers);
+    let headers = answer.texts.concat().to_ascii_lowercase();
+    assert!(headers.contains("x-own1") && !headers.contains("x-hop") && !headers.contains("close"), "{headers}");
+    let mut body = Vec::new();
+    loop {
+        let part = waited(MORE, vec![0, place], &[], b"").expect("a part");
+        if part.numbers == [0] {
+            break;
+        }
+        body.extend(part.bytes.into_iter().flat_map(|bytes| match bytes {
+            Buffer::Outside(bytes) => bytes,
+            other @ Buffer::Array(_) => panic!("{other:?}"),
+        }));
+    }
+    let got = String::from_utf8(body).expect("a text").to_ascii_lowercase();
+    assert!(got.starts_with("post /a?x=1 http/1.1\r\n") && got.ends_with("\r\n\r\nhi"), "{got}");
+    assert!(got.contains("x-forwarded-host: a.test") && got.contains("x-forwarded-for: 127.0.0.1"), "{got}");
+    assert!(!got.contains("trailers"), "{got}");
+    assert!(waited(MORE, vec![0, place], &[], b"").is_err(), "the body has ended");
+
+    let place = waited(ELSEWHERE, vec![0], &["GET", "/shop/else/a"], b"").expect("an answer").numbers[0];
+    now(Asked { operation: LEAVE, numbers: vec![0, place], ..Asked::default() }).expect("it goes");
+    assert!(waited(MORE, vec![0, place], &[], b"").is_err(), "nobody has it");
+    // A request of the application goes nowhere.
+    let numbers = waited(ELSEWHERE, vec![0], &["GET", "/shop/a"], b"").expect("an answer").numbers;
+    assert_eq!(numbers[..2], [0, 502]);
 }
 
 /// The status, the headers and the body that the operation gives; for a request of the program, a status of 0 and its
@@ -86,5 +157,6 @@ fn a_test_gets_the_files_as_a_client_of_the_server() {
         let location = ["Location", place].map(str::to_owned).to_vec();
         assert_eq!(asked("GET", target, none), (Some(308), location, Vec::new()));
     }
+    a_request_goes_to_another_server();
     std::fs::remove_dir_all(folder()).expect("the folder");
 }

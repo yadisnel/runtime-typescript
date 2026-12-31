@@ -131,9 +131,18 @@ impl Security {
     /// not want. `allowed` is the nonce of the request, when its program has asked for it, or what a page of the build
     /// has, and `is_tls` says whether the client came through TLS.
     pub fn protect(&self, answer: &mut Response, is_tls: bool, allowed: Allowed<'_>) {
-        if self.is_on {
-            self.add(answer, is_tls);
-        }
+        self.add(answer, is_tls, true);
+        Self::finish(answer, is_tls, allowed);
+    }
+
+    /// The same for an answer of another server, whose pages may load what the usual policy of this file does not allow:
+    /// of the policies it gets only the one of the project.
+    pub fn protect_elsewhere(&self, answer: &mut Response, is_tls: bool) {
+        self.add(answer, is_tls, false);
+        Self::finish(answer, is_tls, Allowed::Nothing);
+    }
+
+    fn finish(answer: &mut Response, is_tls: bool, allowed: Allowed<'_>) {
         answer.headers.retain(|(name, value)| !is_unwanted(name, value, is_tls));
         for (name, value) in &mut answer.headers {
             if name.eq_ignore_ascii_case(POLICY) && value.contains(NONCE) {
@@ -142,7 +151,11 @@ impl Security {
         }
     }
 
-    fn add(&self, answer: &mut Response, is_tls: bool) {
+    /// Adds what `answer` does not have; the usual policy only when `has_usual`.
+    fn add(&self, answer: &mut Response, is_tls: bool, has_usual: bool) {
+        if !self.is_on {
+            return;
+        }
         for (name, value) in FIXED {
             put(answer, name, || value.to_owned());
         }
@@ -154,8 +167,8 @@ impl Security {
         }
         let ancestors = ancestors(value_of(answer, FRAME));
         match &self.policy {
-            Policy::Off => {}
-            Policy::Usual(usual) => put(answer, POLICY, || format!("{usual}{ancestors}")),
+            Policy::Usual(usual) if has_usual => put(answer, POLICY, || format!("{usual}{ancestors}")),
+            Policy::Off | Policy::Usual(_) => {}
             Policy::Own(own) => put(answer, POLICY, || own.clone()),
         }
     }

@@ -15,7 +15,7 @@ use rt_std_fs::Error;
 use rt_std_fs::calls::{closed, failed};
 
 use crate::accepted_calls;
-use crate::ahead_calls::{self, AHEAD};
+use crate::ahead_calls;
 use crate::compress::{self, After};
 use crate::date;
 use crate::decode::decoded;
@@ -50,7 +50,7 @@ const HINT: i64 = 33;
 const PART: i64 = 34;
 
 /// An operation; its number is its place. After them come those of [`accepted_calls`], [`HINT`],
-/// those of [`still_calls`] and [`AHEAD`].
+/// those of [`still_calls`] and those of [`ahead_calls`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Operation {
     /// Takes also the milliseconds that the request has from its start.
@@ -316,6 +316,9 @@ pub async fn wait(asked: Asked) -> Ended {
         let mut given = asked.arguments();
         return Ok(part(given.number(), given.given()).await);
     }
+    if ahead_calls::waits(&asked) {
+        return ahead_calls::wait(asked).await;
+    }
     if still_calls::has(&asked) {
         return still_calls::wait(asked).await;
     }
@@ -352,8 +355,8 @@ pub fn now(asked: Asked) -> Ended {
     if asked.operation == HINT {
         return Ok(hinted(asked));
     }
-    if asked.operation == AHEAD {
-        return Ok(ahead_calls::answer(asked));
+    if ahead_calls::is_now(&asked) {
+        return Ok(ahead_calls::now(asked));
     }
     if still_calls::has(&asked) {
         return still_calls::now(asked);

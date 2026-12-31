@@ -3,6 +3,7 @@
 
 use std::cell::RefCell;
 use std::future::poll_fn;
+use std::pin::pin;
 use std::task::{Context, Poll};
 
 use rt_abi::request_entry::{Left, begin_stream, end_stream, leave};
@@ -73,6 +74,21 @@ impl Sending {
         .await
     }
 
+    /// What `work` gives, or nothing when nobody takes the body any more.
+    pub async fn while_taken<T>(&self, work: impl Future<Output = T>) -> Option<T> {
+        let mut work = pin!(work);
+        poll_fn(|context| {
+            let mut state = self.state.borrow_mut();
+            if state.end.is_some() {
+                return Poll::Ready(None);
+            }
+            state.waits.wait(context);
+            drop(state);
+            work.as_mut().poll(context).map(Some)
+        })
+        .await
+    }
+
     /// `last` goes to the client after a whole body.
     pub fn end_with(&self, last: Vec<u8>) {
         self.state.borrow_mut().last = Some(last);
@@ -120,7 +136,6 @@ impl Sending {
 
 #[cfg(test)]
 mod tests {
-    use std::pin::pin;
     use std::task::Waker;
 
     use super::*;
@@ -145,6 +160,16 @@ mod tests {
         sending.finish(true);
         assert_eq!(take(&sending), Poll::Ready(Taken::Chunk(b"b".to_vec())));
         assert_eq!(take(&sending), Poll::Ready(Taken::End(true)));
+    }
+
+    #[test]
+    fn a_work_for_the_body_ends_when_nobody_takes_it() {
+        let sending = Sending::new(0);
+        assert_eq!(now(sending.while_taken(async { 1 })), Poll::Ready(Some(1)));
+        let mut work = pin!(sending.while_taken(std::future::pending::<()>()));
+        assert!(now(work.as_mut()).is_pending());
+        sending.refuse();
+        assert_eq!(now(work), Poll::Ready(None));
     }
 
     #[test]

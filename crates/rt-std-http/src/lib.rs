@@ -21,11 +21,14 @@ pub mod dev;
 #[cfg(target_os = "linux")]
 mod dev_link;
 pub mod drain;
+#[cfg(target_os = "linux")]
+mod elsewhere;
 pub mod error_page;
 #[cfg(target_os = "linux")]
 pub mod fetch_bridge;
 pub mod figures;
 pub mod files;
+pub mod forward;
 pub mod health;
 pub mod https;
 pub mod limits;

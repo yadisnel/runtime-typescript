@@ -1,7 +1,7 @@
 //! The redirects, the rewrites and the form of the paths.
 
 use rt_http_proto::http1::Request;
-use rt_std_http::routing::Routing;
+use rt_std_http::routing::{Found, Routing, Target};
 
 const RULES: &str = "permanent\u{1f}/blog/:slug\u{1f}/posts/:slug\u{1f}host\u{1d}old.example.com\u{1e}\
                      temporary\u{1f}/docs/:path*\u{1f}https://docs.example.com/:path*?from=:path*#top\u{1e}\
@@ -16,20 +16,24 @@ fn routing(base_path: &str, trailing_slash: &str) -> Routing {
     Routing::of(|key| match key {
         "routing.base_path" => Some(&*base_path),
         "routing.trailing_slash" => Some(&*trailing_slash),
-        _ => Some(RULES),
+        "routing.rules" => Some(RULES),
+        _ => None,
     })
 }
 
-/// What a request finds: `status location`, or the target that the program gets.
+/// What a request finds: `status location`, the URL in another server, or the target that the program gets.
 fn found(routing: &Routing, target: &str, headers: &[(&str, &str)]) -> String {
     let mut request =
         headers.iter().fold(Request::new("GET", target), |request, (name, value)| request.header(name, value));
     match routing.apply(&mut request) {
-        Some(answer) => {
+        Found::Answer(answer) => {
             let location = answer.headers.iter().find(|(name, _)| name == "Location");
             format!("{} {}", answer.status, location.map_or("", |(_, value)| value))
         }
-        None => request.target,
+        Found::Elsewhere(Target { is_tls, host, port, path }) => {
+            format!("{} {host} {port} {path}", if is_tls { "https" } else { "http" })
+        }
+        Found::Program => request.target,
     }
 }
 
@@ -101,4 +105,92 @@ fn a_server_without_rules_changes_nothing() {
     let none = Routing::of(|_| None);
     assert_eq!(none, Routing::default());
     assert_eq!(found(&none, "/a//b/?x", &[]), "/a//b/?x");
+}
+
+/// The rewrites of `rules`, each one a source and a destination.
+fn elsewhere(rules: &[[&str; 2]]) -> Routing {
+    let rules: Vec<String> = rules.iter().map(|[from, to]| format!("rewrite\u{1f}{from}\u{1f}{to}")).collect();
+    let rules = rules.join("\u{1e}");
+    Routing::of(|key| match key {
+        "routing.rules" => Some(&*rules),
+        "http.client.deny" => Some("10.0.0.0/8, 192.0.2.1"),
+        _ => None,
+    })
+}
+
+#[test]
+fn a_rewrite_sends_a_request_to_another_server() {
+    let routing = elsewhere(&[
+        ["/docs/:path*", "https://docs.example.com/v1/:path*?from=:path*#top"],
+        ["/api/:id", "http://10.0.0.1:8080/items/:id/all"],
+        ["/six", "http://[::1]:81"],
+        ["/own/:id", "/items/:id"],
+    ]);
+    let to = |target| found(&routing, target, &[]);
+    assert_eq!(to("/docs/a/b?x=1"), "https docs.example.com 443 /v1/a/b?from=a/b&x=1");
+    assert_eq!(to("/docs"), "https docs.example.com 443 /v1/?from=");
+    assert_eq!(to("/api/7"), "http 10.0.0.1 8080 /items/7/all");
+    assert_eq!(to("/six?x"), "http [::1] 81 /?x");
+    assert_eq!([to("/own/1"), to("/other")], ["/items/1", "/other"]);
+    assert!(routing.has_elsewhere() && !elsewhere(&[["/a", "/b"]]).has_elsewhere());
+    assert!(routing.is_elsewhere(&Request::new("POST", "/api/7")));
+    assert!(!routing.is_elsewhere(&Request::new("POST", "/own/7")));
+    // It comes before the target takes the form that the rules see.
+    assert!(routing.is_elsewhere(&Request::new("POST", "/own/../api/7")));
+    assert!(routing.is_elsewhere(&Request::new("POST", "http://a.test/api/7")));
+    assert!(!routing.is_elsewhere(&Request::new("POST", "/docs/../own/7")));
+    assert_eq!(routing.denied.len(), 2);
+}
+
+#[test]
+fn a_parameter_is_in_the_form_of_a_url() {
+    let routing = elsewhere(&[["/a/:one", "http://b.test/x/:one?q=:one"], ["/b/:all*", "http://b.test/:all*"]]);
+    for (given, sent) in [
+        ("a@b:c", "a%40b%3Ac"),
+        ("a&b=c", "a%26b%3Dc"),
+        ("a#b", "a%23b"),
+        ("a%2Fb", "a%2Fb"),
+        ("a%zz%4", "a%25zz%254"),
+        ("ñ", "%C3%B1"),
+        ("...", "..."),
+        ("a..b", "a..b"),
+    ] {
+        assert_eq!(found(&routing, &format!("/a/{given}"), &[]), format!("http b.test 80 /x/{sent}?q={sent}"));
+    }
+    // The query of the request goes on as it is, but it begins no fragment and ends no line.
+    assert_eq!(found(&routing, "/b/a?x=1&y=/@:%20#z\r\n", &[]), "http b.test 80 /a?x=1&y=/@:%20%23z%0D%0A");
+}
+
+#[test]
+fn no_parameter_changes_the_host_nor_the_path_before_it() {
+    let routing = elsewhere(&[["/a/:all*", "http://b.test/in/:all*"], ["/root/:all*", "http://b.test/:all*"]]);
+    for value in [
+        "..",
+        ".",
+        "../x",
+        "x/../../y",
+        "x/..",
+        "%2e%2e/x",
+        ".%2E/x",
+        "%2e",
+        "x%2f..%2fy",
+        "..%5cx",
+        "x\\..\\y",
+        "..;/x",
+        "..;a=b/x",
+        "%2e%2e%3b/x",
+    ] {
+        assert_eq!(found(&routing, &format!("/a/{value}"), &[]), "400 ", "{value}");
+    }
+    for (value, path) in [
+        ("@evil.test", "/%40evil.test"),
+        (":81@evil.test/x", "/%3A81%40evil.test/x"),
+        ("/evil.test/x", "/evil.test/x"),
+        ("\\evil.test", "/%5Cevil.test"),
+        ("http://evil.test", "/http%3A//evil.test"),
+        ("%0d%0aHost:%20evil.test", "/%0d%0aHost%3A%20evil.test"),
+        ("?x", "/?x"),
+    ] {
+        assert_eq!(found(&routing, &format!("/root/{value}"), &[]), format!("http b.test 80 {path}"), "{value}");
+    }
 }

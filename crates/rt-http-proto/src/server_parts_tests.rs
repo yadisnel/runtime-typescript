@@ -111,3 +111,59 @@ fn a_connection_that_has_not_begun_has_no_parts() {
     assert_eq!(c.allow_parts(1, 5, 0), []);
     assert_eq!(c.take_part(1), b"");
 }
+
+/// A connection whose server takes the requests to `/up` before their body.
+fn early(protocol: Option<Protocol>) -> Conn {
+    let mut c = match protocol {
+        Some(protocol) => conn(protocol),
+        None => Conn::new(None, Settings { holds_large: true, ..Settings::default() }, 0),
+    };
+    c.hand_early(Early::new(|request| request.target == "/up"));
+    c
+}
+
+#[test]
+fn a_request_may_come_before_a_body_within_the_limit() {
+    for protocol in [Some(Protocol::Http1), None] {
+        let mut c = early(protocol);
+        let mut bytes = head("Content-Length: 3");
+        bytes.extend(b"a");
+        let id = large(&c.feed(&bytes, 0));
+        assert_eq!(c.allow_parts(id, LIMIT, 0), []);
+        assert_eq!(c.take_part(id), b"a");
+        assert_eq!(c.feed(b"bc", 0), body(id, b"bc"));
+        c.respond(id, answer(200));
+        // Without a body there is nothing to wait for, and the others come whole.
+        let found = c.feed(&head("Content-Length: 0"), 0);
+        assert!(matches!(&found[..], [Incoming::Request { .. }]), "{found:?}");
+        let found = c.feed(b"POST /other HTTP/1.1\r\nHost: h\r\nContent-Length: 1\r\n\r\nx", 0);
+        assert!(
+            matches!(&found[..], [Incoming::Request { request, .. }] if request.body == b"x"),
+            "{found:?}"
+        );
+    }
+    assert_eq!(format!("{:?}", Early::default()), "Early { is_set: false }");
+}
+
+#[test]
+fn an_early_request_waits_for_its_100_and_keeps_its_limit() {
+    let mut c = early(Some(Protocol::Http1));
+    let id = large(&c.feed(&head("Content-Length: 3\r\nExpect: 100-continue"), 0));
+    assert_eq!(text(&mut c), "");
+    assert_eq!(c.allow_parts(id, LIMIT, 0), []);
+    assert_eq!(text(&mut c), "HTTP/1.1 100 Continue\r\n\r\n");
+    let mut c = early(Some(Protocol::Http1));
+    let id = large(&c.feed(&head("Content-Length: 5"), 0));
+    assert_eq!(c.allow_parts(id, LIMIT, 0), too_large(id));
+}
+
+#[test]
+fn an_early_request_of_http2_comes_before_its_body() {
+    let mut c = early(Some(Protocol::Http2));
+    let mut bytes = post(&[]);
+    bytes.extend(frame(kind::DATA, 0, 1, b"abc"));
+    let id = large(&c.feed(&bytes, 0));
+    assert_eq!(c.allow_parts(id, LIMIT, 0), []);
+    assert_eq!(c.take_part(id), b"abc");
+    assert_eq!(c.feed(&frame(kind::DATA, flag::END_STREAM, 1, b"d"), 0), body(id, b"d"));
+}

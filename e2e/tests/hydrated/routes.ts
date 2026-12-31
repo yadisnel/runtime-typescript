@@ -21,6 +21,18 @@ test("the rules of the project go before its routes", async () => {
   await server.close();
 });
 
+test("a rewrite sends a request to another server", async () => {
+  const server = await testServer();
+  const answer = await server.fetch("/shop/else/a@b?x=1", { method: "POST", body: "hi", redirect: "manual" });
+  expect(`${answer.status} ${answer.headers.get("location") ?? ""}`).toBe("302 /away");
+  const got = await answer.text();
+  expect(got.startsWith("post /in/a%40b?x=1 http/1.1")).toBe(true);
+  expect(got.includes("x-forwarded-host: localhost")).toBe(true);
+  expect(got.endsWith("hi")).toBe(true);
+  expect((await server.fetch("/shop/else/%2e%2e")).status).toBe(400);
+  await server.close();
+});
+
 for (const engine of ["chromium", "firefox"] as const) {
   test(
     `${engine}: a page under the base path has its island`,

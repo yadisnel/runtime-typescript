@@ -579,6 +579,25 @@ destination = "https://docs.example.com/:path*"
 
 Internal rewrites change the matched route; external ones proxy with the HTTP client and stream the response.
 
+The destination of an external one is a URL of `http` or `https` with a host, an optional port and no user, and its host
+has no parameters. The project wrote it, so it may be a private address, unless `http.client.deny` has it.
+
+- The parameters go in the form of a URL, so none of them changes the host, begins a query or adds a parameter to one. A
+  value with a segment that a server may read as `.` or `..`, also as `%2e` or after a `%2F`, gets a `400`.
+- The body goes on as it comes, up to `limits.body`, and so does the answer. The other server has `limits.request_timeout`
+  to begin its answer, without the time that the client takes to send the body.
+- The fields of a connection end at each side: `Connection` and those that it names, `Keep-Alive`, `Proxy-*`, `TE`,
+  `Trailer`, `Transfer-Encoding` and `Upgrade`, so no WebSocket goes through a rewrite. `Host` is that of the destination.
+  `X-Forwarded-For`, `X-Forwarded-Proto` and `X-Forwarded-Host` say the client, the scheme and the host of the request as
+  `ctx` would have them: what came in `Forwarded` and `X-Forwarded-*` counts only from a proxy of `server.trust_proxy`, and
+  does not go on as it was.
+- A redirect of the other server goes to the client.
+- The answer gets the headers of `[security]` that it does not have, as those of the program, except the usual
+  `Content-Security-Policy`: the pages of another server may load what that one does not allow. A policy that the project
+  writes in `security.csp` goes to the answers of the other server that have none.
+- The client gets a `502` when the other server does not answer or breaks the protocol, and a `504` when it is late. An
+  answer that breaks after it has begun is cut.
+
 ### `[routing]`
 
 ```ts

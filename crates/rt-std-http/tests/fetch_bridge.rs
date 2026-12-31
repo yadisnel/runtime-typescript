@@ -4,6 +4,8 @@
 
 #![cfg(target_os = "linux")]
 
+#[path = "fetch_bridge/elsewhere.rs"]
+mod elsewhere;
 #[path = "fetch_bridge/lines.rs"]
 mod lines;
 #[path = "fetch_bridge/tls.rs"]
@@ -34,9 +36,7 @@ use rt_std_http::fetch_bridge::{Inspectors, Limits, Options, serve};
 use rt_std_http::health::Health;
 use rt_std_http::request::{now, wait};
 use rt_std_http::request_log::RequestLog;
-use rt_std_http::routing::Routing;
 use rt_std_http::security::Security;
-use rt_std_http::sender::Proxies;
 use rtc_assets::output::Output;
 use rtc_assets::section::{Embed, beside, section};
 
@@ -302,8 +302,8 @@ fn run_server(port: u16) -> i32 {
             limits: Limits { connections, request_ms, ..Limits::default() },
             shows_errors: false,
             assets: assets(),
-            routing: Routing::default(),
-            proxies: Proxies::read("127.0.0.0/8"),
+            routing: elsewhere::routing(),
+            proxies: elsewhere::proxies(),
             health: Health::default(),
             inspectors: Inspectors {
                 profile: |_| Box::pin(std::future::ready(Ok(Vec::new()))),
@@ -972,5 +972,6 @@ pub fn main() {
     a_file_that_is_shorter_than_it_was(&server);
     lines::the_ends_of_the_requests(&server);
     tls::a_server_with_tls();
+    elsewhere::a_server_with_another_behind();
     println!("the server answers over sockets: ok");
 }

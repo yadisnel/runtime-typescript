@@ -12,13 +12,18 @@ use rt_std_web::url::{Part, Url};
 use crate::sender::Client;
 
 const BAD_REQUEST: u16 = 400;
-const NOT_IMPLEMENTED: u16 = 501;
+pub(crate) const NOT_IMPLEMENTED: u16 = 501;
 /// The methods that no `Request` has, whose requests no program sees.
 const NOT_FOR_PROGRAMS: [&str; 3] = ["CONNECT", "TRACE", "TRACK"];
-const HOST: &str = "host";
+pub(crate) const HOST: &str = "host";
 /// The scheme of a URL when no proxy says another.
-const SCHEME: &str = "http";
+pub(crate) const SCHEME: &str = "http";
 const CONTENT_TYPE: &str = "content-type";
+
+/// Whether a request with `method` goes further than this server.
+pub(crate) fn is_for_programs(method: &str) -> bool {
+    !NOT_FOR_PROGRAMS.contains(&method)
+}
 
 /// The request that the program gets for the `request` of `client`, which came to `address`. The body of one that
 /// `is_large` has not come.
@@ -27,7 +32,7 @@ const CONTENT_TYPE: &str = "content-type";
 ///
 /// The status of the answer to a request that the program does not get.
 pub fn received(request: Request, client: &Client, address: &str, is_large: bool) -> Result<Received, u16> {
-    if NOT_FOR_PROGRAMS.contains(&request.method.as_str()) {
+    if !is_for_programs(&request.method) {
         return Err(NOT_IMPLEMENTED);
     }
     let host = request.headers.iter().find(|(name, _)| name.eq_ignore_ascii_case(HOST));

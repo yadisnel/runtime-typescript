@@ -6,6 +6,7 @@
 
 use std::collections::{BTreeMap, VecDeque};
 
+use crate::early::Early;
 use crate::fields::{HEAD, lists};
 use crate::hpack::{self, Field, HpackError};
 use crate::http1::{MAX_FIELDS, Request};
@@ -226,6 +227,8 @@ pub struct Connection {
     settings: Settings,
     /// Whether a body past its limit waits for the server to take it.
     holds_large: bool,
+    /// The requests whose body waits too, whatever its length.
+    before_body: Early,
     buf: Vec<u8>,
     preface: bool,
     got_settings: bool,
@@ -287,6 +290,7 @@ impl Connection {
             preface: false,
             got_settings: false,
             holds_large: false,
+            before_body: Early::default(),
             decoder: hpack::Decoder::new(
                 usize::try_from(settings.header_table).unwrap_or(usize::MAX),
                 usize::try_from(settings.max_header_list).unwrap_or(usize::MAX),
@@ -730,7 +734,8 @@ impl Connection {
                 let large = length.is_some_and(|n| n > self.settings.max_body);
                 let refused = many.then_some(431);
                 let refused = refused.or((large && !self.holds_large).then_some(CONTENT_TOO_LARGE));
-                if large && refused.is_none() {
+                let is_early = self.holds_large && !list.end && self.before_body.has(&request);
+                if (large || is_early) && refused.is_none() {
                     events.push(large::begun(stream, &request));
                     s.large = Some(large::Large::of(continues));
                     s.handed = true;

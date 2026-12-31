@@ -2,6 +2,7 @@
 //! Until then the client gets no more window for the stream, so the server keeps at most the limit and one window.
 
 use super::{CONTENT_TOO_LARGE, Connection, Event, Stream, flag, frame, kind};
+use crate::early::Early;
 use crate::hpack::Field;
 use crate::http1::Request;
 
@@ -73,6 +74,11 @@ impl Connection {
     /// Gives the server the requests whose body passes its limit, instead of refusing them.
     pub fn hold_large(&mut self) {
         self.holds_large = true;
+    }
+
+    /// Gives the server the requests of `early` before their body, as the large ones, when it gets those.
+    pub fn hold_early(&mut self, early: Early) {
+        self.before_body = early;
     }
 
     /// Takes up to `max_body` bytes of the body of `stream`, which came as [`Event::Large`]. Gives it if it is here, and

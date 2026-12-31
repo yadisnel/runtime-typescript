@@ -363,10 +363,46 @@ fn a_rule_that_cannot_be_followed_is_refused() {
 }
 
 #[test]
-fn a_rewrite_and_a_base_path_are_paths_of_the_application() {
-    let rewrite = "[[rewrites]]\nsource = \"/a\"\ndestination = \"https://b.example/\"\n";
-    let problem = "`rewrites` has the destination \"https://b.example/\"; a rewrite goes to a path of the application";
-    assert_eq!(only(rewrite).0, problem);
+fn a_rewrite_goes_to_the_application_or_to_another_server() {
+    let rewrite = |to: &str| format!("[[rewrites]]\nsource = \"/a/:id\"\ndestination = \"{to}\"\n{PACKAGE}");
+    for to in
+        ["/b", "https://b.example", "http://b.example:8080/x/:id?y=:id", "http://127.0.0.1:1/", "https://[::1]:81/"]
+    {
+        assert!(read(&rewrite(to), 0).is_ok(), "{to}");
+    }
+    let right = "a path of the application, or a URL of http or https with a host and no user";
+    for to in [
+        "ftp://b.example/",
+        "file:///etc/passwd",
+        "b.example/a",
+        "HTTP:/a",
+        "https://",
+        "https:///a",
+        "https://:80/",
+        "https://u:p@b.example/",
+        "https://u@b.example/",
+        "https://:id/",
+        "https://:id.b.example/",
+        "https://b.example:id/",
+        "https://b.example:0/",
+        "https://b.example:65536/",
+        "https://b.example:+1/",
+        "https://b.example?x",
+        "https://b.*/",
+        "https://[::1/",
+        "https://[b]/",
+        "https://b.example/a b",
+    ] {
+        let found = only(&format!("[[rewrites]]\nsource = \"/a/:id\"\ndestination = \"{to}\"\n")).0;
+        assert_eq!(found, format!("`rewrites` has the destination \"{to}\"; a rewrite goes to {right}"));
+    }
+    let unknown = "[[rewrites]]\nsource = \"/a\"\ndestination = \"https://b.example/:id\"\n";
+    let problem = "whose parameter :id is not in the source";
+    assert_eq!(only(unknown).0, format!("`rewrites` has the destination \"https://b.example/:id\", {problem}"));
+}
+
+#[test]
+fn a_base_path_is_a_path() {
     let base = "`routing.base_path` is \"/app/\"; it is a path such as \"/app\"";
     assert_eq!(only("[routing]\nbase_path = \"/app/\"\n").0, base);
 }

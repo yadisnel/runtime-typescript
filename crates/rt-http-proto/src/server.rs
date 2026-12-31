@@ -18,6 +18,7 @@ mod parts;
 use std::borrow::Cow;
 use std::collections::{BTreeMap, VecDeque};
 
+use crate::early::Early;
 use crate::fields::Answer;
 use crate::http1::{Limits, Request, chunk};
 use crate::http2::{self, Event as H2Event, Protocol};
@@ -41,8 +42,8 @@ pub enum Incoming {
         /// The request; `host` holds the `:authority` of an HTTP/2 one.
         request: Request,
     },
-    /// A request whose body passes its limit, without the body: its client waits for [`Conn::allow`] or for an answer.
-    /// It comes only with [`Settings::holds_large`].
+    /// A request whose body passes its limit, or that [`Conn::hand_early`] chooses, without the body: its client waits
+    /// for [`Conn::allow`] or for an answer. It comes only with [`Settings::holds_large`].
     Large {
         /// What the answer names.
         id: u32,
@@ -304,6 +305,8 @@ pub struct Conn {
     /// The bodies of HTTP/2 that the server has, and the last one that had its turn.
     apart: BTreeMap<u32, apart::Rest>,
     last_apart: u32,
+    /// The requests that the server gets before their body.
+    early: Early,
 }
 
 impl Conn {
@@ -322,6 +325,7 @@ impl Conn {
             draining: false,
             apart: BTreeMap::new(),
             last_apart: 0,
+            early: Early::default(),
         };
         if let Some(p) = protocol {
             c.start(p);
@@ -336,6 +340,7 @@ impl Conn {
                 if self.settings.holds_large {
                     reader.hold_large();
                 }
+                reader.hold_early(self.early.clone());
                 Wire::Http1(Box::new(Http1 {
                     reader,
                     order: VecDeque::new(),
@@ -350,6 +355,7 @@ impl Conn {
                 if self.settings.holds_large {
                     h2.hold_large();
                 }
+                h2.hold_early(self.early.clone());
                 self.out.push(h2.take_output());
                 Wire::Http2(Box::new(h2))
             }

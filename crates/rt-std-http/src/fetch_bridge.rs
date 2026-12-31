@@ -8,7 +8,7 @@ use std::net::{IpAddr, SocketAddr};
 use std::pin::{Pin, pin};
 use std::rc::Rc;
 use std::sync::Arc;
-use std::task::Poll;
+use std::task::{Context, Poll};
 use std::time::{Duration, Instant};
 
 use rt_abi::console_entry::complain;
@@ -27,6 +27,7 @@ use crate::connection::{self, Asking, Shared};
 use crate::dev::{self, Dev};
 use crate::dev_link;
 use crate::drain::Drain;
+use crate::elsewhere;
 use crate::error_page;
 use crate::files::{Opened, marked, select};
 use crate::health::{self, Health, NoProfile, Told};
@@ -35,7 +36,7 @@ use crate::https::{Keeping, Renewing, Served, now};
 pub use crate::limits::Limits;
 use crate::message::{problem, received, response};
 use crate::request_log::RequestLog;
-use crate::routing::Routing;
+use crate::routing::{Found, Routing};
 use crate::security::{Allowed, Security};
 use crate::sender::{Client, Proxies};
 use crate::sending::Sending;
@@ -262,6 +263,8 @@ pub(crate) struct Answered {
     pub apart: Option<Apart>,
     /// The page of the build that it is.
     pub still: Option<Rc<Page>>,
+    /// Whether another server gave it.
+    pub is_elsewhere: bool,
 }
 
 /// What the server answers to `request`, which came from `peer`.
@@ -294,15 +297,19 @@ pub(crate) async fn answer(mut request: Request, peer: IpAddr, shared: Rc<Shared
     };
     if let Some(mut response) = own {
         security.protect(&mut response, is_tls, Allowed::Nothing);
-        return Answered { response, reason: String::new(), still: None, apart: None };
+        return without_program(response);
     }
     // The end of the path of an asset is its own, and no rule of the project takes it.
     let of_assets = routing.without_base(&request.target).filter(|_| !health::is_own(&request.method));
     if let Some((mut response, file)) = of_assets.and_then(|path| assets.answer(path, &request)) {
         security.protect(&mut response, is_tls, Allowed::Nothing);
-        return Answered { response, reason: String::new(), still: None, apart: file.map(Apart::File) };
+        return Answered { apart: file.map(Apart::File), ..without_program(response) };
     }
     let (mut answered, nonce) = made(request, &client, &shared, asking).await;
+    if answered.is_elsewhere {
+        security.protect_elsewhere(&mut answered.response, is_tls);
+        return answered;
+    }
     let allowed = match &answered.still {
         Some(page) => {
             Allowed::Sources { nonce: nonce.as_deref(), scripts: &page.info.scripts, styles: &page.info.styles }
@@ -342,12 +349,12 @@ fn replied(reply: Reply, exchange: &Exchange) -> Answered {
     if response.status != status {
         reason.clear();
     }
-    Answered { response, reason, apart, still }
+    Answered { response, reason, apart, still, is_elsewhere: false }
 }
 
 /// An answer that the program does not give.
-fn without_program(response: Response) -> Answered {
-    Answered { response, reason: String::new(), still: None, apart: None }
+pub(crate) fn without_program(response: Response) -> Answered {
+    Answered { response, reason: String::new(), still: None, apart: None, is_elsewhere: false }
 }
 
 /// The answer to the request of `client`, and the nonce of its scripts.
@@ -358,10 +365,14 @@ async fn made(
     asking: Asking,
 ) -> (Answered, Option<String>) {
     let Shared { options, host, .. } = &**shared;
-    if !health::is_own(&request.method)
-        && let Some(found) = options.routing.apply(&mut request)
-    {
-        return (without_program(found), None);
+    if !health::is_own(&request.method) {
+        match options.routing.apply(&mut request) {
+            Found::Program => {}
+            Found::Answer(found) => return (without_program(found), None),
+            Found::Elsewhere(target) => {
+                return (elsewhere::answer(&target, request, client, shared, asking).await, None);
+            }
+        }
     }
     if options.health.hides(&request.target, client.address) {
         return (without_program(Response::problem(FORBIDDEN)), None);
@@ -458,9 +469,45 @@ async fn run(exchange: Rc<Exchange>, owner: Owner, shared: Rc<Shared>, since_ms:
     exchange.close();
 }
 
+/// What waits for the time of a request.
+#[derive(Debug, Default)]
+pub(crate) struct Clock {
+    alarm: Alarm,
+    rings_ms: u64,
+}
+
+impl Clock {
+    /// Ready when `now_ms` reaches `late_ms`, which may change between two calls. Who changes one that is `u64::MAX`, which
+    /// never comes, calls again.
+    pub(crate) fn poll_late(
+        &mut self,
+        context: &mut Context<'_>,
+        late_ms: impl Fn() -> u64,
+        now_ms: impl Fn() -> u64,
+    ) -> Poll<()> {
+        loop {
+            let (late, now) = (late_ms(), now_ms());
+            if late <= now {
+                return Poll::Ready(());
+            }
+            if late == u64::MAX {
+                return Poll::Pending;
+            }
+            if late != self.rings_ms {
+                self.alarm.set(Duration::from_millis(late - now));
+                self.rings_ms = late;
+            }
+            if self.alarm.poll_rung(context).is_pending() {
+                return Poll::Pending;
+            }
+            self.rings_ms = 0;
+        }
+    }
+}
+
 /// Whether the work of a request that is answered ends before its time does.
 async fn ends_in_time(exchange: &Exchange, shared: &Shared, since_ms: u64) -> bool {
-    let (mut over, mut alarm, mut rings_ms) = (pin!(exchange.over()), Alarm::default(), 0);
+    let (mut over, mut clock) = (pin!(exchange.over()), Clock::default());
     poll_fn(|context| {
         if over.as_mut().poll(context).is_ready() {
             return Poll::Ready(true);
@@ -469,21 +516,9 @@ async fn ends_in_time(exchange: &Exchange, shared: &Shared, since_ms: u64) -> bo
             // The time is that of the answer, and the client has begun to get it.
             return Poll::Pending;
         }
-        loop {
-            let limit_ms = exchange.limit_ms().unwrap_or(shared.options.limits.request_ms);
-            let (late_ms, now) = (since_ms.saturating_add(limit_ms), shared.now_ms());
-            if late_ms <= now {
-                return Poll::Ready(false);
-            }
-            if late_ms != rings_ms {
-                alarm.set(Duration::from_millis(late_ms - now));
-                rings_ms = late_ms;
-            }
-            if alarm.poll_rung(context).is_pending() {
-                return Poll::Pending;
-            }
-            rings_ms = 0;
-        }
+        let limit_ms = || exchange.limit_ms().unwrap_or(shared.options.limits.request_ms);
+        let late_ms = || since_ms.saturating_add(limit_ms());
+        clock.poll_late(context, late_ms, || shared.now_ms()).map(|()| false)
     })
     .await
 }

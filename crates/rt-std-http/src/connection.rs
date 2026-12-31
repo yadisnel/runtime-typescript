@@ -13,6 +13,7 @@ use std::task::{Context, Poll};
 use std::time::{Duration, Instant};
 
 use rt_abi::request_entry::{Exchange, Left};
+use rt_http_proto::early::Early;
 use rt_http_proto::http1::Request;
 use rt_http_proto::http2::Protocol;
 use rt_http_proto::server::{Conn, Incoming, Part, Response};
@@ -171,7 +172,6 @@ pub(crate) struct Connection {
 
 /// Serves a connection until one of the sides ends it. An error of the socket ends it: there is nobody to tell.
 pub(crate) async fn serve(mut stream: TcpStream, (peer, entered): (IpAddr, Entered), shared: Rc<Shared>) {
-    let (kind, settings) = (shared.options.protocol, shared.options.limits.connections);
     let tls = shared.options.https.map(|https| Secure::new(https.site.config())).transpose();
     let Ok(tls) = tls else {
         rt_abi::console_entry::complain("error: a connection has no TLS: the system gave no random bytes");
@@ -179,7 +179,7 @@ pub(crate) async fn serve(mut stream: TcpStream, (peer, entered): (IpAddr, Enter
         return;
     };
     let connection = Connection {
-        protocol: RefCell::new(Conn::new(kind, settings, shared.now_ms())),
+        protocol: RefCell::new(shared.speak(shared.options.protocol)),
         tls: tls.map(RefCell::new),
         is_cut: Cell::new(false),
         shared,
@@ -207,6 +207,17 @@ pub(crate) async fn serve(mut stream: TcpStream, (peer, entered): (IpAddr, Enter
 }
 
 impl Shared {
+    /// A new connection that speaks `protocol`. A request for another server comes before its body, which goes on as it
+    /// comes.
+    fn speak(self: &Rc<Self>, protocol: Option<Protocol>) -> Conn {
+        let mut conn = Conn::new(protocol, self.options.limits.connections, self.now_ms());
+        if self.options.routing.has_elsewhere() {
+            let shared = Rc::clone(self);
+            conn.hand_early(Early::new(move |request| shared.options.routing.is_elsewhere(request)));
+        }
+        conn
+    }
+
     pub(crate) fn now_ms(&self) -> u64 {
         u64::try_from(self.start.elapsed().as_millis()).unwrap_or(u64::MAX)
     }
@@ -369,8 +380,7 @@ impl Connection {
         self.has_moved.set(true);
         match opened.agreed {
             Some(Agreed::Http(protocol)) => {
-                let settings = self.shared.options.limits.connections;
-                self.protocol.replace(Conn::new(Some(protocol), settings, self.shared.now_ms()));
+                self.protocol.replace(self.shared.speak(Some(protocol)));
             }
             Some(Agreed::Proof) => self.is_cut.set(true),
             None => {}

@@ -6,6 +6,7 @@
 #![cfg_attr(coverage, feature(coverage_attribute))]
 
 mod chunked;
+pub mod early;
 mod fields;
 pub mod hpack;
 pub mod http1;

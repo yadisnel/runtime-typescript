@@ -133,3 +133,26 @@ fn a_project_turns_them_off() {
     assert_eq!(protected(&none, &own, true, Some("a")), [(POLICY.to_owned(), "script-src 'nonce-a'".to_owned())]);
     assert_eq!(none.disabled(), ["security.headers"]);
 }
+
+#[test]
+fn an_answer_of_another_server_has_no_usual_policy() {
+    let of = |security: &Security, given: &[(&str, &str)]| {
+        let headers = given.iter().map(|(name, value)| ((*name).to_owned(), (*value).to_owned())).collect();
+        let mut answer = Response { status: 200, headers, body: Vec::new() };
+        security.protect_elsewhere(&mut answer, true);
+        answer.headers
+    };
+    let headers = of(&Security::default(), &[("Referrer-Policy", "no-referrer")]);
+    assert_eq!(value(&headers, POLICY), None);
+    assert_eq!(value(&headers, "x-content-type-options").as_deref(), Some("nosniff"));
+    assert_eq!(value(&headers, "x-frame-options").as_deref(), Some("SAMEORIGIN"));
+    assert_eq!(value(&headers, "cross-origin-opener-policy").as_deref(), Some("same-origin"));
+    assert_eq!(value(&headers, "strict-transport-security").as_deref(), Some("max-age=31536000"));
+    assert_eq!(headers.iter().filter(|(name, _)| name.eq_ignore_ascii_case("referrer-policy")).count(), 1);
+    // The one of the project goes to the answers that have none.
+    let own = set(&[("security.csp", "default-src 'none'")]);
+    assert_eq!(value(&of(&own, &[]), POLICY).as_deref(), Some("default-src 'none'"));
+    let given = "default-src https:";
+    assert_eq!(value(&of(&own, &[(POLICY, given)]), POLICY).as_deref(), Some(given));
+    assert_eq!(of(&set(&[("security.headers", "false")]), &[]), []);
+}

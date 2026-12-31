@@ -168,7 +168,9 @@ fn assets() -> ServedAssets {
 
 /// The files that a program of tests gives to its own requests.
 fn own_files() -> Own {
-    Own { assets: assets(), routing: Routing::of(|key| settings().text(key)) }
+    let settings = settings();
+    let Limits { request_ms, .. } = Limits::of(|key| settings.value(key));
+    Own { assets: assets(), routing: Routing::of(|key| settings.text(key)), request_ms }
 }
 
 /// The bytes of a file of the program by the address that its import gives.
