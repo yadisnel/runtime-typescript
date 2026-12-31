@@ -103,7 +103,7 @@ pub unsafe extern "C" fn rt_bytes_same(bytes: *mut u8, start: i64, other: *mut u
 unsafe extern "C" fn bytes_to_text(bytes: *mut u8, start: i64, end: i64, fatal: u8, to: u8) -> *mut u8 {
     // SAFETY: the contract of `rt_bytes_to_text`.
     let data = unsafe { part(bytes, start, end) };
-    let made = if fatal == 0 {
+    let made = if fatal == 0 && std::str::from_utf8(data).is_err() {
         // What is not UTF-8 is copied outside the heap with U+FFFD in its place.
         string_object::from_utf8(String::from_utf8_lossy(data).as_bytes(), region(to))
     } else {

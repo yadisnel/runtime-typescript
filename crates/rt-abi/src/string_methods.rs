@@ -13,6 +13,7 @@ use rt_std_lang::wtf8::{decode, encode, utf16_of};
 
 use crate::alloc::{grow, new_array};
 use crate::array::Array;
+use crate::byte_search::index_of_byte;
 use crate::string::{FLAG_ASCII, FLAG_LONE_SURROGATES, check_byte_length, joined_pair, joins};
 use crate::string_object::{Literal, MakeError, bytes, concat, fields, fits, from_pieces, from_wtf8, locate, make};
 use crate::text::{Part, fill, parts, trim, unit_matches, units};
@@ -242,7 +243,11 @@ impl<'a> Str<'a> {
         let (offset, second) = self.place(from);
         // No match starts in the middle of a pair, which takes 4 bytes.
         let (start, position) = if second { (offset + 4, from + 1) } else { (offset, from) };
-        let found = text[start..].find(search_text)?;
+        // A single byte needs no table of the needle.
+        let found = match search.bytes {
+            [byte] => index_of_byte(&self.bytes[start..], *byte),
+            _ => text[start..].find(search_text),
+        }?;
         Some(position as usize + if self.is_ascii() { found } else { units(&self.bytes[start..start + found]) })
     }
 
@@ -322,7 +327,12 @@ impl<'a> Str<'a> {
             return Matches { in_units: true, length: 0, starts };
         }
         if let (Some(text), Some(search_text)) = (self.utf8(), search.utf8()) {
-            let starts = text.match_indices(search_text).take(limit).map(|(start, _)| start).collect();
+            let starts = if let [byte] = search.bytes {
+                let places = self.bytes.iter().enumerate().filter(|(_, other)| *other == byte);
+                places.take(limit).map(|(start, _)| start).collect()
+            } else {
+                text.match_indices(search_text).take(limit).map(|(start, _)| start).collect()
+            };
             return Matches { in_units: false, length: search_text.len(), starts };
         }
         let length = search.units as usize;
