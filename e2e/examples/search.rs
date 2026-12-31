@@ -45,6 +45,8 @@ fn a_search_engine_finds_nothing_wrong_in_the_application() {
     let server = Server::run(command.current_dir(copy.join("fullstack")), &variables);
     let origin = format!("http://localhost:{}", server.address.port());
     let out = check(&origin);
+    // Those that ask for a session are not for a search engine.
+    assert!(out.contains(&format!("/sitemap.xml: {} pages\n", PAGES.len())), "{out}");
     for page in PAGES {
         assert!(out.contains(&format!("{origin}{page}: 100\n")), "{page} is not in\n{out}");
     }
