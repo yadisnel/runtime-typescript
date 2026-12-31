@@ -484,6 +484,9 @@ fn requests_without_program(server: &Server) {
         (large.as_str(), "HTTP/1.1 413 Content Too Large"),
         ("GET /_rt/health HTTP/1.1\r\nHost: a\r\n\r\n", "HTTP/1.1 200 OK"),
         ("POST /_rt/live HTTP/1.1\r\nHost: a\r\n\r\n", "HTTP/1.1 405 Method Not Allowed"),
+        ("POST http://a/_rt/live HTTP/1.1\r\nHost: b\r\n\r\n", "HTTP/1.1 405 Method Not Allowed"),
+        ("POST /x/../_rt/live HTTP/1.1\r\nHost: a\r\n\r\n", "HTTP/1.1 405 Method Not Allowed"),
+        ("CONNECT a:443 HTTP/1.1\r\nHost: a\r\n\r\n", "HTTP/1.1 501 Not Implemented"),
     ] {
         let mut connection = connect(server);
         send(&mut connection, request.as_bytes());

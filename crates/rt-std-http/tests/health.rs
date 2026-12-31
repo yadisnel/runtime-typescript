@@ -94,6 +94,16 @@ fn the_list_of_the_functions_is_for_the_same_addresses() {
 }
 
 #[test]
+fn a_rule_of_the_project_does_not_open_the_list_of_the_functions() {
+    let far = with("observability.allow", "192.168.0.0/16");
+    for (target, is_hidden) in [("/_rt/fn", true), ("/_rt/fn?a", true), ("/_rt/fn/abc", false), ("/", false)] {
+        assert_eq!(far.hides(target, PEER), is_hidden, "{target}");
+        assert!(!with("observability.allow", "10.0.0.0/8").hides(target, PEER), "{target}");
+        assert!(!Health::default().hides(target, PEER), "{target}");
+    }
+}
+
+#[test]
 fn the_metrics_are_those_of_the_program() {
     let told = |own: &Health, method: &str| own.answer(&asked(method, "/_rt/metrics"), PEER, Phase::Draining);
     assert_eq!(told(&Health::default(), "GET"), Some(Told::Metrics));

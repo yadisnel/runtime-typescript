@@ -173,6 +173,14 @@ impl Health {
             Phase::Draining | Phase::Stopping => said(UNAVAILABLE, "stopping", &[]),
         }))
     }
+
+    /// Whether `target`, which the program would answer after the rules of the project, is the list of the functions and
+    /// `client` may not ask for it.
+    #[must_use]
+    pub fn hides(&self, target: &str, client: IpAddr) -> bool {
+        let is_list = target.split('?').next() == Some(FUNCTIONS_PATH);
+        is_list && self.allowed.as_ref().is_some_and(|allowed| !allowed.has(client.to_canonical()))
+    }
 }
 
 /// Whether `method` is that of a request of the server itself.

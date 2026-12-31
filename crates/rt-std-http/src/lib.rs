@@ -43,6 +43,7 @@ pub mod shell;
 pub mod still_calls;
 pub mod stills;
 pub mod stored;
+pub mod target;
 pub mod traffic;
 pub mod upload;
 mod waits;

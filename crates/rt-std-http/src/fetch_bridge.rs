@@ -40,8 +40,10 @@ use crate::sender::{Client, Proxies};
 use crate::sending::Sending;
 use crate::shell::Shell;
 use crate::stills;
+use crate::target::settle;
 
 const UNAVAILABLE: u16 = 503;
+const FORBIDDEN: u16 = 403;
 const HTTPS: &str = "https";
 const ACCEPT: &str = "accept";
 /// How long a request that has ended may take to give back what it holds, such as a connection with a transaction.
@@ -263,6 +265,11 @@ pub(crate) struct Answered {
 
 /// What the server answers to `request`, which came from `peer`.
 pub(crate) async fn answer(mut request: Request, peer: IpAddr, shared: Rc<Shared>, asking: Asking) -> Answered {
+    if let Err(status) = settle(&mut request) {
+        let mut response = Response::problem(status);
+        shared.options.security.protect(&mut response, asking.is_tls, Allowed::Nothing);
+        return without_program(response);
+    }
     if let Some((served, port)) = shared.options.redirects {
         return without_program(redirect::answer(&request, &served.site, port));
     }
@@ -354,6 +361,9 @@ async fn made(
         && let Some(found) = options.routing.apply(&mut request)
     {
         return (without_program(found), None);
+    }
+    if options.health.hides(&request.target, client.address) {
+        return (without_program(Response::problem(FORBIDDEN)), None);
     }
     let accept = request.headers.iter().find(|(name, _)| name.eq_ignore_ascii_case(ACCEPT));
     let accept = accept.map(|(_, value)| value.clone()).filter(|_| options.shows_errors);
