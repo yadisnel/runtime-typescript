@@ -81,10 +81,21 @@ function state(query, name) {
 
 /** Where each element was the last time that a test asked to click on it. */
 const places = new WeakMap();
+/** The milliseconds of two frames and more, at 60 a second. */
+const TWO_FRAMES = 50;
 
 /** Whether an animation that moves an element has been asked for and the browser has not begun it. */
 function isAboutToMove(element) {
   return document.getAnimations().some((animation) => animation.pending && animation.effect?.target?.contains(element));
+}
+
+/**
+ * Whether the browser has drawn two frames since an element came to its place. Firefox gives no frame to the script of a
+ * test in a page without scripts, where only the time tells.
+ */
+function isDrawn(place) {
+  const hasNoFrames = matchMedia("(scripting: none)").matches;
+  return place.isDrawn || (hasNoFrames && performance.now() - place.since >= TWO_FRAMES);
 }
 
 /** Whether an element is where it was the last time, and the browser has drawn it there. */
@@ -93,14 +104,14 @@ function isStable(element) {
   const place = [x, y, width, height].join(" ");
   const before = places.get(element);
   if (before?.place !== place) {
-    const now = { place, isDrawn: false };
+    const now = { place, isDrawn: false, since: performance.now() };
     places.set(element, now);
     // What begins to move is still in its place in the first frame.
     requestAnimationFrame(() => requestAnimationFrame(() => { now.isDrawn = true; }));
     return false;
   }
   // The browser draws no frame of a page that nobody sees.
-  return document.hidden || (before.isDrawn && !isAboutToMove(element));
+  return document.hidden || (isDrawn(before) && !isAboutToMove(element));
 }
 
 /** The element at a point, also inside a shadow tree. */
