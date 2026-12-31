@@ -18,7 +18,9 @@ use rtc_analysis::parallel::Here;
 use rtc_cache::Store;
 use rtc_codegen_common::backend::{BuildMode, CodegenOptions};
 use rtc_codegen_llvm::LlvmBackend;
+use rtc_comptime::build::Ran;
 use rtc_diag::Report;
+use rtc_driver::Lowered;
 use rtc_link::dist::DebugInfo;
 use rtc_link::inputs::Libc;
 
@@ -259,6 +261,28 @@ fn checked(
     (after(&output, made), kept)
 }
 
+/// What `--emit` says when the modules that it writes have the calls of `comptime` and not their results.
+const WITH_CALLS: &str = "warning: this machine cannot confine the code that `comptime` runs, so the modules have its calls \
+    in the place of their results\n";
+
+/// Writes the modules of a program in the form that `--emit` asks for. It runs nothing that `ran` has not, and builds
+/// nothing, so a machine that cannot confine the calls of `comptime` writes them too.
+fn emitted(
+    form: Emit,
+    project: &Project,
+    (lowered, ran): (&Lowered, Result<Vec<Ran>, Failure>),
+    settings: &Settings,
+) -> Result<Output, Failure> {
+    let err = match ran {
+        Ok(_) => "",
+        Err(failure) if comptime::is_unconfined(&failure) => WITH_CALLS,
+        Err(failure) => return Err(failure),
+    };
+    let paths = emit(form, &project.folder, lowered, settings)?;
+    let paths = paths.iter().map(|path| format!("{}\n", shown(path, project)));
+    Ok(Output { out: paths.collect(), err: err.to_owned(), ..Output::default() })
+}
+
 /// What the command line asks for of a program without errors, with what was built.
 fn made(
     invocation: &Invocation,
@@ -272,14 +296,14 @@ fn made(
         build_static::check(analysis)?;
     }
     let mut lowered = lower_with(analysis, settings, &stills::routes(analysis))?;
-    let ran = comptime::resolve(&mut lowered, (project, analysis), settings, asked.files)?;
+    let ran = comptime::resolve(&mut lowered, (project, analysis), settings, asked.files);
+    let form = invocation.value("--emit").and_then(Emit::from_name);
+    if let Some(form) = form.filter(|_| !invocation.has(EXPLAINED)) {
+        return Ok((emitted(form, project, (&lowered, ran), settings)?, None));
+    }
+    let ran = ran?;
     if invocation.has(EXPLAINED) {
         return Ok((Output::text(comptime::explained(&ran, analysis)), None));
-    }
-    if let Some(form) = invocation.value("--emit").and_then(Emit::from_name) {
-        let paths = emit(form, &project.folder, &lowered, settings)?;
-        let paths = paths.iter().map(|path| format!("{}\n", shown(path, project)));
-        return Ok((Output::text(paths.collect()), None));
     }
     if is_static {
         let written = build_static::write(invocation, (project, analysis), &ran, settings)?;

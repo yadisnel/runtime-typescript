@@ -76,6 +76,13 @@ pub fn resolve(
     Ok(ran)
 }
 
+/// Whether `failure` is that this machine cannot confine the calls, none of which has run.
+#[must_use]
+pub fn is_unconfined(failure: &Failure) -> bool {
+    let Failure::Found(found) = failure else { return false };
+    found.iter().any(|one| one.code == Code::ComptimeSandboxUnavailable.name())
+}
+
 /// `SOURCE_DATE_EPOCH` in milliseconds.
 fn time() -> Option<i64> {
     let seconds: i64 = std::env::var("SOURCE_DATE_EPOCH").ok()?.parse().ok()?;
