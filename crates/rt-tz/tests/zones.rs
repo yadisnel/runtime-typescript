@@ -125,3 +125,26 @@ fn the_spans_of_every_zone_follow_each_other() {
         }
     }
 }
+
+/// What a zone gives does not depend on what the thread asked before, of this zone or of another one.
+#[test]
+fn an_answer_is_the_same_after_any_other() {
+    let utc = Zone::named("UTC").expect("a zone");
+    for name in rt_tz::names().step_by(7) {
+        let zone = Zone::named(name).expect("a zone");
+        for year in [1890, 1945, 1999, 2026, 2060] {
+            for hour in (0..366 * 24).step_by(97) {
+                let secs = at(year, 1, 1, 0) + hour * 3600;
+                let _ = utc.span(0);
+                let (local, span) = (zone.at(secs), zone.span(secs));
+                assert_eq!((zone.at(secs), zone.span(secs)), (local, span), "{name} {secs}");
+                for edge in span.start.into_iter().chain(span.end) {
+                    let near = [edge - 1, edge].map(|secs| zone.at(secs));
+                    let _ = utc.span(0);
+                    assert_eq!([edge - 1, edge].map(|secs| zone.at(secs)), near, "{name} {edge}");
+                    let _ = zone.span(secs);
+                }
+            }
+        }
+    }
+}

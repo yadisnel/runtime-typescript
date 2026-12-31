@@ -9,6 +9,8 @@ mod packed;
 mod posix;
 pub mod tzdata;
 
+use std::cell::Cell;
+
 use packed::PackedZone;
 pub use packed::{Database, pack};
 pub use posix::Rule;
@@ -52,6 +54,17 @@ enum Data {
 }
 
 impl Data {
+    /// Whether both are the data of one zone, which are read-only and in one place.
+    fn is(&self, other: &Data) -> bool {
+        match (self, other) {
+            (Data::Table(own), Data::Table(other)) => std::ptr::eq(*own, *other),
+            (Data::Packed(own), Data::Packed(other)) => {
+                std::ptr::eq(own.footer, other.footer) && std::ptr::eq(own.indices, other.indices)
+            }
+            _ => false,
+        }
+    }
+
     /// How many transitions happen at `secs` or before.
     fn passed(&self, secs: i64) -> usize {
         match self {
@@ -112,6 +125,12 @@ pub struct Span {
 /// The seconds of a day.
 const DAY: i64 = 86_400;
 
+thread_local! {
+    /// The last span that the thread computed. A program asks for the days of one zone one after another, and the next
+    /// change of the clock is months away.
+    static LAST: Cell<Option<(Data, Span)>> = const { Cell::new(None) };
+}
+
 impl Zone {
     /// The zone named `name`, as written in the database (`Europe/Madrid`, `US/Eastern`, `UTC`).
     #[must_use]
@@ -140,6 +159,18 @@ impl Zone {
     /// The local type at `secs` seconds since the epoch.
     #[must_use]
     pub fn at(&self, secs: i64) -> Local {
+        self.kept(secs).map_or_else(|| self.local_at(secs), |span| span.local)
+    }
+
+    /// The last span of the thread, when it is of this zone and has `secs`.
+    fn kept(&self, secs: i64) -> Option<Span> {
+        let (data, span) = LAST.get()?;
+        let has_it =
+            span.start.is_none_or(|start| start <= secs) && span.end.is_none_or(|end| secs < end);
+        (has_it && data.is(&self.data)).then_some(span)
+    }
+
+    fn local_at(&self, secs: i64) -> Local {
         let passed = self.data.passed(secs);
         // After the last transition (or with none) the POSIX rule decides, when there is one.
         let past_last = self.data.transition(passed).is_none();
@@ -153,9 +184,17 @@ impl Zone {
     /// The local type at `secs` seconds since the epoch, with the changes of the clock around it.
     #[must_use]
     pub fn span(&self, secs: i64) -> Span {
+        self.kept(secs).unwrap_or_else(|| {
+            let span = self.span_at(secs);
+            LAST.set(Some((self.data, span)));
+            span
+        })
+    }
+
+    fn span_at(&self, secs: i64) -> Span {
         let next = self.data.passed(secs);
         let start = next.checked_sub(1).and_then(|last| self.data.transition(last));
-        let local = self.at(secs);
+        let local = self.local_at(secs);
         if let Some(end) = self.data.transition(next) {
             return Span { start, end: Some(end), local };
         }
