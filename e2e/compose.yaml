@@ -146,9 +146,9 @@ services:
     command: ["--config", "/rt/otel.yaml"]
     volumes:
       - ./otel.yaml:/rt/otel.yaml:ro
-  # OpenID Connect provider: http://127.0.0.1:5556/dex.
+  # OpenID Connect provider: http://127.0.0.1:5556/dex. Version 2.46.1 never answers who refreshes a token.
   dex:
-    image: ghcr.io/dexidp/dex:v2.46.1@sha256:65b72ca0f4b0bf6d4ada84ec21da8851782563404ac7b8f926923d27ceced9ab
+    image: ghcr.io/dexidp/dex:v2.45.1@sha256:8499afd690c437f52301efd2b05b2455da5bd2dfc20332cd697dc9937f808462
     command: ["dex", "serve", "/etc/dex/rt.yaml"]
     volumes:
       - ./dex.yaml:/etc/dex/rt.yaml:ro

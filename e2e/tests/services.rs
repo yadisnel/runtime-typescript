@@ -192,7 +192,10 @@ fn without_tls_only_when_asked_and_a_thousand_messages_at_once() {
     check(host, &[("plain", "ERR_SMTP_TLS_REQUIRED 0 false\nin"), ("many", "1000 sent\nin time")]);
     let first = mail_api(host, "/api/v1/messages?limit=1");
     assert!(first.contains("\"total\":1000"), "{first}");
-    check(host, &[("queued", "left")]);
+    // The queue sends after the answer, so the server goes on until the message has come.
+    let server = Server::start(&PROGRAM, &[("RT_CORES", "1")]);
+    let answer = Client::connect(server.address).get("/mailpit/queued");
+    assert_eq!((answer.status, answer.body.as_str()), (200, "left"));
     let has_come = || mail_api(host, "/api/v1/message/latest").contains("\"Subject\":\"from the queue\"");
     assert!(
         (0..50).any(|_| has_come() || {
