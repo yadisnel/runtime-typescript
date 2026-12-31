@@ -229,15 +229,18 @@ impl Link {
 
     /// Whether something came that nobody waits for, or the connection failed. What came is lost, so the connection serves
     /// no more. A connection that ended in order says so to its next read.
-    #[must_use]
-    pub fn has_unasked(&self) -> bool {
-        let read = pin!(patiently(self.read()));
-        match read.poll(&mut Context::from_waker(Waker::noop())) {
-            Poll::Ready(Ok(data)) => !data.is_empty(),
-            Poll::Ready(Err(_)) => true,
-            // What the core reads from now on waits for the next read.
-            Poll::Pending => false,
-        }
+    pub async fn has_unasked(&self) -> bool {
+        let mut read = pin!(patiently(self.read()));
+        // It looks once and never waits, but a core reads for its tasks only, so it has to be in one.
+        poll_fn(|context| {
+            Poll::Ready(match read.as_mut().poll(context) {
+                Poll::Ready(Ok(data)) => !data.is_empty(),
+                Poll::Ready(Err(_)) => true,
+                // What the core reads from now on waits for the next read.
+                Poll::Pending => false,
+            })
+        })
+        .await
     }
 
     /// Writes the bytes, after those of the calls before.

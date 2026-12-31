@@ -10,6 +10,7 @@ mod checks;
 #[path = "dns/server.rs"]
 mod server;
 
+use std::io::Write;
 use std::net::{IpAddr, SocketAddr};
 use std::process::Command;
 use std::time::{Duration, Instant};
@@ -19,6 +20,7 @@ use rt_std_net::dns::config::{Config, Hosts};
 use rt_std_net::dns::message::{Data, Type};
 use rt_std_net::dns::system::{Network, SystemResolver};
 use rt_std_net::dns::{Error, Family, Resolver, Transport};
+use rt_std_net::link::{Limit, Link};
 use server::{Reaction, Server, address, alias, pointer, text};
 
 const CASE_VAR: &str = "RT_NET_CASE";
@@ -94,12 +96,32 @@ async fn check_calls() {
     std::fs::remove_dir(&folder).expect("an empty folder");
 }
 
+/// A connection that waits for its next use tells what came in the meantime, and what comes later is for the next read.
+async fn check_unasked() {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("a listener");
+    let port = listener.local_addr().expect("its address").port();
+    let link = Link::connect("127.0.0.1", port, Limit::after(None), None).await.expect("a connection");
+    let (mut server, _) = listener.accept().expect("a client");
+    assert!(!link.has_unasked().await, "nothing came");
+    server.write_all(b"one").expect("a client that reads");
+    assert_eq!(link.read().await, Ok(b"one".to_vec()));
+    assert!(!link.has_unasked().await, "what came had its read");
+    server.write_all(b"two").expect("a client that reads");
+    rt_std_net::link::sleep(WAIT).await;
+    assert!(link.has_unasked().await, "nobody asked for it");
+    drop(server);
+    rt_std_net::link::sleep(WAIT).await;
+    assert!(!link.has_unasked().await, "the end is for the next read");
+    link.close().await;
+}
+
 fn run_case(name: &str) -> i32 {
     let backend = Backend::ALL.into_iter().find(|backend| backend.name() == name).expect("a backend");
     let runtime =
         Runtime::builder().cores(1).memory_per_core(256 << 20).reactor_backend(backend).build().expect("build");
     runtime.run(|_: CoreId| async {
         check().await;
+        check_unasked().await;
         Box::pin(check_calls()).await;
         checks::secured::check_options(&checks::secured::Parties::new()).await;
         // As the end of a core does, while there is a reactor.

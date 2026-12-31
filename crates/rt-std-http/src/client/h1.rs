@@ -78,7 +78,7 @@ pub(super) async fn send(lease: Lease, request: &Request, proxy: Option<&Proxy>)
     };
     let mut body = Body { ready: whole.body, rest: Some((lease, reader)), upload };
     if is_whole {
-        body.end();
+        body.end().await;
     }
     let head = Head { status: whole.status, reason: whole.reason, headers: whole.headers };
     Ok((head, Kind::Http1(Box::new(body))))
@@ -86,12 +86,12 @@ pub(super) async fn send(lease: Lease, request: &Request, proxy: Option<&Proxy>)
 
 impl Body {
     /// Leaves the connection for another request, or closes it when it serves no more.
-    fn end(&mut self) {
+    async fn end(&mut self) {
         if let Some((lease, reader)) = self.rest.take()
             && reader.keeps_alive()
             && self.upload.as_ref().is_none_or(|upload| upload.is_whole())
         {
-            lease.give_back();
+            lease.give_back().await;
         }
     }
 
@@ -103,7 +103,7 @@ impl Body {
             match ended.map_err(broken)? {
                 Some(whole) => {
                     self.ready = whole.body;
-                    self.end();
+                    self.end().await;
                 }
                 None => {
                     if let Some(partial) = reader.partial() {
