@@ -11,8 +11,8 @@ use rt_e2e::toolchain::Toolchain;
 use rt_e2e::visitor::Visitor;
 
 /// What `src/told.ts` of the program tells.
-const SEEN: [&str; 24] = [
-    "calls 1, button sends with post true | send false",
+const SEEN: [&str; 26] = [
+    "calls 1, button sends A with post true | send false",
     "name=A true The length must be 2 or more., email=bad true We do not tell it + Must have the format email., \
      password=5 true The length must be 10 or more.",
     "Ada 1, 1 ada@example.com, the same page true",
@@ -23,6 +23,8 @@ const SEEN: [&str; 24] = [
     "Somebody has this email, name=Dan null , email=ada@example.com null We do not tell it, password=13 null ",
     "Dan 2, none, name=first null , email= null We do not tell it, password=0 null , 2 ada@example.com \
      dan@example.com",
+    "elsewhere nobody 3, button send false",
+    "after it Dan 2 3",
     "photo sea 300000 nothing whole",
     "echo the same",
     "saved 500, refused 500, shown 500, different 500",
@@ -35,7 +37,7 @@ const SEEN: [&str; 24] = [
     "plain /plain Bea 3, none, 3 ada@example.com dan@example.com bea@example.com, ready 0",
     "name=first null , email= null We do not tell it, password=0 null ",
     "leaves at home, leave at left, the same button true, /left",
-    "sent nobody 3, told true, written again false",
+    "sent nobody 3, later nobody, told true, written again false",
     "name=C true The length must be 2 or more., email=bad true We do not tell it + Must have the format email., \
      password=0 true The length must be 10 or more.",
     "again nobody, name=first null , email= null We do not tell it, password=0 null ",

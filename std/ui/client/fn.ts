@@ -307,8 +307,8 @@ export function useActionState<I, O, S>(
     left === null ? initial : reduce(initial, of.valueOf$(left.text)),
   );
   const [count, setCount] = signal(0);
-  /** The end of the submissions before the next one. */
-  let queue: Promise<void> = Promise.resolve();
+  /** The submissions that go one after another, with the end of the last one. */
+  let line = { end: Promise.resolve() };
   const take = (given: Promise<Given<O>>): Promise<O> =>
     settled(
       given,
@@ -322,19 +322,23 @@ export function useActionState<I, O, S>(
   });
   const submit = async (input: I | FormData): Promise<void> => {
     setCount((before) => before + 1);
+    const own = line;
     // One that fails ends the ones that wait for it.
-    const given = queue.then(() => send(of, input));
+    const given = own.end.then(() => send(of, input));
     called(given, input);
-    queue = given.then(async ({ fresh, isGone }) => {
+    own.end = given.then(async ({ fresh, isGone }) => {
       if (isGone) {
         await fresh;
       }
     });
-    queue.catch(() => {});
+    own.end.catch(() => {});
     try {
       await take(given);
     } catch (error) {
-      queue = Promise.resolve();
+      // The next ones are in another line, which the ones that wait in this one leave as it is.
+      if (line === own) {
+        line = { end: Promise.resolve() };
+      }
       throw error;
     }
   };

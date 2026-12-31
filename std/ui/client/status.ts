@@ -23,6 +23,14 @@ const [sent, setSent] = signal<readonly Sent[]>([]);
 let current: Sent | null = null;
 let isWatching = false;
 
+/** Whether what the browser sends leaves the page here: another window has the answer, or there is none. */
+export function isElsewhere(form: DomElement, event: Event): boolean {
+  const button = (event as SubmitEvent).submitter as DomElement | null;
+  const target = button?.getAttribute("formtarget") ?? form.getAttribute("target") ?? "";
+  const method = button?.getAttribute("formmethod") ?? form.getAttribute("method") ?? "";
+  return target !== "" && target !== "_self" || method.toLowerCase() === "dialog";
+}
+
 function submitted(event: Event): void {
   const form = event.target as unknown as DomElement;
   const one: Sent = { form, data: new self.FormData(form, (event as SubmitEvent).submitter) };
@@ -31,8 +39,7 @@ function submitted(event: Event): void {
     if (current === one) {
       current = null;
     }
-    const target = form.getAttribute("target") ?? "";
-    if (!event.defaultPrevented && (target === "" || target === "_self")) {
+    if (!event.defaultPrevented && !isElsewhere(form, event)) {
       // The browser sends it, and another page comes.
       setSent((all) => [...all, one]);
     }

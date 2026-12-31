@@ -20,7 +20,7 @@ import {
 import { type Action, FnError, FormAction, type Refused, sendForm } from "./fn.ts";
 import { leftBy } from "./left.ts";
 import { effect, signal } from "./signals.ts";
-import { isSent, results, watch } from "./status.ts";
+import { isElsewhere, isSent, results, watch } from "./status.ts";
 
 const FORM_FIELD = "rt-form";
 const SECRET_FIELD = "rt-secret";
@@ -84,8 +84,7 @@ function failed(error: unknown): Refused {
 /** Whether the browser has to send the form of `event`: to another window, or to where its button says. */
 function isOfBrowser(form: DomElement, event: Event): boolean {
   const button = (event as SubmitEvent).submitter as DomElement | null;
-  const target = button?.getAttribute("formtarget") ?? form.getAttribute("target") ?? "";
-  return target !== "" && target !== "_self" || button?.hasAttribute("formaction") === true;
+  return isElsewhere(form, event) || button?.hasAttribute("formaction") === true;
 }
 
 function hidden(to: Place, name: string, value: string): void {

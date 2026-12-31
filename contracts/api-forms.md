@@ -12,7 +12,8 @@ Island hook with the semantics of React's `useActionState`: the state after each
 
 Without `reduce` the state is the last result. Submissions go one after another, in the order of the calls, and each `reduce`
 gets the state that the one before left. When one fails, its promise and those of the submissions that wait behind it are
-rejected with that error, and the state stays. `pending` is true until the last one ends.
+rejected with that error, and the state stays. The ones that are called after the failure go in their order, and do not
+wait for the rejected ones. `pending` is true until the last one ends.
 
 When the browser sent the form without JavaScript, the first state is `reduce(initial, result)` with what the action left, on
 the server and in the browser. Only a `formAction` leaves a result, and every `useActionState` of that action in the page gets
@@ -42,8 +43,9 @@ function useFormStatus(): { pending: () => boolean; data: () => FormData | null;
 Status of the enclosing `Form`, for submit buttons.
 
 The form is the one around the component in the page, which may be outside its island. It is pending from its `submit` event
-until another page comes, or, when the handler of the event cancels it and calls an action, until that call ends. While
-nothing is sent, `data` gives `null` and `method` an empty text.
+until another page comes, or, when the handler of the event cancels it and calls an action, until that call ends. One
+whose answer goes to another window, by the `target` of the form or the `formtarget` of its button, is not pending, nor
+is one with the method `dialog`. While nothing is sent, `data` gives `null` and `method` an empty text.
 
 A `Form` of an island ignores its `submit` event while the one before is on its way, and its handlers do not hear of it.
 When no handler cancels the event, `Form` calls its action with the fields: its `Field`s have the errors, every

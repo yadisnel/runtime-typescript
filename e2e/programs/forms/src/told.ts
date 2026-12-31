@@ -80,6 +80,30 @@ async function sent() {
   say(state(place) + ", " + alertOf(form) + ", " + wrong(form) + ", " + at("known").textContent);
 }
 
+/** A button sends the form to another window: this page has nothing to wait for. */
+async function elsewhere() {
+  const form = at("called").querySelector("form");
+  const button = form.querySelector("button");
+  const frame = document.createElement("iframe");
+  frame.name = "other";
+  frame.setAttribute("sandbox", "allow-forms allow-same-origin");
+  document.body.append(frame);
+  const other = document.createElement("button");
+  other.formTarget = "other";
+  form.append(other);
+  fill(form, { name: "E", email: "bad", password: "short" });
+  other.click();
+  await until(() => frame.contentDocument?.querySelector("#called output") !== null && frame.contentDocument?.readyState === "complete", "the other window");
+  say("elsewhere " + state(at("called", frame.contentDocument)) + ", button " + button.textContent + " " + button.disabled);
+  const before = calls(form);
+  form.requestSubmit(button);
+  await until(() => calls(form) > before, "a call after it");
+  await free(form);
+  say("after it " + state(at("called")));
+  other.remove();
+  frame.remove();
+}
+
 async function photo() {
   const form = at("photo").closest("form");
   const files = new DataTransfer();
@@ -169,6 +193,7 @@ try {
     await ready();
     await called();
     await sent();
+    await elsewhere();
     await photo();
     await values();
     await comments();
@@ -189,7 +214,9 @@ try {
     await ready();
     const form = at("sent").querySelector("form");
     // The labels have the names of the server while nothing is written again.
-    say("sent " + state(at("sent")) + ", told " + mark + ", written again " + form.querySelector("label").htmlFor.startsWith("rt-field-b"));
+    at("open").click();
+    await until(() => at("later") !== null, "the component that comes later");
+    say("sent " + state(at("sent")) + ", later " + at("later").textContent + ", told " + mark + ", written again " + form.querySelector("label").htmlFor.startsWith("rt-field-b"));
     say(wrong(form));
     location.reload();
   } else if (step === "again") {

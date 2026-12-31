@@ -1,6 +1,6 @@
 import type { JSX } from "rt:ui";
 
-import { Called, Comments, Echo, Photo } from "../islands.tsx";
+import { Called, Comments, Echo, Later, Photo } from "../islands.tsx";
 import { known } from "../people.server.ts";
 
 export const loader = (): string => known();
@@ -15,6 +15,7 @@ export default function Home({ data }: { data: string }): JSX.Element {
       <Comments />
       <Photo />
       <Echo />
+      <Later />
     </main>
   );
 }

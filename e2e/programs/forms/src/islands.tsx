@@ -19,8 +19,9 @@ import { all, comment, echo, keep, leave, signUp } from "./people.server.ts";
 import { sample, shown } from "./sample.ts";
 
 function Send(): JSX.Element {
-  const { pending, method } = useFormStatus();
-  return <button disabled={pending()}>{pending() ? `sends with ${method()}` : "send"}</button>;
+  const { pending, data, method } = useFormStatus();
+  const what = (): string => `sends ${String(data()?.get("name"))} with ${method()}`;
+  return <button disabled={pending()}>{pending() ? what() : "send"}</button>;
 }
 
 /** With `isCalled` its handler calls the action, and without it the `Form` does. */
@@ -49,6 +50,24 @@ function SignUpForm(props: { isCalled: boolean }): JSX.Element {
 }
 
 export const Called = island(SignUpForm);
+
+/** The state of the action in a component that the page of the server does not have. */
+function LaterState(): JSX.Element {
+  const [text] = useActionState(signUp, "nobody", (_, result) => result.ok ? "somebody" : "wrong");
+  return <output id="later">{text()}</output>;
+}
+
+function LaterPart(): JSX.Element {
+  const [isOpen, setOpen] = signal(false);
+  return (
+    <p>
+      <button id="open" onClick={() => setOpen(true)}>open</button>
+      <Show when={isOpen()}><LaterState /></Show>
+    </p>
+  );
+}
+
+export const Later = island(LaterPart);
 
 /** The comments whose calls have ended. */
 interface Ends {
