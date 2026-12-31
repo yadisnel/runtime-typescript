@@ -51,6 +51,36 @@ fn the_pages_of_an_application_are_tested_in_both_browsers() {
 }
 
 #[test]
+fn each_symbol_does_what_it_promises_in_both_browsers() {
+    let project = project("symbols");
+    let (code, out) = rt(&project, "test tests/symbols.test.ts");
+    assert_eq!(code, Some(0), "{out}");
+    assert!(out.contains("24 passed, 0 failed") && out.contains("4 snapshots written"), "{out}");
+    // The box is a twentieth of the window, which is within the room of one of the two tests.
+    let main = project.join("src/main.ts");
+    let other = fs::read_to_string(&main).expect("the application").replace("background: teal", "background: maroon");
+    fs::write(&main, other).expect("the application");
+    let (code, out) = rt(&project, "test tests/symbols.test.ts --filter box");
+    assert_eq!(code, Some(1), "{out}");
+    assert!(out.contains("2 passed, 2 failed") && out.contains("pixels of 76800 are different"), "{out}");
+}
+
+#[test]
+fn a_browser_with_a_window_needs_a_screen() {
+    let output = TOOLCHAIN
+        .rt()
+        .args(["test", "tests/window.test.ts"])
+        .current_dir(project("window"))
+        .env_remove("DISPLAY")
+        .env_remove("WAYLAND_DISPLAY")
+        .output()
+        .expect("rt runs");
+    let out = String::from_utf8_lossy(&output.stdout) + String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(0), "{out}");
+    assert!(out.contains("2 passed, 0 failed"), "{out}");
+}
+
+#[test]
 fn each_rule_of_accessibility_tells_its_page_and_not_the_mended_one() {
     let (code, out) = rt(&project("rules"), "test tests/a11y.test.ts");
     assert_eq!(code, Some(0), "{out}");
