@@ -9,6 +9,7 @@ use rtc_types::intern::{
     Access, Interner, NUMBER_INDEX_KEY, Parameter, Property, STRING_INDEX_KEY, Signature, Type, TypeId, well_known,
 };
 
+use crate::inherited::is_inherited;
 use crate::natives;
 
 /// What values a type admits.
@@ -180,7 +181,7 @@ fn has_all(types: &Interner, has: &[Property], Wanted { indexed, named }: &Wante
     let is_there = |w: &Property| match held(w) {
         Some(p) => may_be_same(p.access, w.access),
         // Every object inherits the common members, as a class that does not declare `toLocaleString`.
-        None => w.optional || COMMON_MEMBERS.contains(&w.name.as_str()),
+        None => w.optional || is_inherited(&w.name),
     };
     let is_indexed = |p: &Property, w: &Property| w.name == STRING_INDEX_KEY || p.name.parse::<f64>().is_ok();
     // Most objects lack some name, and what a property holds takes longer to compare.
@@ -343,10 +344,6 @@ enum Held {
     Function,
 }
 
-/// The members every value has, all of them functions.
-const COMMON_MEMBERS: &[&str] =
-    &["hasOwnProperty", "isPrototypeOf", "propertyIsEnumerable", "toLocaleString", "toString", "valueOf"];
-
 const NUMBER_MEMBERS: &[&str] = &["toExponential", "toFixed", "toPrecision"];
 
 const FUNCTION_MEMBERS: &[&str] = &["apply", "bind", "call"];
@@ -439,7 +436,7 @@ fn held_by(kind: Kinds, name: &str) -> Option<Held> {
         "length" if matches!(kind, STRING | FUNCTION | LIST) => Some(Held::Number),
         "name" if kind == FUNCTION => Some(Held::Text),
         "description" if kind == SYMBOL => Some(Held::Text),
-        name => (COMMON_MEMBERS.contains(&name) || methods.contains(&name)).then_some(Held::Function),
+        name => (is_inherited(name) || methods.contains(&name)).then_some(Held::Function),
     }
 }
 

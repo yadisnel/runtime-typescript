@@ -11,6 +11,7 @@ use rtc_types::intern::{Interner, Place, Property, Type, TypeId, is_signature_ke
 
 use crate::collect::{constructor_param, field_name};
 use crate::compat::admits;
+use crate::inherited::{self, rest_properties};
 use crate::key_order::in_written_order;
 use crate::layout::{Absence, Field, FieldSpec, Layout};
 use crate::model::{ClassId, ClassInfo, FunctionKind, Model, Named, Node, key_name};
@@ -231,7 +232,14 @@ impl Shapes {
     pub fn of_rest(&mut self, model: &Model<'_>, types: &mut Interner, (file, rest): (usize, &RestPat), env: &Env) {
         let Some(ty) = rest_type(model, file, rest) else { return };
         let ty = apply(types, ty, env);
-        if let Some(id) = self.of_type(types, ty) {
+        let copied = rest_properties(types, ty);
+        let made = if copied.iter().any(|p| inherited::is_inherited(&p.name)) {
+            let level = copied.iter().map(|p| field(types, &p.name, p.ty, p.optional)).collect();
+            Some(self.add(types, None, false, vec![level], copied))
+        } else {
+            self.of_type(types, ty)
+        };
+        if let Some(id) = made {
             self.rests.insert((Node::new(file, rest.span), env.iter().map(|(_, ty)| *ty).collect()), id);
         }
     }
@@ -620,7 +628,10 @@ pub(crate) fn literal_type_properties(
     let units = literal_units(model, types, file, object);
     let ty = model.program.type_of(file, literal).unwrap_or(well_known::ERROR);
     let ty = apply(types, ty, env);
-    chosen_member(types, ty, &written, &units)
+    let copied = inherited::copied(model, types, (file, object), env);
+    let is_written = |name: &str| written.iter().any(|(own, _)| own == name);
+    let chosen = chosen_member(types, ty, &written, &units).into_iter();
+    chosen.filter_map(|p| inherited::of_literal(p.clone(), is_written(&p.name), &copied)).collect()
 }
 
 /// The properties that `object` writes with a literal, `done: true`, each with the type of that literal alone.

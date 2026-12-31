@@ -418,7 +418,11 @@ impl FunctionCx<'_, '_> {
         (ty, span): (&Type, Span),
     ) -> Lower<Value> {
         self.with_field(object, (receivers, name, span), ty, |f, value| {
-            let Some(value) = value else { return f.absent(ty, span) };
+            let Some(value) = value else {
+                let absent = f.absent(ty, span)?;
+                let is_inherited = absent.is_none() && f.may_inherit(object, receivers, name);
+                return Ok(if is_inherited { Some(f.fail_cast(receivers[0], ty)) } else { absent });
+            };
             let value = f.given_as(value, ty);
             let held = f.ty(value);
             if f.cx.holds_other_function(&held, ty) {

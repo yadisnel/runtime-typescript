@@ -14,6 +14,7 @@ pub mod escape;
 pub mod explain;
 pub mod fusion;
 pub mod graph;
+pub mod inherited;
 pub mod inline;
 pub mod inspect;
 pub mod int_infer;

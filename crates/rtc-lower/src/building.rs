@@ -1,6 +1,7 @@
 //! The objects that a literal, the rest of a pattern or a call makes: their shape and the values of their fields.
 
 use rtc_analysis::escape::ops::AllocationKind;
+use rtc_analysis::inherited::rest_properties;
 use rtc_analysis::model::Node;
 use rtc_analysis::shapes::{GETTER, SETTER, ShapeId, literal_properties, rest_type};
 use rtc_ir::{Type, Value};
@@ -41,7 +42,7 @@ impl FunctionCx<'_, '_> {
         let (file, arguments) = (self.cx.file, self.cx.arguments());
         let shape = *self.cx.shapes().rests.get(&(Node::new(file, rest.span), arguments))?;
         let ty = self.cx.concrete(rest_type(self.cx.shared.model, file, rest)?);
-        Some(Made { shape, properties: self.cx.shared.types.borrow().declared_properties(ty) })
+        Some(Made { shape, properties: rest_properties(&self.cx.shared.types.borrow(), ty) })
     }
 
     /// A new object of the shape `made`, which the literal, the pattern or the call at `span` makes. A field that marks

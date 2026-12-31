@@ -1,0 +1,12 @@
+[object Object] [object Object]
+[object Object] [object Object]
+own own
+written written
+[object Object] [object Object]
+written written
+1 [object Object]
+2 written
+[object Object] Plain written
+RangeError: written RangeError written
+TypeError
+true

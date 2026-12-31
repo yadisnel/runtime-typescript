@@ -70,6 +70,10 @@ impl Checker {
             },
             _ => return,
         };
+        // A variable without a type holds what the value is read as, so the read is checked here.
+        if target == well_known::ERROR {
+            return;
+        }
         if self.pass_declared(&assign.right, target) {
             self.ir.given_as_is.insert(name);
         }

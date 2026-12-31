@@ -405,11 +405,10 @@ impl FunctionCx<'_, '_> {
         let mut this = None;
         if let Reference::Property { object, receivers, name } = place {
             this = Some(*object);
-            if *name == "toString" && arguments.args.is_empty() && self.property_type(receivers, name, span)?.is_none()
-            {
+            if arguments.args.is_empty() && self.is_inherited_text(*object, (receivers, name), span)? {
                 // The one that every object has.
                 if !self.may_be_list(*object, receivers) {
-                    return self.text_of_object(*object, receivers, span);
+                    return self.text_by_method(*object, (receivers, name), &[], span);
                 }
                 return self.as_list_or(
                     *object,
@@ -418,7 +417,7 @@ impl FunctionCx<'_, '_> {
                         let region = f.string_region(arguments.span)?;
                         f.text_of_list(list, region, span)
                     },
-                    |f| f.text_of_object(*object, receivers, span),
+                    |f| f.text_by_method(*object, (receivers, name), &[], span),
                 );
             }
             self.ask_owner(*object, (receivers, name, span))?;

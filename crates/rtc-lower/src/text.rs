@@ -22,8 +22,8 @@ const DECIMAL: i64 = 10;
 /// The text of any function: the executable has no source text to give (JD-038).
 const FUNCTION_TEXT: &str = "function () { [native code] }";
 /// The methods that give the text of an object.
-const TEXT: &str = "toString";
-const LOCAL_TEXT: &str = "toLocaleString";
+pub(crate) const TEXT: &str = "toString";
+pub(crate) const LOCAL_TEXT: &str = "toLocaleString";
 const TO_STRING_TAG: &str = "[Symbol.toStringTag]";
 /// The name every shape of a tuple starts with.
 pub(crate) const TUPLE: &str = "@tuple.";
@@ -232,7 +232,7 @@ impl FunctionCx<'_, '_> {
 
     /// The text that the method `name` of `object`, called with `values`, gives. Without that method it is the text of
     /// the object, and without `toString` its tag.
-    fn text_by_method(
+    pub fn text_by_method(
         &mut self,
         object: Value,
         (types, name): (&[TypeId], &str),
@@ -256,15 +256,17 @@ impl FunctionCx<'_, '_> {
             |f| {
                 let params = values.iter().map(|value| f.ty(*value)).collect();
                 let closure = Type::closure(params, Type::Str);
-                if let Some(property) = f.property_type(types, name, span)? {
+                let declared = f.property_type(types, name, span)?;
+                if let Some(property) = declared.clone().filter(|_| !f.may_inherit(object, types, name)) {
                     let held = f.read_field(object, types, name, (&property, span))?;
                     let closure = f.convert(held, &closure, span)?;
                     return Ok(f.call_op(Op::CallIndirect { closure, args: values.to_vec() }, Type::Str));
                 }
-                // The object may have one that its type does not tell.
+                // The object may have one that its type does not tell, or none where its type tells one.
                 f.with_field(object, (types, name, span), &Type::Str, |f, held| {
                     let plain = Type::closure(Vec::new(), Type::Str);
-                    let is_one = |ty: &Type| f.cx.fits(ty, &closure) || f.cx.fits(ty, &plain);
+                    let is_told = |ty: &Type| declared.as_ref().is_some_and(|told| f.cx.fits(ty, told));
+                    let is_one = |ty: &Type| f.cx.fits(ty, &closure) || f.cx.fits(ty, &plain) || is_told(ty);
                     let Some(held) = held.filter(|held| is_one(&f.ty(*held))) else {
                         return without(f).map(Some);
                     };

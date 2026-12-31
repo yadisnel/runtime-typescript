@@ -67,6 +67,7 @@ mod hash;
 mod hashable;
 mod import_meta;
 mod indexed;
+mod inherited;
 pub mod inline;
 mod instances;
 mod integers;
