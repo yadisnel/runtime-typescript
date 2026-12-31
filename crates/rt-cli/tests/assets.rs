@@ -3,6 +3,8 @@
 mod support;
 mod toolchain;
 
+use std::os::unix::fs::MetadataExt as _;
+
 use rt_object::read::elf::ElfFile;
 use support::{Project, Ran};
 use toolchain::install;
@@ -121,15 +123,24 @@ fn an_image_is_made_once() {
     let project = app("");
     built(&project, "");
     let folder = project.0.join(".rt/cache/v1/asset");
+    // The cache writes each entry in a new file, so an image that is made again has another number.
     let kept = || {
         let entries = std::fs::read_dir(&folder).expect("the cache").map(|entry| entry.expect("an entry"));
-        let mut kept: Vec<_> = entries.map(|entry| (entry.file_name(), entry.metadata().expect("it").len())).collect();
+        let mut kept: Vec<_> = entries.map(|entry| (entry.file_name(), entry.metadata().expect("it").ino())).collect();
         kept.sort();
         kept
     };
     let first = kept();
     assert_eq!(first.len(), 1, "the placeholder: no page asks for another width");
+    project.write("src/main.ts", MAIN.replace("data.name", "data.name + text.url").as_bytes());
+    assert!(!built(&project, "").contains("up to date"), "the program is another one");
+    assert_eq!(kept(), first);
     project.write("src/card.module.css", b".card { color: blue; }");
     built(&project, "");
     assert_eq!(kept(), first);
+    // They stay in another place, so the new ones cannot have their numbers.
+    std::fs::rename(&folder, project.0.join("before")).expect("the images");
+    project.write("src/card.module.css", b".card { color: green; }");
+    built(&project, "");
+    assert_ne!(kept(), first, "an image that is made again is seen");
 }
