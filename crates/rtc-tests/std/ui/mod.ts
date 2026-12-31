@@ -119,7 +119,7 @@ export declare function useFormStatus(): { pending: () => boolean; data: () => F
 
 export declare function Field(props: { name: string; label: string } & JSX.InputHTMLAttributes): JSX.Element;
 
-export declare function uploadProgress(form: () => HTMLFormElement): () => { loaded: i64; total: i64 } | null;
+export declare function uploadProgress(form: () => HTMLFormElement | null): () => { loaded: i64; total: i64 } | null;
 
 // What the contracts name and do not declare.
 

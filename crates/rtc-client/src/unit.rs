@@ -16,7 +16,9 @@ use rtc_types::ir::{Program, SymbolId};
 use crate::emit::{self, Problem};
 use crate::names::{self, Numbering, binding};
 use crate::stubs::{SERVER_IN_CLIENT, Stubs, is_server_only};
+use crate::wire::{self, Missing, Way};
 use crate::{props, tree};
+use rtc_types::WireForm;
 
 /// The folder of the runtime of the browser in `std/`.
 pub(crate) const RUNTIME: &str = "ui/client/";
@@ -269,9 +271,15 @@ impl<'p> Loader<'p> {
             self.problems.push(Problem { file, span: local.span, code: SERVER_IN_CLIENT, message });
             return None;
         };
-        let change = |code: Option<Expr>| code.unwrap_or_else(tree::null);
-        let writer = change(props::writer(self.program, &mut self.types, stub.input));
-        let reader = change(props::reader(self.program, &mut self.types, stub.output));
+        let mut change = |form: &WireForm, way: Way| match wire::function(self.stubs.forms(), form, way) {
+            Ok(code) => code.unwrap_or_else(tree::null),
+            Err(Missing(name)) => {
+                let message = format!("`{}` has a `{name}`, which the browser does not have", local.sym);
+                self.problems.push(Problem { file, span: local.span, code: emit::NOT_IN_BROWSER, message });
+                tree::null()
+            }
+        };
+        let (writer, reader) = (change(&stub.input, Way::Write), change(&stub.output, Way::Read));
         let source = Source::Export(Key::Runtime(SERVER_FUNCTIONS.to_owned()), stub.function.to_owned());
         let function = self.numbering.next();
         imports.insert(function.binding(), source);

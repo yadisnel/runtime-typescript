@@ -53,6 +53,8 @@ export class Body {
   /** Whether the content was read with no stream. */
   #isTaken = false;
   readonly #kept: KeptBody | undefined;
+  /** The form that `formAhead` read and that the program has yet to read. */
+  #form: FormData | undefined;
   /** How much a form in the body has, for the body of a request that the server receives. */
   formLimits: FormLimits | undefined;
 
@@ -164,7 +166,18 @@ export class Body {
     return new Blob([await this.take()], { type });
   }
 
+  /** The form for the library: the program can still read it, once, with its files. */
+  async formAhead(type: string): Promise<FormData> {
+    this.#form = await this.form(type);
+    return this.#form;
+  }
+
   async form(type: string): Promise<FormData> {
+    const ahead = this.#form;
+    if (ahead !== undefined) {
+      this.#form = undefined;
+      return ahead;
+    }
     const stream = this.#opened();
     if (stream === undefined || !type.toLowerCase().startsWith(MULTIPART)) {
       return formOf(bytesOf(await this.take()), type, this.formLimits);
@@ -333,6 +346,11 @@ export abstract class Message {
   }
 
   // What follows is for the classes of the library.
+
+  /** The form, which the program can still read once. */
+  formAhead$(): Promise<FormData> {
+    return this.#body.formAhead(this.#type());
+  }
 
   get body$(): Body {
     return this.#body;

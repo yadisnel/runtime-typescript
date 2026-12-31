@@ -240,7 +240,7 @@ fn what_only_the_browser_runs_is_an_error_outside_an_island() {
     assert_eq!(code(&some), of_page, "an island has the button and what it uses");
 }
 
-const ISLANDS: &str = "import { island, signal, Suspense, For, Show, useAction, type JSX } from \"rt:ui\";\n\
+const ISLANDS: &str = "import { island, signal, Suspense, For, Show, type JSX } from \"rt:ui\";\n\
     export const A = island(() => { const [n, set] = signal(1); return <p onClick={() => set(2)}>{n()}</p>; });\n";
 
 #[test]
@@ -257,10 +257,12 @@ fn a_page_with_a_link_has_what_follows_it() {
 }
 
 #[test]
-fn the_router_is_small_and_only_for_the_programs_with_links() {
+fn the_router_is_small_and_only_for_the_programs_with_links_or_actions() {
     let without = whole_page(ISLANDS, true);
     assert_eq!(found(&without), []);
     assert!(!module(&without, "rt.").contains("popstate"));
+    let action = whole_page(&format!("import {{ useAction }} from \"rt:ui\";\n{ISLANDS}"), true);
+    assert!(module(&action, "rt.").contains("popstate"), "an action may change the page");
     let link = "import { useRouter } from \"rt:ui\";\n\
         export const B = island(() => <p onClick={() => { useRouter().back(); }}>b</p>);\n";
     let with = whole_page(&format!("{link}{ISLANDS}"), true);

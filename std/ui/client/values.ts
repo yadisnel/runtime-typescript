@@ -20,11 +20,18 @@ export function isNumber(value: unknown): boolean {
     typeof value === "object" && value !== null && NUMBER in value;
 }
 
-/** A number as `JSON.stringify` takes it. */
-export function plain(value: number): number | Special {
+/** A number of a server function, where one that JSON does not have is a text. */
+export function numeric(value: number | string): number {
+  return Number(value);
+}
+
+/** What `numeric` reads. */
+export function numeral(value: number): number | string {
   return Number.isFinite(value) && !Object.is(value, -0)
     ? value
-    : { $n: Object.is(value, -0) ? "-0" : String(value) };
+    : Object.is(value, -0)
+    ? "-0"
+    : String(value);
 }
 
 /** An integer of 64 bits, or a `bigint`, from what `digits` or the server writes. */
@@ -32,15 +39,19 @@ export function integer(value: number | string | Special): bigint {
   return BigInt(typeof value === "object" ? value.$n : value);
 }
 
-/** An integer of 64 bits, or a `bigint`: a number when it has the same value, and else its digits. */
-export function digits(value: bigint): number | string {
-  const near = Number(value);
-  return Number.isSafeInteger(near) ? near : String(value);
+/** An integer of 64 bits, or a `bigint`, as the server functions take it. */
+export function digits(value: bigint): string {
+  return String(value);
 }
 
-/** A date from its text; `null` is one that is not valid. */
-export function date(value: string | null): Date {
+/** A date from its text or its milliseconds; `null` is one that is not valid. */
+export function date(value: string | number | null): Date {
   return new Date(value ?? NaN);
+}
+
+/** The milliseconds of a date, which are `null` in JSON when it is not valid. */
+export function instant(value: Date): number {
+  return value.getTime();
 }
 
 export function address(value: string): URL {

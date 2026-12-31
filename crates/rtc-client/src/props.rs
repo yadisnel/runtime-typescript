@@ -1,5 +1,4 @@
-//! The values that go through the network: the props of an island, and the inputs and the outputs of the
-//! server functions. `contracts/client-runtime.md` says what each type is in JSON.
+//! The props of an island, which the page has in JSON for the browser. `wire.rs` has what the server functions get and give.
 
 use std::collections::HashMap;
 
@@ -25,20 +24,14 @@ pub struct NotSerializable {
 ///
 /// The first part of the value that cannot go through the network.
 pub fn check(program: &Program, types: &mut Interner, ty: TypeId) -> Result<(), NotSerializable> {
-    Codec::new(program, types, Way::Read).code(ty, "").map(|_| ())
+    Codec::new(program, types).code(ty, "").map(|_| ())
 }
 
 /// The function of JavaScript that makes a value of type `ty` of what `JSON.parse` gives; none when it is that already.
 /// The type is one that [`check`] takes.
 #[must_use]
 pub fn reader(program: &Program, types: &mut Interner, ty: TypeId) -> Option<Expr> {
-    Codec::new(program, types, Way::Read).function(ty)
-}
-
-/// The function that makes of a value of type `ty` what `JSON.stringify` takes; none when it takes the value itself.
-#[must_use]
-pub fn writer(program: &Program, types: &mut Interner, ty: TypeId) -> Option<Expr> {
-    Codec::new(program, types, Way::Write).function(ty)
+    Codec::new(program, types).function(ty)
 }
 
 /// What each field of `ty` is in a text of the browser, for `std/ui/client/fields.ts`, and the function that makes the rest
@@ -46,16 +39,10 @@ pub fn writer(program: &Program, types: &mut Interner, ty: TypeId) -> Option<Exp
 #[must_use]
 pub fn fields(program: &Program, types: &mut Interner, ty: TypeId) -> (Expr, Option<Expr>) {
     let properties = types.object_properties(ty).unwrap_or_default();
-    let mut codec = Codec::new(program, types, Way::Read);
+    let mut codec = Codec::new(program, types);
     let kinds = properties.iter().map(|property| tree::property(&property.name, tree::text(&codec.field(property.ty))));
     let kinds = tree::object(kinds.collect());
     (kinds, reader(program, types, ty))
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Way {
-    Read,
-    Write,
 }
 
 /// How a value changes.
@@ -81,7 +68,6 @@ enum Kind {
 struct Codec<'p> {
     program: &'p Program,
     types: &'p mut Interner,
-    way: Way,
     /// The name of the function of each object type that is open or done, and whether something calls it by that name.
     known: HashMap<TypeId, (String, bool)>,
     /// The functions that need a name, since a type that names itself calls them.
@@ -94,8 +80,8 @@ const VALUE: &str = "@value";
 type Coded = Result<Code, NotSerializable>;
 
 impl<'p> Codec<'p> {
-    fn new(program: &'p Program, types: &'p mut Interner, way: Way) -> Self {
-        Self { program, types, way, known: HashMap::new(), named: Vec::new() }
+    fn new(program: &'p Program, types: &'p mut Interner) -> Self {
+        Self { program, types, known: HashMap::new(), named: Vec::new() }
     }
 
     fn function(mut self, ty: TypeId) -> Option<Expr> {
@@ -122,12 +108,8 @@ impl<'p> Codec<'p> {
         }
         let opened = self.types.expand(ty);
         match self.types.get(opened).clone() {
-            Type::Number | Type::Native(Native::F32) => {
-                Ok(Self::by(if self.way == Way::Read { "number" } else { "plain" }))
-            }
-            Type::Native(Native::I64 | Native::U64) | Type::BigInt | Type::BigIntLiteral(_) => {
-                Ok(Self::by(if self.way == Way::Read { "integer" } else { "digits" }))
-            }
+            Type::Number | Type::Native(Native::F32) => Ok(Self::by("number")),
+            Type::Native(Native::I64 | Native::U64) | Type::BigInt | Type::BigIntLiteral(_) => Ok(Self::by("integer")),
             Type::Undefined
             | Type::Void
             | Type::Null
@@ -146,6 +128,10 @@ impl<'p> Codec<'p> {
             }
             Type::Tuple { elements, .. } => self.tuple(&elements, path),
             Type::Union(members) => self.union(ty, &members, path),
+            Type::Intersection(parts) => match self.types.without_brands(&parts) {
+                Some(base) => self.code(base, path),
+                None => refused(),
+            },
             Type::Object { properties, calls } if calls.is_empty() => self.object(ty, opened, &properties, path),
             _ => refused(),
         }
@@ -157,20 +143,18 @@ impl<'p> Codec<'p> {
 
     /// The code of an object of the library; none when it has no JSON.
     fn of_library(&mut self, name: &str, arguments: &[TypeId], path: &str) -> Option<Coded> {
-        let function = match (name, self.way) {
-            ("Date", Way::Read) => "date",
-            ("Date" | "URL", Way::Write) => return Some(Ok(Code::Same)),
-            ("URL", Way::Read) => "address",
-            ("Uint8Array", Way::Read) => "bytes",
-            ("Uint8Array", Way::Write) => "base64",
-            ("Map" | "ReadonlyMap", _) => return Some(self.collection("Map", arguments, path)),
-            ("Set" | "ReadonlySet", _) => return Some(self.collection("Set", arguments, path)),
+        let function = match name {
+            "Date" => "date",
+            "URL" => "address",
+            "Uint8Array" => "bytes",
+            "Map" | "ReadonlyMap" => return Some(self.collection("Map", arguments, path)),
+            "Set" | "ReadonlySet" => return Some(self.collection("Set", arguments, path)),
             _ => return None,
         };
         Some(Ok(Self::by(function)))
     }
 
-    /// `new Map(value.map(…))` and `[...value].map(…)`
+    /// `new Map(value.map(…))`
     fn collection(&mut self, class: &str, arguments: &[TypeId], path: &str) -> Coded {
         let inside = if class == "Map" {
             self.tuple(arguments, path)?
@@ -178,22 +162,18 @@ impl<'p> Codec<'p> {
             let element = arguments.first().copied().unwrap_or(rtc_types::intern::well_known::UNKNOWN);
             self.code(element, &format!("{path}[]"))?
         };
-        let map = |list: Expr| match inside {
-            Code::Same => list,
-            Code::By(function) => tree::call(tree::member(list, "map"), vec![once(function)]),
-        };
         let value = tree::name(VALUE);
-        let made = match self.way {
-            Way::Read => tree::made(class, vec![map(value)]),
-            Way::Write => map(tree::list(vec![tree::every(value)])),
+        let all = match inside {
+            Code::Same => value,
+            Code::By(function) => tree::call(tree::member(value, "map"), vec![once(function)]),
         };
-        Ok(Code::By(tree::giving(&[VALUE], made)))
+        Ok(Code::By(tree::giving(&[VALUE], tree::made(class, vec![all]))))
     }
 
     /// The code of a list whose values change by `of`.
     fn each(&mut self, element: TypeId, of: Code) -> Code {
         // JSON has no `undefined` in a list.
-        let of = if self.way == Way::Read && self.has(element, Kind::Nothing) && !self.has_null(element) {
+        let of = if self.has(element, Kind::Nothing) && !self.has_null(element) {
             let value = tree::binary(BinaryOp::NullishCoalescing, tree::name(VALUE), tree::name("undefined"));
             match of {
                 Code::Same => Code::By(tree::giving(&[VALUE], value)),
@@ -307,12 +287,10 @@ impl<'p> Codec<'p> {
         Ok(if value == tree::name(VALUE) { Code::Same } else { Code::By(tree::giving(&[VALUE], value)) })
     }
 
-    /// What the values of `ty` are: in the JSON when it is read, and in the browser when it is written.
+    /// What the values of `ty` are in the JSON.
     fn kinds(&mut self, ty: TypeId) -> Vec<Kind> {
-        let is_read = self.way == Way::Read;
         if let Some((name, _)) = self.library(ty) {
             return vec![match name.as_str() {
-                _ if !is_read => Kind::Object,
                 "Map" | "ReadonlyMap" | "Set" | "ReadonlySet" => Kind::List,
                 _ => Kind::Text,
             }];
@@ -322,13 +300,17 @@ impl<'p> Codec<'p> {
             Type::Undefined | Type::Void | Type::Null => vec![Kind::Nothing],
             Type::Boolean | Type::BooleanLiteral(_) => vec![Kind::Boolean],
             Type::String | Type::StringLiteral(_) | Type::Template { .. } => vec![Kind::Text],
-            Type::Native(Native::I64 | Native::U64) | Type::BigInt | Type::BigIntLiteral(_) if is_read => {
+            Type::Native(Native::I64 | Native::U64) | Type::BigInt | Type::BigIntLiteral(_) => {
                 vec![Kind::Number, Kind::Text]
             }
             Type::Number | Type::NumberLiteral(_) | Type::Native(_) => vec![Kind::Number],
             Type::EnumMember { value, .. } => self.kinds(value),
             Type::Array { .. } | Type::Tuple { .. } => vec![Kind::List],
             Type::Union(members) => members.iter().flat_map(|member| self.kinds(*member)).collect(),
+            Type::Intersection(parts) => match self.types.without_brands(&parts) {
+                Some(base) => self.kinds(base),
+                None => vec![Kind::Object],
+            },
             _ => vec![Kind::Object],
         }
     }

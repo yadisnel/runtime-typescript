@@ -73,6 +73,11 @@ export class Action<I, O> extends AnyAction {
     return await this.#run(ctx, input);
   }
 
+  /** What it left for the page of `ctx`: only a `formAction` leaves something. */
+  left$(_ctx: Ctx): { readonly value: O } | undefined {
+    return undefined;
+  }
+
   async answer$(ctx: Ctx): Promise<Response> {
     checkMethod(ctx, ["POST"]);
     this.#take?.(ctx);

@@ -12,7 +12,7 @@ use rtc_resolve::provider::SourceProvider;
 use rtc_resolve::rules::{Context, Root, TargetKind, root_folder};
 use rtc_types::Checked;
 use rtc_types::intern::Interner;
-use rtc_types::ir::{Program, ServerFunction};
+use rtc_types::ir::{Callable, Program, ServerFunction};
 
 use crate::assets::Making;
 use crate::beacons::Beacons;
@@ -77,7 +77,7 @@ pub(crate) fn browser<'a>(
     };
     let served = |name: &str, bytes: &[u8]| hashed(&format!("{name}.js"), bytes);
     let callable = callable(&checked.program);
-    let stubs = Functions { all: &callable, base: base_path };
+    let stubs = Functions { all: &callable.all, forms: &callable.forms, base: base_path };
     let first = beacons.files();
     let settings = Settings { is_release, library: &library, stubs: &stubs, has_links, first: &first, served: &served };
     let exported: Vec<(&Island, Wanted)> =
@@ -100,7 +100,7 @@ pub(crate) fn browser<'a>(
 }
 
 /// The server functions that the islands may call, by the names that they have in their URLs.
-fn callable(program: &Program) -> Vec<ServerFunction> {
+fn callable(program: &Program) -> Callable {
     if program.modules.iter().all(|module| module.name != HOSTED) {
         return program.callable.clone();
     }
@@ -109,7 +109,8 @@ fn callable(program: &Program) -> Vec<ServerFunction> {
         let path = program.module(function.file).map_or("", |module| module.name.as_str());
         ServerFunction { name: function_name(path, &function.export), ..function.clone() }
     };
-    program.callable.iter().map(named).collect()
+    let Callable { all, forms } = &program.callable;
+    Callable { all: all.iter().map(named).collect(), forms: forms.clone() }
 }
 
 /// Writes in the code of the server where the runtime of `client` is, when the pages have links, and the source maps of

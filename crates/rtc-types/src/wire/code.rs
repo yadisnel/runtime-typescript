@@ -5,7 +5,7 @@
 use std::collections::HashMap;
 use std::fmt::Write as _;
 
-use super::{LIST, NULL, NUMBER, NUMBERS, OBJECT, Refused, Scalar, Shape, Shapes, is_brand, meet};
+use super::{LIST, NULL, NUMBER, NUMBERS, OBJECT, Refused, Scalar, Shape, Shapes, is_brand, is_told};
 use crate::binder::Checker;
 use crate::intern::{Property, TypeId, well_known};
 use crate::ir::{FunctionKind, ServerFunction};
@@ -411,12 +411,9 @@ impl<'c> Coder<'c> {
         let mut members = self.members(&types, way)?;
         let objects: Vec<usize> = (0..members.len()).filter(|at| members[*at].kind == "object").collect();
         let has_marks = objects.len() < 2 || self.mark(&mut members, &objects, &types);
-        let is_told = |one: &Member, other: &Member| {
-            !meet(one.kinds, other.kinds)
-                || one.is_plain && other.is_plain
-                || has_marks && one.kinds == OBJECT && other.kinds == OBJECT
-        };
-        let is_alone = every_pair(&members, is_told);
+        let is_alone = every_pair(&members, |one, other| {
+            is_told((one.kinds, one.is_plain), (other.kinds, other.is_plain), has_marks)
+        });
         let is_known = |one: &Member, other: &Member| {
             is_alone && one.is_plain && other.is_plain || one.kind != other.kind || one.mark.is_some()
         };
@@ -522,12 +519,13 @@ fn access(name: &str) -> String {
     if is_name { format!(".{name}") } else { format!("[{name:?}]") }
 }
 
-fn every_pair(members: &[Member], holds: impl Fn(&Member, &Member) -> bool) -> bool {
+/// Whether `holds` is so of every two of `members`.
+pub(super) fn every_pair<T>(members: &[T], holds: impl Fn(&T, &T) -> bool) -> bool {
     members.iter().enumerate().all(|(at, one)| members[..at].iter().all(|other| holds(one, other)))
 }
 
 /// When a member of a union is asked for: what an earlier one is, a later one is not.
-fn order(kind: &str) -> u8 {
+pub(super) fn order(kind: &str) -> u8 {
     match kind {
         "null" => 0,
         "number" | "string" | "boolean" | "bigint" => 3,

@@ -1,7 +1,7 @@
 //! The server functions that the islands call: in the browser, each one is a stub that asks the server.
 
-use rtc_types::intern::TypeId;
-use rtc_types::ir::{FunctionKind, ServerFunction};
+use rtc_types::WireForm;
+use rtc_types::ir::ServerFunction;
 
 /// The code of a [`Problem`](crate::Problem) of an import of what runs only on the server.
 pub const SERVER_IN_CLIENT: &str = "module::server-in-client";
@@ -15,10 +15,10 @@ pub struct Stub {
     pub function: &'static str,
     /// The path that the browser asks for.
     pub url: String,
-    /// The type of its input.
-    pub input: TypeId,
-    /// The type of its output, or of each value of a stream.
-    pub output: TypeId,
+    /// How its input goes through the network.
+    pub input: WireForm,
+    /// How its output goes, or each value of a stream.
+    pub output: WireForm,
 }
 
 /// The server functions of a program.
@@ -26,6 +26,11 @@ pub trait Stubs {
     /// What the export `name` of `file`, a module that runs only on the server, is in the browser; none is
     /// `module::server-in-client`.
     fn stub(&self, file: usize, name: &str) -> Option<Stub>;
+
+    /// The forms that those of the stubs name by their place.
+    fn forms(&self) -> &[WireForm] {
+        &[]
+    }
 }
 
 /// A program without server functions.
@@ -43,6 +48,8 @@ impl Stubs for NoStubs {
 pub struct Functions<'a> {
     /// They, with the names that the server gives them.
     pub all: &'a [ServerFunction],
+    /// The forms that theirs name by their place.
+    pub forms: &'a [WireForm],
     /// `routing.base_path`.
     pub base: &'a str,
 }
@@ -53,13 +60,13 @@ const PATH: &str = "/_rt/fn/";
 impl Stubs for Functions<'_> {
     fn stub(&self, file: usize, name: &str) -> Option<Stub> {
         let found = self.all.iter().find(|function| function.file == file && function.export == name)?;
-        let function = match found.kind {
-            FunctionKind::Query => "query",
-            FunctionKind::Action | FunctionKind::Form => "action",
-            FunctionKind::Stream => "stream",
-        };
         let url = format!("{}{PATH}{}", self.base.trim_end_matches('/'), found.name);
-        Some(Stub { function, url, input: found.input, output: found.output })
+        let (input, output) = (found.input_form.clone(), found.output_form.clone());
+        Some(Stub { function: found.kind.name(), url, input, output })
+    }
+
+    fn forms(&self) -> &[WireForm] {
+        self.forms
     }
 }
 

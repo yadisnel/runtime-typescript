@@ -20,6 +20,7 @@ mod rename;
 mod stubs;
 mod tree;
 mod unit;
+mod wire;
 
 use rtc_types::intern::TypeId;
 use rtc_types::ir::Program;
@@ -34,7 +35,7 @@ use unit::{Key, Loader, RUNTIME};
 
 /// What runs on each page with an island.
 const START: &str = "start.ts";
-/// What runs on the pages of a program with links, whether they have islands or not.
+/// What runs on the pages of a program with links or actions, whether they have islands or not.
 const PAGES: &str = "pages.ts";
 /// The name of the module with the runtime.
 const RUNTIME_NAME: &str = "rt";
@@ -58,7 +59,7 @@ pub struct Settings<'a> {
     pub library: &'a dyn Fn(&str) -> Option<String>,
     /// What the imports of the modules that run only on the server are.
     pub stubs: &'a dyn Stubs,
-    /// Whether the runtime follows the links of the pages: the program has some.
+    /// Whether the runtime has the client router: the program has links or actions.
     pub has_links: bool,
     /// The files of `std/ui/client/` that each page runs before its islands start.
     pub first: &'a [&'a str],

@@ -30,6 +30,8 @@ export {
   type ActionCall,
   type ActionState,
   type FormStatus,
+  type UploadProgress,
+  uploadProgress,
   useAction,
   useActionState,
   useFormStatus,

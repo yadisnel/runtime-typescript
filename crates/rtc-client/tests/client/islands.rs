@@ -4,10 +4,12 @@
 use crate::support::{checked, client, text};
 use rtc_client::islands::{found, mark, place};
 use rtc_client::props::{NotSerializable, check};
-use rtc_client::{NOT_IN_BROWSER, SERVER_IN_CLIENT, Settings, Stub, Stubs, Wanted, write};
+use rtc_client::{Functions, NOT_IN_BROWSER, SERVER_IN_CLIENT, Settings, Stub, Stubs, Wanted, write};
 use rtc_swc::ast::{CallExpr, Decl, Expr, Lit, Module, ModuleDecl, ModuleItem};
 use rtc_syntax::parse::{FileKind, parse_file};
 use rtc_types::Checked;
+use rtc_types::WireForm;
+use rtc_types::ir::{FunctionKind, ServerFunction};
 
 const UI: &str = "import { island } from \"rt:ui\";\n";
 
@@ -52,7 +54,7 @@ fn with_props(props: &str) -> String {
     let settings = Settings {
         is_release: true,
         library: &library,
-        stubs: &Likes,
+        stubs: &Likes(WireForm::Same, WireForm::Same),
         has_links: false,
         first: &[],
         served: &|name, _| format!("{name}.js"),
@@ -99,6 +101,7 @@ fn an_island_is_known_by_its_export() {
 fn a_prop_that_cannot_travel_has_its_path() {
     assert_eq!(refused("{ a: number; b?: string; c: { d: Date[] } }"), None);
     assert_eq!(refused("{ a: Map<string, Set<i64>>; b: Uint8Array; c: URL | null }"), None);
+    assert_eq!(refused("{ a: i64 & { readonly __min?: 1 }; b: string & { readonly __minLength?: 2 } }"), None);
     assert_eq!(refused("{ a: () => void }").as_deref(), Some("a"));
     assert_eq!(refused("{ a: { b: Promise<number>[] } }").as_deref(), Some("a.b[]"));
     assert_eq!(refused("{ a: Date | URL }").as_deref(), Some("a"), "both are texts");
@@ -113,17 +116,16 @@ fn the_browser_reads_the_props_by_their_type() {
     assert!(made.contains("c:") && made.contains("===undefined?undefined:"), "{made}");
 }
 
-/// The server function `like`.
-struct Likes;
+/// The server function `like`, with the forms of its input and its output.
+struct Likes(WireForm, WireForm);
 
 impl Stubs for Likes {
     fn stub(&self, _file: usize, name: &str) -> Option<Stub> {
-        let number = rtc_types::intern::well_known::NUMBER;
         (name == "like").then(|| Stub {
             function: "action",
             url: "/_rt/fn/x".to_owned(),
-            input: number,
-            output: number,
+            input: self.0.clone(),
+            output: self.1.clone(),
         })
     }
 }
@@ -150,25 +152,56 @@ fn an_island_has_the_client_of_the_passkeys_and_no_more_of_them() {
 #[test]
 fn a_server_function_is_a_stub_and_the_rest_of_its_module_stays() {
     let server = "export const like = (n: number): number => n;\nexport const secret = \"not for a browser\";\n";
-    let client = |code: &str| {
+    let client = |code: &str, output: &'static str| {
+        let stubs = Likes(WireForm::Scalar("number"), WireForm::Scalar(output));
         let checked = checked(&[("a.ts", code), ("b.server.ts", server)]);
         let library = crate::support::library_text;
         let named = |name: &str, _: &[u8]| format!("{name}.js");
         let settings = Settings {
             is_release: false,
             library: &library,
-            stubs: &Likes,
+            stubs: &stubs,
             has_links: false,
             first: &[],
             served: &named,
         };
         write(&checked.program, &[Wanted { file: 0, export: "f".to_owned(), props: None }], &settings)
     };
-    let made = client("import { like } from \"./b.server.ts\";\nexport function f(): unknown { return like; }\n");
+    let calls = "import { like } from \"./b.server.ts\";\nexport function f(): unknown { return like; }\n";
+    let made = client(calls, "Date");
     assert_eq!(made.problems, []);
     let shown = text(&made, "a.js");
-    assert!(shown.contains("const like = action(\"/_rt/fn/x\", plain, number)"), "{shown}");
-    let made = client("import { secret } from \"./b.server.ts\";\nexport function f(): string { return secret; }\n");
+    assert!(shown.contains("const like = action(\"/_rt/fn/x\", numeral, date)"), "{shown}");
+    let made =
+        client("import { secret } from \"./b.server.ts\";\nexport function f(): string { return secret; }\n", "Date");
     assert_eq!(made.problems.iter().map(|problem| problem.code).collect::<Vec<_>>(), [SERVER_IN_CLIENT]);
     assert!(made.modules.iter().all(|module| !module.text.contains("not for a browser")));
+    let made = client(calls, "decimal");
+    assert_eq!(made.problems.iter().map(|problem| problem.code).collect::<Vec<_>>(), [NOT_IN_BROWSER]);
+}
+
+#[test]
+fn each_kind_of_server_function_has_its_own_stub() {
+    let number = rtc_types::intern::well_known::NUMBER;
+    let one = |kind: FunctionKind| {
+        let export = kind.name().to_owned();
+        let (input_form, output_form) = Default::default();
+        ServerFunction {
+            file: 0,
+            export,
+            name: "x".to_owned(),
+            kind,
+            input: number,
+            output: number,
+            input_form,
+            output_form,
+        }
+    };
+    let all = FunctionKind::ALL.map(one);
+    let stubs = Functions { all: &all, forms: &[], base: "/app/" };
+    for kind in FunctionKind::ALL {
+        let stub = stubs.stub(0, kind.name()).expect("a stub");
+        assert_eq!((stub.function, stub.url.as_str()), (kind.name(), "/app/_rt/fn/x"));
+    }
+    assert_eq!(stubs.stub(1, "action"), None);
 }

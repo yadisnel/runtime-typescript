@@ -6,7 +6,7 @@ import { Ctx } from "rt:http";
 import { withFunctions } from "rt:http/functions";
 import { renderToString } from "rt:ui";
 import { join, open, save } from "./a.server.ts";
-import { alone, late, lateJoins, joins, whole } from "./app.tsx";
+import { alone, held, late, lateJoins, joins, whole } from "./app.tsx";
 
 function page(ctx: Ctx): Promise<Response> {
   switch (ctx.url.pathname) {
@@ -14,6 +14,8 @@ function page(ctx: Ctx): Promise<Response> {
       return late(ctx);
     case "/joins":
       return joins(ctx);
+    case "/held":
+      return held(ctx);
     case "/late-joins":
       return lateJoins(ctx);
     default:
@@ -84,6 +86,10 @@ export async function run(): Promise<string> {
   }
   lines.push(await sent("/joins", "email=taken&age=3&pass=x"));
   lines.push(await sent("/joins", "email=ana&age=3&pass=x"));
+  // An island shows the state after the form that the browser sent, and tells its code of it.
+  lines.push(await shown("/held", KNOWN));
+  lines.push(await sent("/held", "email=taken&age=3&pass=x&rt-form=one"));
+  lines.push(await sent("/held", "email=ana&age=3&pass=x"));
   try {
     lines.push(await renderToString(alone()));
   } catch (error) {
@@ -112,8 +118,8 @@ export const save = action((_: Ctx, input: { text: string }) => input.text);
 
 export const open = action((_: Ctx, input: { text: string }) => input.text, { csrf: false });
 // @filename: app.tsx
-import type { Ctx } from "rt:http";
-import { Field, Form, type JSX } from "rt:ui";
+import type { ActionResult, Ctx } from "rt:http";
+import { Field, Form, island, type JSX, useActionState } from "rt:ui";
 import { Arriving, begun, drawn, Suspense } from "rt:ui/page";
 import { join, open, save } from "./a.server.ts";
 
@@ -136,6 +142,27 @@ function forms(): JSX.Element {
 
 export function whole(ctx: Ctx): Promise<Response> {
   return drawn(ctx, () => <html><body>{forms()}</body></html>, []);
+}
+
+function nothing(): ActionResult<string> | null {
+  return null;
+}
+
+function Joining(): JSX.Element {
+  const [last] = useActionState(join, nothing());
+  const [who] = useActionState(join, "nobody", (before, result) => result.ok ? result.value : `not ${before}`);
+  return (
+    <section>
+      <output>{who()}, {last() === null ? "nothing" : last()?.ok === true ? "right" : "wrong"}</output>
+      <Form action={join} id="one"><Field name="email" label="Email" /></Form>
+    </section>
+  );
+}
+
+const Held = island(Joining, {}, "/_a/rt.js#/_a/a.js#Held");
+
+export function held(ctx: Ctx): Promise<Response> {
+  return drawn(ctx, () => <html><body><Held /></body></html>, []);
 }
 
 async function load(): Promise<string> {

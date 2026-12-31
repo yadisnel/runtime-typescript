@@ -3,7 +3,8 @@ import { HashMap } from "../../collections/structures/hashmap.ts";
 import type { Ctx } from "../../web/context.ts";
 import { answerOf, isOfPage, received } from "./action.ts";
 import { FnError } from "./error.ts";
-import { type Flash, keepFlash, takeFlash } from "./flash.ts";
+import { type Flash, keepFlash, seenFlash, takeFlash } from "./flash.ts";
+import { tellLeft } from "./flash_cookie.ts";
 import {
   AnyAction,
   type AnyQuery,
@@ -39,6 +40,18 @@ export interface FormActionOptions {
 }
 
 type Run<I, O> = (ctx: Ctx, input: I) => Promise<O>;
+
+/** The parts of a result as they are kept and sent. */
+type Parts = Pick<Flash, "ok" | "value" | "fields" | "formError" | "values">;
+
+/** The result as the browser reads it. */
+function textOf({ ok, value, fields, formError, values }: Parts): string {
+  if (ok) {
+    return value === undefined ? `{"ok":true}` : `{"ok":true,"value":${value}}`;
+  }
+  const refused: Refused = { ok: false, fieldErrors: fields, formError, values };
+  return JSON.stringify(refused);
+}
 
 /** The result with its maps as lists of pairs, which is how they go through the network. */
 interface Refused {
@@ -83,9 +96,20 @@ export class FormAction<I, O> extends AnyAction {
   /** What the action left for the page of `ctx` when a browser without JavaScript sent the form. The next page has nothing. */
   resultOf(ctx: Ctx): ActionResult<O> | undefined {
     const flash = takeFlash(ctx, this.name$);
+    return flash === undefined ? undefined : this.#resultIn(flash);
+  }
+
+  /** What `resultOf` gives, which stays there for the form, and which the code of the islands finds in the page. */
+  left$(ctx: Ctx): { readonly value: ActionResult<O> } | undefined {
+    const flash = seenFlash(ctx, this.name$);
     if (flash === undefined) {
       return undefined;
     }
+    tellLeft(ctx, flash.name, flash.form, textOf(flash));
+    return { value: this.#resultIn(flash) };
+  }
+
+  #resultIn(flash: Flash): ActionResult<O> {
     if (flash.ok) {
       const { value } = flash;
       return { ok: true, value: this.wire$.outputOf(value ?? "") };
@@ -99,10 +123,12 @@ export class FormAction<I, O> extends AnyAction {
   }
 
   override failureOf$(ctx: Ctx, id: string | undefined): FormFailure | undefined {
-    const flash = takeFlash(ctx, this.name$, ({ ok, form }) => !ok && form === id);
-    if (flash === undefined) {
+    const flash = seenFlash(ctx, this.name$);
+    // The code of the islands gives it too to every form that has the same `id`, or none.
+    if (flash === undefined || flash.ok || flash.form !== id) {
       return undefined;
     }
+    tellLeft(ctx, flash.name, flash.form, textOf(flash));
     const { fields, formError, values } = flash;
     return { fieldErrors: new HashMap(fields), formError, values: new HashMap(values) };
   }
@@ -118,7 +144,12 @@ export class FormAction<I, O> extends AnyAction {
       if (result.ok) {
         invalidateAfter(ctx, this.#options.invalidates, this.invalidates$);
       }
-      return isPage ? this.#toPage(ctx, result, fields?.get(FORM_FIELD)) : this.#textual(result);
+      const parts = this.#partsOf(result);
+      if (!isPage) {
+        return answerOf(textOf(parts));
+      }
+      keepFlash(ctx, { name: this.name$, form: fields?.get(FORM_FIELD), ...parts });
+      return back(ctx);
     } catch (error) {
       if (error instanceof Redirection) {
         invalidateAfter(ctx, this.#options.invalidates, this.invalidates$);
@@ -180,35 +211,12 @@ export class FormAction<I, O> extends AnyAction {
     return shown;
   }
 
-  #textual(result: ActionResult<O>): Response {
+  #partsOf(result: ActionResult<O>): Parts {
     if (result.ok) {
-      const value = this.wire$.output(result.value);
-      return answerOf(value === undefined ? `{"ok":true}` : `{"ok":true,"value":${value}}`);
+      return { ok: true, value: this.wire$.output(result.value), fields: [], values: [] };
     }
     const { fieldErrors, formError, values } = result;
-    const refused: Refused = {
-      ok: false,
-      fieldErrors: [...fieldErrors],
-      formError,
-      values: [...values],
-    };
-    return answerOf(JSON.stringify(refused));
-  }
-
-  #toPage(ctx: Ctx, result: ActionResult<O>, form: string | undefined): Response {
-    const name = this.name$;
-    const flash: Flash = result.ok
-      ? { name, form, ok: true, value: this.wire$.output(result.value), fields: [], values: [] }
-      : {
-          name,
-          form,
-          ok: false,
-          fields: [...result.fieldErrors],
-          formError: result.formError,
-          values: [...result.values],
-        };
-    keepFlash(ctx, flash);
-    return back(ctx);
+    return { ok: false, fields: [...fieldErrors], formError, values: [...values] };
   }
 }
 

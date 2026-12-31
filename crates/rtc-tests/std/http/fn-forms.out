@@ -5,6 +5,7 @@
 500 null thrown a secret
 200 users {"ok":true,"value":"ana 30 1"}
 200 null {"ok":false,"fieldErrors":[["age",["Expected i32, received string."]],["password",["This field is required."]]],"values":[]}
+200 null {"ok":true,"value":"sea a.bin 5"}
 303 https://a.example/join?a=1 Path=/ HttpOnly Secure SameSite=Lax true
   value ana 30 4
   then nothing, with another key nothing

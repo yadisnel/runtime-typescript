@@ -9,7 +9,7 @@ import { shell, startShell } from "rt:ui/shell";
 import { taken } from "rt:ui/still";
 import { drafts } from "rt:web/drafts";
 import { replacePage } from "rt:web/still_calls";
-import { bare, islands, page, tagged } from "./page.tsx";
+import { bare, islands, left, page, tagged } from "./page.tsx";
 
 const SITE = "https://a.example";
 
@@ -100,6 +100,11 @@ export async function run(): Promise<string> {
   const ofIslands = await built(islands);
   await served(ofIslands);
   lines.push(ofIslands, await answered("ana", islands));
+
+  // What a form left is of the request, so the first hole that knows it tells the code of the islands.
+  const ofForm = await built(left);
+  await served(ofForm);
+  lines.push(await answered("ana", left));
   return lines.join("\n\n");
 }
 // @filename: page.tsx
@@ -185,6 +190,25 @@ export async function islands(ctx: Ctx): Promise<Response> {
         <Kept name="all" />
         <Suspense fallback={<i>name</i>}>
           <Name />
+        </Suspense>
+      </body>
+    </html>
+  ), []);
+}
+
+/** A page whose island has the result of a form that the browser sent itself. */
+export async function left(ctx: Ctx): Promise<Response> {
+  const Told = async (): Promise<JSX.Element> => {
+    const name = ctx.cookies.get("name") ?? "";
+    ctx.left$ = `["join",null,"${name}"]`;
+    return <Kept name={name} />;
+  };
+  return await drawn(ctx, () => (
+    <html lang="en">
+      <body>
+        <Kept name="all" />
+        <Suspense fallback={<i>form</i>}>
+          <Told />
         </Suspense>
       </body>
     </html>

@@ -14,6 +14,13 @@ Without `reduce` the state is the last result. Submissions go one after another,
 gets the state that the one before left. When one fails, its promise and those of the submissions that wait behind it are
 rejected with that error, and the state stays. `pending` is true until the last one ends.
 
+When the browser sent the form without JavaScript, the first state is `reduce(initial, result)` with what the action left, on
+the server and in the browser. Only a `formAction` leaves a result, and every `useActionState` of that action in the page gets
+it. A component that the island adds later starts with `initial`.
+
+An action that redirects ends when the next page is there: until then `pending` is true, here and in `useAction`. The promise of
+the call does not settle. An action that makes the page old asks again for its loaders, and the islands keep their state.
+
 ### `useOptimistic`
 
 ```ts
@@ -37,6 +44,12 @@ Status of the enclosing `Form`, for submit buttons.
 The form is the one around the component in the page, which may be outside its island. It is pending from its `submit` event
 until another page comes, or, when the handler of the event cancels it and calls an action, until that call ends. While
 nothing is sent, `data` gives `null` and `method` an empty text.
+
+A `Form` of an island ignores its `submit` event while the one before is on its way, and its handlers do not hear of it.
+When no handler cancels the event, `Form` calls its action with the fields: its `Field`s have the errors, every
+`useActionState` of the action has the result, and the form is reset when all went well. The error of a call that fails is
+shown as `formError`, or by its fields. The browser sends a form whose `target` is another window, and one whose button has
+`formAction`.
 
 ### `ActionResult`
 
@@ -95,17 +108,19 @@ function Field(props: { name: string; label: string } & JSX.InputHTMLAttributes)
 ```
 
 A labelled input wired to `ActionResult`: shows its errors with `aria-invalid` and `aria-describedby`, keeps its value after a failed submission.
-Every other attribute goes to the `input`. What the person wrote takes the place of `value`, and what they chose that of
+In an island the errors are also those of the `formAction` that a handler of the `submit` event calls, and what the person wrote
+stays in the `input`. Every other attribute goes to the `input`. What the person wrote takes the place of `value`, and what they chose that of
 `checked`. What is inside `Field` goes after the `input` as its help.
 
 The result comes from the `Form` around it, which shows `formError` in a `<p role="alert">` before what it has inside. When a
 page has several forms of the same action, give each one an `id`: the result goes to the form that was sent, whose `id`
-travels in the field `rt-form`.
+travels in the field `rt-form`. Those without an `id` all show the result of any of them.
 
 ### `uploadProgress`
 
 ```ts
-function uploadProgress(form: () => HTMLFormElement): () => { loaded: i64; total: i64 } | null;
+function uploadProgress(form: () => HTMLFormElement | null): () => { loaded: i64; total: i64 } | null;
 ```
 
-Upload progress of a multipart submission from an island.
+Upload progress of a multipart submission from an island: that of the `FormData` that a handler of the `submit` event of `form`
+gives to an action, in bytes. It is `null` before the first bytes go and once the action has answered, on the server, and while `form` gives `null`.

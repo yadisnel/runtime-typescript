@@ -118,7 +118,8 @@ async function forms(): Promise<string[]> {
     await answered(posted(formOf(0, 11)), [], streamed),
     await answered(posted(entry), [], async (ctx) => {
       const { name, age } = await ctx.body<Entry>();
-      return `${name} is ${age}`;
+      const files = (await ctx.req.formData()).getAll("file");
+      return `${name} is ${age} with ${files.length}`;
     }),
   ];
   // The form of an answer that the program receives has what it wants.

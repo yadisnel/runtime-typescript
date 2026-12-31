@@ -6,6 +6,7 @@ export declare namespace JSX {
   type Element = { readonly html: string } | string | number | boolean | null | undefined | Element[];
   type Child = Element | Promise<Element> | readonly Child[];
 
+  interface FormSubmitEvent extends SubmitEvent { readonly currentTarget: HTMLFormElement }
   interface HTMLAttributes {
     id?: string;
     class?: string;
@@ -20,7 +21,7 @@ export declare namespace JSX {
     onClick?: (event: MouseEvent) => void;
     onInput?: (event: InputEvent) => void;
     onChange?: (event: Event) => void;
-    onSubmit?: (event: SubmitEvent) => void;
+    onSubmit?: (event: FormSubmitEvent) => void;
     onKeyDown?: (event: KeyboardEvent) => void;
   }
   interface AnchorHTMLAttributes extends HTMLAttributes { href?: string; target?: string; rel?: string }

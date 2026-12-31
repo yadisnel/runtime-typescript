@@ -1,6 +1,7 @@
 // The signals of the browser: what runs, when, and until when.
 // @filename: rt:client/mod.ts
 export * from "../ui/client/signals.ts";
+export { resource } from "../ui/client/resource.ts";
 // @filename: main.ts
 import {
   batch,
@@ -9,6 +10,7 @@ import {
   onCleanup,
   onError,
   onMount,
+  resource,
   root,
   signal,
   untrack,
@@ -103,6 +105,31 @@ function errors(): string {
   return line("errors");
 }
 
+/** What a value of others throws goes to who reads it, which reads it again after a change. */
+function without(): string {
+  root(() => {
+    const [count, setCount] = signal(0);
+    const half = computed(() => {
+      if (count() === 0) {
+        throw new Error("nothing");
+      }
+      return count() / 2;
+    });
+    const isLarge = computed(() => half() > 1);
+    effect(() => {
+      try {
+        seen.push(`${half()} ${isLarge()}`);
+      } catch (error) {
+        seen.push(error instanceof Error ? error.message : "");
+      }
+    });
+    for (const next of [2, 4, 0, 0, 8]) {
+      batch(() => setCount(next));
+    }
+  });
+  return line("without");
+}
+
 async function later(): Promise<string> {
   const [value, setValue] = signal(1);
   const [same] = signal({ id: 1 }, { equals: (a, b) => a.id === b.id });
@@ -122,6 +149,52 @@ async function later(): Promise<string> {
   return line("later");
 }
 
+/** Requests of the same data that are on their way at once, and that end in another order. */
+async function requests(): Promise<string> {
+  const ends: ((value: string) => void)[] = [];
+  const failures: ((error: Error) => void)[] = [];
+  const [source, setSource] = signal("a");
+  const [get, { error, loading, refetch }] = resource(source, () =>
+    new Promise<string>((resolve, reject) => {
+      ends.push(resolve);
+      failures.push(reject);
+    }));
+  const settle = async (): Promise<void> => {
+    for (let turn = 0; turn < 20; turn += 1) {
+      await Promise.resolve();
+    }
+  };
+  const now = (): string => `${error()?.message ?? get()}${loading() ? "+" : ""}`;
+  ends[0]!("first");
+  await settle();
+  seen.push(now());
+  // While one is on its way, all that ask again wait for the same one, which starts after it.
+  const all = ["second", "third", "fourth"].map((name) =>
+    refetch().then(() => seen.push(`${name} ends`))
+  );
+  ends[1]!("one");
+  await settle();
+  seen.push(now());
+  ends[2]!("two");
+  await Promise.all(all);
+  seen.push(now(), `${ends.length}`);
+  const fifth = refetch();
+  failures[3]!(new Error("no fifth"));
+  await fifth;
+  seen.push(now());
+  // One for another source does not wait, and those before are of no use.
+  const sixth = refetch();
+  const seventh = refetch();
+  batch(() => setSource("b"));
+  ends[4]!("a");
+  await settle();
+  seen.push(now());
+  ends[5]!("b");
+  await Promise.all([sixth, seventh]);
+  seen.push(now(), `${ends.length}`);
+  return line("requests");
+}
+
 export async function run(): Promise<string> {
-  return [counts(), branches(), owners(), errors(), await later()].join("\n");
+  return [counts(), branches(), owners(), errors(), without(), await later(), await requests()].join("\n");
 }

@@ -57,20 +57,22 @@ export function keepFlash(ctx: Ctx, flash: Flash): void {
   }
 }
 
-/** Takes what the action `name` left for the page of `ctx`, when it is one that `isWanted`. */
-export function takeFlash(
-  ctx: Ctx,
-  name: string,
-  isWanted: (flash: Flash) => boolean = () => true,
-): Flash | undefined {
-  const opened = sealer().open(ctx.cookies.get(FLASH_COOKIE) ?? "");
+/** What the action `name` left for the page of `ctx`, which stays there for its forms. */
+export function seenFlash(ctx: Ctx, name: string): Flash | undefined {
+  const cookie = ctx.cookies.get(FLASH_COOKIE);
+  const opened = cookie === undefined ? null : sealer().open(cookie);
   if (opened === null) {
     return undefined;
   }
   const { until, flash } = validate<Kept>(JSON.parse(opened.text));
-  if (flash.name !== name || !isWanted(flash)) {
-    return undefined;
+  return flash.name !== name || until < Date.now() ? undefined : flash;
+}
+
+/** Takes what the action `name` left for the page of `ctx`. */
+export function takeFlash(ctx: Ctx, name: string): Flash | undefined {
+  const flash = seenFlash(ctx, name);
+  if (flash !== undefined) {
+    ctx.cookies.delete(FLASH_COOKIE);
   }
-  ctx.cookies.delete(FLASH_COOKIE);
-  return until < Date.now() ? undefined : flash;
+  return flash;
 }

@@ -2,7 +2,7 @@
 import { watchCalls } from "./called.ts";
 import { type DomElement, type DomNode, self } from "./dom.ts";
 import { host } from "./elements.ts";
-import { computed, signal } from "./signals.ts";
+import { computed, signal, untrack } from "./signals.ts";
 
 /** A form that is on its way to the server. */
 interface Sent {
@@ -16,6 +16,8 @@ export interface FormStatus {
   method: () => string;
 }
 
+/** What gets the value of each call that a form makes when it is sent. */
+export const results = new WeakMap<DomElement, (value: unknown) => void>();
 const [sent, setSent] = signal<readonly Sent[]>([]);
 /** The form whose `submit` event is being handled. */
 let current: Sent | null = null;
@@ -37,7 +39,17 @@ function submitted(event: Event): void {
   });
 }
 
-function watch(): void {
+/** The form whose `submit` event is being handled. */
+export function formNow(): DomElement | null {
+  return current?.form ?? null;
+}
+
+/** Whether `form` is on its way. */
+export function isSent(form: DomElement): boolean {
+  return untrack(sent).some((one) => one.form === form);
+}
+
+export function watch(): void {
   if (isWatching) {
     return;
   }
@@ -45,10 +57,11 @@ function watch(): void {
   self.addEventListener("submit", submitted, { capture: true });
   // The browser may show again a page that it left, as it was.
   self.addEventListener("pageshow", () => setSent(() => []));
-  watchCalls((ended) => {
+  watchCalls((ended, value) => {
     const one = current;
     if (one !== null) {
       setSent((all) => [...all, one]);
+      value.then((given) => results.get(one.form)?.(given));
       ended.then(() => setSent((all) => all.filter((other) => other !== one)));
     }
   });

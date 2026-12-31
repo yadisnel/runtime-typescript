@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use rtc_syntax::parse::{FileKind, parse_file};
 use rtc_types::ir::{FunctionKind, ServerFunction};
 use rtc_types::{ANSWERS, Checked, FUNCTIONS, File, Linked, check_linked};
+use rtc_types::{WireForm, WirePart};
 
 /// The types of the numbers of rt.
 const ENVIRONMENT: &str = include_str!("../../rt-project/templates/new/rt-env.d.ts");
@@ -168,6 +169,23 @@ fn the_server_calls_the_functions_before_the_application() {
 }
 
 #[test]
+fn the_browser_has_the_same_forms_without_an_application() {
+    let server = "import { query } from \"rt:http/functions\";
+export const list = query((page: { after: i64; tags: string[] }) => ({ next: page.after }));";
+    let [with, without] = [MAIN, "import \"./likes.server.ts\";"].map(|main| {
+        let checked = check_program(main, "likes.server.ts", server);
+        assert_eq!(checked.diagnostics, [], "{main}");
+        checked.link().program.callable
+    });
+    assert!(!with.forms.is_empty());
+    assert_eq!(without.forms, with.forms);
+    let sent = |all: &[ServerFunction]| -> Vec<(WireForm, WireForm)> {
+        all.iter().map(|one| (one.input_form.clone(), one.output_form.clone())).collect()
+    };
+    assert_eq!(sent(&without.all), sent(&with.all));
+}
+
+#[test]
 fn a_program_without_an_application_serves_no_functions() {
     let server = "import { query } from \"rt:http/functions\";\nexport const list = query((text: string) => text);";
     for main in ["import \"./likes.server.ts\";", "import \"./likes.server.ts\";\nexport default 1;"] {
@@ -188,10 +206,10 @@ fn the_browser_can_call_the_functions_of_a_program_without_an_application() {
     let alone = check_program("import \"./likes.server.ts\";\nexport {};", "likes.server.ts", server).program;
     assert!(application.functions.is_some() && alone.functions.is_none());
     let names = |program: &rtc_types::ir::Program| -> Vec<(String, String)> {
-        program.callable.iter().map(|one| (one.export.clone(), one.name.clone())).collect()
+        program.callable.all.iter().map(|one| (one.export.clone(), one.name.clone())).collect()
     };
     assert_eq!(names(&alone), names(&application));
-    assert_eq!(alone.callable.iter().map(|one| one.export.as_str()).collect::<Vec<_>>(), ["list"]);
+    assert_eq!(alone.callable.all.iter().map(|one| one.export.as_str()).collect::<Vec<_>>(), ["list"]);
 }
 
 #[test]
@@ -326,6 +344,38 @@ fn a_union_that_json_does_not_tell_apart_says_its_member() {
         code.contains("[0, number | null] | [1, null]") || code.contains("[0, null] | [1, number | null]"),
         "{code}"
     );
+}
+
+/// The forms of the output of the only function of `server`, whose type is `ty`.
+fn forms_of(ty: &str) -> (WireForm, Vec<WireForm>) {
+    let server = format!(
+        "import {{ query }} from \"rt:http/functions\";\nexport const list = query((value: {ty}): {ty} => value);"
+    );
+    let checked = check_program(MAIN, "likes.server.ts", &server);
+    assert_eq!(checked.diagnostics, [], "{server}");
+    let functions = checked.link().program.functions.expect("the functions");
+    assert_eq!(functions.all[0].input_form, functions.all[0].output_form);
+    (functions.all[0].output_form.clone(), functions.forms)
+}
+
+/// The browser gets the forms that the code of the server has.
+#[test]
+fn a_function_has_the_forms_of_its_values() {
+    let part = |form: WireForm| WirePart { form, may_miss: false, has_null: false };
+    assert_eq!(forms_of("{ a: string; b?: i32[] }"), (WireForm::Same, Vec::new()));
+    assert_eq!(forms_of("i64 & { readonly __min?: 1 }").0, WireForm::Scalar("i64"));
+    let (whole, all) = forms_of("{ name: string & { readonly __minLength?: 2 }; at?: Date; all: number[] }");
+    assert_eq!(whole, WireForm::At(0));
+    let at = WirePart { may_miss: true, ..part(WireForm::Scalar("Date")) };
+    let object = vec![("at".to_owned(), at), ("all".to_owned(), part(WireForm::At(1)))];
+    assert_eq!(all, [WireForm::Object(object), WireForm::List(Box::new(part(WireForm::Scalar("number"))))]);
+    let (_, all) = forms_of("Date | null");
+    assert!(matches!(&all[..], [WireForm::Union { is_alone: false, members }] if members.len() == 2), "{all:?}");
+    let (_, all) = forms_of("{ kind: \"a\"; at: Date } | { kind: \"b\"; size: i32 } | null");
+    let Some(WireForm::Union { is_alone: true, members }) = all.first() else { panic!("{all:?}") };
+    let marks: Vec<Option<&str>> =
+        members.iter().map(|member| member.mark.as_ref().map(|(name, _)| name.as_str())).collect();
+    assert_eq!(marks, [None, Some("kind"), Some("kind")]);
 }
 
 #[test]

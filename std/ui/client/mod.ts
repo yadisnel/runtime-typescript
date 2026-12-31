@@ -24,6 +24,7 @@ export {
   useQuery,
   useStream,
 } from "./fn.ts";
+export { Field, type FieldProps, Form, type FormProps } from "./form.ts";
 export { claim, hydrate, release, scan } from "./hydrate.ts";
 export { href } from "./href.ts";
 export { Link, type LinkProps } from "./link.ts";
@@ -51,3 +52,4 @@ export {
 } from "./router.ts";
 export { type FormStatus, useFormStatus } from "./status.ts";
 export { type SetStoreFunction, store } from "./store.ts";
+export { uploadProgress } from "./upload.ts";

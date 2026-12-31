@@ -273,7 +273,7 @@ export function component(to: Place, call: () => Element): void {
   to.mark(END);
 }
 
-function write(node: DomElement, name: string, value: AttributeValue): void {
+export function write(node: DomElement, name: string, value: AttributeValue): void {
   if (name === "value" || name === "checked") {
     const field = node as DomField;
     if (name === "checked") {

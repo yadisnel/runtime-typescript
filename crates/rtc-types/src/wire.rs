@@ -9,8 +9,11 @@ use crate::intern::{Place, Property, Type, TypeId, is_signature_key, well_known}
 use crate::numeric::Native;
 
 mod code;
+mod form;
 
 pub(crate) use code::{Coder, PARTS};
+pub(crate) use form::Former;
+pub use form::{WireForm, WireMember, WirePart};
 
 /// The interfaces of the library whose objects have a form.
 const INTERFACES: [&str; 7] = ["Date", "Map", "ReadonlyMap", "ReadonlySet", "Set", "URL", "Uint8Array"];
@@ -145,6 +148,18 @@ struct Shapes<'c> {
     checker: &'c mut Checker,
     /// The generic type of each interface of [`INTERFACES`], by its name.
     interfaces: HashMap<String, u32>,
+}
+
+impl crate::intern::Interner {
+    /// The type that the brands of `rt:validate` are of, when `parts`, those of an intersection, are one type with brands.
+    pub fn without_brands(&mut self, parts: &[TypeId]) -> Option<TypeId> {
+        let mut own = parts.iter().copied().filter(|part| {
+            let brands = self.object_properties(*part).unwrap_or_default();
+            brands.is_empty() || !brands.iter().all(is_brand)
+        });
+        let base = own.next();
+        base.filter(|_| own.next().is_none())
+    }
 }
 
 impl<'c> Shapes<'c> {
@@ -406,6 +421,12 @@ impl Refused {
 fn meet(one: u8, other: u8) -> bool {
     let texts = |kinds: u8| if kinds & TEXT == 0 { kinds } else { kinds | LITERAL | SPECIAL };
     texts(one) & texts(other) != 0
+}
+
+/// Whether JSON tells the values of a member of a union from those of another one: their kinds, and whether JSON has them
+/// as they are. `has_marks` says that a property tells the objects apart.
+fn is_told(one: (u8, bool), other: (u8, bool), has_marks: bool) -> bool {
+    !meet(one.0, other.0) || one.1 && other.1 || has_marks && one.0 == OBJECT && other.0 == OBJECT
 }
 
 /// Whether `property` is one that an object of data has.

@@ -1,8 +1,11 @@
 // The server functions in the browser (`contracts/wire.md`): `crates/rtc-client/src/unit.rs` writes `query`, `action`
 // or `stream` in place of the import of each one.
-import { called } from "./called.ts";
-import { document, EventSource, location } from "./dom.ts";
+import { called, type Given, never } from "./called.ts";
+import { token } from "./csrf.ts";
+import { EventSource, location } from "./dom.ts";
+import { leftBy } from "./left.ts";
 import { type Resource, resource } from "./resource.ts";
+import { sending } from "./sending.ts";
 import { batch, effect, onCleanup, signal, untrack } from "./signals.ts";
 import { soft } from "./soft.ts";
 
@@ -14,7 +17,6 @@ const LONGEST = 2048;
 const NO_CONTENT = 204;
 const CONFLICT = 409;
 const JSON_TYPE = "application/json";
-const CSRF = /(?:^|; )__Host-rt-csrf=([^;]*)/;
 /** What `x-rt-invalidate` has for every query of the page. */
 const PAGE = "page";
 
@@ -39,8 +41,11 @@ export class ServerFunction<I, O> {
 
   /** The output, or a value of the stream, that `text` has. */
   valueOf$(text: string): O {
-    const value: unknown = JSON.parse(text);
-    return (this.#read === null ? value : this.#read(value)) as O;
+    return this.read$(JSON.parse(text)) as O;
+  }
+
+  read$(value: unknown): unknown {
+    return this.#read === null ? value : this.#read(value);
   }
 
   /** Its URL with the input. */
@@ -51,6 +56,35 @@ export class ServerFunction<I, O> {
 
 export class Query<I, O> extends ServerFunction<I, O> {}
 export class Action<I, O> extends ServerFunction<I, O> {}
+
+/** What is wrong with a form. The islands have a `HashMap` as a `Map`. */
+export interface Refused {
+  readonly ok: false;
+  readonly fieldErrors: ReadonlyMap<string, readonly string[]>;
+  readonly formError?: string | undefined;
+  readonly values: ReadonlyMap<string, string>;
+}
+
+/** The result of a form as it goes through the network. */
+type Told = { ok: true; value?: unknown } | {
+  ok: false;
+  fieldErrors: [string, string[]][];
+  formError?: string;
+  values: [string, string][];
+};
+
+export class FormAction<I> extends Action<I, unknown> {
+  override valueOf$(text: string): unknown {
+    const told = JSON.parse(text) as Told;
+    if (told.ok) {
+      const { value } = told;
+      return { ok: true, value: value === undefined ? undefined : this.read$(value) };
+    }
+    const { fieldErrors, formError, values } = told;
+    return { ok: false, fieldErrors: new Map(fieldErrors), formError, values: new Map(values) };
+  }
+}
+
 export class Stream<I, O> extends ServerFunction<I, O> {}
 
 export function query(url: string, write: Change, read: Change): Query<unknown, unknown> {
@@ -61,22 +95,47 @@ export function action(url: string, write: Change, read: Change): Action<unknown
   return new Action(url, write, read);
 }
 
+export function formAction(url: string, write: Change, read: Change): FormAction<unknown> {
+  return new FormAction(url, write, read);
+}
+
 export function stream(url: string, write: Change, read: Change): Stream<unknown, unknown> {
   return new Stream(url, write, read);
 }
 
+/** The states of `useActionState`, by the URL of their action, with what each one does with a call of a `Form`. */
+const states = new Map<string, Set<(given: Promise<Given<unknown>>) => void>>();
+
 /** The queries of the page, by their URL, with what asks for each one again. */
 const asked = new Map<string, Set<() => Promise<void>>>();
 
-/** Asks again for the queries that `header` names; ends when they are there. */
-function invalidate(header: string | null): Promise<unknown> {
+/** Adds `one` to those of `url` while the component is there. */
+function added<T>(to: Map<string, Set<T>>, url: string, one: T): void {
+  const all = to.get(url) ?? new Set();
+  to.set(url, all);
+  all.add(one);
+  onCleanup(() => all.delete(one));
+}
+
+/** Goes to `next`, if there is one, and asks again for the queries that `header` names; ends when they are there. */
+function follow(header: string | null, next: string | null): Promise<unknown> {
   const names = (header ?? "").split(",").map((name) => name.trim());
+  const { router } = soft;
+  const isPage = names.includes(PAGE);
   const all: Promise<void>[] = [];
-  if (names.includes(PAGE) && soft.router !== null) {
-    all.push(soft.router.refresh());
+  if (next === null) {
+    if (isPage && router !== null) {
+      all.push(router.refresh());
+    }
+  } else if (router === null) {
+    location.assign(next);
+    all.push(never());
+  } else {
+    // The next page does not bring the layouts that are on the screen.
+    all.push(router.go(next).then(() => isPage ? router.refresh() : undefined));
   }
   for (const [url, queries] of asked) {
-    if (names.includes(PAGE) || names.includes(url.slice(url.lastIndexOf("/") + 1))) {
+    if (isPage || names.includes(url.slice(url.lastIndexOf("/") + 1))) {
       queries.forEach((again) => all.push(again()));
     }
   }
@@ -91,7 +150,7 @@ interface Document {
 }
 
 /** An error of a function of the server. */
-class FnError extends Error {
+export class FnError extends Error {
   override readonly name = "FnError";
   readonly status: number;
   readonly fields: Record<string, string[]> | undefined;
@@ -106,50 +165,35 @@ class FnError extends Error {
   }
 }
 
-/** What never settles: the page goes to another one. */
-function leaving(): Promise<never> {
-  return new Promise(() => {});
-}
-
-/** What a function gave, and the end of what the page asks for again after it. */
-interface Given<O> {
-  readonly value: O;
-  readonly fresh: Promise<unknown>;
-}
-
 async function call<I, O>(of: ServerFunction<I, O>, url: string, options: RequestInit): Promise<
   Given<O>
 > {
-  const response = await fetch(url, options);
+  const { body, headers: own = [] } = options;
+  const response = await (
+    body instanceof FormData && sending.form !== null
+      ? sending.form(url, own as [string, string][], body)
+      : fetch(url, options)
+  );
   const { headers, status } = response;
-  const fresh = invalidate(headers.get("x-rt-invalidate"));
   const next = headers.get("x-rt-redirect");
+  const fresh = follow(headers.get("x-rt-invalidate"), next);
   if (next !== null) {
-    if (soft.router === null) {
-      location.assign(next);
-    } else {
-      soft.router.go(next);
-    }
-    return await leaving();
+    return { value: undefined as O, fresh, isGone: true };
   }
   if (status === CONFLICT && headers.has("x-rt-reload")) {
     location.reload();
-    return await leaving();
+    return { value: undefined as O, fresh: never(), isGone: true };
   }
   if (!response.ok) {
     const isKnown = (headers.get("content-type") ?? "").startsWith("application/problem+json");
     throw new FnError(isKnown ? await response.json() as Document : {}, status);
   }
   const value = status === NO_CONTENT ? undefined as O : of.valueOf$(await response.text());
-  return { value, fresh };
+  return { value, fresh, isGone: false };
 }
 
 function posted(input: string | FormData | undefined): RequestInit {
-  const token = CSRF.exec(document.cookie)?.[1];
-  const headers: [string, string][] = [["accept", JSON_TYPE]];
-  if (token !== undefined) {
-    headers.push(["x-rt-csrf", token]);
-  }
+  const headers: [string, string][] = [["accept", JSON_TYPE], ["x-rt-csrf", token()]];
   if (input === undefined) {
     return { method: "POST", headers };
   }
@@ -160,20 +204,47 @@ function posted(input: string | FormData | undefined): RequestInit {
 }
 
 /** Calls an action with its input, or with the fields of a form. */
-function send<I, O>(of: Action<I, O>, input: I | FormData): Promise<Given<O>> {
-  return call(of, of.url, posted(input instanceof FormData ? input : of.textOf(input)));
+async function send<I, O>(of: Action<I, O>, input: I | FormData): Promise<Given<O>> {
+  return await call(of, of.url, posted(input instanceof FormData ? input : of.textOf(input)));
+}
+
+/** Sends the fields of a `Form`: every state of its action has the result, as when the browser sends the form. */
+export function sendForm(of: Action<unknown, unknown>, data: FormData): Promise<Given<unknown>> {
+  const given = send(of, data);
+  called(given, data);
+  states.get(of.url)?.forEach((take) => take(given));
+  return given;
 }
 
 async function ask<I, O>(of: Query<I, O>, input: I): Promise<O> {
   const text = of.textOf(input);
   const url = of.urlOf(text);
   // The cache of the browser sends the `ETag` of the output that it has.
-  const { value } = await (
+  const { value, isGone } = await (
     url.length > LONGEST
       ? call(of, of.url, posted(text))
       : call(of, url, { headers: [["accept", JSON_TYPE]] })
   );
-  return value;
+  return isGone ? await never() : value;
+}
+
+/** Gives `take` the value of a call, and then runs `end`. For who called, one that goes to another page never ends. */
+async function settled<O>(
+  given: Promise<Given<O>>,
+  take: (value: O) => void,
+  end: () => void,
+): Promise<O> {
+  try {
+    const { value, fresh, isGone } = await given;
+    if (!isGone) {
+      take(value);
+      return value;
+    }
+    await fresh;
+  } finally {
+    end();
+  }
+  return await never();
 }
 
 export interface ActionState<O> {
@@ -193,17 +264,17 @@ export function useAction<I, O>(of: Action<I, O>): ActionCall<I, O> {
       setCount((before) => before + 1);
       setError(undefined);
     });
+    const given = send(of, input);
+    called(given, input);
     try {
-      const given = send(of, input);
-      called(given);
-      const { value } = await given;
-      setResult({ value });
-      return value;
+      return await settled(
+        given,
+        (value) => setResult({ value }),
+        () => setCount((before) => before - 1),
+      );
     } catch (thrown) {
       setError(thrown instanceof Error ? thrown : new Error(String(thrown)));
       throw thrown;
-    } finally {
-      setCount((before) => before - 1);
     }
   };
   return [run, { pending: () => count() > 0, error, result: () => result().value }];
@@ -214,24 +285,41 @@ export function useActionState<I, O, S>(
   initial: S,
   reduce: (state: S, result: O) => S = (_, result) => result as unknown as S,
 ): [state: () => S, submit: (input: I | FormData) => Promise<void>, pending: () => boolean] {
-  const [state, setState] = signal(initial);
+  // What the action left when the browser sent the form without this code.
+  const left = leftBy(of.url);
+  const [state, setState] = signal(
+    left === null ? initial : reduce(initial, of.valueOf$(left.text)),
+  );
   const [count, setCount] = signal(0);
   /** The end of the submissions before the next one. */
   let queue: Promise<void> = Promise.resolve();
+  const take = (given: Promise<Given<O>>): Promise<O> =>
+    settled(
+      given,
+      (value) => setState((before) => reduce(before, value)),
+      () => setCount((before) => before - 1),
+    );
+  // The `Form` has the error.
+  added(states, of.url, (given) => {
+    setCount((before) => before + 1);
+    take(given as Promise<Given<O>>).catch(() => {});
+  });
   const submit = async (input: I | FormData): Promise<void> => {
     setCount((before) => before + 1);
     // One that fails ends the ones that wait for it.
     const given = queue.then(() => send(of, input));
-    called(given);
-    const own = given.then(({ value }) => setState((before) => reduce(before, value)));
-    queue = own;
+    called(given, input);
+    queue = given.then(async ({ fresh, isGone }) => {
+      if (isGone) {
+        await fresh;
+      }
+    });
+    queue.catch(() => {});
     try {
-      await own;
+      await take(given);
     } catch (error) {
       queue = Promise.resolve();
       throw error;
-    } finally {
-      setCount((before) => before - 1);
     }
   };
   return [state, submit, () => count() > 0];
@@ -239,11 +327,7 @@ export function useActionState<I, O, S>(
 
 export function useQuery<I, O>(of: Query<I, O>, input: () => I): Resource<O> {
   const made = resource(input, (value) => ask(of, value));
-  const again = made[1].refetch;
-  const all = asked.get(of.url) ?? new Set();
-  asked.set(of.url, all);
-  all.add(again);
-  onCleanup(() => all.delete(again));
+  added(asked, of.url, made[1].refetch);
   return made;
 }
 

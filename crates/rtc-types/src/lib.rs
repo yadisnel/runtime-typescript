@@ -19,6 +19,7 @@ use links::Links;
 pub use rtc_syntax::walk;
 pub use strict_calls::SCRIPT;
 use tagged::TEMPLATE_TEXTS;
+pub use wire::{WireForm, WireMember, WirePart};
 
 mod abstract_reads;
 mod accessibility;
@@ -422,8 +423,9 @@ fn check_functions<'t>(
     text: &'t std::cell::OnceCell<String>,
 ) -> ir::ServerFunctions {
     let [functions, _] = late;
-    let all = functions::find(checker, files);
+    let mut all = functions::find(checker, files);
     let code = functions::code(checker, &all);
+    let forms = functions::forms(checker, &mut all);
     let text = text.get_or_init(|| functions::text(files, &all, &code));
     files[functions].text = text;
     checker.modules[functions].text.clone_from(text);
@@ -431,7 +433,7 @@ fn check_functions<'t>(
     // Every other module is hoisted by now.
     let mut hoisted: Vec<bool> = (0..modules.len()).map(|index| !late.contains(&index)).collect();
     check_groups(checker, modules, &late.map(|index| vec![index]), &mut hoisted);
-    ir::ServerFunctions { text: text.clone(), all }
+    ir::ServerFunctions { text: text.clone(), all, forms }
 }
 
 /// The module of `file`, with nothing known of it yet.

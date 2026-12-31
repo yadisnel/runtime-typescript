@@ -81,6 +81,11 @@ export class Answer {
 
 /** The pages that wait for the click of their link, by what the server is asked for. */
 const waiting = new Map<string, Promise<Answer>>();
+/** Leaves out the pages that wait: what they show may be old. */
+export function forget(): void {
+  waiting.clear();
+}
+
 /** What nobody has asked for yet. */
 const queue: string[] = [];
 let asking = 0;
@@ -150,7 +155,7 @@ export function prefetch(to: URL): void {
   }
   if (waiting.size >= MOST_WAITING) {
     // The oldest ones are the first that nobody goes to, and any of them can be asked for again.
-    waiting.clear();
+    forget();
   }
   queue.push(address);
   next();

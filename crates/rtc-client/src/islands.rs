@@ -16,8 +16,8 @@ use crate::tree;
 const UI: &str = "rt:ui";
 const ISLAND: &str = "island";
 const DEFAULT: &str = "default";
-/// What goes to another page.
-const NAVIGATION: [&str; 2] = ["Link", "useRouter"];
+/// What goes to another page, or changes the one that is on the screen, as an action may.
+const NAVIGATION: [&str; 4] = ["Link", "useRouter", "useAction", "useActionState"];
 /// The module with the routes of the program, and its constant with the address of what follows the links.
 const ROUTES: &str = "rt:ui/routes.ts";
 const ROUTER: &str = "ROUTER";
@@ -58,7 +58,7 @@ pub fn mark(module: &mut Module) {
     });
 }
 
-/// Whether a module of `program` that is not of the library imports a link, or what goes to another page.
+/// Whether a module of `program` that is not of the library imports a link, or what needs the client router.
 #[must_use]
 pub fn has_links(program: &Program) -> bool {
     let is_own = |name: &str| !name.starts_with("rt:");

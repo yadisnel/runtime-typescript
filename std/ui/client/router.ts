@@ -1,5 +1,5 @@
 // The client router: it goes from a page to another one without loading what both have.
-import { type Answer, answerOf, type Asked, prefetch } from "./answers.ts";
+import { type Answer, answerOf, type Asked, forget, prefetch } from "./answers.ts";
 import {
   document,
   type DomElement,
@@ -19,6 +19,9 @@ import { Swap } from "./swap.ts";
 const PLACES = "rt-scroll:";
 /** Nobody sees it, and it takes no place in the page. */
 const HIDDEN = "position:fixed;clip-path:inset(50%)";
+
+/** How long the browser may take to leave this page: after a download it never does. */
+const LOADING_MILLIS = 10_000;
 
 export interface NavigateOptions {
   replace?: boolean;
@@ -200,6 +203,7 @@ async function visit(to: URL, change: Change): Promise<void> {
   }
   if (answer === null || swap === null || isReady !== true) {
     load(to, change.history);
+    await new Promise((resolve) => setTimeout(resolve, LOADING_MILLIS));
     return;
   }
   if (change.isUpdate === true) {
@@ -300,6 +304,7 @@ export function start(): void {
 
 /** Asks again for the page on the screen, whose islands stay. */
 export async function refresh(): Promise<void> {
+  forget();
   const change = { history: "none", scroll: "stay", isUpdate: true } as const;
   if (slot !== "") {
     await visit(new URL(under), { ...change, isPlain: true });

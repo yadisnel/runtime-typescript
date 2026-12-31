@@ -19,7 +19,8 @@ const LOAD = "data-l";
 export const PROPS = "data-p";
 /** The name that the program gave it. */
 const NAME = "data-n";
-const READY = "data-r";
+/** It is interactive. */
+export const READY = "data-r";
 
 /** What ends each island: nothing while its module loads. */
 const islands = new WeakMap<DomElement, () => void>();

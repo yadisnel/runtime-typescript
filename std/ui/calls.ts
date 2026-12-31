@@ -1,7 +1,9 @@
 // What the components of an island call to reach the server functions, on the server: there a query
 // is called with the request of the page, and nobody calls an action, sends a form or follows a stream while the page is
 // written. `std/ui/client/` has the ones of the browser: `fn.ts`, `optimistic.ts` and `status.ts`.
+import { told } from "../lang/native.ts";
 import type { Ctx } from "../web/context.ts";
+import { requestOfComponent } from "./component.ts";
 import { request } from "./navigation.ts";
 import { type Resource, resource } from "./resource.ts";
 
@@ -9,6 +11,11 @@ import { type Resource, resource } from "./resource.ts";
 interface Callable<I, O> {
   readonly kind: "action";
   call(ctx: never, input: I): Promise<O>;
+}
+
+/** One that may have left its result for the page. */
+interface Leaving<I, O> extends Callable<I, O> {
+  left$(ctx: Ctx): { readonly value: O } | undefined;
 }
 
 /** A `Query` of `rt:http`. */
@@ -62,7 +69,8 @@ export function useAction<I, O>(_action: Callable<I, O>): ActionCall<I, O> {
 }
 
 /**
- * A state that each submission of an action changes. Submissions go one after another.
+ * A state that each submission of an action changes. Submissions go one after another. When the browser sent the form
+ * without JavaScript, the page has the state after it.
  * @example
  * ```ts
  * import { action } from "rt:http";
@@ -74,12 +82,15 @@ export function useAction<I, O>(_action: Callable<I, O>): ActionCall<I, O> {
  * ```
  */
 export function useActionState<I, O, S>(
-  _action: Callable<I, O>,
+  action: Leaving<I, O>,
   initial: S,
-  _reduce?: (state: S, result: O) => S,
+  reduce: (state: S, result: O) => S = (_, result) => told<O, S>(result),
 ): [state: () => S, submit: (input: I | FormData) => Promise<void>, pending: () => boolean] {
   const submit = async (_input: I | FormData): Promise<void> => onlyInBrowser();
-  return [() => initial, submit, () => false];
+  const ctx = requestOfComponent();
+  const left = ctx === null ? undefined : action.left$(ctx);
+  const state = left === undefined ? initial : reduce(initial, left.value);
+  return [() => state, submit, () => false];
 }
 
 /**
@@ -153,4 +164,42 @@ export function useQuery<I, O>(query: Asked<I, O>, input: () => I): Resource<O> 
  */
 export function useStream<I, O>(_stream: Streamed<I, O>, _input: () => I): () => O[] {
   return () => [];
+}
+
+/** How much of a form the server has, in bytes. */
+export interface UploadProgress {
+  loaded: i64;
+  total: i64;
+}
+
+/**
+ * How much of `form` has gone while an action that got its `FormData` runs, and `null` when none does.
+ * @example
+ * ```ts
+ * import { formAction } from "rt:http";
+ * const keep = formAction(async (ctx, _input: { title: string }) => {
+ *   const photo = (await ctx.req.formData()).get("photo");
+ *   return photo instanceof File ? photo.size : 0;
+ * });
+ * function Photo() {
+ *   const [form, setForm] = signal<HTMLFormElement | null>(null);
+ *   const [, submit] = useActionState(keep, null);
+ *   const progress = uploadProgress(form);
+ *   const send = (event: JSX.FormSubmitEvent): void => {
+ *     event.preventDefault();
+ *     setForm(event.currentTarget);
+ *     void submit(new FormData(event.currentTarget));
+ *   };
+ *   return (
+ *     <Form action={keep} onSubmit={send}>
+ *       <Field name="title" label="Title" />
+ *       <Field name="photo" label="Photo" type="file" />
+ *       <progress value={Number(progress()?.loaded ?? 0)} max={Number(progress()?.total ?? 1)} />
+ *     </Form>
+ *   );
+ * }
+ * ```
+ */
+export function uploadProgress(_form: () => HTMLFormElement | null): () => UploadProgress | null {
+  return () => null;
 }

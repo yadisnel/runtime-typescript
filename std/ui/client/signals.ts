@@ -260,19 +260,28 @@ export function signal<T>(initial: T, options: SignalOptions<T> = {}): [
 
 export function computed<T>(f: () => T): () => T {
   let known: { value: T } | null = null;
+  /** What `f` threw, when there is no value: those that read it have it, and read again after a change. */
+  let failure: unknown;
   const cell = new Cell(
     () => {
-      const value = f();
-      const isOther = known === null || !Object.is(known.value, value);
-      known = { value };
-      return isOther;
+      const before = known;
+      known = null;
+      try {
+        known = { value: f() };
+      } catch (thrown) {
+        failure = thrown;
+        return true;
+      }
+      return before === null || !Object.is(before.value, known.value);
     },
     false,
   );
   return () => {
     cell.read();
-    // After an error there is no value: it is thrown again.
-    return known === null ? f() : known.value;
+    if (known === null) {
+      throw failure;
+    }
+    return known.value;
   };
 }
 

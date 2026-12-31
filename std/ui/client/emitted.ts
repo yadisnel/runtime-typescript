@@ -23,8 +23,10 @@ export {
   bytes,
   date,
   digits,
+  instant,
   integer,
   isNumber,
   number,
-  plain,
+  numeral,
+  numeric,
 } from "./values.ts";

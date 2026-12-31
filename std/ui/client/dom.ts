@@ -52,11 +52,15 @@ export interface DomField extends DomElement {
   readonly selected: boolean;
 }
 
+export interface DomForm extends DomElement {
+  reset(): void;
+}
+
 export interface DomDocument extends DomElement {
   readonly body: DomElement;
   readonly head: DomElement;
   readonly title: string;
-  readonly cookie: string;
+  cookie: string;
   readonly readyState: string;
   readonly implementation: { createHTMLDocument(title: string): DomDocument };
   /** Runs a change of the page as a transition, in the browsers that have them. */
@@ -155,6 +159,23 @@ export declare const self: EventTarget & {
   /** The fields of a form, with the button that sent it. */
   readonly FormData: new (form: DomElement, submitter: unknown) => FormData;
 };
+/** A request whose body tells how much of it has gone. */
+export interface Upload extends EventTarget {
+  readonly status: number;
+  readonly responseText: string;
+  readonly upload: {
+    addEventListener(
+      name: "progress",
+      listener: (event: { readonly loaded: number; readonly total: number }) => void,
+    ): void;
+  };
+  open(method: string, url: string): void;
+  setRequestHeader(name: string, value: string): void;
+  getResponseHeader(name: string): string | null;
+  send(body: FormData): void;
+}
+
+export declare const XMLHttpRequest: new () => Upload;
 export declare const EventSource: new (url: string) => Source;
 export declare const IntersectionObserver: new (seen: (all: readonly Seen[]) => void) => Observer;
 /** What reads and writes of an object do. */

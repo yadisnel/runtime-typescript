@@ -63,7 +63,7 @@ export async function fieldsOfBody(ctx: Ctx): Promise<Fields | undefined> {
     return undefined;
   }
   await ctx.whole$();
-  return fieldsOfForm(await ctx.req.formData());
+  return fieldsOfForm(await ctx.form$());
 }
 
 export function fieldsOfForm(form: FormData): Fields {

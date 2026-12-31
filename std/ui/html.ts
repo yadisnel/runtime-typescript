@@ -1,9 +1,12 @@
 // The elements of a page on the server and what they are written to.
 import type { Ctx } from "../web/context.ts";
 import { type Around, around, outward, within } from "./around.ts";
-import { escapedText } from "./escape.ts";
+import { escapedText, escapedValue } from "./escape.ts";
 import { Holes } from "./holes.ts";
 import { BASE_PATH } from "./routes.ts";
+
+/** The name of the `meta` with what a form that the browser sent itself left. */
+const LEFT = "rt-left";
 
 export type Element =
   | Html
@@ -90,6 +93,8 @@ export class Page {
   #script = "";
   /** The modules of the islands that the browser loads at once. */
   readonly #modules: string[] = [];
+  /** What the head has told of a form. */
+  #left = "";
   /** What the head has of them already. */
   #sent = 0;
   #nextId: i32 = 0;
@@ -160,6 +165,18 @@ export class Page {
     }
   }
 
+  /** What a form left, for a page with code that asks for it. */
+  #takeLeft(): string {
+    // The shell of a page with holes may have its script.
+    const hasCode = this.#script !== "" || this.holes?.isShell === false;
+    const left = this.ctx === null || !hasCode ? "" : this.ctx.left$;
+    if (left === this.#left) {
+      return "";
+    }
+    this.#left = left;
+    return `<meta name="${LEFT}" content="${escapedValue(left)}">`;
+  }
+
   /** Takes the elements of the head that no chunk has had. */
   takeHead(): string {
     const title = this.#title === null ? "" : `<title>${this.#title.text()}</title>`;
@@ -167,7 +184,8 @@ export class Page {
       .slice(this.#sent)
       .map((url) => `<link rel="modulepreload" href="${url}">`);
     this.#sent = this.#modules.length;
-    const all = title + this.head.map(([, content]) => content.text()).join("") + modules.join("");
+    const head = this.head.map(([, content]) => content.text()).join("");
+    const all = title + head + modules.join("") + this.#takeLeft();
     this.#title = null;
     this.head = [];
     return all;

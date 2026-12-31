@@ -8,9 +8,9 @@ use std::fmt::Write as _;
 use crate::File;
 use crate::binder::Checker;
 use crate::codes;
-use crate::ir::{FunctionKind, ServerFunction, ServerFunctions};
+use crate::ir::{Callable, FunctionKind, ServerFunction, ServerFunctions};
 use crate::signature::Signatures;
-use crate::wire::{Coder, PARTS};
+use crate::wire::{Coder, Former, PARTS, WireForm};
 
 /// The name of the module.
 pub const FUNCTIONS: &str = "rt:functions.ts";
@@ -70,12 +70,13 @@ fn specifier(file: usize) -> String {
 
 /// The server functions that the browser can call: those that the program serves, or those of its `files` when it has no
 /// application.
-pub(crate) fn callable(
-    checker: &mut Checker,
-    files: &[File<'_>],
-    served: Option<&ServerFunctions>,
-) -> Vec<ServerFunction> {
-    served.map_or_else(|| find(checker, files), |functions| functions.all.clone())
+pub(crate) fn callable(checker: &mut Checker, files: &[File<'_>], served: Option<&ServerFunctions>) -> Callable {
+    if let Some(ServerFunctions { all, forms, .. }) = served {
+        return Callable { all: all.clone(), forms: forms.clone() };
+    }
+    let mut all = find(checker, files);
+    let forms = forms(checker, &mut all);
+    Callable { all, forms }
 }
 
 /// The server functions that the checked modules `files` export, in the order of the files and of their names.
@@ -93,7 +94,8 @@ pub(crate) fn find(checker: &mut Checker, files: &[File<'_>]) -> Vec<ServerFunct
             let [Some(input), Some(output)] = [0, 1].map(|at| params.get(at).and_then(given)) else { continue };
             let signature = Signatures::new(checker).of(&[input, output]);
             let name = name_of(path, &export, &signature);
-            found.push(ServerFunction { file, export, name, kind, input, output });
+            let (input_form, output_form) = Default::default();
+            found.push(ServerFunction { file, export, name, kind, input, output, input_form, output_form });
         }
     }
     found
@@ -143,6 +145,17 @@ pub(crate) fn code(checker: &mut Checker, found: &[ServerFunction]) -> String {
         checker.file = outer;
     }
     code
+}
+
+/// Gives each function of `found` the forms of its input and its output, and gives those that they name by their place. A
+/// type without a form has an error already.
+pub(crate) fn forms(checker: &mut Checker, found: &mut [ServerFunction]) -> Vec<WireForm> {
+    let mut former = Former::new(checker);
+    for function in found {
+        let mut form = |ty| former.part(ty).unwrap_or_default().form;
+        (function.input_form, function.output_form) = (form(function.input), form(function.output));
+    }
+    former.finish()
 }
 
 /// The text of [`FUNCTIONS`], with the `code` of the values of each function.

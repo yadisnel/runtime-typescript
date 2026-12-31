@@ -70,8 +70,7 @@ const CONTRACTS: [(&str, &[&str]); 49] = [
 ];
 
 /// The contracts with symbols that the library does not have yet: those of the specifications with tasks to do.
-const NOT_WHOLE: [&str; 5] =
-    ["api-rt-http-server.md", "api-rt-ui.md", "api-islands.md", "api-forms.md", "api-rt-auth.md"];
+const NOT_WHOLE: [&str; 4] = ["api-rt-http-server.md", "api-rt-ui.md", "api-islands.md", "api-rt-auth.md"];
 
 /// The module that only the code of the compiler imports, which the documentation leaves out.
 const OF_COMPILER: &str = "ffi";

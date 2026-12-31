@@ -51,6 +51,32 @@ fn the_code_of_an_island_says_where_it_was_written() {
     }
 }
 
+/// The text is written with the short names, so its places count with them.
+#[test]
+fn the_short_names_of_the_private_fields_move_no_place() {
+    let code = "class Account {\n\
+                \x20 #availableBalance = 10;\n\
+                \x20 #countOfPayments = 0;\n\
+                \x20 pay(sum: number): number {\n\
+                \x20   if (sum > this.#availableBalance) { throw new RangeError(\"spent\"); }\n\
+                \x20   this.#availableBalance -= sum;\n\
+                \x20   this.#countOfPayments += 1;\n\
+                \x20   return Math.max(this.#availableBalance, this.#countOfPayments);\n\
+                \x20 }\n\
+                }\n\
+                export function f(sum: number): number { return new Account().pay(sum); }\n";
+    let files = [("main.ts", code)];
+    for is_release in [false, true] {
+        let made = client(&files, &["f"], is_release);
+        let own = module(&made, "main.js");
+        assert_eq!(own.text.contains("#availableBalance"), !is_release, "{}", own.text);
+        for marker in ["new RangeError(\"spent\")", "Math.max(this.#"] {
+            let (_, text) = written(own, marker, &files);
+            assert!(text.starts_with(marker), "{marker} is of {text:?} in {}", own.text);
+        }
+    }
+}
+
 /// Modules that import each other are one for the browser, and the places of each one count from its own start.
 #[test]
 fn a_module_of_several_files_tells_them_apart() {

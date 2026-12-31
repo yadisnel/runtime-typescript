@@ -25,13 +25,19 @@ export const signUp = formAction(async (_: Ctx, { email, age, password }: SignUp
   return `${email} ${age} ${password.length}`;
 }, { invalidates: [users], secrets: ["code"] });
 
+/** The files are no part of the input. */
+export const photo = formAction(async (ctx: Ctx, { title }: { title: string }) => {
+  const file = (await ctx.req.formData()).get("photo");
+  return file instanceof File ? `${title} ${file.name} ${file.size}` : "no photo";
+});
+
 // @filename: main.ts
 import { type ActionResult, Ctx, csrfToken } from "rt:http";
 import { withFunctions } from "rt:http/functions";
-import { signUp, users } from "./a.server.ts";
+import { photo, signUp, users } from "./a.server.ts";
 
 const HOST = "https://a.example";
-const app = withFunctions([{ name: "sign", label: "a.server.ts#sign", of: signUp }, { name: "users", label: "a.server.ts#users", of: users }], {
+const app = withFunctions([{ name: "sign", label: "a.server.ts#sign", of: signUp }, { name: "photo", label: "a.server.ts#photo", of: photo }, { name: "users", label: "a.server.ts#users", of: users }], {
   fetch: (_, ctx) => new Response(csrfToken(ctx)),
 });
 
@@ -41,9 +47,9 @@ export default app;
 const FORM = "application/x-www-form-urlencoded";
 const TOKEN = "t".repeat(43);
 
-async function sent(body: string, headers: [string, string][]): Promise<Response> {
+async function sent(body: string, headers: [string, string][], name = "sign"): Promise<Response> {
   const all: [string, string][] = [["cookie", `__Host-rt-csrf=${TOKEN}`], ["origin", HOST], ...headers];
-  const ctx = Ctx.of(new Request(`${HOST}/_rt/fn/sign`, { method: "POST", headers: all, body }), {});
+  const ctx = Ctx.of(new Request(`${HOST}/_rt/fn/${name}`, { method: "POST", headers: all, body }), {});
   try {
     const answer = await app.fetch(ctx.req, ctx);
     const text = await answer.text();
@@ -53,8 +59,22 @@ async function sent(body: string, headers: [string, string][]): Promise<Response
   }
 }
 
-async function called(body: string, kind = FORM): Promise<string> {
-  const answer = await sent(body, [["content-type", kind], ["x-rt-csrf", TOKEN]]);
+/** A form with a field and a file. */
+const UPLOAD = [
+  "--x",
+  'content-disposition: form-data; name="title"',
+  "",
+  "sea",
+  "--x",
+  'content-disposition: form-data; name="photo"; filename="a.bin"',
+  "",
+  "12345",
+  "--x--",
+  "",
+].join("\r\n");
+
+async function called(body: string, kind = FORM, name = "sign"): Promise<string> {
+  const answer = await sent(body, [["content-type", kind], ["x-rt-csrf", TOKEN]], name);
   const told = answer.headers.get("x-rt-invalidate") ?? answer.headers.get("x-rt-redirect");
   return `${answer.status} ${told} ${await answer.text()}`;
 }
@@ -103,6 +123,7 @@ export async function run(): Promise<string> {
     await called("email=broken&age=30&password=1234"),
     await called(JSON.stringify({ email: "ana", age: 30, password: "1" }), "application/json"),
     await called(JSON.stringify({ email: "ana", age: "30" }), "application/json"),
+    await called(UPLOAD, "multipart/form-data; boundary=x", "photo"),
     await posted(right),
     await posted("email=ana&age=old&password=1234"),
     await posted("email=taken&age=30&password=1234"),

@@ -3,11 +3,13 @@ import { retyped } from "../lang/native.ts";
 import { used } from "./body.ts";
 import type { ContentEncoding } from "./coding.ts";
 import { Cookies } from "./cookies.ts";
+import type { FormData as Form } from "./formdata.ts";
 import { HttpError } from "./http_error.ts";
 import type { HandlerKind } from "./insights.ts";
 import { noRequest, type PageHoles } from "./no_request.ts";
 import { InputError } from "./problem.ts";
 import { ReadableStream as Stream } from "./readable.ts";
+import { Request as Asked } from "./request.ts";
 import { Response as Answer } from "./response.ts";
 import { Served } from "./served.ts";
 import { madeOfTexts, madeOfValues, ValidationError } from "./texts.ts";
@@ -188,6 +190,8 @@ class Shared {
   pattern = "";
   texts: readonly string[] = [];
   kind: HandlerKind = "endpoint";
+  /** What a form left for the code of the islands of the page. */
+  left = "";
 
   constructor(ip: string, served: Served, mark?: string) {
     this.ip = ip;
@@ -274,6 +278,14 @@ export class Ctx<P extends object = object, S extends object = object, A extends
     this.#shared.rest = segments;
   }
 
+  get left$(): string {
+    return this.#shared.left;
+  }
+
+  set left$(result: string) {
+    this.#shared.left = result;
+  }
+
   /** The context of the same request for the step after this one, or for a middleware that sets `B`. */
   step$<T extends object, B extends object>(): Ctx<P, T, B> {
     return new Ctx<P, T, B>(this.#req, this.params, this.#shared);
@@ -342,7 +354,7 @@ export class Ctx<P extends object = object, S extends object = object, A extends
       return madeOfFields<B>(new URLSearchParams(await this.req.text()));
     }
     if (kind === MULTIPART_TYPE) {
-      return madeOfFields<B>(textsOf(await this.req.formData()));
+      return madeOfFields<B>(textsOf(await this.form$()));
     }
     if (kind !== JSON_TYPE && !kind.endsWith("+json")) {
       throw new HttpError(UNSUPPORTED, `The body is JSON or a form, and not '${kind}'`);
@@ -449,6 +461,11 @@ export class Ctx<P extends object = object, S extends object = object, A extends
   /** Lets the body of the request have one of `codings`. */
   decodeBody$(codings: readonly ContentEncoding[]): void {
     this.#shared.served.body.decode(codings);
+  }
+
+  /** The form of the body, which the program can still read once with `formData`. */
+  async form$(): Promise<FormData> {
+    return retyped<Form, FormData>(await retyped<Request, Asked>(this.req).formAhead$());
   }
 
   /** Gives the request its whole body before its handler. Nothing when it is here; an error when it is too long. */

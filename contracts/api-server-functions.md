@@ -20,7 +20,8 @@ function action<I, O>(f: (ctx: Ctx, input: I) => O | Promise<O>, options?: { inv
 ```
 
 Exposed as `POST /_rt/fn/<hash>`; from a `<form>` without JavaScript it accepts `application/x-www-form-urlencoded` or multipart, decodes the fields into `I` and answers with a 303 redirect to the referring page (or to a returned `redirect`); with JavaScript it answers JSON. CSRF protection on by default. A form that fails gets the
-page of its error. `"page"` in `invalidates` is every query of the page.
+page of its error. `"page"` in `invalidates` is every query of the page. `I` has no files: the function reads them with
+`ctx.req.formData()`, as after `ctx.body`.
 
 `bodyLimit` replaces `limits.body` for this action, and a longer body gets a 413. With `rateLimit`, a client that
 makes more than `limit` requests in `window` gets a 429 with `Retry-After`, counted for this action alone, as `rateLimit`

@@ -13,6 +13,7 @@ use rtc_swc::common::{Span, Spanned};
 use crate::intern::{Interner, Property, Signature, Type, TypeId, well_known};
 use crate::lang_kinds::KindCall;
 use crate::library::ERRORS_NAME;
+use crate::wire::WireForm;
 
 use crate::lang_generators::Delegation;
 pub use crate::lang_generators::Generators;
@@ -576,7 +577,7 @@ pub struct Program {
     /// What the `*.server.ts` files export that the browser can call. It is apart from `functions`, which says that the
     /// program answers the requests to them: a test, or a file that is checked alone, has no application, and its islands
     /// call them all the same.
-    pub callable: Vec<ServerFunction>,
+    pub callable: Callable,
     tables: Tables,
 }
 
@@ -587,6 +588,17 @@ pub struct ServerFunctions {
     pub text: String,
     /// Each one, in the order of the files and of their names.
     pub all: Vec<ServerFunction>,
+    /// The forms of the types with parts of their inputs and outputs, which they name by their place.
+    pub forms: Vec<WireForm>,
+}
+
+/// The server functions that the browser can call.
+#[derive(Clone, Debug, Default)]
+pub struct Callable {
+    /// Each one, in the order of the files and of their names.
+    pub all: Vec<ServerFunction>,
+    /// The forms of the types with parts of their inputs and outputs, which they name by their place.
+    pub forms: Vec<WireForm>,
 }
 
 /// What a `*.server.ts` file exports that `query`, `action` or `stream` of `rt:http` made.
@@ -604,6 +616,10 @@ pub struct ServerFunction {
     pub input: TypeId,
     /// The type of its output, or of each value of a stream.
     pub output: TypeId,
+    /// How its input goes through the network.
+    pub input_form: WireForm,
+    /// How its output does.
+    pub output_form: WireForm,
 }
 
 /// The kinds of server functions.
@@ -684,7 +700,7 @@ impl Program {
             elements: HashMap::new(),
             library_generics: HashMap::new(),
             functions: None,
-            callable: Vec::new(),
+            callable: Callable::default(),
             thenables: None,
             generators: None,
             router: None,
