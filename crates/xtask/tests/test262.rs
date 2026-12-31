@@ -336,7 +336,7 @@ fn table(root: &Path, name: &str, text: &str) {
 }
 
 fn run(root: &Path, filter: &str, release: bool) -> Result<String, String> {
-    let options = Options { select: false, release, filter: filter.to_owned() };
+    let options = Options { release, filter: filter.to_owned(), ..Options::default() };
     command(root, &root.join("suite"), &options, &FakeRt, 2)
 }
 
@@ -383,6 +383,21 @@ fn a_test_of_a_table_has_to_fail() {
 }
 
 #[test]
+fn the_known_failures_of_a_cause_run_alone() {
+    let root = with_tables("cause");
+    table(&root, "failing.tsv", "a/bad\tno type\na/fails\ta wrong text\na/good\ta wrong number\n");
+    let run = |cause: &str| {
+        let options = Options { cause: cause.to_owned(), ..Options::default() };
+        command(&root, &root.join("suite"), &options, &FakeRt, 2)
+    };
+    assert_eq!(run("number"), Ok("test262: 1 of 1 known failures pass\n".to_owned()));
+    let report = run("wrong").unwrap_err();
+    assert!(report.starts_with("test262: a/fails FAILED: "), "{report}");
+    assert!(report.ends_with("test262: 1 of 2 known failures pass\n"), "{report}");
+    assert_eq!(run("other"), Err("test262: no known failure has `other` in its cause\n".trim_end().to_owned()));
+}
+
+#[test]
 fn a_refused_test_has_to_break_its_rule() {
     let root = with_tables("refused");
     table(&root, "refused.tsv", "a/good\tstrict::eval\n");
@@ -396,8 +411,11 @@ fn a_refused_test_has_to_break_its_rule() {
 fn the_options_of_the_command() {
     let read = |args: &[&str]| options("test262", &args.iter().map(|arg| (*arg).to_owned()).collect::<Vec<_>>());
     assert_eq!(read(&[]), Ok(Options::default()));
-    let all = Options { select: true, release: true, filter: "Array".to_owned() };
-    assert_eq!(read(&["--select", "--release", "--filter", "Array"]), Ok(all));
+    let all = Options { select: true, release: true, filter: "Array".to_owned(), cause: "shape".to_owned() };
+    assert_eq!(read(&["--select", "--release", "--filter", "Array", "--cause", "shape"]), Ok(all));
+    assert_eq!(read(&["--cause"]), Err("--cause needs a text".to_owned()));
+    let other = options("wpt", &["--cause".to_owned(), "shape".to_owned()]);
+    assert_eq!(other, Err("wpt: unknown argument `--cause`".to_owned()));
     assert_eq!(read(&["--filter"]), Err("--filter needs a text".to_owned()));
     assert_eq!(read(&["--all"]), Err("test262: unknown argument `--all`".to_owned()));
 }

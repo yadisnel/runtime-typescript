@@ -10,7 +10,8 @@
 //! Without it, it builds and runs the tests kept: each one ends with code 0 when it passes. Those of `divergences.tsv`,
 //! a line `<test>\t<reason>` for each one that rt does not pass on purpose, have to fail: one that passes is no
 //! divergence any more. Those of `failing.tsv`, with the cause, are the defects that are known: they have to fail too, so
-//! that the command says it when one passes. The tests that a strict rule refuses are in `refused.tsv` with their rule,
+//! that the command says it when one passes; with `--cause <text>` it runs only those of a cause, and says what each one
+//! still does. The tests that a strict rule refuses are in `refused.tsv` with their rule,
 //! and each run checks that it still refuses them.
 
 pub(crate) mod rewrite;
@@ -390,13 +391,15 @@ pub struct Options {
     pub release: bool,
     /// Only the tests whose name has this text.
     pub filter: String,
+    /// Only the known failures whose cause has this text; every test with an empty one.
+    pub cause: String,
 }
 
 /// The options of `command` in `args`.
 ///
 /// # Errors
 ///
-/// An option that the command does not have, or `--filter` without its text.
+/// An option that the command does not have, or one without its text.
 pub fn options(command: &str, args: &[String]) -> Result<Options, String> {
     let mut options = Options::default();
     let mut args = args.iter();
@@ -405,6 +408,8 @@ pub fn options(command: &str, args: &[String]) -> Result<Options, String> {
             "--select" => options.select = true,
             "--release" => options.release = true,
             "--filter" => options.filter.clone_from(args.next().ok_or("--filter needs a text")?),
+            // Only this suite has a table of known failures.
+            "--cause" if command == "test262" => options.cause.clone_from(args.next().ok_or("--cause needs a text")?),
             _ => return Err(format!("{command}: unknown argument `{arg}`")),
         }
     }
@@ -456,6 +461,33 @@ fn unexpected(
     problems
 }
 
+/// Builds and runs the tests of `selection` that `failing` has with the cause of `options`, and gives what each of those
+/// that still fail does.
+fn of_cause(
+    run: &Run<'_>,
+    options: &Options,
+    selection: &str,
+    failing: &str,
+    threads: usize,
+) -> Result<String, String> {
+    let known = failing.lines().filter_map(|line| line.split_once('\t'));
+    let names: BTreeSet<&str> =
+        known.filter(|(_, cause)| cause.contains(&options.cause)).map(|(name, _)| name).collect();
+    let mut tests = kept(selection, &options.filter);
+    tests.retain(|(name, _)| names.contains(name.as_str()));
+    if tests.is_empty() {
+        return Err(format!("test262: no known failure has `{}` in its cause", options.cause));
+    }
+    let results = each(tests.len(), threads, |at| run.test(&tests[at].0, &tests[at].1));
+    let problems = unexpected(&tests, &results, &[]);
+    let mut report = String::new();
+    for problem in &problems {
+        let _ = writeln!(report, "test262: {problem}");
+    }
+    let _ = writeln!(report, "test262: {} of {} known failures pass", tests.len() - problems.len(), tests.len());
+    if problems.is_empty() { Ok(report) } else { Err(report) }
+}
+
 /// `test262` in the repository `root`: builds and runs the tests kept and gives what to print.
 ///
 /// # Errors
@@ -480,11 +512,14 @@ pub fn command(
         (FAILING, apart(&selection, FAILING, &failing)?),
     ];
     let refused = listed(&read(REFUSED)?, &options.filter)?;
+    let run = Run { suite, harness, compiler, release: options.release };
+    if !options.cause.is_empty() {
+        return of_cause(&run, options, &selection, &failing, threads);
+    }
     let tests = kept(&selection, &options.filter);
     if tests.is_empty() && refused.is_empty() {
         return Err(format!("test262: no test kept has `{}` in its name", options.filter));
     }
-    let run = Run { suite, harness, compiler, release: options.release };
     let results = each(tests.len(), threads, |at| run.test(&tests[at].0, &tests[at].1));
     let mut problems = unexpected(&tests, &results, &tables);
     let whys = each(refused.len(), threads, |at| {

@@ -285,7 +285,7 @@ fn the_tests_kept_are_built_and_run() {
     ];
     let (root, _) = repository("run", &files);
     let run = |filter: &str, release: bool| {
-        let options = Options { select: false, release, filter: filter.to_owned() };
+        let options = Options { filter: filter.to_owned(), release, ..Options::default() };
         command(&root, &root.join("suite"), &options, &FakeRt, 2)
     };
     assert!(run("", false).unwrap_err().contains("selection.tsv"));
@@ -327,7 +327,7 @@ fn a_test_refused_by_design_is_checked_in_each_run() {
     write(&root.join(FOLDER).join("divergences.tsv"), "");
     let run = |table: &str, filter: &str| {
         write(&root.join(FOLDER).join("refused.tsv"), table);
-        let options = Options { select: false, release: false, filter: filter.to_owned() };
+        let options = Options { filter: filter.to_owned(), ..Options::default() };
         command(&root, &root.join("suite"), &options, &FakeRt, 2)
     };
     let said = |failed, refused| {
