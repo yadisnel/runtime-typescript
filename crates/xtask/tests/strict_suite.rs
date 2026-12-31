@@ -6,7 +6,7 @@
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
-use xtask::strict_suite::{Compiler, OfficialChecker, Options, Reference, options, record, run};
+use xtask::strict_suite::{Compiler, OfficialChecker, Options, Reference, declare_library, options, record, run};
 
 /// The stand-in compiler: it reads the source and writes a shell program, or fails with the source's diagnostic.
 struct FakeCompiler;
@@ -184,6 +184,31 @@ fn record_writes_the_reference_output_of_every_accepted_program() {
     assert_eq!(read("accepted-wrong-output"), "4\n");
     std::fs::write(suite.join("accepted/accepted-good.ts"), "// milestone: M0\n// throws\n").expect("write");
     assert!(record(&suite, &FakeReference).unwrap_err().contains("accepted-good"));
+    let _ = std::fs::remove_dir_all(&suite);
+}
+
+#[test]
+fn a_program_that_imports_the_library_gets_its_types_and_keeps_its_output() {
+    let suite = fixture("library");
+    let row = suite.join("accepted/accepted-library");
+    std::fs::create_dir_all(&row).expect("folder");
+    std::fs::write(row.join("main.ts"), "// milestone: M0\nimport { half } from \"./half\";\n").expect("write");
+    std::fs::write(row.join("half.ts"), "import { idiv } from \"rt:num\";\n").expect("write");
+    let out = suite.join("accepted/accepted-library.out");
+    std::fs::write(&out, "by hand\n").expect("write");
+    let written = record(&suite, &FakeReference).expect("the outputs are written");
+    assert_eq!(written, ["accepted-good", "accepted-later", "accepted-wrong-output"]);
+    assert_eq!(std::fs::read_to_string(&out).expect("the output"), "by hand\n");
+
+    let project = suite.join("project");
+    let types = project.join(".rt/types/rt/num.d.ts");
+    std::fs::create_dir_all(project.join("src")).expect("folder");
+    std::fs::copy(suite.join("accepted/accepted-good.ts"), project.join("src/main.ts")).expect("copy");
+    declare_library(&project).expect("nothing to write");
+    assert!(!types.exists());
+    std::fs::copy(row.join("half.ts"), project.join("src/half.ts")).expect("copy");
+    declare_library(&project).expect("the types");
+    assert!(types.is_file());
     let _ = std::fs::remove_dir_all(&suite);
 }
 

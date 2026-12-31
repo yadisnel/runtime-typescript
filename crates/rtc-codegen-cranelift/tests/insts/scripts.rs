@@ -35,7 +35,8 @@ pub fn all(folder: &Path) -> Vec<PathBuf> {
 /// The files of TypeScript of `folder` and of the folders in it.
 fn modules(folder: &Path) -> Vec<PathBuf> {
     let inner = super::folders_of(folder).into_iter().flat_map(|folder| modules(&folder));
-    super::files(folder, "ts").into_iter().chain(inner).collect()
+    let own = ["ts", "tsx"].into_iter().flat_map(|extension| super::files(folder, extension));
+    own.chain(inner).collect()
 }
 
 /// The program at `path`, with its other files and its `run`.

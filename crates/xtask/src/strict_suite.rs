@@ -72,6 +72,36 @@ fn copy_folder(from: &Path, to: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// Whether one of the files of `folder`, or of its folders, imports a module of the library of rt.
+fn uses_library(folder: &Path) -> Result<bool, String> {
+    for entry in std::fs::read_dir(folder).map_err(at(folder))?.flatten() {
+        let path = entry.path();
+        let is_found = if path.is_dir() {
+            uses_library(&path)?
+        } else {
+            std::fs::read_to_string(&path).map_err(at(&path))?.contains(" from \"rt:")
+        };
+        if is_found {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// Writes in `project` the declarations of `rt:*`, as `rt check` does, when the program imports one of its modules: the
+/// official compiler has no other way to know them.
+///
+/// # Errors
+///
+/// A file that cannot be read or written.
+pub fn declare_library(project: &Path) -> Result<(), String> {
+    if !uses_library(&project.join("src"))? {
+        return Ok(());
+    }
+    let library = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../std");
+    rt_project::pool::deep(|| rt_project::types::write(project, &library, None)).map_err(at(project))
+}
+
 /// The compiler `rt`: each program becomes `src/main.ts` of a project made by [`make_project`], built with
 /// `rt build --out`.
 pub struct RtCompiler {
@@ -119,6 +149,7 @@ pub struct Tsc {
 
 impl OfficialChecker for Tsc {
     fn check(&self, project: &Path) -> Result<(), String> {
+        declare_library(project)?;
         let output = Command::new(&self.exe).arg("-p").arg(project).arg("--noEmit").output().map_err(at(&self.exe))?;
         if output.status.success() {
             return Ok(());
@@ -217,17 +248,22 @@ impl Reference for NodeReference {
 }
 
 /// Writes `<row>.out` for every accepted program of `suite` with `reference`, or `<row>.js.out` for a divergent one,
-/// and returns the rows written.
+/// and returns the rows written. A program that imports a module of the library of rt keeps its `.out`, written by hand,
+/// because the reference engine does not have the module.
 ///
 /// # Errors
 ///
 /// The first program the reference cannot run, and a file that cannot be written.
 pub fn record(suite: &Path, reference: &dyn Reference) -> Result<Vec<String>, String> {
     let folder = suite.join("accepted");
-    let rows = programs(&folder);
-    for row in &rows {
+    let mut rows = Vec::new();
+    for row in &programs(&folder) {
         let dir = work_dir(&format!("{row}-record"))?;
         let project = make_project(&dir, &source_of(&folder, row))?;
+        if uses_library(&project.join("src"))? {
+            continue;
+        }
+        rows.push(row.clone());
         let output = reference.output(&project, &dir).map_err(|e| format!("{row}: {e}"))?;
         // A divergent row keeps the `.out` of rt, written by hand, and gets the engine's output apart.
         let extension = if divergence_of(&source_of(&folder, row)).is_some() { "js.out" } else { "out" };
