@@ -37,8 +37,9 @@ LIMITS = {
     ("shared", "build"): (300, "The build, without the start of the program"),
     ("leaf", "build"): (300, "The build, without the start of the program"),
     ("shared", "analysis"): (200, "The analysis"),
-    ("shared", "lowering"): (100, "009 plan"),
+    ("shared", "lowering"): (100, "The IR"),
     ("shared", "link"): (80, "The link"),
+    ("leaf", "comptime"): (1, "The calls of `comptime` that did not change"),
     ("route", "module"): (30, "The machine code of a route of 300 lines"),
 }
 

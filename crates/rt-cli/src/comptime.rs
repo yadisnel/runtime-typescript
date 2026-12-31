@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::path::Path;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use rt_names::MANIFEST_FILE;
 use rt_project::analysis::Analysis;
@@ -20,7 +20,7 @@ use rtc_comptime::worker::Reason;
 use rtc_comptime::world::Denied;
 use rtc_diag::source_map::LineIndex;
 use rtc_diag::{Code, Diagnostic, Span};
-use rtc_driver::Lowered;
+use rtc_driver::{Lowered, Stage};
 use rtc_resolve::provider::SourceProvider;
 use rtc_resolve::rules::Root;
 
@@ -48,6 +48,7 @@ pub fn resolve(
     if lowered.evaluated.is_empty() {
         return Ok(Vec::new());
     }
+    let start = Instant::now();
     let packages = packages(project, analysis, files)?;
     let limits = limits(&project.manifest);
     let store = Store::new(settings.cache.clone());
@@ -73,6 +74,7 @@ pub fn resolve(
             files.read(&place);
         }
     }
+    lowered.timings.stages.push((Stage::Comptime, start.elapsed()));
     Ok(ran)
 }
 

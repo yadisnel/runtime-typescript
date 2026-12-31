@@ -2,7 +2,8 @@
 
 Usage: route.py <project>
 
-The route is `src/routes/long.tsx`: ten lists of records, each with its type, its totals, its filter and its table.
+The route is `src/routes/long.tsx`: ten lists of records, each with its type, its totals, its filter and its table. Its
+title comes from a call of `comptime`, which a build that changes another module has in the cache.
 """
 
 import pathlib
@@ -47,11 +48,14 @@ function Table{n}({{ search }}: {{ search: string }}) {{
 """
 
 
+TITLE = 'const title = comptime(() => ["long", "route"].join(" "));\n'
+
+
 def route() -> str:
     numbers = range(1, SECTIONS + 1)
     tables = "".join(f'      <Table{number} search="s" />\n' for number in numbers)
-    page = f"\nexport default function Page() {{\n  return (\n    <main>\n{tables}    </main>\n  );\n}}\n"
-    return "".join(SECTION.format(n=number) for number in numbers).lstrip() + page
+    page = f"\nexport default function Page() {{\n  return (\n    <main>\n      <h1>{{title}}</h1>\n{tables}    </main>\n  );\n}}\n"
+    return TITLE + "".join(SECTION.format(n=number) for number in numbers) + page
 
 
 if __name__ == "__main__":

@@ -14,6 +14,8 @@ pub enum Stage {
     Analysis,
     /// The IR of each module.
     Lowering,
+    /// The calls of `comptime`, from the cache or run.
+    Comptime,
     /// The objects, from the cache or compiled.
     Code,
     /// The executable, or finding that it is already made.
@@ -27,6 +29,7 @@ impl fmt::Display for Stage {
             Self::Types => "types",
             Self::Analysis => "analysis",
             Self::Lowering => "lowering",
+            Self::Comptime => "comptime",
             Self::Code => "code",
             Self::Link => "link",
         })
