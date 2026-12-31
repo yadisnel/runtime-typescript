@@ -5,9 +5,6 @@ use std::fmt;
 use crate::cluster::Node;
 use crate::resp3::Value;
 
-/// The channel where a Sentinel tells that a master changed.
-pub const SWITCH_CHANNEL: &str = "+switch-master";
-
 /// Why there is no master.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Error {
@@ -73,16 +70,4 @@ pub async fn master(
         last = Some(Error::NotMaster(node));
     }
     Err(last.unwrap_or(Error::Connection(unreached)))
-}
-
-/// The new address of the master `name` in a message of [`SWITCH_CHANNEL`]: the name, the old host and port, and the new
-/// ones.
-#[must_use]
-pub fn switched(message: &str, name: &str) -> Option<Node> {
-    let words: Vec<&str> = message.split(' ').collect();
-    let [found, _, _, host, port] = words[..] else { return None };
-    if found != name {
-        return None;
-    }
-    Some(Node { host: host.to_owned(), port: port.parse().ok()? })
 }

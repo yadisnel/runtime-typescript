@@ -5,17 +5,28 @@ use std::net::{TcpListener, TcpStream};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
-/// A server and the commands that came to it.
+/// What a connection that the client closed leaves among the commands.
+const END: &str = "(the end)";
+
+/// A server and the commands that came to it. An answer of only a space is not sent.
 pub struct Server {
     pub port: u16,
     came: Receiver<String>,
 }
 
 impl Server {
-    /// The next commands.
+    /// The next commands, without the ends of the connections.
     pub fn lines(&self, count: usize) -> Vec<String> {
-        let next = || self.came.recv_timeout(Duration::from_secs(5)).expect("a command");
-        (0..count).map(|_| next()).collect()
+        std::iter::repeat_with(|| self.next()).filter(|line| line != END).take(count).collect()
+    }
+
+    /// Waits for the end of a connection, which has to come before any other command.
+    pub fn ends(&self) {
+        assert_eq!(self.next(), END);
+    }
+
+    fn next(&self) -> String {
+        self.came.recv_timeout(Duration::from_secs(5)).expect("a command")
     }
 }
 
@@ -43,10 +54,19 @@ fn talk(stream: TcpStream, port: u16, answer: &impl Fn(&str) -> String, says: &S
     let mut stream = BufReader::new(stream);
     while let Some(line) = command(&mut stream) {
         let reply = answer(&line).replace("PORT", &port.to_string());
-        if says.send(line).is_err() || reply.is_empty() || stream.get_mut().write_all(reply.as_bytes()).is_err() {
+        let reply = if reply == " " {
+            ""
+        } else if reply.is_empty() {
+            return drop(says.send(line));
+        } else {
+            &reply
+        };
+        if says.send(line).is_err() || stream.get_mut().write_all(reply.as_bytes()).is_err() {
             return;
         }
     }
+    // Nobody may hear it any more.
+    drop(says.send(END.to_owned()));
 }
 
 /// Starts a server. `PORT` in an answer is its own port.

@@ -8,8 +8,8 @@ use std::rc::Rc;
 use rt_abi::calls::{Answer, Arguments, Asked, AtEnd, Buffer, Ended, Module, Table};
 use rt_std_net::{ClientOptions, Staples};
 
-use crate::answer::put;
-use crate::client::{Alone, Client, Options, Place, Servers, committed, in_transaction};
+use crate::answer::{put, put_replies, texts_of};
+use crate::client::{Alone, Client, Options, Place, Servers};
 use crate::cluster::Node;
 use crate::connection::Command;
 use crate::error::Error;
@@ -66,8 +66,7 @@ type Given = Result<Answer, Error>;
 
 /// The message, the code and what the server said, if anything.
 fn failed(error: &Error) -> Answer {
-    let said = if let Error::Server(error) = error { error.message.clone() } else { String::new() };
-    Answer::of_texts(vec![error.to_string(), error.code().to_owned(), said])
+    Answer::of_texts(texts_of(error).to_vec())
 }
 
 fn start(asked: Asked) {
@@ -192,27 +191,31 @@ async fn run(given: &mut Arguments) -> Given {
         0 => None,
         id => Some(OPEN.with_borrow(|open| open.held.get(id).cloned()).ok_or(Error::Closed)?),
     };
-    let value = match (how, held) {
-        (2, None) => client.transaction(commands).await?.map_or(Value::Null, Value::Array),
-        (2, Some(held)) => committed(held.run(&in_transaction(commands)).await?)?.map_or(Value::Null, Value::Array),
-        (1, None) => Value::Array(client.pipeline(commands).await),
-        (_, Some(held)) => {
-            let mut replies = held.run(&commands).await?;
-            if how == 1 { Value::Array(replies) } else { succeeded(replies.pop())? }
-        }
-        (3, None) => client.script(commands.into_iter().next().unwrap_or_default()).await?,
-        (_, None) => client.run(commands.into_iter().next().unwrap_or_default()).await?,
-    };
     let mut answer = Answer::default();
+    if how == 1 {
+        let replies = match held {
+            Some(held) => held.pipeline(commands).await,
+            None => client.pipeline(commands).await,
+        };
+        put_replies(&mut answer, replies, as_bytes);
+        return Ok(answer);
+    }
+    if how == 2 {
+        let replies = match held {
+            Some(held) => held.transaction(commands).await?,
+            None => client.transaction(commands).await?,
+        };
+        put(&mut answer, replies.map_or(Value::Null, Value::Array), as_bytes);
+        return Ok(answer);
+    }
+    let command = commands.into_iter().next().unwrap_or_default();
+    let value = match held {
+        Some(held) => held.one(command).await?,
+        None if how == 3 => client.script(command).await?,
+        None => client.run(command).await?,
+    };
     put(&mut answer, value, as_bytes);
     Ok(answer)
-}
-
-fn succeeded(reply: Option<Value>) -> Result<Value, Error> {
-    match reply {
-        Some(Value::Error(error)) => Err(Error::Server(error)),
-        reply => Ok(reply.unwrap_or(Value::Null)),
-    }
 }
 
 async fn hold(given: &mut Arguments) -> Given {

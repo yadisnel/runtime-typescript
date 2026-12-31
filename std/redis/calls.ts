@@ -37,8 +37,6 @@ const BYTES: i64 = 5;
 const ARRAY: i64 = 6;
 const MAP: i64 = 7;
 
-const REPLY = "ERR_REDIS_REPLY";
-
 export function redisCall(operation: i64): Call {
   return new Call(redisModule(), operation);
 }
@@ -151,10 +149,8 @@ class Reader {
         return this.#list(this.#nextNumber());
       case MAP:
         return this.#pairs(this.#nextNumber());
-      default: {
-        const said = this.#nextText();
-        return new RedisError(said, REPLY, said);
-      }
+      default:
+        return new RedisError(this.#nextText(), this.#nextText(), this.#nextText());
     }
   }
 }

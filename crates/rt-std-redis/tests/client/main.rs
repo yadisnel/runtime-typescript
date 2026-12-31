@@ -7,11 +7,13 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::task::{Context, Poll, Waker};
 
+use rt_abi::calls::Answer;
+use rt_std_redis::answer::put_replies;
 use rt_std_redis::client::{Client, Options, Place, Servers};
 use rt_std_redis::cluster::Node;
 use rt_std_redis::connection::Command;
 use rt_std_redis::error::Error;
-use rt_std_redis::resp3::Value;
+use rt_std_redis::resp3::{ServerError, Value};
 
 use server::{Server, serve};
 
@@ -70,17 +72,47 @@ fn an_error_of_the_server_has_its_words() {
     let error = run(client.run(command("INCR a"))).expect_err("an error");
     assert_eq!((error.code(), error.to_string().as_str()), ("ERR_REDIS_REPLY", "WRONGTYPE no"));
     let replies = run(client.pipeline(vec![command("INCR a"), command("PING")]));
-    let [Value::Error(first), second] = replies.as_slice() else { panic!("two replies: {replies:?}") };
-    assert_eq!((first.code.as_str(), second), ("WRONGTYPE", &text("PONG")));
+    let [Err(first), Ok(second)] = replies.as_slice() else { panic!("two replies: {replies:?}") };
+    assert_eq!((first.to_string().as_str(), second), ("WRONGTYPE no", &text("PONG")));
 }
 
 #[test]
 fn a_command_that_changes_the_connection_does_not_leave() {
     let client = Client::new(options(Servers::One(Place::Tcp(node(1)))));
-    for name in ["select 1", "MULTI", "WATCH a", "SUBSCRIBE a"] {
+    for name in ["select 1", "MULTI", "WATCH a", "SUBSCRIBE a", "client reply off", "CLIENT TRACKING on"] {
         let error = run(client.run(command(name))).expect_err(name);
         assert_eq!(error.code(), "ERR_REDIS_COMMAND");
     }
+}
+
+#[test]
+fn a_connection_that_watches_does_not_change_either() {
+    let server = serve(|line| match line {
+        "GET a" => "$1\r\n1\r\n".to_owned(),
+        "INCR a" => "-ERR no\r\n".to_owned(),
+        _ => "+OK\r\n".to_owned(),
+    });
+    let held = run(client(&server).hold(vec![b"k".to_vec()])).expect("a connection that watches");
+    assert_eq!(run(held.one(command("SELECT 1"))).expect_err("refused").code(), "ERR_REDIS_COMMAND");
+    let transaction = run(held.transaction(vec![command("GET a"), command("UNWATCH")]));
+    assert_eq!(transaction.expect_err("refused").code(), "ERR_REDIS_COMMAND");
+    let replies = run(held.pipeline(vec![command("GET a"), command("UNWATCH"), command("INCR a")]));
+    let codes: Vec<Result<&Value, &str>> = replies.iter().map(|reply| reply.as_ref().map_err(Error::code)).collect();
+    assert_eq!(codes, [Ok(&text("1")), Err("ERR_REDIS_COMMAND"), Err("ERR_REDIS_REPLY")]);
+    drop(held);
+    assert_eq!(server.lines(4), ["HELLO 3", "WATCH k", "GET a", "INCR a"]);
+    server.ends();
+}
+
+#[test]
+fn an_error_among_several_replies_has_its_code() {
+    let error = ServerError { code: "WRONGTYPE".to_owned(), message: "WRONGTYPE no".to_owned() };
+    let mut answer = Answer::default();
+    let inner = Value::Array(vec![Value::Integer(7), Value::Error(error)]);
+    put_replies(&mut answer, vec![Ok(inner), Err(Error::Refused("SELECT".to_owned()))], false);
+    assert_eq!(answer.numbers, [6, 2, 6, 2, 2, 7, 8, 8], "a list of a list with 7 and an error, and an error");
+    let refused = "SELECT changes the connection, which other commands use";
+    assert_eq!(answer.texts, ["WRONGTYPE no", "ERR_REDIS_REPLY", "WRONGTYPE no", refused, "ERR_REDIS_COMMAND", ""]);
 }
 
 #[test]
@@ -226,6 +258,36 @@ fn a_cluster_that_changes_is_asked_for_its_slots_again() {
     assert_eq!(run(client.run(command("PING"))), Ok(text("OK")));
     assert_eq!(first.lines(3), ["HELLO 3", "CLUSTER SLOTS", "CLUSTER SLOTS"]);
     assert_eq!(second.lines(2), ["HELLO 3", "PING"]);
+}
+
+#[test]
+fn a_cluster_that_has_just_started_gets_its_slots_later() {
+    let asked = Arc::new(AtomicUsize::new(0));
+    let server = serve(move |line| match line {
+        "HELLO 3" => "+OK\r\n".to_owned(),
+        "CLUSTER SLOTS" if asked.fetch_add(1, Ordering::Relaxed) == 0 => "*0\r\n".to_owned(),
+        "CLUSTER SLOTS" => "*1\r\n*3\r\n:0\r\n:16383\r\n*2\r\n$0\r\n\r\n:PORT\r\n".to_owned(),
+        _ => "$1\r\n1\r\n".to_owned(),
+    });
+    let client = Client::new(options(Servers::Cluster(node(server.port))));
+    assert_eq!(run(client.run(command("GET a"))), Ok(text("1")));
+    assert_eq!(server.lines(4), ["HELLO 3", "CLUSTER SLOTS", "CLUSTER SLOTS", "GET a"]);
+}
+
+#[test]
+fn a_password_that_the_master_does_not_take_is_the_error() {
+    let master = serve(|_| "-WRONGPASS invalid username-password pair\r\n".to_owned());
+    let port = master.port.to_string();
+    let sentinel =
+        serve(move |line| if line == "HELLO 3" { "+OK\r\n".to_owned() } else { words(&["127.0.0.1", &port]) });
+    let servers = Servers::Sentinel("main".to_owned(), vec![node(sentinel.port)]);
+    let client = Client::new(Options { password: Some("wrong".to_owned()), ..options(servers) });
+    let error = run(client.run(command("GET a"))).expect_err("a wrong password");
+    assert_eq!(
+        (error.code(), error.to_string().as_str()),
+        ("ERR_REDIS_REPLY", "WRONGPASS invalid username-password pair")
+    );
+    assert_eq!(master.lines(1), ["HELLO 3 AUTH default wrong"]);
 }
 
 #[test]

@@ -184,8 +184,10 @@ impl Login<'_> {
     /// `reply` makes who waits for each one.
     pub fn add_to<R>(self, pipeline: &mut Pipeline<R>, mut reply: impl FnMut() -> R) {
         let mut hello: Vec<&[u8]> = vec![b"HELLO", b"3"];
-        if let Some(password) = self.password {
-            hello.extend([b"AUTH", self.username.unwrap_or("default").as_bytes(), password.as_bytes()]);
+        // A user without a password is one that has none in the server, and not the one that the server gives to anyone.
+        if self.password.is_some() || self.username.is_some() {
+            let (user, password) = (self.username.unwrap_or("default"), self.password.unwrap_or_default());
+            hello.extend([b"AUTH", user.as_bytes(), password.as_bytes()]);
         }
         pipeline.add(&hello, reply());
         if self.database != 0 {

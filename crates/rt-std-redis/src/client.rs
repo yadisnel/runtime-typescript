@@ -11,10 +11,10 @@ use std::time::{Duration, Instant};
 use rt_hash::sha1;
 use rt_std_net::ClientOptions;
 use rt_std_net::link::{Limit, Link, pause};
-use rt_std_net::wait::Gate;
+use rt_std_net::wait::Turn;
 
-use crate::cluster::{MOST_ATTEMPTS, Node, Slots, Step, first_key, slot, step, wait};
-use crate::connection::{Command, Connection, Outcome, Pending, Pushes};
+use crate::cluster::{MOST_ATTEMPTS, Node, Slots, Step, first_key, slot, step, streams_at, wait};
+use crate::connection::{Command, Connection, Outcome, Pending, Pushes, is_closed_by_server};
 use crate::error::Error;
 use crate::pipeline::{Login, Subscription};
 use crate::resp3::{ServerError, Value};
@@ -27,6 +27,8 @@ const CONNECT: Duration = Duration::from_secs(10);
 const SEARCH: Duration = Duration::from_secs(10);
 /// The most connections without a command that wait for one that needs its own.
 const MOST_ALONE: usize = 8;
+/// The errors of a server that does not take who the client is, or does not let it do what it asks.
+const REFUSALS: [&str; 3] = ["NOAUTH", "NOPERM", "WRONGPASS"];
 
 /// Where a server listens.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -69,7 +71,7 @@ pub struct Options {
 #[derive(Default)]
 struct Seat {
     connection: RefCell<Option<Rc<Connection>>>,
-    gate: Gate,
+    connects: Turn<Error>,
     is_connecting: Cell<bool>,
 }
 
@@ -99,10 +101,17 @@ impl Drop for Connecting<'_> {
     }
 }
 
-/// A connection that one command or one part of the program has. It goes back when it is free.
+/// A connection that one command or one part of the program has. It goes back when it is free, and closes when it is
+/// dropped: a command that nobody waits for any more would leave it busy in the server.
 pub struct Alone {
     connection: Rc<Connection>,
     place: Place,
+}
+
+impl Drop for Alone {
+    fn drop(&mut self) {
+        self.close();
+    }
 }
 
 /// A client.
@@ -110,11 +119,13 @@ pub struct Client {
     options: Options,
     seats: RefCell<HashMap<Place, Rc<[Seat]>>>,
     alone: RefCell<Vec<Alone>>,
-    /// The master that the Sentinels gave.
+    /// The Sentinels, the last one that answered first.
+    sentinels: RefCell<Vec<Node>>,
+    /// The master that they gave.
     master: RefCell<Option<Node>>,
     /// The slots of the cluster.
     slots: RefCell<Option<Slots>>,
-    finds: Gate,
+    finds: Turn<Error>,
     subscriptions: Rc<Subscriptions>,
     hears: Seat,
     is_closed: Cell<bool>,
@@ -127,8 +138,9 @@ fn blocks(command: &Command) -> bool {
         b"BLPOP" | b"BRPOP" | b"BLMOVE" | b"BRPOPLPUSH" | b"BLMPOP" | b"BZPOPMIN" | b"BZPOPMAX" | b"BZMPOP"
         | b"WAIT" | b"WAITAOF" => true,
         b"XREAD" | b"XREADGROUP" => {
-            let options = command.iter().take_while(|arg| !arg.eq_ignore_ascii_case(b"STREAMS"));
-            options.into_iter().any(|arg| arg.eq_ignore_ascii_case(b"BLOCK"))
+            let args: Vec<&[u8]> = command.iter().map(Vec::as_slice).collect();
+            let options = &args[..streams_at(&args).unwrap_or(args.len())];
+            options.iter().any(|arg| arg.eq_ignore_ascii_case(b"BLOCK"))
         }
         _ => false,
     }
@@ -136,7 +148,12 @@ fn blocks(command: &Command) -> bool {
 
 /// The name of a command that changes its connection, which the others use.
 fn changes_connection(command: &Command) -> Option<String> {
-    let name = String::from_utf8_lossy(command.first()?).to_ascii_uppercase();
+    let word = |at: usize| Some(String::from_utf8_lossy(command.get(at)?).to_ascii_uppercase());
+    let name = word(0)?;
+    if name == "CLIENT" {
+        let changes = ["CACHING", "NO-EVICT", "NO-TOUCH", "REPLY", "SETINFO", "SETNAME", "TRACKING"];
+        return word(1).filter(|what| changes.contains(&what.as_str())).map(|what| format!("{name} {what}"));
+    }
     let changes = [
         "ASKING",
         "AUTH",
@@ -164,13 +181,66 @@ fn changes_connection(command: &Command) -> Option<String> {
     changes.contains(&name.as_str()).then_some(name)
 }
 
+/// The error of the first command that changes its connection.
+fn accepted(commands: &[Command]) -> Result<(), Error> {
+    commands.iter().find_map(changes_connection).map_or(Ok(()), |name| Err(Error::Refused(name)))
+}
+
+/// The reply of a command, whose error is that of the server or of the connection.
+fn replied(outcome: Outcome) -> Result<Value, Error> {
+    match outcome {
+        Outcome::Reply(Value::Error(error)) => Err(Error::Server(error)),
+        Outcome::Reply(value) => Ok(value),
+        Outcome::Unsent => Err(Error::Closed),
+        Outcome::Failed(error) => Err(error),
+    }
+}
+
 impl Alone {
-    /// Runs commands one after another, with no other command between them.
+    /// Runs a command and gives its reply.
     ///
     /// # Errors
     ///
     /// Any of [`Error`].
-    pub async fn run(&self, commands: &[Command]) -> Result<Vec<Value>, Error> {
+    pub async fn one(&self, command: Command) -> Result<Value, Error> {
+        self.pipeline(vec![command]).await.pop().unwrap_or(Err(Error::Closed))
+    }
+
+    /// Runs commands that go together, and gives the reply or the error of each one.
+    pub async fn pipeline(&self, commands: Vec<Command>) -> Vec<Result<Value, Error>> {
+        let refused: Vec<Option<String>> = commands.iter().map(changes_connection).collect();
+        let allowed: Vec<Command> = commands
+            .into_iter()
+            .zip(&refused)
+            .filter(|(_, refused)| refused.is_none())
+            .map(|(command, _)| command)
+            .collect();
+        let mut sent = self.connection.send(&allowed).into_iter();
+        let mut replies = Vec::with_capacity(refused.len());
+        for refused in refused {
+            replies.push(match (refused, &mut sent) {
+                (Some(name), _) => Err(Error::Refused(name)),
+                (None, sent) => match sent.next() {
+                    Some(pending) => replied(pending.outcome().await),
+                    None => Err(Error::Closed),
+                },
+            });
+        }
+        replies
+    }
+
+    /// Runs `MULTI`, the commands and `EXEC`, whose reply is nothing when a key that the connection watches changed.
+    ///
+    /// # Errors
+    ///
+    /// Any of [`Error`]; a command that the server refused stops them all.
+    pub async fn transaction(&self, commands: Vec<Command>) -> Result<Option<Vec<Value>>, Error> {
+        accepted(&commands)?;
+        committed(self.run(&in_transaction(commands)).await?)
+    }
+
+    /// Runs commands one after another, with no other command between them.
+    async fn run(&self, commands: &[Command]) -> Result<Vec<Value>, Error> {
         let mut replies = Vec::with_capacity(commands.len());
         for pending in self.connection.send(commands) {
             match pending.outcome().await {
@@ -192,13 +262,15 @@ impl Client {
     /// A client without connections.
     #[must_use]
     pub fn new(options: Options) -> Self {
+        let sentinels = if let Servers::Sentinel(_, nodes) = &options.servers { nodes.clone() } else { Vec::new() };
         Self {
             options,
             seats: RefCell::default(),
             alone: RefCell::default(),
+            sentinels: RefCell::new(sentinels),
             master: RefCell::default(),
             slots: RefCell::default(),
-            finds: Gate::default(),
+            finds: Turn::default(),
             subscriptions: Rc::default(),
             hears: Seat::default(),
             is_closed: Cell::default(),
@@ -215,19 +287,7 @@ impl Client {
     }
 
     async fn connect(&self, place: &Place, pushes: Option<Rc<dyn Pushes>>) -> Result<Rc<Connection>, Error> {
-        let limit = Limit::after(Some(CONNECT));
-        let link = match place {
-            Place::Tcp(Node { host, port }) => {
-                let link = Link::connect(host, *port, limit, None).await?;
-                match &self.options.tls {
-                    Some(tls) => Box::pin(link.secure(host, tls.clone(), limit)).await?,
-                    None => link,
-                }
-            }
-            Place::Unix(path) => Link::connect_unix(path, limit).await?,
-        };
-        let login = self.login();
-        let connection = limit.on("connect", async { Ok(Connection::open(link, login, pushes).await) }).await??;
+        let connection = self.enter(place, self.login(), pushes).await?;
         if self.is_closed.get() {
             connection.end(&Error::Closed);
             return Err(Error::Closed);
@@ -235,20 +295,42 @@ impl Client {
         Ok(connection)
     }
 
+    /// Connects to a server and logs in, all in the time that a connection has.
+    async fn enter(
+        &self,
+        place: &Place,
+        login: Login<'_>,
+        pushes: Option<Rc<dyn Pushes>>,
+    ) -> Result<Rc<Connection>, Error> {
+        let limit = Limit::after(Some(CONNECT));
+        let link = match place {
+            Place::Tcp(Node { host, port }) => {
+                let link = Link::connect(host, *port, limit, None).await?;
+                link.keep_alive()?;
+                match &self.options.tls {
+                    Some(tls) => Box::pin(link.secure(host, tls.clone(), limit)).await?,
+                    None => link,
+                }
+            }
+            Place::Unix(path) => Link::connect_unix(path, limit).await?,
+        };
+        limit.on("connect", async { Ok(Connection::open(link, login, pushes).await) }).await?
+    }
+
     /// The connection of a seat, which connects when it has none.
     async fn sit(&self, seat: &Seat, place: &Place, pushes: Option<Rc<dyn Pushes>>) -> Result<Rc<Connection>, Error> {
         if let Some(connection) = seat.open() {
             return Ok(connection);
         }
-        let _pass = seat.gate.enter().await;
-        if let Some(connection) = seat.open() {
-            return Ok(connection);
-        }
-        seat.is_connecting.set(true);
-        let _connecting = Connecting(&seat.is_connecting);
-        let connection = self.connect(place, pushes).await?;
-        seat.connection.replace(Some(Rc::clone(&connection)));
-        Ok(connection)
+        // A connection starts few times, and a command has no place for all that it needs.
+        let connect = Box::pin(async {
+            seat.is_connecting.set(true);
+            let _connecting = Connecting(&seat.is_connecting);
+            let connection = self.connect(place, pushes).await?;
+            seat.connection.replace(Some(Rc::clone(&connection)));
+            Ok(connection)
+        });
+        seat.connects.take(|| seat.open(), connect).await
     }
 
     /// A connection that commands share.
@@ -272,7 +354,7 @@ impl Client {
         };
         match waits {
             Some(alone) => Ok(alone),
-            None => Ok(Alone { connection: self.connect(place, None).await?, place: place.clone() }),
+            None => Ok(Alone { connection: Box::pin(self.connect(place, None)).await?, place: place.clone() }),
         }
     }
 
@@ -281,73 +363,73 @@ impl Client {
         let mut kept = self.alone.borrow_mut();
         if kept.len() < MOST_ALONE && !self.is_closed.get() {
             kept.push(alone);
-        } else {
-            alone.close();
         }
     }
 
     /// Asks one server something, on a connection that ends then.
     async fn ask(&self, node: &Node, command: &[&[u8]], login: Login<'_>) -> Result<Value, Error> {
+        let place = Place::Tcp(node.clone());
+        let alone = Alone { connection: self.enter(&place, login, None).await?, place };
+        let command = [command.iter().map(|arg| arg.to_vec()).collect()];
         let limit = Limit::after(Some(CONNECT));
-        let link = Link::connect(&node.host, node.port, limit, None).await?;
-        let link = match &self.options.tls {
-            Some(tls) => Box::pin(link.secure(&node.host, tls.clone(), limit)).await?,
-            None => link,
-        };
-        let connection = Connection::open(link, login, None).await?;
-        let command = command.iter().map(|arg| arg.to_vec()).collect();
-        let alone = Alone { connection, place: Place::Tcp(node.clone()) };
-        let answer = limit.on("read", async { Ok(alone.run(&[command]).await) }).await;
-        alone.close();
-        Ok(answer??.pop().unwrap_or(Value::Null))
+        let answer = limit.on("read", async { Ok(alone.run(&command).await) }).await?;
+        Ok(answer?.pop().unwrap_or(Value::Null))
     }
 
     /// The master, which the Sentinels say when it is not known.
-    async fn find_master(&self, name: &str, sentinels: &[Node]) -> Result<Node, Error> {
-        let _pass = self.finds.enter().await;
-        if let Some(node) = self.master.borrow().clone() {
-            return Ok(node);
-        }
-        let mut sentinels = sentinels.to_vec();
-        let send = async |node: &Node, command: &[&[u8]]| {
-            // The credentials are those of the master, and no Sentinel gets them.
-            let login = if command == [b"ROLE"] { self.login() } else { Login::default() };
-            self.ask(node, command, login).await.map_err(|error| error.to_string())
-        };
-        let found = sentinel::master(&mut sentinels, name, send).await.map_err(Error::NoMaster)?;
-        self.master.replace(Some(found.clone()));
-        Ok(found)
+    async fn find_master(&self, name: &str) -> Result<Node, Error> {
+        let find = Box::pin(async {
+            let mut sentinels = self.sentinels.borrow().clone();
+            let refused = RefCell::new(None);
+            let send = async |node: &Node, command: &[&[u8]]| {
+                // The credentials are those of the master, and no Sentinel gets them.
+                let is_role = command == [b"ROLE"];
+                let login = if is_role { self.login() } else { Login::default() };
+                let answer = self.ask(node, command, login).await;
+                if is_role && let Ok(Value::Error(error)) | Err(Error::Server(error)) = &answer {
+                    refused.replace(Some(error.clone()).filter(|error| REFUSALS.contains(&error.code.as_str())));
+                }
+                answer.map_err(|error| error.to_string())
+            };
+            let found = sentinel::master(&mut sentinels, name, send).await;
+            // A server that does not take the password is not one that has to be waited for.
+            let found = found.map_err(|error| refused.take().map_or(Error::NoMaster(error), Error::Server))?;
+            self.sentinels.replace(sentinels);
+            self.master.replace(Some(found.clone()));
+            Ok(found)
+        });
+        self.finds.take(|| self.master.borrow().clone(), find).await
     }
 
     /// Reads the slots from the first node that answers: those that are known, and the one of the options.
     async fn find_slots(&self, first: &Node) -> Result<(), Error> {
-        let _pass = self.finds.enter().await;
-        if self.slots.borrow().is_some() {
-            return Ok(());
-        }
-        let command = [b"CLUSTER".to_vec(), b"SLOTS".to_vec()].to_vec();
-        let mut nodes: Vec<Node> = self.seats.borrow().keys().filter_map(Place::node).cloned().collect();
-        nodes.push(first.clone());
-        let mut last = Error::NoNode(0);
-        for node in nodes {
-            let asked = async {
-                let connection = self.shared(&Place::Tcp(node.clone())).await?;
-                self.one(&connection, &command).await
-            };
-            match asked.await {
-                Ok(Outcome::Reply(Value::Error(error))) => last = Error::Server(error),
-                Ok(Outcome::Reply(reply)) => match Slots::read(&reply, &node) {
-                    Some(slots) => {
+        let find = Box::pin(async {
+            let mut nodes: Vec<Node> = self.seats.borrow().keys().filter_map(Place::node).cloned().collect();
+            nodes.push(first.clone());
+            let mut last = Error::NoNode(0);
+            for node in nodes {
+                let limit = Limit::after(Some(CONNECT));
+                match limit.on("read", async { Ok(self.slots_of(&node).await) }).await.map_err(Error::Net).flatten() {
+                    Ok(slots) => {
                         self.slots.replace(Some(slots));
                         return Ok(());
                     }
-                    None => last = Error::Protocol(crate::resp3::Error::Malformed),
-                },
-                Ok(Outcome::Failed(error)) | Err(error) => last = error,
-                Ok(Outcome::Unsent) => {}
+                    Err(error) => last = error,
+                }
             }
-        }
-        Err(last)
+            Err(last)
+        });
+        self.finds.take(|| self.slots.borrow().is_some().then_some(()), find).await
+    }
+
+    /// The slots that a node knows.
+    async fn slots_of(&self, node: &Node) -> Result<Slots, Error> {
+        let connection = self.shared(&Place::Tcp(node.clone())).await?;
+        let reply = match self.one(&connection, &vec![b"CLUSTER".to_vec(), b"SLOTS".to_vec()]).await? {
+            Outcome::Unsent => return Err(is_closed_by_server()),
+            outcome => replied(outcome)?,
+        };
+        Slots::read(&reply, node).ok_or(Error::Protocol(crate::resp3::Error::Malformed))
     }
 
     async fn one(&self, connection: &Rc<Connection>, command: &Command) -> Result<Outcome, Error> {
@@ -361,11 +443,11 @@ impl Client {
     async fn place_of(&self, command: Option<&Command>) -> Result<Place, Error> {
         let first = match &self.options.servers {
             Servers::One(place) => return Ok(place.clone()),
-            Servers::Sentinel(name, sentinels) => {
+            Servers::Sentinel(name, _) => {
                 let known = self.master.borrow().clone();
                 let node = match known {
                     Some(node) => node,
-                    None => self.find_master(name, sentinels).await?,
+                    None => self.find_master(name).await?,
                 };
                 return Ok(Place::Tcp(node));
             }
@@ -376,10 +458,11 @@ impl Client {
         if self.slots.borrow().is_none() {
             self.find_slots(first).await?;
         }
-        let slots = self.slots.borrow();
+        let slots = self.slots.borrow().clone().unwrap_or_default();
         let node = match slot {
-            Some(slot) => slots.as_ref().and_then(|slots| slots.get(slot)).ok_or(Error::NoNode(slot))?,
-            None => slots.as_ref().and_then(|slots| slots.nodes().first()).unwrap_or(first),
+            // The cluster may have it later, so the slots are read again the next time.
+            Some(slot) => slots.get(slot).ok_or(Error::NoNode(slot)).inspect_err(|_| drop(self.slots.take()))?,
+            None => slots.nodes().first().unwrap_or(first),
         };
         Ok(Place::Tcp(node.clone()))
     }
@@ -420,17 +503,13 @@ impl Client {
     ///
     /// Any of [`Error`]; a command that the server refused stops them all.
     pub async fn transaction(&self, commands: Vec<Command>) -> Result<Option<Vec<Value>>, Error> {
-        if let Some(name) = commands.iter().find_map(changes_connection) {
-            return Err(Error::Refused(name));
-        }
+        accepted(&commands)?;
         committed(self.deliver(in_transaction(commands), false).await?)
     }
 
     /// Runs commands that share the writes of this tick, and gives the reply or the error of each one.
-    pub async fn pipeline(&self, commands: Vec<Command>) -> Vec<Value> {
-        let runs = commands.into_iter().map(|command| self.run(command));
-        let replies = all(runs.collect()).await;
-        replies.into_iter().map(|reply| reply.unwrap_or_else(|error| Value::Error(as_reply(&error)))).collect()
+    pub async fn pipeline(&self, commands: Vec<Command>) -> Vec<Result<Value, Error>> {
+        all(commands.into_iter().map(|command| self.run(command)).collect()).await
     }
 
     /// Sends commands that go together until they have their replies.
@@ -481,7 +560,8 @@ impl Client {
     async fn wait_for_another(&self, error: Error, attempts: u32, until: Instant) -> Result<(), Error> {
         let may_change = match error {
             Error::Net(_) => !matches!(self.options.servers, Servers::One(_)),
-            Error::NoMaster(sentinel::Error::NotMaster(_)) => true,
+            // A failover is under way, or the cluster has just started or gives the slots of a node to another one.
+            Error::NoNode(_) | Error::NoMaster(sentinel::Error::NotMaster(_)) => true,
             _ => false,
         };
         if !may_change || attempts >= MOST_ATTEMPTS || Instant::now() >= until {
@@ -522,12 +602,9 @@ impl Client {
         };
         let (connection, alone) = connected.inspect_err(|_| self.forget(place))?;
         let mut outcomes = Vec::with_capacity(sent.len());
-        // A command that nobody waits for any more would leave the connection busy in the server.
-        let mut guard = CloseUnlessDone(alone.is_some().then(|| Rc::clone(&connection)));
         for pending in connection.send(&sent) {
             outcomes.push(pending.outcome().await);
         }
-        guard.0.take();
         if let Some(alone) = alone {
             self.give_back(alone);
         }
@@ -598,7 +675,6 @@ impl Client {
             let Some(Value::Error(error)) = alone.run(std::slice::from_ref(&watch)).await?.pop() else {
                 return Ok(alone);
             };
-            alone.close();
             match self.next_step(&error, &alone.place, attempts) {
                 Step::Moved(slot, node) => self.moved(slot, node),
                 Step::Wait(millis) => pause(Duration::from_millis(millis.into())).await,
@@ -612,7 +688,7 @@ impl Client {
     /// A new connection to the server where `command` goes.
     async fn alone_for(&self, command: &Command) -> Result<Alone, Error> {
         let place = self.place_of(Some(command)).await?;
-        let connection = self.connect(&place, None).await.inspect_err(|_| self.forget(&place))?;
+        let connection = Box::pin(self.connect(&place, None)).await.inspect_err(|_| self.forget(&place))?;
         Ok(Alone { connection, place })
     }
 
@@ -627,6 +703,7 @@ impl Client {
         let connected = self.sit(&self.hears, &place, Some(pushes)).await;
         let connection = connected.inspect_err(|_| self.forget(&place))?;
         let (id, new) = self.subscriptions.add(topics);
+        let mut unheard = Unheard { client: self, id: Some(id) };
         for (how, names) in by_kind(new, [Subscription::Subscribe, Subscription::PatternSubscribe]) {
             let error = match connection.subscribe(how, &names).outcome().await {
                 Outcome::Reply(Value::Error(error)) => Error::Server(error),
@@ -634,9 +711,10 @@ impl Client {
                 Outcome::Unsent => Error::Closed,
                 Outcome::Failed(error) => error,
             };
-            self.subscriptions.remove(id);
+            self.subscriptions.refuse(matches!(how, Subscription::PatternSubscribe), &names, &error);
             return Err(error);
         }
+        unheard.id = None;
         Ok(id)
     }
 
@@ -665,7 +743,7 @@ impl Client {
         let seats = self.seats.take();
         let shared = seats.values().flat_map(|seats| seats.iter()).chain([&self.hears]);
         shared.filter_map(Seat::open).for_each(|connection| connection.end(&Error::Closed));
-        self.alone.take().iter().for_each(Alone::close);
+        drop(self.alone.take());
     }
 }
 
@@ -686,21 +764,16 @@ async fn all<T>(operations: Vec<impl Future<Output = T>>) -> Vec<T> {
     going.into_iter().filter_map(|(_, ended)| ended).collect()
 }
 
-/// An error among the replies of several commands.
-fn as_reply(error: &Error) -> ServerError {
-    if let Error::Server(error) = error {
-        return error.clone();
-    }
-    ServerError { code: error.code().to_owned(), message: format!("{} {error}", error.code()) }
+/// Ends a subscriber that the server did not confirm, or that nobody waits for any more.
+struct Unheard<'a> {
+    client: &'a Client,
+    id: Option<i64>,
 }
 
-/// Closes a connection when who waits for its reply goes away.
-struct CloseUnlessDone(Option<Rc<Connection>>);
-
-impl Drop for CloseUnlessDone {
+impl Drop for Unheard<'_> {
     fn drop(&mut self) {
-        if let Some(connection) = self.0.take() {
-            connection.end(&Error::Closed);
+        if let Some(id) = self.id {
+            self.client.unsubscribe(id);
         }
     }
 }

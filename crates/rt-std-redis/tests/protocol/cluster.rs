@@ -39,6 +39,10 @@ fn the_first_key_of_a_command_decides_its_node() {
         ("XREADGROUP GROUP g c STREAMS k >", Some("k")),
         ("XREAD COUNT 2", None),
         ("XGROUP CREATE k g $", Some("k")),
+        ("XREADGROUP GROUP streams c STREAMS k >", Some("k")),
+        ("MIGRATE host 6379 k 0 100", Some("k")),
+        ("MSETEX 1 k v", Some("k")),
+        ("SLOWLOG GET", None),
         ("GET", None),
         ("", None),
     ] {

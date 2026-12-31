@@ -94,6 +94,53 @@ impl Drop for Pass<'_> {
     }
 }
 
+/// Work that one task does for all those that need it. Who comes meanwhile waits, and gets what it found or its error.
+#[derive(Debug)]
+pub struct Turn<E> {
+    gate: Gate,
+    /// How many times it failed, and the last error.
+    failed: RefCell<(u64, Option<E>)>,
+}
+
+impl<E> Default for Turn<E> {
+    fn default() -> Self {
+        Self { gate: Gate::default(), failed: RefCell::new((0, None)) }
+    }
+}
+
+impl<E: Clone> Turn<E> {
+    /// What `known` gives, or what `make` does when nobody has made it yet.
+    ///
+    /// # Errors
+    ///
+    /// The one of `make`, of this task or of the one that it waited for.
+    pub async fn take<T>(
+        &self,
+        known: impl Fn() -> Option<T>,
+        make: impl Future<Output = Result<T, E>>,
+    ) -> Result<T, E> {
+        if let Some(found) = known() {
+            return Ok(found);
+        }
+        let before = self.failed.borrow().0;
+        let _pass = self.gate.enter().await;
+        if let Some(found) = known() {
+            return Ok(found);
+        }
+        if let (times, Some(error)) = &*self.failed.borrow()
+            && *times != before
+        {
+            return Err(error.clone());
+        }
+        let outcome = make.await;
+        if let Err(error) = &outcome {
+            let mut failed = self.failed.borrow_mut();
+            *failed = (failed.0 + 1, Some(error.clone()));
+        }
+        outcome
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::pin::pin;
@@ -125,5 +172,27 @@ mod tests {
         assert!(last.as_mut().poll(&mut context).is_pending());
         drop((leaves, pass));
         assert!(last.as_mut().poll(&mut context).is_ready());
+    }
+
+    #[test]
+    fn who_waits_for_a_turn_gets_what_it_found_or_its_error() {
+        let (turn, slot, found) = (Turn::<&str>::default(), Slot::default(), Cell::new(None));
+        let mut context = Context::from_waker(Waker::noop());
+        for outcome in [Err("late"), Ok(7)] {
+            let times = Cell::new(0);
+            let make = || async {
+                times.set(times.get() + 1);
+                let given: Result<i32, &str> = slot.wait().await;
+                given.inspect(|given| found.set(Some(*given)))
+            };
+            let mut first = pin!(turn.take(|| found.get(), make()));
+            let mut second = pin!(turn.take(|| found.get(), make()));
+            assert!(first.as_mut().poll(&mut context).is_pending());
+            assert!(second.as_mut().poll(&mut context).is_pending());
+            slot.settle(outcome);
+            assert_eq!(first.as_mut().poll(&mut context), Poll::Ready(outcome));
+            assert_eq!(second.as_mut().poll(&mut context), Poll::Ready(outcome));
+            assert_eq!(times.get(), 1);
+        }
     }
 }

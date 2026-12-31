@@ -1,10 +1,12 @@
 //! A value of the server as the integers, the texts and the bytes of an answer.
 //!
 //! A value is its kind in the integers and then: nothing for null, 0 or 1 for a boolean, the integer, the length for
-//! bytes, how many values follow for an array, and how many pairs for a map. A double, a text and an error have a text.
+//! bytes, how many values follow for an array, and how many pairs for a map. A double and a text have a text, and an error
+//! has the three of [`texts_of`].
 
 use rt_abi::calls::{Answer, Buffer};
 
+use crate::error::Error;
 use crate::resp3::Value;
 
 const NULL: i64 = 0;
@@ -41,6 +43,29 @@ fn put_list(answer: &mut Answer, values: Vec<Value>, as_bytes: bool) {
     }
 }
 
+/// What the program knows of an error: its message, its code, and what the server said or an empty text.
+#[must_use]
+pub fn texts_of(error: &Error) -> [String; 3] {
+    let said = if let Error::Server(error) = error { error.message.clone() } else { String::new() };
+    [error.to_string(), error.code().to_owned(), said]
+}
+
+fn put_error(answer: &mut Answer, error: &Error) {
+    answer.numbers.push(ERROR);
+    answer.texts.extend(texts_of(error));
+}
+
+/// Adds the replies of several commands, each one with its value or its error.
+pub fn put_replies(answer: &mut Answer, replies: Vec<Result<Value, Error>>, as_bytes: bool) {
+    answer.numbers.extend([ARRAY, count(replies.len())]);
+    for reply in replies {
+        match reply {
+            Ok(value) => put(answer, value, as_bytes),
+            Err(error) => put_error(answer, &error),
+        }
+    }
+}
+
 /// Adds a value. Its texts are bytes with `as_bytes`.
 pub fn put(answer: &mut Answer, value: Value, as_bytes: bool) {
     match value {
@@ -57,7 +82,7 @@ pub fn put(answer: &mut Answer, value: Value, as_bytes: bool) {
             let text = String::from_utf8(bytes);
             put_text(answer, TEXT, text.unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned()));
         }
-        Value::Error(error) => put_text(answer, ERROR, error.message),
+        Value::Error(error) => put_error(answer, &Error::Server(error)),
         Value::Array(values) | Value::Set(values) | Value::Push(values) => put_list(answer, values, as_bytes),
         Value::Map(pairs) => {
             answer.numbers.extend([MAP, count(pairs.len())]);

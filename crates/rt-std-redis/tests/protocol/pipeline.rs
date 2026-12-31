@@ -107,4 +107,7 @@ fn a_connection_starts_with_the_version_the_password_and_the_database() {
     assert_eq!(first(login), ("HELLO 3 AUTH default p".into(), 1));
     let login = Login { username: Some("me"), database: 7, ..login };
     assert_eq!(first(login), ("HELLO 3 AUTH me p SELECT 7".into(), 2));
+    // The server says whether that user needs a password.
+    let login = Login { username: Some("me"), ..Login::default() };
+    assert_eq!(first(login), ("HELLO 3 AUTH me".into(), 1));
 }

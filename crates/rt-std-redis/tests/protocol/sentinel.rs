@@ -4,7 +4,7 @@ use std::cell::RefCell;
 
 use rt_std_redis::cluster::Node;
 use rt_std_redis::resp3::Value;
-use rt_std_redis::sentinel::{Error, master, switched};
+use rt_std_redis::sentinel::{Error, master};
 
 use crate::{node, run, text};
 
@@ -54,12 +54,4 @@ fn without_a_master_the_error_says_what_is_wrong() {
         texts.map(|error| error.to_string()),
         ["no Sentinel was reached: x", "no Sentinel knows the name of the master", "m:1 is not a master",]
     );
-}
-
-#[test]
-fn a_message_of_a_sentinel_has_the_new_address() {
-    assert_eq!(switched("main 10.0.0.1 6379 10.0.0.2 6380", "main"), Some(node("10.0.0.2", 6380)));
-    for message in ["other 10.0.0.1 6379 10.0.0.2 6380", "main 10.0.0.1 6379", "main a 1 b x", ""] {
-        assert_eq!(switched(message, "main"), None, "{message}");
-    }
 }

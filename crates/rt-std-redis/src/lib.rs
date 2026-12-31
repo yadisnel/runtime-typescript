@@ -4,7 +4,7 @@
 //! A connection gives the bytes that it reads to a [`pipeline::Pipeline`] and writes the bytes that this gives.
 #![forbid(unsafe_code)]
 
-mod answer;
+pub mod answer;
 pub mod calls;
 pub mod client;
 pub mod cluster;

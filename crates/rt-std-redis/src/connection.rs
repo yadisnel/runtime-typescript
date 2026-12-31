@@ -73,14 +73,26 @@ pub struct Connection {
     has_output: Cell<bool>,
 }
 
-fn is_closed_by_server() -> Error {
+/// The error of a connection that the server closed.
+pub(crate) fn is_closed_by_server() -> Error {
     let (code, syscall) = ("ECONNRESET", "read");
     let message = format!("{syscall} {code}: the server closed the connection");
     Error::Net(NetError { code, syscall, message })
 }
 
+/// Ends a connection whose login nobody waits for any more: its reader would keep it.
+struct Opening(Option<Rc<Connection>>);
+
+impl Drop for Opening {
+    fn drop(&mut self) {
+        if let Some(connection) = self.0.take() {
+            connection.end(&Error::Closed);
+        }
+    }
+}
+
 impl Connection {
-    /// Logs in over `link`.
+    /// Logs in over `link`. When the login fails or its future is dropped, the connection is closed.
     ///
     /// # Errors
     ///
@@ -99,6 +111,7 @@ impl Connection {
             replies.push(Rc::clone(&slot));
             slot
         });
+        let mut opening = Opening(Some(Rc::clone(&connection)));
         connection.write_later();
         if has_core() {
             detach(Rc::clone(&connection).read());
@@ -114,6 +127,7 @@ impl Connection {
             connection.end(&error);
             return Err(error);
         }
+        opening.0.take();
         Ok(connection)
     }
 

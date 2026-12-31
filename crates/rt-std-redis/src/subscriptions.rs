@@ -2,6 +2,7 @@
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::rc::Rc;
 
 use rt_abi::calls::Table;
 use rt_std_net::wait::Waiters;
@@ -33,6 +34,8 @@ struct Subscriber {
     messages: VecDeque<Message>,
     bytes: usize,
     ended: Option<Error>,
+    /// Who waits for the next message. Each subscriber has its own, so that a message wakes only those that hear it.
+    changes: Rc<Waiters>,
 }
 
 #[derive(Debug, Default)]
@@ -46,7 +49,6 @@ struct State {
 #[derive(Debug, Default)]
 pub struct Subscriptions {
     state: RefCell<State>,
-    changes: Waiters,
 }
 
 /// The message in what the server pushed, and its topic.
@@ -89,7 +91,7 @@ impl Subscriptions {
                 left.push(topic);
             }
         }
-        self.changes.wake();
+        subscriber.changes.wake();
         left
     }
 
@@ -99,7 +101,27 @@ impl Subscriptions {
     ///
     /// The [`Error`] that ended the subscription, after the messages that came before.
     pub async fn next(&self, id: i64) -> Result<Option<Message>, Error> {
-        self.changes.until(|| self.state.borrow_mut().take(id)).await
+        let known = self.state.borrow().subscribers.get(id).map(|subscriber| Rc::clone(&subscriber.changes));
+        let Some(changes) = known else { return Ok(None) };
+        changes.until(|| self.state.borrow_mut().take(id)).await
+    }
+
+    /// Ends those that hear names that the server refused, or patterns with `are_patterns`.
+    pub fn refuse(&self, are_patterns: bool, names: &[String], error: &Error) {
+        let ids: BTreeSet<i64> = {
+            let listeners = &mut self.state.borrow_mut().listeners;
+            names.iter().filter_map(|name| listeners.remove(&(are_patterns, name.clone()))).flatten().collect()
+        };
+        self.end_all(&ids, error);
+    }
+
+    fn end_all(&self, ids: &BTreeSet<i64>, error: &Error) {
+        let ended = self.state.borrow_mut().change(ids, |subscriber| {
+            subscriber.ended.get_or_insert_with(|| error.clone());
+        });
+        for changes in ended {
+            changes.wake();
+        }
     }
 }
 
@@ -118,9 +140,21 @@ impl State {
         found
     }
 
-    fn give(&mut self, topic: &Topic, message: &Message) {
-        for id in self.listeners.get(topic).into_iter().flatten() {
+    /// Changes some subscribers, and gives who waits for them.
+    fn change(&mut self, ids: &BTreeSet<i64>, mut how: impl FnMut(&mut Subscriber)) -> Vec<Rc<Waiters>> {
+        let mut waiting = Vec::with_capacity(ids.len());
+        for id in ids {
             let Some(mut subscriber) = self.subscribers.take(*id) else { continue };
+            how(&mut subscriber);
+            waiting.push(Rc::clone(&subscriber.changes));
+            self.subscribers.put_back(*id, subscriber);
+        }
+        waiting
+    }
+
+    fn give(&mut self, topic: &Topic, message: &Message) -> Vec<Rc<Waiters>> {
+        let Some(ids) = self.listeners.get(topic).cloned() else { return Vec::new() };
+        self.change(&ids, |subscriber| {
             if subscriber.ended.is_none() {
                 subscriber.bytes += message.data.len();
                 subscriber.messages.push_back(message.clone());
@@ -128,27 +162,23 @@ impl State {
                     subscriber.ended = Some(Error::Slow);
                 }
             }
-            self.subscribers.put_back(*id, subscriber);
-        }
+        })
     }
 }
 
 impl Pushes for Subscriptions {
     fn push(&self, items: Vec<Value>) {
         if let Some((topic, message)) = message(&items) {
-            self.state.borrow_mut().give(&topic, &message);
-            self.changes.wake();
+            let waiting = self.state.borrow_mut().give(&topic, &message);
+            for changes in waiting {
+                changes.wake();
+            }
         }
     }
 
     fn end(&self, error: &Error) {
-        let State { subscribers, listeners } = &mut *self.state.borrow_mut();
-        for id in std::mem::take(listeners).into_values().flatten() {
-            if let Some(mut subscriber) = subscribers.take(id) {
-                subscriber.ended.get_or_insert_with(|| error.clone());
-                subscribers.put_back(id, subscriber);
-            }
-        }
-        self.changes.wake();
+        let ids: BTreeSet<i64> =
+            std::mem::take(&mut self.state.borrow_mut().listeners).into_values().flatten().collect();
+        self.end_all(&ids, error);
     }
 }

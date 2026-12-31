@@ -32,6 +32,13 @@ pub fn slot(key: &[u8]) -> u16 {
     crc16(tag.unwrap_or(key)) % SLOTS
 }
 
+/// The place of `STREAMS` in a command that reads streams. A group and a consumer may have that name too.
+pub(crate) fn streams_at(args: &[&[u8]]) -> Option<usize> {
+    let options = if args.first()?.eq_ignore_ascii_case(b"XREADGROUP") { 4 } else { 1 };
+    let names = args.iter().enumerate().skip(options);
+    names.into_iter().find(|(_, arg)| arg.eq_ignore_ascii_case(b"STREAMS")).map(|(at, _)| at)
+}
+
 /// The first key of a command, or `None` for one that any node runs, such as `PING` or `PUBLISH`.
 #[must_use]
 pub fn first_key<'a>(args: &[&'a [u8]]) -> Option<&'a [u8]> {
@@ -39,7 +46,9 @@ pub fn first_key<'a>(args: &[&'a [u8]]) -> Option<&'a [u8]> {
     let at = match name.as_slice() {
         b"PING" | b"PUBLISH" | b"SCRIPT" | b"INFO" | b"TIME" | b"KEYS" | b"SCAN" | b"DBSIZE" | b"CONFIG"
         | b"CLIENT" | b"CLUSTER" | b"COMMAND" | b"ECHO" | b"MULTI" | b"EXEC" | b"DISCARD" | b"UNWATCH" | b"WAIT"
-        | b"FUNCTION" | b"ACL" | b"HELLO" | b"AUTH" | b"FLUSHALL" | b"FLUSHDB" | b"RANDOMKEY" | b"PUBSUB" => {
+        | b"FUNCTION" | b"ACL" | b"HELLO" | b"AUTH" | b"FLUSHALL" | b"FLUSHDB" | b"RANDOMKEY" | b"PUBSUB"
+        | b"BGSAVE" | b"FAILOVER" | b"LATENCY" | b"LOLWUT" | b"MODULE" | b"SHUTDOWN" | b"SLOWLOG" | b"SWAPDB"
+        | b"WAITAOF" => {
             return None;
         }
         // The number of keys comes before them.
@@ -49,10 +58,11 @@ pub fn first_key<'a>(args: &[&'a [u8]]) -> Option<&'a [u8]> {
             }
             3
         }
-        b"XREAD" | b"XREADGROUP" => args.iter().position(|arg| arg.eq_ignore_ascii_case(b"STREAMS"))? + 1,
+        b"XREAD" | b"XREADGROUP" => streams_at(args)? + 1,
+        b"MIGRATE" => 3,
         // The number of keys or the name of a subcommand comes before the key.
         b"LMPOP" | b"ZMPOP" | b"SINTERCARD" | b"ZUNION" | b"ZINTER" | b"ZDIFF" | b"ZINTERCARD" | b"XGROUP"
-        | b"XINFO" | b"OBJECT" | b"MEMORY" | b"BITOP" => 2,
+        | b"XINFO" | b"OBJECT" | b"MEMORY" | b"BITOP" | b"MSETEX" => 2,
         _ => 1,
     };
     args.get(at).copied()

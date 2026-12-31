@@ -26,3 +26,12 @@ path = "tests/protocol/main.rs"
 
 [lints]
 workspace = true
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+rt-runtime = { path = "../rt-runtime" }
+
+# It starts its own engine (`harness = false`).
+[[test]]
+name = "linux"
+path = "tests/entry/linux.rs"
+harness = false

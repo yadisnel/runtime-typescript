@@ -25,6 +25,9 @@ use crate::tls::options::{Client, ClientOptions};
 /// Says why an address may not be used.
 pub type Check = Rc<dyn Fn(IpAddr) -> Result<(), String>>;
 
+/// How long the other side says nothing before [`Link::keep_alive`] asks it.
+const SILENCE: Duration = Duration::from_secs(60);
+
 /// A connection, with TLS or without it. Its copies are the same connection.
 #[derive(Clone)]
 pub struct Link {
@@ -165,6 +168,20 @@ impl Link {
         let place = path.to_string_lossy();
         let connected = async { Stream::connect_unix(path).await.map_err(NetError::of("connect", &place)) };
         Ok(Self { stream: limit.on("connect", connected).await?, protocol: None })
+    }
+
+    /// Asks the other side whether it lives when it says nothing for a while, so that who waits for its words knows that
+    /// it is gone. Without a core nothing asks.
+    ///
+    /// # Errors
+    ///
+    /// The [`NetError`] of the connection.
+    pub fn keep_alive(&self) -> Result<(), NetError> {
+        if has_core() {
+            self.stream.set_keep_alive(Some(SILENCE)).map_err(NetError::of("setsockopt", ""))
+        } else {
+            Ok(())
+        }
     }
 
     /// Speaks TLS over the connection with the server `name`, and closes it when that fails.
