@@ -40,6 +40,10 @@ export class Wire {
     return new Wire(await connect(address, { maxMessage: MOST, compress: false }), why);
   }
 
+  get hasEnded(): boolean {
+    return this.#end !== undefined;
+  }
+
   /** Waits until the browser ends. */
   async ended(): Promise<void> {
     await this.#listening;

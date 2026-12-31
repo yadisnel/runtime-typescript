@@ -2,9 +2,10 @@
 
 #![cfg(target_os = "linux")]
 
-use std::fs;
+use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
+use std::{env, fs};
 
 use rt_e2e::toolchain::Toolchain;
 
@@ -55,7 +56,7 @@ fn each_symbol_does_what_it_promises_in_both_browsers() {
     let project = project("symbols");
     let (code, out) = rt(&project, "test tests/symbols.test.ts");
     assert_eq!(code, Some(0), "{out}");
-    assert!(out.contains("24 passed, 0 failed") && out.contains("4 snapshots written"), "{out}");
+    assert!(out.contains("26 passed, 0 failed") && out.contains("4 snapshots written"), "{out}");
     // The box is a twentieth of the window, which is within the room of one of the two tests.
     let main = project.join("src/main.ts");
     let other = fs::read_to_string(&main).expect("the application").replace("background: teal", "background: maroon");
@@ -73,6 +74,29 @@ fn a_browser_with_a_window_needs_a_screen() {
         .current_dir(project("window"))
         .env_remove("DISPLAY")
         .env_remove("WAYLAND_DISPLAY")
+        .output()
+        .expect("rt runs");
+    let out = String::from_utf8_lossy(&output.stdout) + String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(0), "{out}");
+    assert!(out.contains("2 passed, 0 failed"), "{out}");
+}
+
+#[test]
+fn a_browser_that_did_not_start_is_asked_for_again_by_the_next_test() {
+    let project = project("again");
+    let program = project.join("browser.sh");
+    // It ends at once the first time, and then it is the browser of the machine.
+    let code = "#!/bin/sh\nif mkdir \"$0.begun\" 2>/dev/null; then echo 'not yet' >&2; exit 1; fi\n\
+                for name in \"$REAL_BROWSER\" chromium chromium-browser google-chrome-stable google-chrome; do\n\
+                  if command -v \"$name\" >/dev/null; then exec \"$name\" \"$@\"; fi\ndone\nexit 1\n";
+    fs::write(&program, code).expect("a program");
+    fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).expect("a program that runs");
+    let output = TOOLCHAIN
+        .rt()
+        .args(["test", "tests/again.test.ts"])
+        .current_dir(&project)
+        .env("REAL_BROWSER", env::var_os("RT_CHROMIUM").unwrap_or_default())
+        .env("RT_CHROMIUM", &program)
         .output()
         .expect("rt runs");
     let out = String::from_utf8_lossy(&output.stdout) + String::from_utf8_lossy(&output.stderr);

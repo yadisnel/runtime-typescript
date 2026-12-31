@@ -61,7 +61,7 @@ export interface TestServerOptions {
 }
 
 /** Waits for `work`, which may fail, but not after the time `end`. Gives whether it has ended. */
-async function endsBefore(end: number, work: Promise<unknown>): Promise<boolean> {
+export async function endsBefore(end: number, work: Promise<unknown>): Promise<boolean> {
   let isOver = false;
   const wait = async (): Promise<void> => {
     await Promise.allSettled([work]);

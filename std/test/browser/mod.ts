@@ -18,7 +18,7 @@ import { started, type Wanted } from "./launcher.ts";
 import { Locator, textOf } from "./locator.ts";
 import type { AriaRole } from "./roles.ts";
 import { Sheet } from "./sheet.ts";
-import { lateAction, waited } from "./waits.ts";
+import { inTime, lateAction, waited } from "./waits.ts";
 import { Wire } from "./wire.ts";
 
 export { type Locator, type LocatorExpectation } from "./locator.ts";
@@ -57,6 +57,7 @@ export interface A11yViolation {
 interface Running {
   readonly engine: Engine;
   readonly script: string;
+  readonly wire: Wire;
 }
 
 /** The browsers that this process has, by what each one was asked for. They run until it ends. */
@@ -67,16 +68,27 @@ async function start(wanted: Wanted): Promise<Running> {
   const { address, script, why } = await started(wanted);
   const wire = await Wire.open(address, why);
   const engine = wanted.engine === "firefox" ? await Firefox.open(wire) : new Chromium(wire);
-  return { engine, script };
+  return { engine, script, wire };
 }
 
-function engineOf(wanted: Wanted): Promise<Running> {
+/** Whether a browser is starting or runs: one that did not start or that has ended is of no use to the next test. */
+async function isThere(known: Promise<Running>): Promise<boolean> {
+  const [settled] = await Promise.allSettled([known]);
+  return settled.status === "fulfilled" && !settled.value.wire.hasEnded;
+}
+
+async function engineOf(wanted: Wanted): Promise<Running> {
   // The pages of Chromium have their own language, colours and scripts; those of Firefox have those of the browser.
   const isShared = wanted.engine === "chromium";
   const key = JSON.stringify(isShared ? [wanted.engine, wanted.headless] : wanted);
-  const known = running.get(key) ?? start(wanted);
-  running.set(key, known);
-  return known;
+  const known = running.get(key);
+  // Another test may have started the new one meanwhile.
+  if (known !== undefined && !(await isThere(known)) && running.get(key) === known) {
+    running.delete(key);
+  }
+  const own = running.get(key) ?? start(wanted);
+  running.set(key, own);
+  return await own;
 }
 
 /** The address of a page: a path is of the application that `testServer` has open. */
@@ -130,13 +142,13 @@ export class Page {
    */
   async goto(href: string): Promise<Response> {
     const url = addressOf(href);
-    return await this.#sheet.act(
-      `goto(${JSON.stringify(href)})`,
-      async () => {
-        const { status, headers } = await this.#sheet.tab.goto(url);
-        return new Response(null, { status, headers });
-      },
-    );
+    const name = `goto(${JSON.stringify(href)})`;
+    return await this.#sheet.act(name, async () => {
+      const opening = this.#sheet.tab.goto(url);
+      const late = browserError(`${name}: the page has not loaded`);
+      const { status, headers } = await inTime(opening, late);
+      return new Response(null, { status, headers });
+    });
   }
 
   /** The elements with a role for a screen reader, and with that name when one is given. */

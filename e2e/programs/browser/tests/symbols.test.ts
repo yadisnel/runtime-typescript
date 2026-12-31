@@ -81,6 +81,17 @@ for (const engine of ["chromium", "firefox"] as const) {
   );
 
   test(
+    `${engine}: a page that does not load in five seconds is an error`,
+    async () => {
+      const server = await testServer();
+      const page = await (await browser({ engine })).page();
+      await expect(page.goto("/slow")).rejects.toThrow('goto("/slow"): the page has not loaded');
+      await server.close();
+    },
+    TIMEOUT,
+  );
+
+  test(
     `${engine}: a text waits for its control, and the page hears it`,
     async () => {
       const server = await testServer();
@@ -236,6 +247,11 @@ for (const engine of ["chromium", "firefox"] as const) {
       await page.getByLabel("Name").fill("Ana");
       await page.getByTestId("send").click();
       await page.getByRole("heading").expect().toHaveText("Welcome, Ana");
+      const asked = (await traceOf(page)).network.map(
+        ({ method, url, status }) => `${method} ${new URL(url).pathname} ${status}`,
+      );
+      expect(asked).toContain("POST /sign-up 303");
+      expect(asked).toContain("GET /welcome 200");
       const [same, other] = [await one.page(), await (await browser({ engine })).page()];
       await same.goto("/welcome");
       await same.getByRole("heading").expect().toHaveText("Welcome, Ana");

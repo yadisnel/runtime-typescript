@@ -2,6 +2,8 @@
 
 import { readText } from "rt:fs";
 import { type Ctx, HttpError } from "rt:http";
+import { Duration } from "rt:time";
+import { sleep } from "rt:timer";
 
 const STYLE =
   "body { font: 16px sans-serif; background: #fff; color: #111 }" +
@@ -128,6 +130,12 @@ export default {
         return page("Busy", BUSY);
       case "GET /lost":
         return page("Lost", "<h1>Lost</h1>", 404);
+      case "GET /slow":
+        return page("Slow", '<h1>Slow</h1><img src="/slow.png" alt="">');
+      case "GET /slow.png":
+        // Longer than a test waits for a page.
+        await sleep(Duration.seconds(6));
+        throw new HttpError(404, "no image is there");
       case "GET /box":
         return page("Box", BOX);
       case "GET /rule":

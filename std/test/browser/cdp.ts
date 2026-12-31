@@ -182,12 +182,17 @@ class CdpTab implements Tab {
         lines.push({ at, level: "error", text });
         break;
       }
-      case "Network.requestWillBeSent":
-        this.#asked.set(textAt(params, "/requestId"), [
-          textAt(params, "/request/method"),
-          textAt(params, "/request/url"),
-        ]);
+      case "Network.requestWillBeSent": {
+        const id = textAt(params, "/requestId");
+        const [verb, url] = this.#asked.get(id) ?? ["GET", ""];
+        // The request goes on with the same number after a redirection, whose answer has no event of its own.
+        if (pointed(params, "/redirectResponse") !== undefined) {
+          const status = numberAt(params, "/redirectResponse/status");
+          exchanges.push({ at, method: verb, url, status });
+        }
+        this.#asked.set(id, [textAt(params, "/request/method"), textAt(params, "/request/url")]);
         break;
+      }
       case "Network.responseReceived": {
         const [verb, url] = this.#asked.get(textAt(params, "/requestId")) ?? ["GET", ""];
         const status = numberAt(params, "/response/status");
