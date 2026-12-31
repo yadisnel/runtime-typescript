@@ -1,6 +1,7 @@
 """Compares the medians of a micro-benchmark with its limit, writes them down and fails when it is not met.
 
-Usage: judge.py <name> <rt.json> [<other.json>], where the other one is of Node, of React, of Rust or of the tools of a service.
+Usage: judge.py <name> <rt.json> [<other.json>…], where the others are of Node, of React, of Rust, of OpenSSL, of the engine
+or of the tools of a service.
 """
 
 import datetime
@@ -42,6 +43,8 @@ CSV_MEBIBYTES = 32.0
 # The routes that the limit of a route is for, and its nanoseconds.
 ROUTES = 1_000
 ROUTE = 50.0
+# The series of `crypto` that a program in Rust has too.
+CIPHERS = ("sha256", "gcm", "chacha")
 
 
 def median(times: dict, series: str) -> float:
@@ -55,6 +58,10 @@ def spread(times: list[float]) -> float:
 
 def ratio(times: dict, one: str, other: str) -> float:
     return median(times, one) / median(times, other)
+
+
+def ratio_between(rt: dict, other: dict, series: str, its_series: str) -> float:
+    return median(rt, series) / median(other, its_series)
 
 
 def plain(html: str) -> str:
@@ -110,6 +117,22 @@ def measures(name: str, rt: dict, other: dict | None) -> list[tuple[str, float, 
             ("sum of i32 / of number", median(rt, "i32Sum") / median(rt, "numberSum"), 1 / 4),
             ("map of rt / of node", median(rt, "map") / median(other, "map"), 1 / 2),
         ]
+    if name == "crypto" and other is not None:
+        # What a byte takes: at 95 % of the speed of the library in Rust, and at 80 % of that of OpenSSL.
+        return [
+            *((f"{series} of rt / of Rust", ratio_between(rt, other, series, series), 1 / 0.95) for series in CIPHERS),
+            *(
+                (f"{series} of rt / of OpenSSL", ratio_between(rt, other, series, f"openssl_{series}"), 1 / 0.8)
+                for series in ("sha256", "gcm")
+            ),
+        ]
+    if name == "echo" and other is not None:
+        # At 90 % of the speed of the engine.
+        work = [("a byte of a stream", "stream"), ("a message", "message")]
+        return [
+            (f"{what} of rt / of the engine", ratio_between(rt, other, series, series), 1 / 0.9)
+            for what, series in work
+        ]
     if name == "cores":
         if rt["cores"] != CORES:
             sys.exit(f"micro: the limits of cores are for {CORES}, and it ran on {rt['cores']}")
@@ -133,7 +156,8 @@ def measures(name: str, rt: dict, other: dict | None) -> list[tuple[str, float, 
 def main() -> None:
     name = sys.argv[1]
     given = [json.loads(pathlib.Path(path).read_text(encoding="utf-8")) for path in sys.argv[2:]]
-    found = measures(name, given[0], given[1] if len(given) > 1 else None)
+    others = {series: times for one in given[1:] for series, times in one.items()}
+    found = measures(name, given[0], others or None)
     results = pathlib.Path("bench/results")
     results.mkdir(parents=True, exist_ok=True)
     result = {

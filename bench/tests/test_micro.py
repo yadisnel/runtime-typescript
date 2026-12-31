@@ -94,6 +94,19 @@ class Machine(unittest.TestCase):
         found = judge.measures("services", rt, {"get": rounds(101.0), "upload": rounds(99.0)})
         self.assertTrue(all(value > limit for _, value, limit in found))
 
+    def test_the_ciphers_are_judged_by_rust_and_by_openssl(self):
+        given = {series: rounds(1.0) for series in ("sha256", "gcm", "chacha")}
+        other = given | {"openssl_sha256": rounds(0.81), "openssl_gcm": rounds(0.79)}
+        found = judge.measures("crypto", given, other)
+        self.assertEqual([value <= limit for _, value, limit in found], [True, True, True, True, False])
+        slow = judge.measures("crypto", {series: rounds(1.06) for series in given}, other)
+        self.assertFalse(any(value <= limit for _, value, limit in slow))
+
+    def test_the_echo_is_judged_by_that_of_the_engine(self):
+        engine = {"stream": rounds(90.0), "message": rounds(89.0)}
+        found = judge.measures("echo", {"stream": rounds(99.0), "message": rounds(99.0)}, engine)
+        self.assertEqual([value <= limit for _, value, limit in found], [True, False])
+
     def test_a_route_is_found_among_a_thousand(self):
         found = judge.measures("routes", {"routes": 1_000, "find": rounds(49.0)}, None)
         self.assertEqual([value <= limit for _, value, limit in found], [True])

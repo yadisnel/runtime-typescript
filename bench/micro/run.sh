@@ -3,6 +3,7 @@
 # one CPU. Runs inside Linux, after `cargo test --release -p rt-e2e --test m0_hello` installed the toolchain.
 # `run.sh <name>…` runs those only. `json` also runs on Node 24, and `calls` has a program of its own for it.
 # `render` is compared with React 19 on Node 24. `cores` takes 16 cores, and `reads` is compared with the same loop in Rust.
+# `crypto` is compared with the library in Rust and with OpenSSL, and `echo` with the engine without rt.
 # `judge.py` writes bench/results/<date>-micro-<name>.json and fails when a limit is not met.
 set -euo pipefail
 
@@ -25,7 +26,7 @@ tar -xJf "$archive" -C "$folder" --strip-components=1
 
 names=("$@")
 if ((${#names[@]} == 0)); then
-  names=(exceptions chains json hashmap typed-json validate calls cores reads render routes)
+  names=(exceptions chains json hashmap typed-json validate calls cores crypto echo reads render routes)
 fi
 failed=0
 for name in "${names[@]}"; do
@@ -57,12 +58,23 @@ for name in "${names[@]}"; do
     settings+=(FILE=zeros)
     rustc --edition 2024 -C opt-level=3 -o "$project/numbers" "$project/src/numbers.rs"
   fi
-  (cd "$project" && env "${settings[@]}" "${pinned[@]}" "dist/$name" >rt.json)
   given=("$project/rt.json")
+  if [[ $name == echo ]]; then
+    bench/micro/echo/measure.sh "$project" "$cpu" "$((cpu - 1))"
+    given+=("$project/engine.json")
+  else
+    (cd "$project" && env "${settings[@]}" "${pinned[@]}" "dist/$name" >rt.json)
+  fi
   if [[ $name == reads ]]; then
     taskset -c "$cpu" "$project/numbers" >"$project/rust.json"
     given+=("$project/rust.json")
     rm "$project/zeros"
+  fi
+  if [[ $name == crypto ]]; then
+    cargo build -q --release -p rt-crypto --example speed
+    taskset -c "$cpu" target/release/examples/speed >"$project/rust.json"
+    taskset -c "$cpu" python3 -I bench/micro/crypto/openssl.py >"$project/openssl.json"
+    given+=("$project/rust.json" "$project/openssl.json")
   fi
   if [[ $name == render ]]; then
     "$folder/bin/node" "$folder/lib/node_modules/npm/bin/npm-cli.js" ci --prefix "$project/react" \
