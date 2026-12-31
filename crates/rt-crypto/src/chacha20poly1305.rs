@@ -3,19 +3,57 @@
 use crate::ct::ct_eq;
 use crate::modes::DecryptError;
 
+/// The blocks that [`four_blocks`] makes at once.
+const LANES: usize = 4;
+const BLOCK: usize = 64;
+/// The first block after those of `four_blocks` from 0.
+const LANES_COUNTER: u32 = 4;
+
+/// The words that the rounds work with: that of a block, or those of [`LANES`] blocks, which the compiler keeps in a vector
+/// register.
+trait Word: Copy {
+    fn add(self, other: Self) -> Self;
+    fn xor_rotated(self, other: Self, left: u32) -> Self;
+}
+
+impl Word for u32 {
+    #[inline]
+    fn add(self, other: Self) -> Self {
+        self.wrapping_add(other)
+    }
+
+    #[inline]
+    fn xor_rotated(self, other: Self, left: u32) -> Self {
+        (self ^ other).rotate_left(left)
+    }
+}
+
+impl Word for [u32; LANES] {
+    #[inline]
+    fn add(self, other: Self) -> Self {
+        std::array::from_fn(|lane| self[lane].wrapping_add(other[lane]))
+    }
+
+    #[inline]
+    fn xor_rotated(self, other: Self, left: u32) -> Self {
+        std::array::from_fn(|lane| (self[lane] ^ other[lane]).rotate_left(left))
+    }
+}
+
 #[expect(
     clippy::many_single_char_names,
     reason = "a, b, c and d are the names of RFC 8439, section 2.1"
 )]
-fn quarter_round(s: &mut [u32; 16], a: usize, b: usize, c: usize, d: usize) {
-    s[a] = s[a].wrapping_add(s[b]);
-    s[d] = (s[d] ^ s[a]).rotate_left(16);
-    s[c] = s[c].wrapping_add(s[d]);
-    s[b] = (s[b] ^ s[c]).rotate_left(12);
-    s[a] = s[a].wrapping_add(s[b]);
-    s[d] = (s[d] ^ s[a]).rotate_left(8);
-    s[c] = s[c].wrapping_add(s[d]);
-    s[b] = (s[b] ^ s[c]).rotate_left(7);
+#[inline]
+fn quarter_round<W: Word>(s: &mut [W; 16], a: usize, b: usize, c: usize, d: usize) {
+    s[a] = s[a].add(s[b]);
+    s[d] = s[d].xor_rotated(s[a], 16);
+    s[c] = s[c].add(s[d]);
+    s[b] = s[b].xor_rotated(s[c], 12);
+    s[a] = s[a].add(s[b]);
+    s[d] = s[d].xor_rotated(s[a], 8);
+    s[c] = s[c].add(s[d]);
+    s[b] = s[b].xor_rotated(s[c], 7);
 }
 
 fn le32(b: &[u8]) -> u32 {
@@ -34,7 +72,7 @@ fn state(key: &[u8; 32], last: [u32; 4]) -> [u32; 16] {
 }
 
 /// The 20 rounds.
-fn rounds(s: &mut [u32; 16]) {
+fn rounds<W: Word>(s: &mut [W; 16]) {
     for _ in 0..10 {
         quarter_round(s, 0, 4, 8, 12);
         quarter_round(s, 1, 5, 9, 13);
@@ -58,6 +96,30 @@ pub fn chacha20_block(key: &[u8; 32], counter: u32, nonce: &[u8; 12]) -> [u8; 64
         out[4 * i..4 * i + 4].copy_from_slice(&s[i].wrapping_add(init[i]).to_le_bytes());
     }
     out
+}
+
+/// The blocks `counter` to `counter + 3`, one after another.
+fn four_blocks(key: &[u8; 32], counter: u32, nonce: &[u8; 12]) -> [u8; LANES * BLOCK] {
+    let last = [counter, le32(&nonce[0..]), le32(&nonce[4..]), le32(&nonce[8..])];
+    let mut init = state(key, last).map(|word| [word; LANES]);
+    for (lane, ahead) in init[12].iter_mut().zip(0..) {
+        *lane = lane.wrapping_add(ahead);
+    }
+    let mut s = init;
+    rounds(&mut s);
+    let mut out = [0u8; LANES * BLOCK];
+    for (lane, block) in out.as_chunks_mut::<BLOCK>().0.iter_mut().enumerate() {
+        for (at, bytes) in block.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+            *bytes = s[at][lane].wrapping_add(init[at][lane]).to_le_bytes();
+        }
+    }
+    out
+}
+
+fn xor(data: &mut [u8], stream: &[u8]) {
+    for (byte, key) in data.iter_mut().zip(stream) {
+        *byte ^= key;
+    }
 }
 
 /// `HChaCha20` (draft-irtf-cfrg-xchacha-03, section 2.2): the key of a 16-byte nonce, from the first and the last row
@@ -92,10 +154,11 @@ pub fn chacha20_xor(key: &[u8; 32], counter: u32, nonce: &[u8; 12], data: &mut [
         stream_fits(data.len(), counter).is_ok(),
         "the ChaCha20 key stream of one nonce has 2^32 blocks"
     );
-    for (chunk, block) in data.chunks_mut(64).zip(counter..=u32::MAX) {
-        let ks = chacha20_block(key, block, nonce);
-        for (d, k) in chunk.iter_mut().zip(ks) {
-            *d ^= k;
+    for (chunk, block) in data.chunks_mut(LANES * BLOCK).zip((counter..=u32::MAX).step_by(LANES)) {
+        if chunk.len() > BLOCK {
+            xor(chunk, &four_blocks(key, block, nonce));
+        } else {
+            xor(chunk, &chacha20_block(key, block, nonce));
         }
     }
 }
@@ -276,10 +339,23 @@ impl ChaCha20Poly1305 {
         ChaCha20Poly1305 { key: *key }
     }
 
-    fn tag(&self, nonce: &[u8; 12], aad: &[u8], ciphertext: &[u8]) -> [u8; 16] {
-        let block0 = chacha20_block(&self.key, 0, nonce);
+    /// The first blocks of the key stream: that of the one-time key, and those of the start of the data.
+    fn first_blocks(&self, nonce: &[u8; 12]) -> [u8; LANES * BLOCK] {
+        four_blocks(&self.key, 0, nonce)
+    }
+
+    /// XORs `data` with its key stream, whose start is in `first`.
+    fn xor(&self, first: &[u8; LANES * BLOCK], nonce: &[u8; 12], data: &mut [u8]) {
+        let (start, rest) = data.split_at_mut(data.len().min(first.len() - BLOCK));
+        xor(start, &first[BLOCK..]);
+        if !rest.is_empty() {
+            chacha20_xor(&self.key, LANES_COUNTER, nonce, rest);
+        }
+    }
+
+    fn tag(first: &[u8; LANES * BLOCK], aad: &[u8], ciphertext: &[u8]) -> [u8; 16] {
         let mut otk = [0u8; 32];
-        otk.copy_from_slice(&block0[..32]);
+        otk.copy_from_slice(&first[..32]);
         let mut p = Poly1305::new(&otk);
         p.update(aad);
         p.pad16();
@@ -296,8 +372,10 @@ impl ChaCha20Poly1305 {
     ///
     /// When `data` is longer than 2³⁸ − 64 bytes, the most one nonce encrypts (RFC 8439, section 2.8).
     pub fn seal_in_place(&self, nonce: &[u8; 12], aad: &[u8], data: &mut [u8]) -> [u8; 16] {
-        chacha20_xor(&self.key, 1, nonce, data);
-        self.tag(nonce, aad, data)
+        assert!(stream_fits(data.len(), 1).is_ok(), "one nonce encrypts 2^38 - 64 bytes");
+        let first = self.first_blocks(nonce);
+        self.xor(&first, nonce, data);
+        Self::tag(&first, aad, data)
     }
 
     /// Checks the tag and decrypts in place; the data is untouched on failure.
@@ -313,10 +391,11 @@ impl ChaCha20Poly1305 {
         tag: &[u8],
     ) -> Result<(), DecryptError> {
         stream_fits(data.len(), 1)?;
-        if !ct_eq(&self.tag(nonce, aad, data), tag) {
+        let first = self.first_blocks(nonce);
+        if !ct_eq(&Self::tag(&first, aad, data), tag) {
             return Err(DecryptError);
         }
-        chacha20_xor(&self.key, 1, nonce, data);
+        self.xor(&first, nonce, data);
         Ok(())
     }
 

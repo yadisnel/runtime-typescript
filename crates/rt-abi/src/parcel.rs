@@ -9,6 +9,7 @@
 pub(crate) mod key;
 
 use std::collections::HashMap;
+use std::ops::Range;
 use std::ptr::NonNull;
 
 use rt_gc::generations::write_barrier;
@@ -39,62 +40,88 @@ enum Target {
 type Link = (usize, Target);
 
 /// What an object has.
-#[derive(Debug)]
+#[derive(Clone, Copy, Debug)]
 enum Body {
-    Text(Box<[u8]>),
+    Text,
     /// Everything after the header, the pointers null.
-    Bytes(Box<[u8]>),
+    Bytes,
     /// The elements, the pointers null.
     Elements {
         element: (u32, u32),
         length: i64,
         capacity: i64,
-        bytes: Box<[u8]>,
     },
     /// An array that never had an element.
     NoElements,
 }
 
+/// The places of a part of a list of the parcel.
+type Part = Range<usize>;
+
 #[derive(Debug)]
 struct Packed {
     id: u32,
     body: Body,
-    links: Vec<Link>,
-    /// The hash table of an object with many keys, after its header.
-    table: Option<Box<[u8]>>,
+    /// What the body has, in the bytes of the parcel.
+    bytes: Part,
+    /// Its pointers, in the links of the parcel.
+    links: Part,
+    /// The hash table of an object with many keys, after its header, in the bytes of the parcel.
+    table: Option<Part>,
 }
 
-/// A value out of any heap.
+/// A value out of any heap. What its objects have is in lists of the parcel and not of each one, since the core that takes
+/// it gives the memory back to the one that made it.
 #[derive(Debug)]
 pub struct Parcel {
     first: Target,
     objects: Vec<Packed>,
+    links: Vec<Link>,
+    bytes: Vec<u8>,
 }
 
+/// What the lists of a parcel have room for from the first object: what most calls to another core take.
+const OBJECTS_AT_FIRST: usize = 4;
+const BYTES_AT_FIRST: usize = 256;
+
+/// The objects that are looked for one by one, which takes less than the hash of their addresses.
+const FEW: usize = 16;
+
 /// The objects packed so far.
-#[derive(Default)]
 struct Packing {
     /// Whether the objects of read-only memory go in the parcel too, by what they are and not by their address.
     is_whole: bool,
-    /// The place of each object, by its address.
+    /// The place of each object, by its address, once there are more than [`FEW`].
     known: HashMap<usize, usize>,
     /// The objects that have a place, in its order.
     found: Vec<NonNull<u8>>,
+    links: Vec<Link>,
+    bytes: Vec<u8>,
 }
 
 impl Packing {
+    fn new(is_whole: bool) -> Self {
+        Self {
+            is_whole,
+            known: HashMap::new(),
+            found: Vec::with_capacity(OBJECTS_AT_FIRST),
+            links: Vec::with_capacity(OBJECTS_AT_FIRST),
+            bytes: Vec::with_capacity(BYTES_AT_FIRST),
+        }
+    }
+
     /// # Safety
     ///
     /// As for [`Parcel::pack`].
     unsafe fn parcel(mut self, object: NonNull<u8>) -> Result<Parcel, Failure> {
         // SAFETY: the caller's contract.
         let first = unsafe { self.target(object) };
-        let mut objects = Vec::new();
+        let mut objects = Vec::with_capacity(OBJECTS_AT_FIRST);
         while let Some(object) = self.found.get(objects.len()).copied() {
             // SAFETY: a live object reached one does.
             objects.push(unsafe { self.pack(object) }?);
         }
-        Ok(Parcel { first, objects })
+        Ok(Parcel { first, objects, links: self.links, bytes: self.bytes })
     }
 
     /// What a word with the address of `object` becomes.
@@ -107,12 +134,34 @@ impl Packing {
         if !self.is_whole && unsafe { header(object) }.region() == Region::ReadOnly {
             return Target::Shared(object.as_ptr().expose_provenance());
         }
+        Target::Packed(self.place(object))
+    }
+
+    /// The place of `object`, a new one when it had none.
+    fn place(&mut self, object: NonNull<u8>) -> usize {
         let next = self.found.len();
-        let place = *self.known.entry(object.addr().get()).or_insert(next);
-        if place == next {
+        let known = if next < FEW {
+            self.found.iter().position(|found| *found == object)
+        } else {
+            if self.known.is_empty() {
+                self.known.extend(self.found.iter().zip(0..).map(|(found, place)| (found.addr().get(), place)));
+            }
+            self.known.get(&object.addr().get()).copied()
+        };
+        known.unwrap_or_else(|| {
             self.found.push(object);
-        }
-        Target::Packed(place)
+            if next >= FEW {
+                self.known.insert(object.addr().get(), next);
+            }
+            next
+        })
+    }
+
+    /// Adds `bytes` to those of the parcel, and gives their part.
+    fn keep(&mut self, bytes: &[u8]) -> Part {
+        let start = self.bytes.len();
+        self.bytes.extend_from_slice(bytes);
+        start..self.bytes.len()
     }
 
     /// # Safety
@@ -122,12 +171,12 @@ impl Packing {
         // SAFETY: the caller's contract; the sizes are those of the type of the object.
         unsafe {
             let id = header(object).type_id();
-            let plain = |body| Packed { id, body, links: Vec::new(), table: None };
+            let plain = |body, bytes| Packed { id, body, bytes, links: 0..0, table: None };
             match id {
-                kind::STRING => return Ok(plain(Body::Text(bytes(object).into()))),
+                kind::STRING => return Ok(plain(Body::Text, self.keep(bytes(object)))),
                 kind::BIGINT => {
                     let limbs = object.add(LIMB_COUNT).cast::<u32>().read() as usize;
-                    return Ok(plain(Body::Bytes(after_header(object, LIMBS_OFFSET + limbs * LIMB))));
+                    return Ok(plain(Body::Bytes, self.keep(after_header(object, LIMBS_OFFSET + limbs * LIMB))));
                 }
                 _ => {}
             }
@@ -137,7 +186,7 @@ impl Packing {
                     let places = offsets.iter().map(|offset| [*offset, HELD_POINTER]);
                     let mut packed = self.pack_fields(object, id, places)?;
                     if id == kind::DYNAMIC {
-                        packed.table = table_size(object).map(|(table, size)| after_header(table, size));
+                        packed.table = table_size(object).map(|(table, size)| self.keep(after_header(table, size)));
                     }
                     Ok(packed)
                 }
@@ -159,14 +208,14 @@ impl Packing {
     ) -> Result<Packed, Failure> {
         // SAFETY: the caller's contract.
         unsafe {
-            let mut bytes = after_header(object, TypeInfo::of(id).size as usize);
-            clear(&mut bytes, TypeInfo::of(id).pointer_offsets, size_of::<Header>());
-            let mut links = Vec::new();
+            let bytes = self.keep(after_header(object, TypeInfo::of(id).size as usize));
+            clear(&mut self.bytes[bytes.clone()], TypeInfo::of(id).pointer_offsets, size_of::<Header>());
+            let links = self.links.len();
             for [at, held] in places {
                 let at = at as usize;
-                self.link(object.add(at), held, at - size_of::<Header>(), (&mut bytes, &mut links))?;
+                self.link(object.add(at), held, at - size_of::<Header>(), bytes.start)?;
             }
-            Ok(Packed { id, body: Body::Bytes(bytes), links, table: None })
+            Ok(Packed { id, body: Body::Bytes, bytes, links: links..self.links.len(), table: None })
         }
     }
 
@@ -178,38 +227,33 @@ impl Packing {
         unsafe {
             let array = object.cast::<Array>().as_ref();
             let Some(buffer) = array.buffer().map(|buffer| buffer.as_ref()) else {
-                return Ok(Packed { id, body: Body::NoElements, links: Vec::new(), table: None });
+                return Ok(Packed { id, body: Body::NoElements, bytes: 0..0, links: 0..0, table: None });
             };
             let (count, size) = (usize::try_from(array.length).unwrap_or(0), buffer.elem_size as usize);
             let elements = NonNull::new(array.elements).filter(|_| count * size > 0);
-            let mut bytes: Box<[u8]> = elements
-                .map_or_else(Box::default, |first| NonNull::slice_from_raw_parts(first, count * size).as_ref().into());
-            let mut links = Vec::new();
+            let bytes =
+                elements.map_or(0..0, |first| self.keep(NonNull::slice_from_raw_parts(first, count * size).as_ref()));
+            let links = self.links.len();
             if let Some(first) = elements.filter(|_| buffer.elem_type != kind::RAW) {
                 let offsets = TypeInfo::of(buffer.elem_type).pointer_offsets;
                 for at in (0..count).map(|place| place * size) {
-                    clear(&mut bytes[at..at + size], offsets, 0);
-                    self.link(first.add(at), held, at, (&mut bytes, &mut links))?;
+                    clear(&mut self.bytes[bytes.start + at..][..size], offsets, 0);
+                    self.link(first.add(at), held, at, bytes.start)?;
                 }
             }
             let element = (buffer.elem_type, buffer.elem_size);
-            let body = Body::Elements { element, length: array.length, capacity: array.capacity, bytes };
-            Ok(Packed { id, body, links, table: None })
+            let body = Body::Elements { element, length: array.length, capacity: array.capacity };
+            Ok(Packed { id, body, bytes, links: links..self.links.len(), table: None })
         }
     }
 
-    /// Notes what the value at `place`, held as `held` says, points to; `at` is its offset in `bytes`.
+    /// Notes what the value at `place`, held as `held` says, points to; `at` is its offset in the bytes of
+    /// the object, which begin at `start` of those of the parcel.
     ///
     /// # Safety
     ///
     /// `place` is one of a live object and holds a value so.
-    unsafe fn link(
-        &mut self,
-        place: NonNull<u8>,
-        held: u32,
-        at: usize,
-        (bytes, links): (&mut [u8], &mut Vec<Link>),
-    ) -> Result<(), Failure> {
+    unsafe fn link(&mut self, place: NonNull<u8>, held: u32, at: usize, start: usize) -> Result<(), Failure> {
         // SAFETY: the caller's contract; a pointer is aligned to 8.
         unsafe {
             let Ok((offset, way)) = held_at(place.as_ptr(), held) else { return Ok(()) };
@@ -222,7 +266,7 @@ impl Packing {
                 // A word that may be a pointer was made null. These ways take as many bytes as their alignment.
                 _ => {
                     let value = NonNull::slice_from_raw_parts(from, alignment(way));
-                    bytes[at..at + alignment(way)].copy_from_slice(value.as_ref());
+                    self.bytes[start + at..][..alignment(way)].copy_from_slice(value.as_ref());
                     return Ok(());
                 }
             };
@@ -230,8 +274,11 @@ impl Packing {
             match NonNull::new(word).filter(|word| is_object(word.addr().get())) {
                 // The trace of an error, which has the addresses of the calls of its core.
                 Some(object) if header(object).type_id() == kind::RAW => {}
-                Some(object) => links.push((at, self.target(object))),
-                None => bytes[at..at + size_of::<usize>()].copy_from_slice(&word.addr().to_ne_bytes()),
+                Some(object) => {
+                    let target = self.target(object);
+                    self.links.push((at, target));
+                }
+                None => self.bytes[start + at..][..size_of::<usize>()].copy_from_slice(&word.addr().to_ne_bytes()),
             }
             Ok(())
         }
@@ -242,12 +289,12 @@ impl Packing {
 ///
 /// # Safety
 ///
-/// `object` is a live one of that size.
-unsafe fn after_header(object: NonNull<u8>, size: usize) -> Box<[u8]> {
+/// `object` is a live one of that size, which nothing changes while the bytes are used.
+unsafe fn after_header<'a>(object: NonNull<u8>, size: usize) -> &'a [u8] {
     // SAFETY: the caller's contract.
     unsafe {
         let first = object.add(size_of::<Header>());
-        NonNull::slice_from_raw_parts(first, size - size_of::<Header>()).as_ref().into()
+        NonNull::slice_from_raw_parts(first, size - size_of::<Header>()).as_ref()
     }
 }
 
@@ -267,7 +314,7 @@ impl Parcel {
     /// `object` is live, as everything it reaches, and no compiled code runs until this ends.
     pub(crate) unsafe fn pack(object: NonNull<u8>) -> Result<Self, Failure> {
         // SAFETY: the caller's contract.
-        unsafe { Packing::default().parcel(object) }
+        unsafe { Packing::new(false).parcel(object) }
     }
 
     /// The value in the heap of the current core, and the objects with fields that it reaches.
@@ -276,13 +323,13 @@ impl Parcel {
         let mut roots = Vec::with_capacity(self.objects.len());
         let mut made = Vec::with_capacity(self.objects.len());
         for packed in &self.objects {
-            let object = packed.make()?;
+            let object = packed.make(&self.bytes)?;
             roots.push(Heap::root(object));
             made.push(object);
         }
         for (packed, object) in self.objects.iter().zip(&made) {
             // SAFETY: a new object of this parcel, which has a place at the offset of each link.
-            unsafe { packed.point(*object, &made)? };
+            unsafe { packed.point(*object, &made, self)? };
         }
         let with_fields = self.objects.iter().zip(&made);
         let with_fields = with_fields.filter(|(packed, _)| packed.has_fields()).map(|(_, object)| *object).collect();
@@ -303,50 +350,51 @@ fn address(target: Target, made: &[NonNull<u8>]) -> NonNull<u8> {
 impl Packed {
     /// Whether the object is of a class or of an object type of the program.
     fn has_fields(&self) -> bool {
-        self.id >= kind::FIRST_PROGRAM && matches!(self.body, Body::Bytes(_))
+        self.id >= kind::FIRST_PROGRAM && matches!(self.body, Body::Bytes)
     }
 
-    /// The object, its pointers null.
-    fn make(&self) -> Result<NonNull<u8>, Failure> {
-        Ok(match &self.body {
-            Body::Text(text) => from_wtf8(text, Region::Heap)?,
-            Body::Bytes(bytes) => with_bytes(self.id, bytes)?,
+    /// The object, its pointers null. `all` are the bytes of its parcel.
+    fn make(&self, all: &[u8]) -> Result<NonNull<u8>, Failure> {
+        let bytes = &all[self.bytes.clone()];
+        Ok(match self.body {
+            Body::Text => from_wtf8(bytes, Region::Heap)?,
+            Body::Bytes => with_bytes(self.id, bytes)?,
             Body::NoElements => new_array(self.id, OBJECTS, 0, Region::Heap)?,
-            Body::Elements { element, length, capacity, bytes } => {
-                let object = new_array(self.id, *element, *capacity, Region::Heap)?;
+            Body::Elements { element, length, capacity } => {
+                let object = new_array(self.id, element, capacity, Region::Heap)?;
                 // SAFETY: a new array with room for its elements.
                 unsafe {
                     let array = object.cast::<Array>().as_mut();
                     if !bytes.is_empty() {
                         array.elements.copy_from_nonoverlapping(bytes.as_ptr(), bytes.len());
                     }
-                    array.length = *length;
+                    array.length = length;
                 }
                 object
             }
         })
     }
 
-    /// Gives `object`, made of this one, its pointers.
+    /// Gives `object`, made of this one of `parcel`, its pointers.
     ///
     /// # Safety
     ///
     /// Every object of `made` is live, and `object` is the one that [`Self::make`] gave.
-    unsafe fn point(&self, object: NonNull<u8>, made: &[NonNull<u8>]) -> Result<(), Failure> {
+    unsafe fn point(&self, object: NonNull<u8>, made: &[NonNull<u8>], parcel: &Parcel) -> Result<(), Failure> {
         // SAFETY: the caller's contract; the offset of each link is one of a pointer.
         unsafe {
             let first = match self.body {
                 Body::Elements { .. } => NonNull::new(object.cast::<Array>().as_ref().elements),
                 _ => Some(object.add(size_of::<Header>())),
             };
-            for (at, target) in &self.links {
+            for (at, target) in &parcel.links[self.links.clone()] {
                 let Some(place) = first.map(|first| first.add(*at)) else { continue };
                 let held = address(*target, made).as_ptr();
                 let _ = write_barrier(object, place.as_ptr(), held);
                 place.cast::<*mut u8>().write(held);
             }
-            if let Some(table) = &self.table {
-                set_table(object, with_bytes(kind::RAW, table)?);
+            if let Some(table) = self.table.clone() {
+                set_table(object, with_bytes(kind::RAW, &parcel.bytes[table])?);
             }
             Ok(())
         }

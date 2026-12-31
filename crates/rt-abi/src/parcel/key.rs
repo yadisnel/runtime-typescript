@@ -19,7 +19,7 @@ impl Parcel {
     /// As for [`Self::pack`].
     unsafe fn pack_whole(object: NonNull<u8>) -> Result<Self, Failure> {
         // SAFETY: the caller's contract.
-        unsafe { Packing { is_whole: true, ..Packing::default() }.parcel(object) }
+        unsafe { Packing::new(true).parcel(object) }
     }
 
     /// The key of `object`.
@@ -47,19 +47,15 @@ impl Parcel {
         let mut next = 0_usize;
         for packed in &self.objects {
             places.push(next);
-            next += usize::from(packed.leaf().is_none());
+            next += usize::from(!packed.is_leaf());
         }
         let mut key = String::new();
         self.put_target(self.first, &places, &mut key);
-        for packed in self.objects.iter().filter(|packed| packed.leaf().is_none()) {
-            let (length, bytes): (i64, &[u8]) = match &packed.body {
-                Body::Text(bytes) | Body::Bytes(bytes) => (0, bytes),
-                Body::Elements { length, bytes, .. } => (*length, bytes),
-                Body::NoElements => (0, &[]),
-            };
+        for packed in self.objects.iter().filter(|packed| !packed.is_leaf()) {
+            let length = if let Body::Elements { length, .. } = packed.body { length } else { 0 };
             let _ = write!(key, "{}[{length}", packed.id);
-            put_bytes(bytes, &mut key);
-            for (at, target) in &packed.links {
+            put_bytes(&self.bytes[packed.bytes.clone()], &mut key);
+            for (at, target) in &self.links[packed.links.clone()] {
                 let _ = write!(key, "@{at}");
                 self.put_target(*target, &places, &mut key);
             }
@@ -71,9 +67,10 @@ impl Parcel {
     fn put_target(&self, target: Target, places: &[usize], key: &mut String) {
         match target {
             Target::Packed(place) => {
-                if let Some(bytes) = self.objects[place].leaf() {
-                    let _ = write!(key, "={}", self.objects[place].id);
-                    put_bytes(bytes, key);
+                let packed = &self.objects[place];
+                if packed.is_leaf() {
+                    let _ = write!(key, "={}", packed.id);
+                    put_bytes(&self.bytes[packed.bytes.clone()], key);
                 } else {
                     let _ = write!(key, "#{}", places[place]);
                 }
@@ -86,21 +83,17 @@ impl Parcel {
 }
 
 impl Packed {
-    /// What a text or a bigint says.
-    fn leaf(&self) -> Option<&[u8]> {
-        match &self.body {
-            Body::Text(bytes) => Some(bytes),
-            Body::Bytes(bytes) if self.id == rt_gc::object::kind::BIGINT => Some(bytes),
-            _ => None,
+    /// Whether it is a text or a bigint, which goes by what it says.
+    fn is_leaf(&self) -> bool {
+        match self.body {
+            Body::Text => true,
+            Body::Bytes => self.id == rt_gc::object::kind::BIGINT,
+            _ => false,
         }
     }
 
     fn size(&self) -> usize {
-        let body = match &self.body {
-            Body::Text(bytes) | Body::Bytes(bytes) | Body::Elements { bytes, .. } => bytes.len(),
-            Body::NoElements => 0,
-        };
-        size_of::<Header>() + body + self.table.as_ref().map_or(0, |table| table.len())
+        size_of::<Header>() + self.bytes.len() + self.table.as_ref().map_or(0, ExactSizeIterator::len)
     }
 }
 
