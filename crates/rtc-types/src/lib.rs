@@ -199,6 +199,7 @@ mod union_calls;
 mod unions;
 mod unknown_use;
 mod untyped_loops;
+mod untyped_reads;
 mod unused_directives;
 mod using;
 mod utility_bounds;
@@ -552,6 +553,7 @@ fn check_texts<'r>(
     let functions = late.map(|late| check_functions(&mut checker, &mut files, &mut modules, late, &text_of_functions));
     checker.report_deferred_reads();
     checker.settle_elements();
+    checker.settle_untyped_reads();
     let errors = checker.declared.errors;
     if errors.is_some_and(|errors| checker.modules.iter().all(|module| !module.imports.contains(&errors))) {
         modules.truncate(files.len() - 1);

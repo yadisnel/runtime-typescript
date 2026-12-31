@@ -1573,12 +1573,20 @@ impl Checker {
         context: ReturnContext,
         check: impl FnOnce(&mut Self),
     ) -> (ReturnContext, bool) {
+        // What one that runs later assigns is not assigned after it.
+        let is_later = context.runs != BodyRuns::Here || context.kind.is_async || context.kind.is_generator;
+        let (scope, marks) = (context.scope, self.declared.inner_marks.len());
         self.returns.push(context);
         let around = std::mem::replace(&mut self.exits.dead, false);
         let frames = self.narrowing.len();
         self.push_facts(Vec::new());
         check(self);
         self.narrowing.truncate(frames);
+        if is_later {
+            for index in self.declared.inner_marks.split_off(marks) {
+                self.symbols[index].assigned &= self.symbols[index].depth >= scope;
+            }
+        }
         let ends = !std::mem::replace(&mut self.exits.dead, around);
         (self.returns.pop().expect("the function's return context"), ends)
     }

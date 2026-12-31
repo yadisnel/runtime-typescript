@@ -537,8 +537,15 @@ impl Checker {
             *ty == well_known::ERROR && self.declared.auto_lets.typed.contains_key(symbol)
         };
         let unknown = turns.iter().flat_map(|turn| turn.types.iter().filter(|fact| is_unknown(*fact)));
-        let messages: Vec<String> =
-            unknown.map(|(symbol, _)| format!("'{}' is possibly 'undefined'.", self.symbols[*symbol].name)).collect();
+        let messages: Vec<String> = unknown
+            .flat_map(|(symbol, _)| {
+                let name = &self.symbols[*symbol].name;
+                [
+                    format!("'{name}' is possibly 'undefined'."),
+                    format!("Variable '{name}' is used before being assigned."),
+                ]
+            })
+            .collect();
         let has_error = self.diagnostics[in_test.end..].iter().any(|d| d.code == codes::POSSIBLY_UNDEFINED);
         let mut at = 0..;
         self.diagnostics.retain(|d| {

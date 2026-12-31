@@ -50,7 +50,7 @@ impl Checker {
     /// no known elements.
     pub(crate) fn mark_growing(&mut self, member: &MemberExpr, assigned: bool) {
         let grows = match &member.prop {
-            MemberProp::Ident(name) => !assigned && (&*name.sym == "length" || GROWING_METHODS.contains(&&*name.sym)),
+            MemberProp::Ident(name) => &*name.sym == "length" || !assigned && GROWING_METHODS.contains(&&*name.sym),
             MemberProp::Computed(_) => assigned,
             MemberProp::PrivateName(_) => false,
         };

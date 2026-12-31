@@ -81,6 +81,8 @@ pub(crate) struct DeclaredState {
     pub environment: Option<usize>,
     /// The `let`s without a type or a value, and what types them.
     pub auto_lets: AutoLets,
+    /// The reads of those that an inner function may have changed.
+    pub untyped_reads: crate::untyped_reads::UntypedReads,
     /// The enum whose initializers are being checked: its name, its members and the one initialized.
     pub enum_init: Option<crate::enums::EnumInit>,
     /// The enums declared more than once in a list, whose declarations make one enum.
@@ -251,6 +253,8 @@ pub(crate) struct DeclaredState {
     pub deferred_reads: Vec<(usize, usize, Span)>,
     /// The symbols that a declaration checked before its turn assigns, while one is.
     pub late_marks: Option<Vec<usize>>,
+    /// The symbols that the functions being checked assigned for the first time, in order.
+    pub inner_marks: Vec<usize>,
     /// The symbols declared by checking a declaration before its turn, which declares them again.
     pub late_symbols: Vec<std::ops::Range<usize>>,
     /// The types of the bodies that give functions which call them again.
@@ -794,7 +798,9 @@ impl Checker {
         if let (false, Some(marks)) = (self.symbols[index].assigned, &mut self.declared.late_marks) {
             marks.push(index);
         }
-        self.symbols[index].assigned = true;
+        if !std::mem::replace(&mut self.symbols[index].assigned, true) && !self.returns.is_empty() {
+            self.declared.inner_marks.push(index);
+        }
         self.ever_assigned.insert(index);
     }
 

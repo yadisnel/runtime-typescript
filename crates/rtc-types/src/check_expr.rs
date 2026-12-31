@@ -2558,7 +2558,9 @@ impl Checker {
     /// assignments before it left, `undefined` before any, and from a nested function, where that cannot be
     /// followed, TS7005 at the read and TS7034 once at the declaration.
     fn auto_typed_read(&mut self, index: usize, ident: &Ident, assigned: bool, deferred: bool) -> TypeId {
-        if !assigned {
+        // An inner function may assign it too.
+        let is_assigned = assigned || self.last_assigned(index).is_some();
+        if !is_assigned && (deferred || self.exits.dead) {
             return well_known::UNDEFINED;
         }
         // Code that never runs reads nothing.
@@ -2567,10 +2569,20 @@ impl Checker {
         }
         let here = self.narrowed(index);
         if !deferred {
-            return here.unwrap_or(well_known::UNDEFINED);
+            let held = here.unwrap_or(well_known::UNDEFINED);
+            let grows = self.declared.growing_read.take_if(|at| *at == ident.span.lo).is_some();
+            if grows && self.types.members(held).contains(&well_known::UNDEFINED) {
+                // The official compiler takes `x.length` and `x.push(…)` for uses of an array.
+                let message = format!("Variable '{}' is used before being assigned.", ident.sym);
+                self.report(codes::UNASSIGNED, ident.span, message);
+                return well_known::ERROR;
+            }
+            self.note_untyped_read(index, ident, held);
+            return held;
         }
         // Assigned on every path to a function made after its last assignment, it keeps what it was given.
         if let Some(ty) = here.filter(|_| self.symbols[index].assigned) {
+            self.note_untyped_read(index, ident, ty);
             return ty;
         }
         self.report_unfollowed(index, ident, "any");
@@ -2588,6 +2600,7 @@ impl Checker {
         if self.declared.auto_lets.typed.contains_key(&index) {
             let widened = self.types.widen(value);
             self.hold(index, widened);
+            self.note_inner_assignment(index, widened);
             self.narrow_to(index, widened);
             return;
         }
