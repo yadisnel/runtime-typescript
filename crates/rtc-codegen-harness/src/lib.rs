@@ -176,14 +176,16 @@ fn on_this_stack<R>(body: impl FnOnce() -> R) -> R {
 }
 
 impl Program {
-    /// Loads the objects of a program in this process, whose thread becomes its core.
+    /// Loads the objects of a program in this process, whose thread becomes its core. Its collector checks the heap, and
+    /// collects at each allocation when `RT_GC_STRESS` is `1`.
     ///
     /// # Panics
     ///
     /// When the objects do not make a program for this machine, or the process has one.
     #[must_use]
     pub fn load(objects: &[&[u8]]) -> Self {
-        let params = GcParams { verify: true, min_threshold: THRESHOLD, ..GcParams::default() };
+        let asked = GcParams::from_env(|name| std::env::var(name).ok());
+        let params = GcParams { verify: true, min_threshold: THRESHOLD, ..asked };
         Self::load_with(objects, HEAP, params)
     }
 
