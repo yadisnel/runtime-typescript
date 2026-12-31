@@ -5,27 +5,34 @@
 //! Another request may run at a poll, so the code of the standard library has one only where it runs code of the program,
 //! which could do the same: a map that packs its entries or a list that moves its elements is never seen halfway.
 
+use std::cell::OnceCell;
 use std::collections::HashMap;
 
 use rtc_analysis::graph::recursive;
-use rtc_ir::{Block, Function, Inst, Op, Program, is_of_library};
+use rtc_analysis::parallel::{Here, Workers, in_parallel_by_size};
+use rtc_ir::{Block, Function, Inst, Module, Op, Program, is_of_library};
 
 /// The structures that compare their keys with functions of the program, also while they move their entries.
 const STRUCTURES: &str = "rt:collections/";
 
 /// Adds the preemption points to every function of `program`.
 pub fn add(program: &mut Program) {
+    add_with(program, &Here);
+}
+
+/// [`add`] with `workers`. The result does not depend on them.
+pub fn add_with(program: &mut Program, workers: &dyn Workers) {
     let recursive = recursive_functions(program);
-    let functions =
-        program.modules.iter_mut().flat_map(|m| m.functions.iter_mut().map(|function| (&m.files, function)));
-    for ((files, function), recursive) in functions.zip(recursive) {
-        let backs = backs(function).into_iter().filter(|back| may_stop(function, files, back));
-        let mut places: Vec<(usize, usize)> = backs.map(|back| back.place).collect();
-        if recursive && !is_of_library(files, function.span) {
-            places.push((0, 0));
-        }
-        places.sort_unstable();
-        places.dedup();
+    let modules = &program.modules;
+    let firsts: Vec<usize> =
+        modules.iter().scan(0, |next, module| Some(std::mem::replace(next, *next + module.functions.len()))).collect();
+    let sizes: Vec<usize> = modules.iter().map(Module::size).collect();
+    let places = in_parallel_by_size(workers, &sizes, |at| {
+        let functions = modules[at].functions.iter().zip(&recursive[firsts[at]..]);
+        functions.map(|(function, recursive)| places(function, &modules[at].files, *recursive)).collect::<Vec<_>>()
+    });
+    let functions = program.modules.iter_mut().flat_map(|module| &mut module.functions);
+    for (function, places) in functions.zip(places.into_iter().flatten()) {
         // From the last one, so that each place is still where it was found.
         for (block, position) in places.into_iter().rev() {
             let insts = &mut function.blocks[block].insts;
@@ -35,8 +42,21 @@ pub fn add(program: &mut Program) {
     }
 }
 
-/// The jumps that go back, with a place for the poll of each one: before the jump that goes back, or at the start of the loop when an error is what
-/// goes back.
+/// The places of the preemption points of `function`, in order: each is a block and a position in it.
+fn places(function: &Function, files: &[String], is_recursive: bool) -> Vec<(usize, usize)> {
+    let before = OnceCell::new();
+    let is_stop = |back: &Back| may_stop(function, files, back, before.get_or_init(|| predecessors(function)));
+    let mut places: Vec<(usize, usize)> = backs(function).into_iter().filter(is_stop).map(|back| back.place).collect();
+    if is_recursive && !is_of_library(files, function.span) {
+        places.push((0, 0));
+    }
+    places.sort_unstable();
+    places.dedup();
+    places
+}
+
+/// The jumps that go back, with a place for the poll of each one: before the jump that goes back, or at the start of the
+/// loop when an error is what goes back.
 fn backs(function: &Function) -> Vec<Back> {
     #[derive(Clone, Copy, PartialEq)]
     enum State {
@@ -90,13 +110,13 @@ struct Back {
 }
 
 /// Whether another request may run each time that `back` starts its loop again.
-fn may_stop(function: &Function, files: &[String], back: &Back) -> bool {
+fn may_stop(function: &Function, files: &[String], back: &Back, before: &[Vec<usize>]) -> bool {
     let Some(jump) = function.blocks[back.last].insts.last() else { return true };
     if !is_of_library(files, jump.span) {
         return true;
     }
     let is_structure = files[jump.span.file as usize].starts_with(STRUCTURES);
-    !is_structure && loop_of(function, back).into_iter().any(|block| runs_program(&function.blocks[block], files))
+    !is_structure && loop_of(back, before).into_iter().any(|block| runs_program(&function.blocks[block], files))
 }
 
 /// Whether `block` has code of the program, or a call that may reach it.
@@ -106,18 +126,25 @@ fn runs_program(block: &Block, files: &[String]) -> bool {
     })
 }
 
-/// The blocks of the loop of `back`, without those of the loops around it.
-fn loop_of(function: &Function, back: &Back) -> Vec<usize> {
+/// The blocks that go to each block of `function`.
+fn predecessors(function: &Function) -> Vec<Vec<usize>> {
     let mut before = vec![Vec::new(); function.blocks.len()];
     for (from, block) in function.blocks.iter().enumerate() {
         for edge in block.insts.iter().flat_map(|inst| inst.op.edges().into_iter().chain(&inst.unwind)) {
             before[edge.block.0 as usize].push(from);
         }
     }
+    before
+}
+
+/// The blocks of the loop of `back`, without those of the loops around it. `before` has the blocks that go to each one.
+fn loop_of(back: &Back, before: &[Vec<usize>]) -> Vec<usize> {
+    let mut seen = vec![false; before.len()];
+    seen[back.first] = true;
     let mut blocks = vec![back.first];
     let mut pending = vec![back.last];
     while let Some(block) = pending.pop() {
-        if !blocks.contains(&block) {
+        if !std::mem::replace(&mut seen[block], true) {
             blocks.push(block);
             pending.extend(&before[block]);
         }

@@ -1,6 +1,6 @@
 //! What a function does with an object that it makes or gets: the values that name it, and whether something keeps it.
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet};
 
 use rtc_analysis::parallel::{Workers, in_parallel};
 use rtc_ir::inst::UnaryOp;
@@ -45,38 +45,37 @@ impl Uses {
         // The state of a function that waits holds its parameters.
         let known: BTreeMap<&str, &Function> =
             functions.filter(|f| f.suspends.is_none()).map(|f| (&*f.name, f)).collect();
-        let mut callers: Map<&str, Vec<&str>> = Map::default();
-        for (name, function) in &known {
-            for called in insts(function).filter_map(called) {
-                callers.entry(called).or_default().push(name);
+        let functions: Vec<(&str, &Function)> = known.iter().map(|(name, function)| (*name, *function)).collect();
+        // A function that gets no object does nothing with one, whatever the others do.
+        let gets_object = |function: &Function| function.params.iter().any(|param| may_be_object(&param.ty));
+        let looks = in_parallel(workers, functions.len(), |at| {
+            let function = functions[at].1;
+            gets_object(function).then(|| {
+                let called: Set<&str> = insts(function).filter_map(called).collect();
+                (called, Reads::new(function))
+            })
+        });
+        let none = functions.iter().map(|(name, f)| ((*name).to_owned(), vec![Use::default(); f.params.len()]));
+        let mut out = Self(none.collect());
+        let mut callers: Map<&str, Vec<usize>> = Map::default();
+        for (at, (called, _)) in looks.iter().enumerate().filter_map(|(at, look)| Some((at, look.as_ref()?))) {
+            for called in called {
+                callers.entry(called).or_default().push(at);
             }
         }
-        // A function that gets no object does nothing with one, whatever the others do.
-        let given = known.iter().filter(|(_, function)| function.params.iter().any(|param| may_be_object(&param.ty)));
-        let given: Vec<(&str, &Function)> = given.map(|(name, function)| (*name, *function)).collect();
-        let reads = in_parallel(workers, given.len(), |at| Reads::new(given[at].1));
-        let reads: Map<&str, Reads> = given.iter().map(|(name, _)| *name).zip(reads).collect();
-        let none = known.iter().map(|(name, f)| ((*name).to_owned(), vec![Use::default(); f.params.len()]));
-        let mut out = Self(none.collect());
-        let mut pending: VecDeque<&str> = given.iter().map(|(name, _)| *name).collect();
-        let mut waiting: Set<&str> = pending.iter().copied().collect();
-        while let Some(name) = pending.pop_front() {
-            waiting.remove(name);
-            let of_param = |param: &rtc_ir::Param| {
-                if !may_be_object(&param.ty) {
-                    return Use::default();
-                }
-                let object = reads[name].object(known[name], param.value, &out);
-                Use { kept: object.kept, returned: object.returned }
-            };
-            let uses: Vec<Use> = known[name].params.iter().map(of_param).collect();
-            if out.0[name] == uses {
-                continue;
-            }
-            out.0.insert(name.to_owned(), uses);
-            for caller in callers.get(name).into_iter().flatten() {
-                if reads.contains_key(caller) && waiting.insert(caller) {
-                    pending.push_back(caller);
+        let mut pending: BTreeSet<usize> = (0..looks.len()).filter(|at| looks[*at].is_some()).collect();
+        while !pending.is_empty() {
+            let round: Vec<usize> = std::mem::take(&mut pending).into_iter().collect();
+            let found = in_parallel(workers, round.len(), |at| {
+                let (_, reads) = looks[round[at]].as_ref()?;
+                Some(reads.of_params(functions[round[at]].1, &out))
+            });
+            // What a function does only grows with what those it calls do, so the order of the rounds changes nothing.
+            for (at, uses) in round.into_iter().zip(found) {
+                let name = functions[at].0;
+                if let Some(uses) = uses.filter(|uses| out.0[name] != *uses) {
+                    out.0.insert(name.to_owned(), uses);
+                    pending.extend(callers.get(name).into_iter().flatten());
                 }
             }
         }
@@ -98,6 +97,18 @@ impl Reads {
             }
         }
         Self(reads)
+    }
+
+    /// What `function` does with each of its parameters, with `uses` for those that it calls.
+    fn of_params(&self, function: &Function, uses: &Uses) -> Vec<Use> {
+        let of_param = |param: &rtc_ir::Param| {
+            if !may_be_object(&param.ty) {
+                return Use::default();
+            }
+            let object = self.object(function, param.value, uses);
+            Use { kept: object.kept, returned: object.returned }
+        };
+        function.params.iter().map(of_param).collect()
     }
 
     /// The object that `first` names in `function`.

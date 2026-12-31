@@ -6,7 +6,7 @@ use std::thread;
 
 use rtc_analysis::analyze;
 use rtc_analysis::parallel::{Here, Workers};
-use rtc_lower::{Lowered, Options, inline, lower_with};
+use rtc_lower::{Lowered, Options, async_sm, frames, inline, lower_with, preempt};
 use rtc_types::{File, check};
 
 /// A thread for each piece, the last piece first.
@@ -57,7 +57,7 @@ fn files(text: &str) -> Vec<(String, String)> {
     if parts.is_empty() { vec![("main.ts".to_owned(), text.to_owned())] } else { parts }
 }
 
-fn lowered(text: &str, workers: &dyn Workers) -> Lowered {
+fn lowered(text: &str, release: bool, workers: &dyn Workers) -> Lowered {
     let parts = files(text);
     let inputs: Vec<File<'_>> = parts.iter().map(|(name, text)| File { name, text }).collect();
     let checked = check(&inputs).link();
@@ -65,7 +65,7 @@ fn lowered(text: &str, workers: &dyn Workers) -> Lowered {
     let main = parts.iter().position(|(name, _)| name == "main.ts").expect("a main.ts");
     let handlers = vec![(main, "run".to_owned())];
     let analysis = analyze(&checked.program, &rtc_analysis::Options { handlers, ..Default::default() }, &Here);
-    lower_with(analysis, &inputs, Options::default(), (&[], workers))
+    lower_with(analysis, &inputs, Options { release, ..Options::default() }, (&[], workers))
 }
 
 fn printed(lowered: &Lowered) -> Vec<String> {
@@ -73,29 +73,38 @@ fn printed(lowered: &Lowered) -> Vec<String> {
 }
 
 fn assert_same(name: &str, text: &str) {
-    let expected = lowered(text, &Here);
+    for release in [false, true] {
+        assert_same_build(&format!("{name}, release {release}"), text, release);
+    }
+}
+
+fn assert_same_build(name: &str, text: &str, release: bool) {
+    let expected = lowered(text, release, &Here);
     let workers: [&dyn Workers; 2] = [&Backwards, &Apart];
     for workers in workers {
-        let given = lowered(text, workers);
+        let given = lowered(text, release, workers);
         assert_eq!(printed(&given), printed(&expected), "{name}");
         assert_eq!(given.unsupported, expected.unsupported, "{name}");
         assert_eq!(given.inlined, expected.inlined, "{name}");
     }
-    assert_same_inlined(name, &expected);
+    assert_same_passes(name, &expected);
 }
 
-/// The IR of the program with its calls inlined by `workers`.
-fn inlined(lowered: &Lowered, workers: &dyn Workers) -> Vec<String> {
+/// The IR of the program after the passes that `workers` make.
+fn passed(lowered: &Lowered, workers: &dyn Workers) -> Vec<String> {
     let mut lowered = lowered.clone();
     inline::run_with(&mut lowered.program, &lowered.inlined, workers);
+    frames::run_with(&mut lowered.program, workers);
+    async_sm::split_with(&mut lowered.program, workers);
+    preempt::add_with(&mut lowered.program, workers);
     printed(&lowered)
 }
 
-fn assert_same_inlined(name: &str, lowered: &Lowered) {
-    let expected = inlined(lowered, &Here);
+fn assert_same_passes(name: &str, lowered: &Lowered) {
+    let expected = passed(lowered, &Here);
     let workers: [&dyn Workers; 2] = [&Backwards, &Few];
     for workers in workers {
-        assert_eq!(inlined(lowered, workers), expected, "{name}, with its calls inlined");
+        assert_eq!(passed(lowered, workers), expected, "{name}, after the passes");
     }
 }
 
@@ -155,7 +164,7 @@ export function run(): string {
 #[test]
 fn a_type_that_names_itself_has_one_shape_in_every_module() {
     assert_same("several modules", SEVERAL);
-    let modules = printed(&lowered(SEVERAL, &Apart));
+    let modules = printed(&lowered(SEVERAL, false, &Apart));
     let names = |module: &String| -> Vec<String> {
         let mut found: Vec<String> =
             module.split("@recursive.").skip(1).map(|rest| rest.chars().take(16).collect()).collect();

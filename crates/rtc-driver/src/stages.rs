@@ -206,7 +206,7 @@ impl Driver<'_> {
                 }
                 frames::run_with(&mut lowered.program, &workers);
                 async_sm::split_with(&mut lowered.program, &workers);
-                preempt::add(&mut lowered.program);
+                preempt::add_with(&mut lowered.program, &workers);
                 stack_check::add(&mut lowered.program);
             }
             lowered
