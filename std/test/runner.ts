@@ -135,17 +135,21 @@ async function attempt(test: Test, around: Around, seed: number): Promise<Proble
   // What the hooks of the suite left is theirs.
   testTimers();
   const problems: Problem[] = [];
-  const run = async (hooks: readonly TestHook[]): Promise<void> => {
+  // After a hook of `beforeEach` that throws nothing else of the test runs. Those of `afterEach` close something of
+  // their own each, so all of them run.
+  const run = async (hooks: readonly TestHook[], isChain: boolean): Promise<void> => {
     for (const hook of hooks) {
       const problem = await problemsOf(async () => await hook(context), test.timeout);
       if (problem !== null) {
         problems.push(problem);
-        return;
+        if (isChain) {
+          break;
+        }
       }
     }
   };
-  await run([...around.before, test.body]);
-  await run(around.after);
+  await run([...around.before, test.body], true);
+  await run(around.after, false);
   const untold = problems.length > 0 ? await problemsOf(tellFailure, CLOSING) : null;
   const unclosed = await problemsOf(closeOpened, CLOSING);
   problems.push(...[untold, unclosed].filter((problem) => problem !== null));
@@ -178,20 +182,29 @@ async function runTest(test: Test, around: Around, seed: number): Promise<boolea
   return false;
 }
 
-/** Runs the hooks of a whole suite; it says what they throw and whether they all ran. */
-async function runHooks(hooks: readonly Hook[], names: readonly string[], what: string): Promise<
-  boolean
-> {
+/**
+ * Runs the hooks of a whole suite; it says what they throw and whether none did. After one of `beforeAll` that throws the
+ * others do not run.
+ */
+async function runHooks(
+  hooks: readonly Hook[],
+  names: readonly string[],
+  what: "beforeAll" | "afterAll",
+): Promise<boolean> {
+  let passed = true;
   for (const hook of hooks) {
     try {
       await hook();
     } catch (error) {
       const name = JSON.stringify(nameOf(names, what));
       record("hook", [["name", name], ["problems", JSON.stringify([problemOf(error)])]]);
-      return false;
+      passed = false;
+      if (what === "beforeAll") {
+        break;
+      }
     }
   }
-  return true;
+  return passed;
 }
 
 /** Runs what a suite has to run, and says whether everything passed. */

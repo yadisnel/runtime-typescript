@@ -60,7 +60,47 @@ function equality(): void {
   expect(new Error("a")).not.toEqual(new Error("b"));
 }
 
+function form(...entries: [string, string | Blob][]): FormData {
+  const data = new FormData();
+  for (const [name, value] of entries) {
+    data.append(name, value);
+  }
+  return data;
+}
+
+function coded(code: string): Error {
+  const error = new Error("it broke");
+  error.code = code;
+  return error;
+}
+
+/** What keeps its value where `Object.entries` does not see it. */
+function closed(): void {
+  const bytes = new Uint8Array([1, 2]);
+  expect(bytes.buffer).toEqual(new Uint8Array([1, 2]).buffer);
+  expect(bytes.buffer).not.toEqual(new Uint8Array([1, 3]).buffer);
+  expect(new Float64Array([1, 2])).toEqual(new Float64Array([1, 2]));
+  expect(new Float64Array([1, 2])).not.toEqual(new Float64Array([1, 3]));
+  expect<ArrayBufferView>(new Uint8Array(4)).not.toEqual(new Float32Array(1));
+  expect(new DataView(bytes.buffer)).toEqual(new DataView(new Uint8Array([1, 2]).buffer));
+  expect(new DataView(bytes.buffer)).not.toEqual(new DataView(bytes.buffer, 1));
+  expect(new Headers([["a", "1"]])).toEqual(new Headers([["A", "1"]]));
+  expect(new Headers([["a", "1"]])).not.toEqual(new Headers([["a", "2"]]));
+  expect(form(["a", "1"])).toEqual(form(["a", "1"]));
+  expect(form(["a", "1"])).not.toEqual(form(["a", "2"]));
+  expect(form(["a", new File(["1"], "a")])).toEqual(form(["a", new File(["1"], "a")]));
+  expect(form(["a", new File(["1"], "a")])).not.toEqual(form(["a", new File(["2"], "a")]));
+  expect(new Blob(["1"])).not.toEqual(new Blob(["1"], { type: "text/plain" }));
+  expect(new URL("http://a.example/")).not.toEqual(new URL("http://b.example/"));
+  expect(new URLSearchParams("a=1")).not.toEqual(new URLSearchParams("a=2"));
+  expect(coded("ERR_A")).toEqual(coded("ERR_A"));
+  expect(coded("ERR_A")).not.toEqual(coded("ERR_B"));
+}
+
 function collections(): void {
+  expect(sorted([1, 2])).toHaveLength(2);
+  expect(sorted([1, 2])).not.toHaveLength(3);
+  expect(new Float64Array(3)).toHaveLength(3);
   expect(new Map([["a", [1]], ["b", [2]]])).toEqual(new Map([["b", [2]], ["a", [1]]]));
   expect(new Map([["a", 1]])).not.toEqual(new Map([["a", 2]]));
   expect(new Set(["a", "b"])).toEqual(new Set(["b", "a"]));
@@ -116,6 +156,7 @@ async function rejects(): Promise<void> {
 
 export async function run(): Promise<string> {
   equality();
+  closed();
   collections();
   parts();
   values();

@@ -60,6 +60,10 @@ The value is another one with the same inside; `toEqual` compares it.
     c: null,
   }
 ---
+[ERR_EXPECTATION] expected the value to equal:
+expected: Blob ["text/plain",""] [49]
+received: Blob ["",""] [49]
+---
 [ERR_EXPECTATION] expected the value to be:
 expected: null
 received: "a"
@@ -74,6 +78,14 @@ received: "a"
 ], to contain 3
 ---
 [ERR_EXPECTATION] expected "word", to match /^x/
+---
+[ERR_EXPECTATION] expected a value with a length, received 4
+---
+[ERR_EXPECTATION] expected a text, a list or a set, received 4
+---
+[ERR_EXPECTATION] expected a text, received 4
+---
+[ERR_EXPECTATION] expected a number, received "4"
 ---
 [ERR_EXPECTATION] expected an error, and nothing was thrown
 ---

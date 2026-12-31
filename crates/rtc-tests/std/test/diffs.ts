@@ -22,11 +22,16 @@ export function run(): string {
     said(() => expect(Array.from({ length: 12 }, (_, at) => at)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12])),
     said(() => expect(new Map([["a", 1]])).toEqual(new Map([["a", 2]]))),
     said(() => expect({ a: -0, b: 5n, c: null }).toEqual({ a: 0, b: 5n, c: null })),
+    said(() => expect(new Blob(["1"])).toEqual(new Blob(["1"], { type: "text/plain" }))),
     said(() => expect<string | null>("a").toBeNull()),
     said(() => expect(3).toBeGreaterThan(5)),
     said(() => expect("three").toHaveLength(3)),
     said(() => expect([1, 2]).toContain(3)),
     said(() => expect("word").toMatch(/^x/)),
+    said(() => expect(4).not.toHaveLength(3)),
+    said(() => expect(4).not.toContain(3)),
+    said(() => expect(4).not.toMatch(/3/)),
+    said(() => expect("4").not.toBeCloseTo(4)),
     said(() => expect(() => {}).toThrow()),
     said(() => expect(() => {
       throw new Error("no luck");

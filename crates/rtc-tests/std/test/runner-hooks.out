@@ -1,0 +1,10 @@
+
+rt-test {"kind":"start","name":"a suite > does not run","timeout":35000}
+the outer one closes
+
+rt-test {"kind":"end","name":"a suite > does not run","again":false,"ms":0,"problems":[{"text":"Error: nothing to test","stack":"    at <anonymous> (main.ts:18:13)\n    at async run (main.ts:30:3)"},{"text":"Error: it does not close","stack":"    at <anonymous> (main.ts:22:13)\n    at async run (main.ts:30:3)"}]}
+
+rt-test {"kind":"hook","name":"afterAll","problems":[{"text":"Error: the end is wrong","stack":"    at <anonymous> (main.ts:13:11)\n    at async run (main.ts:30:3)"}]}
+the last one closes
+
+rt-test {"kind":"done","cover":""}

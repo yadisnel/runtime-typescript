@@ -96,6 +96,11 @@ export class Blob {
     }));
   }
 
+  /** The bytes of `blob`, which nobody changes. No program can name this member. */
+  static bytesOf$(blob: Blob): Uint8Array {
+    return blob.#bytes;
+  }
+
   get size(): number {
     return this.#bytes.length;
   }

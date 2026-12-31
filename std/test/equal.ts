@@ -2,6 +2,10 @@
 
 import { BTreeMap, HashMap, HashSet } from "rt:collections";
 
+import { ArrayBuffer, View } from "../lang/array_buffer.ts";
+import type { Uint8Array } from "../lang/typed_arrays.ts";
+import { Blob, viewed } from "../web/blob.ts";
+
 /** Two objects being compared, one inside of the other: a cycle of one has to be a cycle of the other. */
 type Pair = readonly [object, object];
 
@@ -46,7 +50,45 @@ export function entriesOf(value: object): {
       isOrdered: false,
     };
   }
+  if (value instanceof Headers) {
+    return { kind: "Headers", entries: [...value.entries()], isOrdered: true };
+  }
+  if (value instanceof FormData) {
+    return { kind: "FormData", entries: [...value.entries()], isOrdered: true };
+  }
   return null;
+}
+
+/** The name of the class of an object of the language. */
+export function kindOf(value: object): string {
+  return Object.prototype.toString.call(value).slice("[object ".length, -1);
+}
+
+/** The bytes of a buffer, of a view of one or of a blob, or `null` for another object. */
+export function bytesOf(value: object): Uint8Array | null {
+  if (value instanceof Blob) {
+    return Blob.bytesOf$(value);
+  }
+  return value instanceof ArrayBuffer || value instanceof View ? viewed(value) : null;
+}
+
+/** What a blob has besides its bytes: its type, and the name of a file. */
+export function labelOf(value: object): string {
+  if (!(value instanceof Blob)) {
+    return "";
+  }
+  const name = value instanceof File ? value.name : "";
+  return ` ${JSON.stringify([value.type, name])}`;
+}
+
+function areBytesEqual(given: object, expected: object): boolean {
+  const [own, asked] = [bytesOf(given), bytesOf(expected)];
+  return own !== null &&
+    asked !== null &&
+    kindOf(given) === kindOf(expected) &&
+    labelOf(given) === labelOf(expected) &&
+    own.length === asked.length &&
+    asked.every((byte, at) => own[at] === byte);
 }
 
 /** The names and the values of the fields of an object. */
@@ -123,17 +165,15 @@ function areObjectsEqual(
       expected instanceof Date &&
       Object.is(given.getTime(), expected.getTime());
   }
-  if (given instanceof Uint8Array || expected instanceof Uint8Array) {
-    return given instanceof Uint8Array &&
-      expected instanceof Uint8Array &&
-      given.length === expected.length &&
-      expected.every((byte, at) => given[at] === byte);
+  if (bytesOf(given) !== null || bytesOf(expected) !== null) {
+    return areBytesEqual(given, expected);
   }
   if (given instanceof Error || expected instanceof Error) {
     return given instanceof Error &&
       expected instanceof Error &&
       given.name === expected.name &&
-      given.message === expected.message;
+      given.message === expected.message &&
+      given.code === expected.code;
   }
   const [own, asked] = [entriesOf(given), entriesOf(expected)];
   if (own !== null || asked !== null) {

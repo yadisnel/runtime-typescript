@@ -1,6 +1,7 @@
 // A value as the lines of a message, and what two of them differ in.
 
-import { entriesOf, fieldsOf } from "./equal.ts";
+import { TypedArray } from "../lang/typed_array.ts";
+import { bytesOf, entriesOf, fieldsOf, kindOf, labelOf } from "./equal.ts";
 
 const INDENT = "  ";
 const PLAIN = /^[A-Za-z_$][\w$]*$/;
@@ -28,11 +29,14 @@ function shownObject(value: object, around: readonly object[]): string {
   if (value instanceof Date) {
     return Number.isNaN(value.getTime()) ? "Invalid Date" : `Date ${value.toISOString()}`;
   }
-  if (value instanceof Uint8Array) {
-    return `Uint8Array [${value.join(", ")}]`;
+  const bytes = bytesOf(value);
+  if (bytes !== null) {
+    const items = value instanceof TypedArray ? value.join(", ") : bytes.join(", ");
+    return `${kindOf(value)}${labelOf(value)} [${items}]`;
   }
   if (value instanceof Error) {
-    return `[${value.name}: ${value.message}]`;
+    const code = value.code === undefined ? "" : ` [${value.code}]`;
+    return `[${value.name}${code}: ${value.message}]`;
   }
   const held = entriesOf(value);
   if (held !== null) {

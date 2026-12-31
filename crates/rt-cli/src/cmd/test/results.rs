@@ -51,6 +51,12 @@ impl Results {
         self.tests.is_empty() && self.others.is_empty()
     }
 
+    /// Whether every test ran to its end, so that no snapshot is missing because of what failed before it.
+    #[must_use]
+    pub fn is_whole(&self) -> bool {
+        self.failures() == 0
+    }
+
     /// How many tests failed, with what failed besides them.
     #[must_use]
     pub fn failures(&self) -> usize {
@@ -242,6 +248,7 @@ mod tests {
     fn a_process_that_ends_in_a_test_fails_that_test() {
         let lines = [r#"@{"kind":"start","name":"a","timeout":1}"#, "last words"];
         let results = follow(&lines, &End::Signal(6));
+        assert!(!results.is_whole());
         let text = "the process ended by the signal 6; the tests after it did not run".to_owned();
         assert_eq!(results.tests[0].problems, [Problem { text, ..Problem::default() }]);
         assert_eq!(results.tests[0].output, "last words\n");

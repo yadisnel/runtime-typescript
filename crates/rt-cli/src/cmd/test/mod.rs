@@ -155,7 +155,7 @@ fn file(project: &Project, (program, service): (&Program, &Service), path: &str,
         }
     };
     // A file that did not run whole says nothing of the snapshots that it did not take.
-    let is_whole = asked.filter.is_empty() && asked.tags.is_empty() && results.others.is_empty();
+    let is_whole = asked.filter.is_empty() && asked.tags.is_empty() && results.is_whole();
     let changes = compared(&path_of(&project.folder.join(path)), &mut results, asked.update, is_whole);
     let changes = changes.unwrap_or_else(|problem| {
         results.others.extend(of_file(Problem { text: problem, ..Problem::default() }).others);

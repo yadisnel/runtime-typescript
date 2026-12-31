@@ -12,6 +12,9 @@ use std::time::{Duration, Instant};
 
 use super::results::End;
 
+/// How long the lines of a process that has ended may take to come. Another process that it left may have its output open.
+const LAST_LINES: Duration = Duration::from_millis(100);
+
 /// What reads the lines of a process.
 pub trait Reader {
     /// Reads a line that the process wrote, to the standard output or to the standard error.
@@ -32,23 +35,24 @@ pub fn run(mut command: Command, reader: &mut dyn Reader) -> io::Result<End> {
     let mut child = command.stdin(Stdio::null()).stdout(input.try_clone()?).stderr(input).spawn()?;
     // It has the ends of the pipe where the process writes, which would never close.
     drop(command);
-    thread::scope(|scope| {
-        let (sender, lines) = channel();
-        scope.spawn(move || {
-            for line in BufReader::new(output).split(b'\n').map_while(Result::ok) {
-                if sender.send(String::from_utf8_lossy(&line).into_owned()).is_err() {
-                    return;
-                }
+    let (sender, lines) = channel();
+    // Nobody waits for this thread: what the process left running may keep the output open for ever.
+    thread::spawn(move || {
+        for line in BufReader::new(output).split(b'\n').map_while(Result::ok) {
+            if sender.send(String::from_utf8_lossy(&line).into_owned()).is_err() {
+                return;
             }
-        });
-        follow(&mut child, &lines, reader)
-    })
+        }
+    });
+    follow(&mut child, &lines, reader)
 }
 
 fn follow(child: &mut Child, lines: &Receiver<String>, reader: &mut dyn Reader) -> io::Result<End> {
     let mut last = Instant::now();
+    let mut end = None;
     loop {
-        match lines.recv_timeout(reader.patience().saturating_sub(last.elapsed())) {
+        let left = reader.patience().saturating_sub(last.elapsed());
+        match lines.recv_timeout(left.min(LAST_LINES)) {
             Ok(line) => {
                 let before = reader.patience();
                 reader.line(&line);
@@ -59,9 +63,15 @@ fn follow(child: &mut Child, lines: &Receiver<String>, reader: &mut dyn Reader) 
             }
             Err(RecvTimeoutError::Disconnected) => return child.wait().map(ended),
             Err(RecvTimeoutError::Timeout) => {
-                child.kill()?;
-                child.wait()?;
-                return Ok(End::Silent);
+                if let Some(status) = end {
+                    return Ok(ended(status));
+                }
+                end = child.try_wait()?;
+                if end.is_none() && left <= LAST_LINES {
+                    child.kill()?;
+                    child.wait()?;
+                    return Ok(End::Silent);
+                }
             }
         }
     }
@@ -101,7 +111,7 @@ pub fn command(executable: &Path, folder: &Path, arguments: &[&str]) -> Command 
 #[cfg(test)]
 mod tests {
     use std::process::Command;
-    use std::time::Duration;
+    use std::time::{Duration, Instant};
 
     use super::{Reader, at_once, run};
     use crate::cmd::test::results::End;
@@ -139,6 +149,14 @@ mod tests {
     fn a_silent_process_is_ended_and_so_is_one_that_never_stops_writing() {
         assert_eq!(shell("echo short; exec sleep 60").1, End::Silent);
         assert_eq!(shell("echo short; while :; do echo again; done").1, End::Silent);
+    }
+
+    #[test]
+    fn a_process_that_leaves_another_one_with_its_output_ends_when_it_ends() {
+        let start = Instant::now();
+        assert_eq!(shell("echo one; sleep 30 & exit 3"), (vec!["one".to_owned()], End::Code(3)));
+        assert_eq!(shell("echo short; sleep 30 & exec sleep 30").1, End::Silent);
+        assert!(start.elapsed() < Duration::from_secs(10), "{:?}", start.elapsed());
     }
 
     #[test]

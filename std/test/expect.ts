@@ -1,7 +1,8 @@
 // What a test expects of a value.
 
-import { HashMap, HashSet } from "rt:collections";
+import { BTreeMap, HashMap, HashSet } from "rt:collections";
 
+import { TypedArray } from "../lang/typed_array.ts";
 import { areEqual, type Mode } from "./equal.ts";
 import { ExpectationError } from "./errors.ts";
 import { noteSnapshot } from "./report.ts";
@@ -116,9 +117,10 @@ export class Expectation<T> {
   /** It is a number that differs from another in less than half of the last of `digits` decimals. */
   toBeCloseTo(expected: number, digits: number = USUAL_DIGITS): void {
     const value: unknown = this.#value;
-    const isClose =
-      typeof value === "number" &&
-      (Object.is(value, expected) || Math.abs(value - expected) < 10 ** -digits / 2);
+    if (typeof value !== "number") {
+      throw notAsked("a number", value);
+    }
+    const isClose = Object.is(value, expected) || Math.abs(value - expected) < 10 ** -digits / 2;
     this.#say(isClose, `be within ${digits} decimals of ${expected}`);
   }
 
@@ -130,19 +132,21 @@ export class Expectation<T> {
   /** It is a text or a list of that length, or a collection of that size. */
   toHaveLength(length: number): void {
     const size = sizeOf(this.#value);
-    this.#say(
-      size === length,
-      `have the length ${length}`,
-      size === null ? "" : `, whose length is ${size}`,
-    );
+    if (size === null) {
+      throw notAsked("a value with a length", this.#value);
+    }
+    this.#say(size === length, `have the length ${length}`, `, whose length is ${size}`);
   }
 
   /** It is a text that has another one inside, or that matches a pattern. */
   toMatch(pattern: RegExp | string): void {
     const value: unknown = this.#value;
-    const matches =
-      typeof value === "string" &&
-      (typeof pattern === "string" ? value.includes(pattern) : value.search(pattern) >= 0);
+    if (typeof value !== "string") {
+      throw notAsked("a text", value);
+    }
+    const matches = typeof pattern === "string"
+      ? value.includes(pattern)
+      : value.search(pattern) >= 0;
     this.#say(matches, `match ${String(pattern)}`);
   }
 
@@ -223,7 +227,7 @@ export class Expectation<T> {
   #order(limit: number | bigint): number {
     const value: unknown = this.#value;
     if (typeof value !== "number" && typeof value !== "bigint") {
-      throw new ExpectationError(`expected a number, received ${shown(value)}`);
+      throw notAsked("a number", value);
     }
     if (value < limit) {
       return -1;
@@ -243,8 +247,13 @@ export class Expectation<T> {
     if (value instanceof Set || value instanceof HashSet) {
       return [...value.values()].some((held: unknown) => areEqual(held, item, "equal"));
     }
-    return false;
+    throw notAsked("a text, a list or a set", value);
   }
+}
+
+/** The error of a question that has no answer for a value, neither with `not`. */
+function notAsked(expected: string, value: unknown): ExpectationError {
+  return new ExpectationError(`expected ${expected}, received ${shown(value)}`);
 }
 
 function isTruthy(value: unknown): boolean {
@@ -252,14 +261,15 @@ function isTruthy(value: unknown): boolean {
 }
 
 function sizeOf(value: unknown): number | null {
-  if (typeof value === "string" || Array.isArray(value) || value instanceof Uint8Array) {
+  if (typeof value === "string" || Array.isArray(value) || value instanceof TypedArray) {
     return value.length;
   }
   const isCollection =
     value instanceof Map ||
     value instanceof Set ||
     value instanceof HashMap ||
-    value instanceof HashSet;
+    value instanceof HashSet ||
+    value instanceof BTreeMap;
   return isCollection ? Number(value.size) : null;
 }
 
