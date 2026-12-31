@@ -3,6 +3,7 @@ import { inside } from "rt:core/task_local";
 import { trace } from "rt:trace";
 import { type EndedSpan, tracing } from "rt:trace/span";
 import "rt:trace/server";
+import { digitsOf } from "rt:trace/context";
 import { Ctx } from "rt:web/context";
 import { Served } from "rt:web/served";
 import { traced } from "rt:web/traced";
@@ -11,9 +12,10 @@ const PARENT = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01";
 const lines: string[] = [];
 
 function shown(span: EndedSpan): string {
-  const { context, parentId, kind, name, attributes, events, failure } = span;
+  const { context, kind, name, attributes, events, failure } = span;
+  const parentId = span.parentId === 0 ? "" : digitsOf(span.parentId);
   const values = [...attributes].map(([key, value]) => `${key}=${value}`).join(" ");
-  const own = context.traceId === PARENT.split("-")[1] ? "its trace" : "a new trace";
+  const own = context.shown.traceId === PARENT.split("-")[1] ? "its trace" : "a new trace";
   // The id of a span of the program is another one each time.
   const parent = parentId === "" || PARENT.includes(parentId) ? parentId : "a span";
   return `${kind} ${name} [${parent}] ${own} ${events.length} ${failure ?? ""}\n  ${values}`;

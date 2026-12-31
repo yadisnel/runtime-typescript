@@ -24,9 +24,10 @@ pub enum Operation {
     /// requests; its host and its path; how many headers there are, each one with its name and its value; and the
     /// attributes of the program.
     Configure,
-    /// Takes a span: the number of its kind, its start, its end and whether an error ended it; its trace, its identifier,
-    /// that of its parent, its `tracestate`, its name and the message of the error; its attributes; and how many events
-    /// it has, each one with its time, its name and its attributes.
+    /// Takes a span: the number of its kind, its start, its end and whether an error ended it; the two parts of its trace,
+    /// its identifier and that of its parent, 0 when it has none, each one as a number of 64 bits; its `tracestate`, its
+    /// name and the message of the error; its attributes; and how many events it has, each one with its time, its name and
+    /// its attributes.
     Export,
     /// Gives how many spans of the program were lost, and how many reports.
     Dropped,
@@ -139,9 +140,7 @@ pub fn now(asked: Asked) -> Ended {
             SPANS.configure(options(&mut given, |json| if json == 1 { Encoding::Json } else { Encoding::Protobuf }))
         }
         Some(Operation::Export) => {
-            if let Some(span) = span(&mut given) {
-                SPANS.push(span);
-            }
+            SPANS.push(span(&mut given));
             Ok(Answer::default())
         }
         Some(Operation::Dropped) => Ok(Answer::of_numbers(vec![SPANS.dropped(), REPORTS.dropped()])),
@@ -195,18 +194,19 @@ fn event(given: &mut Arguments) -> Event {
     Event { time: given.given().unwrap_or_default(), name: given.text(), attributes: attributes(given) }
 }
 
-fn span(given: &mut Arguments) -> Option<Span> {
+fn span(given: &mut Arguments) -> Span {
     let kind = given.given().unwrap_or(1);
     let (start, end) = (given.given().unwrap_or_default(), given.given().unwrap_or_default());
     let has_failed = given.flag();
-    let (trace, own, parent) = (given.text(), given.text(), given.text());
+    let (high, low) = (given.number(), given.number());
+    let (own, parent) = (given.number(), given.number());
     let (state, name, failure) = (given.text(), given.text(), given.text());
     let attributes = attributes(given);
     let count = given.number();
-    Some(Span {
-        trace_id: id(&trace)?,
-        span_id: id(&own)?,
-        parent_id: id(&parent),
+    Span {
+        trace_id: ((u128::from(high.cast_unsigned()) << 64) | u128::from(low.cast_unsigned())).to_be_bytes(),
+        span_id: own.to_be_bytes(),
+        parent_id: (parent != 0).then(|| parent.to_be_bytes()),
         state,
         name,
         kind,
@@ -215,7 +215,7 @@ fn span(given: &mut Arguments) -> Option<Span> {
         attributes,
         events: (0..count).map(|_| event(given)).collect(),
         failure: has_failed.then_some(failure),
-    })
+    }
 }
 
 fn report(id_of_report: [u8; 16], given: &mut Arguments) -> Report {

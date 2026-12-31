@@ -22,7 +22,7 @@ class Trace {
 
   /** The span that the headers of a request bring. */
   extract(headers: Headers): SpanContext | undefined {
-    return extract(headers);
+    return extract(headers)?.shown;
   }
 }
 

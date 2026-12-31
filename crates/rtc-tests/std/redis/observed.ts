@@ -1,9 +1,10 @@
-// @std: trace/span
+// @std: trace/span trace/context
 // The metrics and the spans of the commands of `rt:redis`. Nobody listens on the port 1, so all of them fail.
 // The tests run on one core that says it is two, so `collect` finds the numbers of the core twice.
 import { metrics } from "rt:metrics";
 import { redis } from "rt:redis";
 import { trace } from "rt:trace";
+import { digitsOf } from "rt:trace/context";
 import { tracing } from "rt:trace/span";
 
 const lines: string[] = [];
@@ -13,7 +14,7 @@ tracing.isExported = true;
 tracing.sampler = "always";
 tracing.export = ({ parentId, name, kind, attributes }) => {
   const shown = [...attributes].map(([key, value]) => `${key}=${value}`).join(" ");
-  lines.push(`${kind} ${name} child ${parentId === outer} ${shown}`);
+  lines.push(`${kind} ${name} child ${digitsOf(parentId) === outer} ${shown}`);
 };
 
 async function failure(work: () => Promise<unknown>): Promise<void> {

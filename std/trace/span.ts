@@ -2,7 +2,7 @@
 
 import type { HashMap } from "../collections/mod.ts";
 import { inside, TaskLocal } from "../core/task_local.ts";
-import { type SpanContext, parentText, parsed, randomId } from "./context.ts";
+import { childOf, firstOf, Identity, type SpanContext, parentText, parsed } from "./context.ts";
 import { timeNow } from "./native.ts";
 import { type Sampler, isKept } from "./sampler.ts";
 
@@ -18,9 +18,9 @@ interface SpanEvent {
 
 /** A span that ended, as the exporter takes it. */
 export interface EndedSpan {
-  readonly context: SpanContext;
-  /** The identifier of the parent, or an empty text. */
-  readonly parentId: string;
+  readonly context: Identity;
+  /** The identifier of the parent, or 0. */
+  readonly parentId: i64;
   readonly name: string;
   readonly kind: SpanKind;
   readonly start: i64;
@@ -31,12 +31,13 @@ export interface EndedSpan {
   readonly failure: string | undefined;
 }
 
-/** The groups of digits of the identifier of a trace and of that of a span. */
-const TRACE_GROUPS = 4;
-const SPAN_GROUPS = 2;
+// What the spans that have neither share.
+const NO_ATTRIBUTES: ReadonlyMap<string, AttributeValue> = new Map();
+const NO_EVENTS: readonly SpanEvent[] = [];
 
-let made: (context: SpanContext, parentId: string, name: string, kind: SpanKind) => Span;
+let made: (context: Identity, parentId: i64, name: string, kind: SpanKind) => Span;
 let ended: (span: Span) => EndedSpan;
+let identityOf: (span: Span) => Identity;
 let named: (span: Span, name: string) => void;
 
 /** The span of the running code. */
@@ -67,8 +68,8 @@ function copied(attributes: Attributes | undefined): Map<string, AttributeValue>
  * ```
  */
 export class Span {
-  readonly #context: SpanContext;
-  readonly #parentId: string;
+  readonly #context: Identity;
+  readonly #parentId: i64;
   #name: string;
   readonly #kind: SpanKind;
   readonly #start: i64 = timeNow();
@@ -86,16 +87,17 @@ export class Span {
       kind: span.#kind,
       start: span.#start,
       end: timeNow(),
-      attributes: span.#attributes ?? new Map(),
-      events: span.#events ?? [],
+      attributes: span.#attributes ?? NO_ATTRIBUTES,
+      events: span.#events ?? NO_EVENTS,
       failure: span.#failure,
     });
+    identityOf = (span) => span.#context;
     named = (span, name) => {
       span.#name = name;
     };
   }
 
-  private constructor(context: SpanContext, parentId: string, name: string, kind: SpanKind) {
+  private constructor(context: Identity, parentId: i64, name: string, kind: SpanKind) {
     this.#context = context;
     this.#parentId = parentId;
     this.#name = name;
@@ -103,7 +105,7 @@ export class Span {
   }
 
   get context(): SpanContext {
-    return this.#context;
+    return this.#context.shown;
   }
 
   setAttribute(k: string, v: AttributeValue): void {
@@ -141,6 +143,11 @@ export function current(): Span | undefined {
   return spans.value;
 }
 
+function identityNow(): Identity | undefined {
+  const own = spans.value;
+  return own === undefined ? undefined : identityOf(own);
+}
+
 /** Gives a span that has not ended another name. */
 export function rename(span: Span, name: string): void {
   named(span, name);
@@ -150,7 +157,7 @@ export function rename(span: Span, name: string): void {
 export interface SpanOptions {
   kind?: SpanKind;
   attributes?: Attributes;
-  parent?: SpanContext;
+  parent?: Identity;
   /** The id of the trace of a span without a parent. */
   traceId?: string;
   /** The code of the span that goes on when it has ended, which stays in its trace. */
@@ -158,11 +165,12 @@ export interface SpanOptions {
 }
 
 function started(name: string, options: SpanOptions | undefined): Span {
-  const parent = options?.parent ?? current()?.context;
-  const traceId = parent?.traceId ?? options?.traceId ?? randomId(TRACE_GROUPS);
-  const isSampled = isKept(tracing.sampler, traceId, parent);
-  const context = { traceId, spanId: randomId(SPAN_GROUPS), isSampled, state: parent?.state ?? "" };
-  const span = made(context, parent?.spanId ?? "", name, options?.kind ?? "internal");
+  const { sampler } = tracing;
+  const parent = options?.parent ?? identityNow();
+  const context = parent === undefined
+    ? firstOf(options?.traceId, (low) => isKept(sampler, low))
+    : childOf(parent, isKept(sampler, parent.low, parent));
+  const span = made(context, parent?.span ?? 0, name, options?.kind ?? "internal");
   if (options?.attributes !== undefined) {
     for (const [k, v] of copied(options.attributes)) {
       span.setAttribute(k, v);
@@ -191,7 +199,7 @@ export async function span<T>(
 }
 
 function exported(own: Span): void {
-  if (own.context.isSampled) {
+  if (identityOf(own).isSampled) {
     tracing.export(ended(own));
   }
 }
@@ -223,6 +231,6 @@ export function inject(headers: Headers): void {
   }
 }
 
-export function extract(headers: Headers): SpanContext | undefined {
+export function extract(headers: Headers): Identity | undefined {
   return parsed(headers.get("traceparent"), headers.get("tracestate"));
 }

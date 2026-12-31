@@ -1,9 +1,10 @@
 // @http
-// @std: trace/span
+// @std: trace/span trace/context
 // The span and the headers of the requests of `httpClient`. The server gives back what
 // it got.
 import { httpClient } from "rt:http";
 import { trace } from "rt:trace";
+import { digitsOf } from "rt:trace/context";
 import { tracing } from "rt:trace/span";
 
 const lines: string[] = [];
@@ -15,8 +16,8 @@ tracing.export = ({ context, parentId, name, kind, attributes }) => {
   const shown = [...attributes]
     .filter(([key]) => key !== "server.port")
     .map(([key, value]) => `${key}=${value}`);
-  const isChild = parentId === outer && context.traceId === whole;
-  sent.push(context.spanId);
+  const isChild = digitsOf(parentId) === outer && context.shown.traceId === whole;
+  sent.push(context.shown.spanId);
   lines.push(`${kind} ${name} child ${isChild} ${shown.join(" ").replace(/:\d+\//, "/")}`);
 };
 

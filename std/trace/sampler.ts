@@ -1,14 +1,13 @@
 // Which traces are kept.
 
-import type { SpanContext } from "./context.ts";
+import type { Identity } from "./context.ts";
 import { badRatio } from "./errors.ts";
 
 export type Sampler = { ratio: f64 } | "always" | "never" | "parent";
 
-/** The digits at the end of the identifier of a trace that decide, and the numbers that they can be. */
-const DECIDING = -14;
+/** The bits at the end of the identifier of a trace that decide, and the numbers that they can be. */
+const DECIDING: i64 = 0xff_ffff_ffff_ffff;
 const NUMBERS = 2 ** 56;
-const HEX = 16;
 
 export function check(sampler: Sampler): void {
   if (typeof sampler === "object" && !(sampler.ratio >= 0 && sampler.ratio <= 1)) {
@@ -16,18 +15,13 @@ export function check(sampler: Sampler): void {
   }
 }
 
-/** Whether a new span is kept. A span with a parent does as its parent, so a trace is whole or is not there. */
-export function isKept(
-  sampler: Sampler,
-  traceId: string,
-  parent: SpanContext | undefined,
-): boolean {
+/** Whether a new span is kept, by the end of the identifier of its trace. One with a parent does as its parent, so a trace is whole or is not there. */
+export function isKept(sampler: Sampler, low: i64, parent?: Identity): boolean {
   if (sampler === "always" || sampler === "never") {
     return sampler === "always";
   }
   if (parent !== undefined) {
     return parent.isSampled;
   }
-  return sampler === "parent" ||
-    Number.parseInt(traceId.slice(DECIDING), HEX) < sampler.ratio * NUMBERS;
+  return sampler === "parent" || Number(low & DECIDING) < sampler.ratio * NUMBERS;
 }

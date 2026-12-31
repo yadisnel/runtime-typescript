@@ -127,9 +127,10 @@ export function send(span: EndedSpan): void {
     .number(span.start)
     .number(span.end)
     .flag(failure !== undefined)
-    .text(context.traceId)
-    .text(context.spanId)
-    .text(span.parentId)
+    .number(context.high)
+    .number(context.low)
+    .number(context.span)
+    .number(span.parentId)
     .text(context.state)
     .text(span.name)
     .text(failure ?? "");

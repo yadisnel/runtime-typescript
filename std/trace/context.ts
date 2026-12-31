@@ -1,5 +1,7 @@
 // The identity of a span and its form in the headers of a request: W3C Trace Context.
 
+import { wrapped } from "../net/native.ts";
+
 /** What tells a span from the others in every system of a trace. */
 export interface SpanContext {
   /** 32 hexadecimal digits. */
@@ -14,10 +16,12 @@ export interface SpanContext {
 const TRACE_PARENT = /^([0-9a-f]{2})-([0-9a-f]{32})-([0-9a-f]{16})-([0-9a-f]{2})(-.*)?$/;
 const NO_VERSION = "ff";
 const FIRST_VERSION = "00";
+const TRACE_ID = /^[0-9a-f]{32}$/;
 const NOTHING = /^0+$/;
 const SAMPLED = 1;
 const HEX = 16;
-/** The numbers that eight digits can be. */
+/** The digits of a number of 32 bits, and how many of those numbers there are. */
+const HALF = 8;
 const RANDOM = 0x1_0000_0000;
 const BYTE = 0xff;
 /** The two digits of each byte. */
@@ -26,24 +30,75 @@ const BYTES: readonly string[] = Array.from(
   (_, byte) => byte.toString(HEX).padStart(2, "0"),
 );
 
-function digitsOf(byte: number): string {
-  return BYTES[byte & BYTE] ?? "";
+/** The 16 digits of a part of an identifier. */
+export function digitsOf(part: i64): string {
+  let text = "";
+  for (let shift: i64 = 56; shift >= 0; shift -= 8) {
+    text += BYTES[Number((part >> shift) & 0xff)] ?? "";
+  }
+  return text;
 }
 
-/** A random identifier of some groups of eight digits, never all zeros. */
-export function randomId(groups: number): string {
-  let id = "";
-  let isNothing = true;
-  for (let group = 0; group < groups; group += 1) {
-    const four = Math.floor(Math.random() * RANDOM);
-    isNothing &&= four === 0;
-    id += `${digitsOf(four >> 24)}${digitsOf(four >> 16)}${digitsOf(four >> 8)}${digitsOf(four)}`;
+/** The part of an identifier that 16 digits are. */
+function partOf(digits: string): i64 {
+  const high = Number.parseInt(digits.slice(0, HALF), HEX);
+  const low = Number.parseInt(digits.slice(HALF), HEX);
+  return (wrapped<number, i64>(high) << 32) | wrapped<number, i64>(low);
+}
+
+/** A part of a random identifier, never 0. */
+function randomPart(): i64 {
+  const high = wrapped<number, i64>(Math.random() * RANDOM);
+  const low = wrapped<number, i64>(Math.random() * RANDOM);
+  const part = (high << 32) | low;
+  return part === 0 ? 1 : part;
+}
+
+/** The identity of a span of this program or of another. Its identifiers are numbers, since few spans need their texts. */
+export class Identity {
+  #shown: SpanContext | undefined = undefined;
+  /** The two parts of the identifier of the trace. */
+  readonly high: i64;
+  readonly low: i64;
+  readonly span: i64;
+  readonly isSampled: boolean;
+  readonly state: string;
+
+  constructor(high: i64, low: i64, span: i64, isSampled: boolean, state: string) {
+    this.high = high;
+    this.low = low;
+    this.span = span;
+    this.isSampled = isSampled;
+    this.state = state;
   }
-  return isNothing ? randomId(groups) : id;
+
+  /** What a program sees of it. */
+  get shown(): SpanContext {
+    this.#shown ??= {
+      traceId: digitsOf(this.high) + digitsOf(this.low),
+      spanId: digitsOf(this.span),
+      isSampled: this.isSampled,
+      state: this.state,
+    };
+    return this.#shown;
+  }
+}
+
+/** The identity of a new span of the trace of `parent`. */
+export function childOf(parent: Identity, isSampled: boolean): Identity {
+  return new Identity(parent.high, parent.low, randomPart(), isSampled, parent.state);
+}
+
+/** The identity of the first span of a trace, whose identifier is `traceId` when it is one. `isKept` is asked its end. */
+export function firstOf(traceId: string | undefined, isKept: (low: i64) => boolean): Identity {
+  const isGiven = traceId !== undefined && TRACE_ID.test(traceId);
+  const high = isGiven ? partOf(traceId.slice(0, HEX)) : randomPart();
+  const low = isGiven ? partOf(traceId.slice(HEX)) : randomPart();
+  return new Identity(high, low, randomPart(), isKept(low), "");
 }
 
 /** What the text of `traceparent` says, or `undefined` when it is not one. */
-export function parsed(parent: string | null, state: string | null): SpanContext | undefined {
+export function parsed(parent: string | null, state: string | null): Identity | undefined {
   const found = TRACE_PARENT.exec(parent?.trim() ?? "");
   const [, version = "", traceId = "", spanId = "", flags = "", more] = found ?? [];
   const isWrong =
@@ -56,7 +111,8 @@ export function parsed(parent: string | null, state: string | null): SpanContext
     return undefined;
   }
   const isSampled = (Number.parseInt(flags, HEX) & SAMPLED) !== 0;
-  return { traceId, spanId, isSampled, state: state ?? "" };
+  const [high, low] = [partOf(traceId.slice(0, HEX)), partOf(traceId.slice(HEX))];
+  return new Identity(high, low, partOf(spanId), isSampled, state ?? "");
 }
 
 /** The text of `traceparent` for a span. */
