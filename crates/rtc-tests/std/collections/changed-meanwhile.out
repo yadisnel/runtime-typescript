@@ -1,0 +1,21 @@
+60 true
+60 true
+TypeError ERR_INVALID_STATE
+RangeError undefined 60 60
+RangeError undefined 60 60
+1,2,3,1,2,3
+done 40
+TypeError ERR_INVALID_STATE 0
+TypeError ERR_INVALID_STATE 10
+RangeError undefined 40
+done true 200
+TypeError ERR_INVALID_STATE true 200
+TypeError ERR_INVALID_STATE true 200
+RangeError undefined true 200
+RangeError undefined true 200
+done true 200
+TypeError ERR_INVALID_STATE
+TypeError ERR_INVALID_STATE
+TypeError ERR_INVALID_STATE
+0 0
+20 1

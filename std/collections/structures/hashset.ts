@@ -1,4 +1,5 @@
 import { elementAt } from "../native.ts";
+import { checkUnchanged } from "./bounds.ts";
 import { FromLast, Table } from "./table.ts";
 
 /**
@@ -82,7 +83,10 @@ export class HashSet<T> extends Table<T> {
   /** Keeps the values that `pred` accepts. */
   retain(pred: (v: T) => boolean): void {
     for (let place = this.size - 1; place >= 0; place -= 1) {
-      if (!pred(elementAt(this.items, place))) {
+      const size = this.size;
+      const isKept = pred(elementAt(this.items, place));
+      checkUnchanged(this.size === size);
+      if (!isKept) {
         this.takeOut(place);
       }
     }

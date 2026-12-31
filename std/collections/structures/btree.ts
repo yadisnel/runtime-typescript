@@ -1,4 +1,5 @@
 import { elementAt, firstPlaces, lengthOf, putAt } from "../native.ts";
+import { checkUnchanged } from "./bounds.ts";
 import { insertAt, removeAt, takeFrom } from "./lists.ts";
 import { orderOf } from "./order.ts";
 
@@ -226,7 +227,10 @@ export class BTreeMap<K, V> {
   constructor(private readonly order?: (a: K, b: K) => i32) {}
 
   private compare(a: K, b: K): i32 {
-    return this.order === undefined ? orderOf(a, b) : this.order(a, b);
+    const changes = this.changes;
+    const order = this.order === undefined ? orderOf(a, b) : this.order(a, b);
+    checkUnchanged(this.changes === changes);
+    return order;
   }
 
   get size(): i64 {
@@ -291,13 +295,20 @@ export class BTreeMap<K, V> {
     if (!this.has(k)) {
       return undefined;
     }
+    // The search moves keys between the nodes, also when an error in `order` ends it.
+    this.changes += 1;
+    this.lower();
     const value = this.take(k);
+    this.lower();
+    this.entriesHeld -= 1;
+    return value;
+  }
+
+  /** Takes out a root without keys, whose only child has them all. */
+  private lower(): void {
     if (this.root.count === 0 && !this.root.isLeaf()) {
       this.root = elementAt(this.root.children, 0);
     }
-    this.entriesHeld -= 1;
-    this.changes += 1;
-    return value;
   }
 
   first(): [K, V] | undefined {

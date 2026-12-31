@@ -1,5 +1,5 @@
 import { elementAt, firstPlaces, lengthOf, listWith, putAt } from "../native.ts";
-import { checkCount, checkPlace } from "./bounds.ts";
+import { checkCount, checkPlace, checkUnchanged } from "./bounds.ts";
 import { insertAt, removeAt } from "./lists.ts";
 import { orderOf, sameKey } from "./order.ts";
 import { sortStable, sortUnstable } from "./sort.ts";
@@ -125,8 +125,9 @@ export class Vec<T> {
     }
   }
 
+  /** Adds each of `items` at the end. A list that is given itself has its elements twice. */
   extend(items: Iterable<T>): void {
-    for (const item of items) {
+    for (const item of items === this ? this.toArray() : items) {
       this.push(item);
     }
   }
@@ -142,23 +143,30 @@ export class Vec<T> {
     return out;
   }
 
-  /** Sorts the list. Equal elements keep the order they have. */
+  /**
+   * Sorts the list. Equal elements keep the order they have. It sorts a copy, so the list stays as it was when `compare`
+   * throws, and what `compare` does to the list is lost.
+   */
   sort(compare: (a: T, b: T) => i32 = orderOf): void {
-    this.items = sortStable(this.items, compare);
-    this.room = this.length > this.room ? this.length : this.room;
+    this.replace(sortStable(this.toArray(), compare));
   }
 
+  /** Sorts the list as `sort` does, with equal elements in any order. */
   sortUnstable(compare: (a: T, b: T) => i32 = orderOf): void {
-    sortUnstable(this.items, compare);
+    const items = this.toArray();
+    sortUnstable(items, compare);
+    this.replace(items);
   }
 
   /** The index of `v` in a sorted list, or `-(insertion point) - 1`. */
   binarySearch(v: T, compare: (a: T, b: T) => i32 = orderOf): i64 {
+    const length = this.length;
     let low: i64 = 0;
-    let high = this.length;
+    let high = length;
     while (low < high) {
       const middle = low + ((high - low) >> 1);
       const order = compare(elementAt(this.items, middle), v);
+      checkUnchanged(this.length === length);
       if (order === 0) {
         return middle;
       }
@@ -264,6 +272,11 @@ export class Vec<T> {
 
   protected value$(at: i64): T {
     return elementAt(this.items, at);
+  }
+
+  private replace(items: T[]): void {
+    this.items = items;
+    this.room = lengthOf(items) > this.room ? lengthOf(items) : this.room;
   }
 
   /** Makes room for an element more: the room doubles when there is none left. */

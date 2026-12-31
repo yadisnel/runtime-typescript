@@ -1,5 +1,5 @@
 import { elementAt, firstPlaces, putAt } from "../native.ts";
-import { checkCount } from "./bounds.ts";
+import { checkCount, checkUnchanged } from "./bounds.ts";
 import { FromLast, Table } from "./table.ts";
 
 /**
@@ -105,7 +105,10 @@ export class HashMap<K, V> extends Table<K> {
   /** Keeps the entries that `pred` accepts. */
   retain(pred: (k: K, v: V) => boolean): void {
     for (let place = this.size - 1; place >= 0; place -= 1) {
-      if (!pred(elementAt(this.items, place), elementAt(this.held, place))) {
+      const size = this.size;
+      const isKept = pred(elementAt(this.items, place), elementAt(this.held, place));
+      checkUnchanged(this.size === size);
+      if (!isKept) {
         this.removeAt(place);
       }
     }

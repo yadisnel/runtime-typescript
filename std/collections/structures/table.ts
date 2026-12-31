@@ -8,6 +8,7 @@ import {
   putAt,
   retyped,
 } from "../native.ts";
+import { checkUnchanged } from "./bounds.ts";
 import { hashOf, isEqual } from "./hashing.ts";
 
 // A Swiss table. Each slot has a control byte: seven bits of the hash of its key, or a mark. A word has the bytes of a
@@ -90,29 +91,43 @@ export abstract class Table<K> {
   /** The hash of a key that the table may get: from now on it has the secret of the process, not that of a build. */
   protected hashOfNew(key: K): i64 {
     if (this.secret !== 0 && hashSecret() === 0) {
-      this.secret = 0;
-      for (let place: i64 = 0; place < this.size; place += 1) {
-        putAt(this.hashes, this.hashOf(elementAt(this.items, place)), place);
+      const size = this.size;
+      const hashes: i64[] = listWith(size);
+      for (let place: i64 = 0; place < size; place += 1) {
+        hashes.push(hashOf(elementAt(this.items, place), 0));
+        checkUnchanged(this.size === size);
       }
-      this.rebuild(this.size);
+      for (let place: i64 = 0; place < size; place += 1) {
+        putAt(this.hashes, elementAt(hashes, place), place);
+      }
+      this.secret = 0;
+      this.rebuild(size);
     }
     return this.hashOf(key);
   }
 
   /** The place of `key`, whose hash is `hash`, or -1. */
   protected search(key: K, hash: i64): i64 {
-    const last = lengthOf(this.controls) - 1;
+    const controls = this.controls;
+    const places = this.places;
+    const size = this.size;
+    const last = lengthOf(controls) - 1;
     if (last < 0) {
       return -1;
     }
     const tags = retyped<i64, u64>(hash & TAG) * ONES;
     let group = (hash >> TAG_BITS) & last;
     for (let step: i64 = 1;; step += 1) {
-      const word = elementAt(this.controls, group);
+      const word = elementAt(controls, group);
       for (let found = zeroBytes(word ^ tags); found !== 0; found &= found - 1) {
-        const place = elementAt(this.places, group * GROUP + retyped<u64, i64>(firstSlot(found)));
-        if (elementAt(this.hashes, place) === hash && isEqual(elementAt(this.items, place), key)) {
-          return place;
+        const place = elementAt(places, group * GROUP + retyped<u64, i64>(firstSlot(found)));
+        if (elementAt(this.hashes, place) === hash) {
+          const isFound = isEqual(elementAt(this.items, place), key);
+          // The `equals` of a key is a function of the program.
+          checkUnchanged(this.size === size && this.controls === controls);
+          if (isFound) {
+            return place;
+          }
         }
       }
       if (emptyBytes(word) !== 0) {

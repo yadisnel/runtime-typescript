@@ -569,16 +569,17 @@ function ordered<T>(values: readonly T[], compare: (a: T, b: T) => number): T[] 
 
 /** The same without a comparator: in the order of the texts of the values. */
 function orderedByText<T>(values: readonly T[]): T[] {
-  const texts: string[] = [];
-  const positions: number[] = [];
+  // Every value is read before the first `toString`, which may change the array.
+  const held: T[] = [];
   const last: T[] = [];
   for (const value of values) {
-    if (value === undefined) {
-      last.push(value);
-    } else {
-      positions.push(texts.length);
-    }
-    texts.push(value === undefined ? "" : textOf(value));
+    (value === undefined ? last : held).push(value);
+  }
+  const texts: string[] = [];
+  const positions: number[] = [];
+  for (const value of held) {
+    positions.push(texts.length);
+    texts.push(textOf(value));
   }
   const sorted = ordered(positions, (a, b) => {
     const left = elementAt(texts, a);
@@ -587,7 +588,7 @@ function orderedByText<T>(values: readonly T[]): T[] {
   });
   const made: T[] = [];
   for (const position of sorted) {
-    made.push(elementAt(values, position));
+    made.push(elementAt(held, position));
   }
   for (const value of last) {
     made.push(value);

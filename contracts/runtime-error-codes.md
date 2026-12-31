@@ -84,7 +84,7 @@ every code of `std/`, `rt-std-*`, the runtime and compiled code is in this table
 | `ERR_INVALID_FILE_URL_PATH` | `TypeError` | `file:` URL with an escaped slash in its path |
 | `ERR_INVALID_IP_ADDRESS` | `TypeError` | Text that is no IP address or no block of them |
 | `ERR_INVALID_PATH` | `TypeError` | Path that is empty or has a NUL byte, or one of `revalidatePath` that does not start with one `/` |
-| `ERR_INVALID_STATE` | `TypeError` | An operation that the state of a stream does not let |
+| `ERR_INVALID_STATE` | `TypeError` | An operation that the state of a stream does not let, or a collection that changes while it calls a function of the program |
 | `ERR_INVALID_URL` | `TypeError` | Text that is no URL |
 | `ERR_INVALID_URL_PATTERN` | `TypeError` | `URLPattern` with text that is no pattern, or with a base URL apart from the parts |
 | `ERR_INVALID_URL_SCHEME` | `TypeError` | URL of another scheme where a `file:` URL is needed |

@@ -20,3 +20,14 @@ export function checkCount(count: i64): void {
     throw error;
   }
 }
+
+/** Checks that the function of the program that was just called left the structure as it was. */
+export function checkUnchanged(isUnchanged: boolean): void {
+  if (!isUnchanged) {
+    const error = new TypeError(
+      "A function that a collection calls while it works changed that collection",
+    );
+    error.code = "ERR_INVALID_STATE";
+    throw error;
+  }
+}
