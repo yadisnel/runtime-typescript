@@ -91,6 +91,10 @@ path = "tests/databases.rs"
 required-features = ["databases"]
 
 [[test]]
+name = "served"
+path = "tests/served.rs"
+
+[[test]]
 name = "services"
 path = "tests/services.rs"
 required-features = ["services"]
@@ -275,3 +279,19 @@ path = "tests/browser.rs"
 [[test]]
 name = "streamed"
 path = "tests/streamed.rs"
+
+[[test]]
+name = "library"
+path = "tests/library.rs"
+
+[[test]]
+name = "clients"
+path = "tests/clients.rs"
+
+[[test]]
+name = "talks"
+path = "tests/talks.rs"
+
+[[test]]
+name = "extension"
+path = "editors/extension.rs"

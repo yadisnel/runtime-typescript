@@ -1,6 +1,6 @@
 // The WebSockets and the events of a server. `/notes` gives what the sockets noted on the core of the connection.
 import type { Ctx } from "rt:http";
-import { sse } from "rt:sse";
+import { sse, type SseEvent } from "rt:sse";
 import { Duration } from "rt:time";
 import { type ServerSocket, ws } from "rt:ws";
 
@@ -96,9 +96,54 @@ async function* ticks(): AsyncGenerator<i32> {
   }
 }
 
+/** Two numbers after `last`; then it waits, when it `holds` its first client. */
+async function* numbers(last: number, holds: boolean): AsyncGenerator<SseEvent<number>> {
+  for (const data of [last + 1, last + 2]) {
+    yield { data, id: `${data}` };
+  }
+  if (holds && last === 0) {
+    await after(60_000);
+  }
+}
+
+/** Goes on after the event that the client had last, up to 4. */
+function counted(ctx: Ctx): Response {
+  const last = Number(ctx.headers.get("last-event-id") ?? 0);
+  if (last >= 4) {
+    return new Response(null, { status: 204 });
+  }
+  return sse(ctx, numbers(last, ctx.url.searchParams.has("hold")), { retry: Duration.millis(10) });
+}
+
+let open: () => void = () => {};
+const gate = new Promise<void>((resolve) => {
+  open = resolve;
+});
+
+/** Handles no message until somebody asks for `/open`, and then says how many came before `count`. */
+function slow(ctx: Ctx): Response {
+  let messages = 0;
+  return ws.upgrade(ctx, {
+    message: async (s, data) => {
+      await gate;
+      if (data === "count") {
+        s.send(`${messages}`);
+      }
+      messages += 1;
+    },
+  });
+}
+
 export default {
   fetch(_request: Request, ctx: Ctx): Response {
     switch (ctx.url.pathname) {
+      case "/numbers":
+        return counted(ctx);
+      case "/slow":
+        return slow(ctx);
+      case "/open":
+        open();
+        return ctx.text("open");
       case "/echo":
         return echo(ctx);
       case "/flood":

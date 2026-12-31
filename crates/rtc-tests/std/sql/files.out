@@ -1,0 +1,11 @@
+no file: ERR_SQL_CONNECTION
+reads: 2000 2001000
+writes: ERR_SQL_QUERY
+pragma: 7
+undone: Error: not this one
+copy: 2000 2001000
+own: 10 55
+again: 10 55
+no folder: ERR_SQL_QUERY
+another database: ERR_SQL_DATABASE
+closed: ERR_SQL_CLOSED

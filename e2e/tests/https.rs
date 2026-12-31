@@ -82,6 +82,7 @@ fn curl_reads_and_writes_with_each_protocol_and_follows_the_way_to_https() {
     assert_eq!(text(followed), "again");
     let headers = fs::read_to_string(folder.join("headers")).expect("the headers");
     assert!(headers.contains(&format!("x-url: {url}")), "{headers}");
+    assert!(headers.contains("strict-transport-security: max-age=3600\r\n"), "{headers}");
     assert_eq!(server.stop().code, Some(0));
 }
 

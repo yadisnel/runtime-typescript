@@ -1,0 +1,15 @@
+[package]
+name = "served"
+version = "0.1.0"
+
+[server]
+port = 3000
+trust_proxy = ["127.0.0.0/8"]
+
+[security]
+csp = "default-src 'none'; script-src 'self' 'nonce-{nonce}'"
+frame = "deny"
+hsts = "1h"
+
+[log]
+output = "stderr"

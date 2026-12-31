@@ -25,22 +25,29 @@ function Form(): JSX.Element {
   const [color, setColor] = signal("red");
   return (
     <form>
-      <input value={name()} onInput={(event) => setName(textOf(event))} />
-      <input type="checkbox" checked={isOn()} onChange={(event) => setOn(isTicked(event))} />
-      <textarea onInput={(event) => setNote(textOf(event))}>{note()}</textarea>
-      <select onChange={(event) => setSize(textOf(event))}>
+      <input aria-label="name" value={name()} onInput={(event) => setName(textOf(event))} />
+      <input
+        aria-label="on"
+        type="checkbox"
+        checked={isOn()}
+        onChange={(event) => setOn(isTicked(event))}
+      />
+      <textarea aria-label="note" onInput={(event) => setNote(textOf(event))}>{note()}</textarea>
+      <select aria-label="size" onChange={(event) => setSize(textOf(event))}>
         <option value="m" selected={size() === "m"}>M</option>
         <option value="l" selected={size() === "l"}>L</option>
       </select>
       <input
         type="radio"
         name="color"
+        aria-label="red"
         checked={color() === "red"}
         onChange={() => setColor("red")}
       />
       <input
         type="radio"
         name="color"
+        aria-label="blue"
         checked={color() === "blue"}
         onChange={() => setColor("blue")}
       />

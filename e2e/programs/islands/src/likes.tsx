@@ -1,6 +1,6 @@
 import { For, island, type JSX, Show, signal } from "rt:ui";
 
-export interface LikesProps {
+interface LikesProps {
   start: number;
   since: Date;
   names: string[];
@@ -26,5 +26,6 @@ function Counter(props: LikesProps): JSX.Element {
 
 export const Likes = island(Counter);
 export const Far = island(Counter, { load: "visible", name: "far" });
+export const Idle = island(Counter, { load: "idle", name: "idle" });
 export const Touched = island(Counter, { load: "interaction", name: "touched" });
 export const Still = island(Counter, { load: "never" });

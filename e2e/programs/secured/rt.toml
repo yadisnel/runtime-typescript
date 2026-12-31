@@ -5,6 +5,9 @@ version = "0.1.0"
 [limits]
 body = "16MiB"
 
+[security]
+hsts = "1h"
+
 [tls]
 mode = "files"
 cert = "cert.pem"

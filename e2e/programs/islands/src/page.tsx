@@ -1,7 +1,7 @@
 import { type JSX, unsafeHTML } from "rt:ui";
 
 import { Fields } from "./fields.tsx";
-import { Far, Likes, Still, Touched } from "./likes.tsx";
+import { Far, Idle, Likes, Still, Touched } from "./likes.tsx";
 import { told } from "./told.ts";
 
 export function Page(): JSX.Element {
@@ -15,6 +15,7 @@ export function Page(): JSX.Element {
         <Still {...props} />
         <div style="height: 9000px"></div>
         <Far {...props} />
+        <Idle {...props} />
         <Fields />
         {unsafeHTML(told)}
       </body>

@@ -194,6 +194,60 @@ fn a_client_that_reads_nothing_does_not_fill_the_memory() {
     assert!(errors.contains("flooded true") && errors.contains("flood 1009"), "{errors}");
 }
 
+/// A frame of a client with a mask of zeros, which leaves the bytes as they are.
+fn frame(first: u8, payload: &[u8]) -> Vec<u8> {
+    let length = u8::try_from(payload.len()).expect("a short frame");
+    [&[first, 0x80 | length, 0, 0, 0, 0], payload].concat()
+}
+
+#[test]
+fn a_message_in_several_frames_and_pieces_comes_whole() {
+    let server = started("1");
+    let mut socket = Socket::connect(server.address, "/echo", &[], false);
+    assert_eq!(socket.text(), "hello ");
+    socket.stream.set_nodelay(true).expect("a connection");
+    // The first cut is inside a character, and a ping goes between two frames.
+    let (start, end) = "héllo".as_bytes().split_at(2);
+    let frames = [frame(0x01, start), frame(0x89, b"here"), frame(0x00, end), frame(0x80, b"")].concat();
+    for piece in frames.chunks(3) {
+        socket.stream.write_all(piece).expect("the server reads");
+        thread::sleep(Duration::from_millis(5));
+    }
+    assert_eq!(socket.text(), "héllo");
+    socket.stream.write_all(&frame(0x80, b"nothing goes on")).expect("the server reads");
+    assert_eq!(socket.end().0, 1002);
+}
+
+#[test]
+fn a_program_that_is_slow_makes_the_client_wait() {
+    /// 64 MiB, far more than what the system keeps for a connection.
+    const MESSAGES: usize = 1024;
+    const MESSAGE: usize = 64 << 10;
+    let server = started("1");
+    let mut socket = Socket::connect(server.address, "/slow", &[], false);
+    let message = vec![0; MESSAGE];
+    for _ in 0..MESSAGES {
+        socket.conn.send_binary(&message).expect("it is open");
+    }
+    socket.conn.send_text("count").expect("it is open");
+    let output = socket.conn.take_output();
+    socket.stream.set_write_timeout(Some(MOMENT * 3)).expect("a limit for the wait");
+    let mut written = 0;
+    let stopped = loop {
+        match socket.stream.write(&output[written..]) {
+            Ok(count) => written += count,
+            Err(error) => break error,
+        }
+        assert!(written < output.len(), "the server takes all that nobody handles");
+    };
+    assert!(matches!(stopped.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut), "{stopped}");
+    assert!(written < output.len() / 2, "{written}");
+    assert_eq!(Client::connect(server.address).get("/open").body, "open");
+    socket.stream.set_write_timeout(Some(PATIENCE)).expect("a limit for the wait");
+    socket.stream.write_all(&output[written..]).expect("the server reads");
+    assert_eq!(socket.text(), MESSAGES.to_string());
+}
+
 #[test]
 fn a_topic_reaches_the_web_sockets_of_every_core() {
     let server = started("4");

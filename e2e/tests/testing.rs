@@ -95,6 +95,21 @@ fn a_test_that_fails_shows_what_it_wrote_to_both_outputs() {
     assert!(out.contains("  it wrote:\n    one\n    two\n    three\n"), "{out}{err}");
 }
 
+const SKIPPED: &str = "import { test } from \"rt:test\";\n\ntest(\"waits\", (t) => t.skip(\"it is slow\"));\n";
+
+#[test]
+fn a_file_has_hooks_and_doubles_and_leaves_no_test_out() {
+    let project = project("doubles");
+    fs::write(project.join("tests/doubles.ts"), include_str!("testing/doubles.ts")).expect("the test of the doubles");
+    let (code, out, err) = rt(&project, "test tests/doubles.ts");
+    assert_eq!(code, Some(0), "{out}{err}");
+    assert!(out.contains("4 passed"), "{out}{err}");
+    fs::write(project.join("tests/skipped.ts"), SKIPPED).expect("the test that is left out");
+    let (code, out, err) = rt(&project, "test tests/skipped.ts");
+    assert_eq!(code, Some(1), "{out}{err}");
+    assert!(out.contains("it is slow") && out.contains("1 failed"), "{out}{err}");
+}
+
 #[test]
 fn the_coverage_is_the_one_counted_by_hand() {
     let project = project("coverage");
