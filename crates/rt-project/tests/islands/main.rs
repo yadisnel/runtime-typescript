@@ -241,7 +241,9 @@ fn what_only_the_browser_runs_is_an_error_outside_an_island() {
     let parts = "function useSize(): void { run(() => {}); }\n\
                  function Button(): JSX.Element { useSize(); return <button onClick={() => {}}>a</button>; }\n\
                  function Page(): JSX.Element { onMount(() => {}); return <Portal><p>b</p></Portal>; }\n";
-    let none = page(&format!("{imports}{parts}export const all = [island, signal, Button, Page];\n"));
+    let none = page(&format!(
+        "{imports}{parts}export const uses = [typeof island, typeof signal];\nexport const all = [Button, Page];\n"
+    ));
     let wrong = |what: &str| (Code::UiClientOnly.name(), what.to_owned());
     let of_page = [wrong("`onMount`"), wrong("`Portal`")];
     let of_button = [wrong("`effect`"), wrong("The handler `onClick`")];

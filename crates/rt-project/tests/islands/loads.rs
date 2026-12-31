@@ -13,7 +13,7 @@ const SERVER: &str = "export const secret = \"the-key-of-the-shop\";\n";
 fn project(page: &str) -> Analysis {
     let mut provider = MemoryProvider::default();
     let main = "import \"./page.tsx\";\nexport default { fetch: () => new Response(\"\") };\n";
-    let page = format!("import {{ island }} from \"rt:ui\";\nexport const uses = [island].length;\n{page}");
+    let page = format!("import {{ island }} from \"rt:ui\";\nexport const uses = typeof island;\n{page}");
     for (name, text) in [("main.ts", main), ("page.tsx", &page), ("part.ts", PART), ("data.server.ts", SERVER)] {
         provider.insert_file(&format!("/p/src/{name}"), text.as_bytes().to_vec());
     }

@@ -28,7 +28,7 @@ fn island(functions: &str, (imports, code): (&str, &str), others: &[(&str, &str)
     let main = "import \"./page.tsx\";\nexport default { fetch: () => new Response(\"\") };\n";
     let page = format!(
         "import {{ island, useAction }} from \"rt:ui\";\n{imports}\n\
-         export const uses = [useAction].length;\n\
+         export const uses = typeof useAction;\n\
          function Shown() {{\n  {code}\n  return <p>a</p>;\n}}\nexport const A = island(Shown);\n"
     );
     let server = format!("{functions}{PLAIN}");
