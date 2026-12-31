@@ -13,3 +13,4 @@ hsts = "1h"
 
 [log]
 output = "stderr"
+format = "json"

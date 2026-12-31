@@ -142,6 +142,6 @@ fn lldb_stops_at_a_debugger_statement() {
 
 #[test]
 fn a_debugger_statement_does_nothing_without_a_debugger() {
-    let output = done(&mut Command::new(&BUILT.2));
+    let output = done(Command::new(&BUILT.2).env("RT_CORES", "1"));
     assert_eq!(String::from_utf8_lossy(&output.stdout), "the sum is 6\n");
 }
