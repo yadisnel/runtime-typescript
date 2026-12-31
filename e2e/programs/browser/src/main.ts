@@ -36,7 +36,7 @@ const LATE = `<h1>Late</h1><p role="status">0</p>
     button.textContent = "Count";
     button.onclick = (event) => {
       const said = document.querySelector("[role=status]");
-      status.textContent = String(Number(status.textContent) + (event.isTrusted ? 1 : 100));
+      said.textContent = String(Number(said.textContent) + (event.isTrusted ? 1 : 100));
     };
     document.querySelector("main").append(button);
     setTimeout(() => { button.disabled = false; }, 200);
