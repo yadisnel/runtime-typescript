@@ -2,6 +2,7 @@ import { renderToString } from "rt:ui";
 
 import { answer } from "./answer.ts";
 import { Counted } from "./counted.tsx";
+import logo from "./logo.png";
 import "./styled.css";
 import { scripts, styled, watched } from "./watched.ts";
 
@@ -43,6 +44,9 @@ export default {
     }
     if (pathname === "/counted") {
       return new Response(await renderToString(Counted()), html);
+    }
+    if (pathname === "/logo") {
+      return new Response(`${logo.url} ${logo.sources.length}`);
     }
     if (request.url.endsWith("/seen")) {
       if (request.method === "POST") seen = await request.text();

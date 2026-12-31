@@ -7,6 +7,7 @@ use std::fs;
 use std::path::Path;
 
 use rt_e2e::browser::{Browser, shown};
+use rt_e2e::client::Client;
 use rt_e2e::server::Server;
 use rt_e2e::toolchain::{Toolchain, copy_folder, root};
 
@@ -101,4 +102,37 @@ fn an_island_changes_without_losing_its_state() {
     let text = fs::read_to_string(&page).expect("a module");
     fs::write(&page, text.replace("<title>counted", "<title>counted again")).expect("saved");
     shown(address, |seen| seen == "2 section 5 typed");
+}
+
+#[test]
+fn a_file_is_served_as_it_is_in_the_project_and_its_change_loads_the_page_again() {
+    let place = Path::new(env!("CARGO_TARGET_TMPDIR")).join("dev-files");
+    let _ = fs::remove_dir_all(&place);
+    let folder = place.join("project");
+    copy_folder(&root().join("e2e/programs/dev"), &folder);
+    let toolchain = Toolchain::install(Path::new(env!("CARGO_TARGET_TMPDIR")));
+    let cache = place.join("cache");
+    let variables = [("XDG_CACHE_HOME", cache.to_str().expect("a text")), ("RT_CORES", "1")];
+    let server = Server::run(toolchain.rt().arg("dev").current_dir(&folder), &variables);
+    let address = server.address;
+    let logo = folder.join("src/logo.png");
+    // The address of the file and the bytes that it has; no other size of it was made.
+    let logo_now = || {
+        let mut client = Client::connect(address);
+        let said = client.get("/logo").body;
+        let url = said.strip_suffix(" 0").unwrap_or_else(|| panic!("other sizes: {said}")).to_owned();
+        let (answer, bytes) = client.get_bytes(&url);
+        assert_eq!((answer.status, answer.header("content-type")), (200, Some("image/png")));
+        (url, bytes)
+    };
+
+    let (first, bytes) = logo_now();
+    assert!(bytes == fs::read(&logo).expect("the file"), "other bytes");
+    let _browser = Browser::open(&format!("http://localhost:{}/watched", address.port()), &place.join("profile"));
+    shown(address, |seen| seen == "1 nothing");
+    let other = fs::read(root().join("crates/rt-image/tests/vectors/source-180x100.png")).expect("an image");
+    fs::write(&logo, &other).expect("saved");
+    shown(address, |seen| seen == "2 nothing");
+    let (second, bytes) = logo_now();
+    assert!(second != first && bytes == other, "{second}");
 }
