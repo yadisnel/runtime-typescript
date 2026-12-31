@@ -311,3 +311,7 @@ path = "tests/talks.rs"
 [[test]]
 name = "extension"
 path = "editors/extension.rs"
+
+[[test]]
+name = "spoken"
+path = "tests/spoken.rs"
