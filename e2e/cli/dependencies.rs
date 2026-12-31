@@ -175,7 +175,7 @@ fn a_package_that_somebody_changed_is_not_added() {
     assert!(said.contains("error[dep::signature]"), "another archive with its checksum: {said}");
     shop.registry.publish("dates", "2.1.0", "");
     let said = refused(&shop, |registry| registry.spoil("dates", "2.1.0"));
-    assert!(said.contains("error[dep::"), "a changed archive: {said}");
+    assert!(said.contains("error[dep::checksum]"), "a changed archive: {said}");
     shop.registry.publish("dates", "2.1.0", "");
     shop.well("add dates");
 }
