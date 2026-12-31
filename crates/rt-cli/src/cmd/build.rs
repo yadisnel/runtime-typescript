@@ -10,7 +10,7 @@ use rt_names::{LINUX_ARM64, LINUX_X64, Target};
 use rt_project::analysis::{Analysis, analyse, analyse_with};
 use rt_project::assets::Making;
 use rt_project::disk::Disk;
-use rt_project::pool::{Threads, deep};
+use rt_project::pool::{Threads, deep, free};
 use rt_project::project::{Project, ProjectError};
 use rt_project::trace::Traced;
 use rt_project::tsconfig;
@@ -204,6 +204,7 @@ pub(super) fn settings(invocation: &Invocation, project: &Project) -> Settings {
         llvm: LlvmBackend::default(),
         native: Native::default(),
         runtime: "",
+        is_verbose: invocation.has("--verbose"),
         places: None,
     }
 }
@@ -258,6 +259,8 @@ fn checked(
             Output { code: exit::FAILURE, ..printed(invocation, &Report::new(found), &analysis.sources) }
         }
     };
+    // To free the types and the trees takes a tenth of a second in a large program, which nobody has to wait for.
+    free(analysis);
     (after(&output, made), kept)
 }
 
@@ -332,6 +335,9 @@ fn told(invocation: &Invocation, project: &Project, done: &Done, (settings, star
     }
     if invocation.has("--timings") {
         err.push_str(&table(&done.timings));
+    }
+    if let Some(command) = &done.command {
+        let _ = writeln!(err, "{command}");
     }
     if !invocation.has("--quiet") {
         let path = shown(&done.executable, project);

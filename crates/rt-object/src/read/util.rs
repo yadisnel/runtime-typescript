@@ -1,3 +1,4 @@
+use std::ffi::CStr;
 use std::marker::PhantomData;
 
 use crate::pod::Pod;
@@ -65,7 +66,7 @@ impl<'data> Bytes<'data> {
     ///
     /// Modifies the byte slice to start after the null byte. The string has no null byte.
     pub fn read_string(&mut self) -> Option<&'data [u8]> {
-        let end = self.0.iter().position(|byte| *byte == 0);
+        let end = CStr::from_bytes_until_nul(self.0).map(CStr::count_bytes);
         let string = self.read_bytes(end.unwrap_or(usize::MAX))?;
         self.skip(1)?;
         Some(string)
@@ -132,6 +133,15 @@ impl<'data, T: Pod> Table<'data, T> {
     /// The entry at the given index.
     pub fn get(&self, index: usize) -> Option<T> {
         Bytes(self.bytes).read_at(index.checked_mul(size_of::<T>())?)
+    }
+
+    /// The table of `count` entries from the one at `start`, or of those that there are.
+    pub fn part(&self, start: usize, count: usize) -> Self {
+        let len = self.len();
+        let start = start.min(len);
+        let end = start.saturating_add(count).min(len);
+        let size = size_of::<T>();
+        Table::new(&self.bytes[start * size..end * size])
     }
 
     /// Iterate over the entries.
@@ -232,6 +242,13 @@ mod tests {
         let values: Vec<u16> = table.iter().map(|value| value.get(BE)).collect();
         assert_eq!(values, [1, 2, 3]);
         assert_eq!(table.get(3), None);
+        let part = |start, count| -> Vec<u16> {
+            let part = table.part(start, count);
+            part.iter().map(|value| value.get(BE)).collect()
+        };
+        assert_eq!([part(0, 2), part(2, 2)].concat(), values);
+        assert!(part(9, 1).is_empty());
+        assert_eq!(part(1, usize::MAX), [2, 3]);
         assert_eq!(table.get(usize::MAX), None);
         assert!(!table.is_empty());
 

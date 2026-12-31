@@ -109,7 +109,7 @@ fn the_debugging_information_stays_goes_out_or_goes_apart() {
     let folder = Folder::new("dist-debug");
     let manifest = image::manifest(LINUX_X64, Libc::Musl);
     let inputs = program::inputs(&folder, LINUX_X64);
-    let link = Link::read(inputs, &manifest, Sections::default()).expect("files");
+    let link = Link::read(inputs, &manifest, Sections::default(), 4).expect("files");
     let dist = Dist::new(folder.path().join("dist"), "hello");
     let build = |choice: DebugInfo| {
         let linked = link.run(choice.option(&dist.debug_name())).expect("a program");

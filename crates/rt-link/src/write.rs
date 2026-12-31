@@ -9,13 +9,19 @@ use crate::aarch64::page;
 use crate::dynamic::{self, put};
 use crate::eh_frame;
 use crate::file::File;
-use crate::layout::{Content, Layout, OutputSection, PLT_ENTRY_SIZE, WORD_SIZE, is_relocated};
+use crate::layout::{
+    Chunk, Content, Layout, OutputSection, PLT_ENTRY_SIZE, WORD_SIZE, is_relocated,
+};
 use crate::machine::Change;
+use crate::parallel;
 use crate::relocation::{RelocationKind, RelocationKindInfo};
 use crate::resolve::{Definition, Program, Symbol, SymbolId};
 use crate::scan::{GotValue, plan};
 use crate::sections::Group;
 use crate::{Debug, Error, Options, Output, Result, debug, text};
+
+/// The bytes that a thread writes each time.
+const RUN: usize = 512 << 10;
 
 /// Everything the write reads.
 #[derive(Clone, Copy)]
@@ -57,7 +63,32 @@ pub(crate) fn write(
 }
 
 /// Relocates a section of an object: takes the object, the section, its bytes and its address.
-type Relocate<'a> = dyn Fn(usize, usize, &mut [u8], u64) -> Result<()> + 'a;
+type Relocate<'a> = dyn Fn(usize, usize, &mut [u8], u64) -> Result<()> + Sync + 'a;
+
+/// A part of a section: its bytes in the output and its address.
+pub(crate) struct Part<'layout, 'out> {
+    pub(crate) chunk: &'layout Chunk,
+    pub(crate) out: &'out mut [u8],
+    address: u64,
+}
+
+/// The parts of a section, with its bytes in `out`.
+pub(crate) fn parts<'layout, 'out>(
+    section: &'layout OutputSection<'_>,
+    out: &'out mut [u8],
+) -> impl Iterator<Item = Part<'layout, 'out>> {
+    let (mut rest, mut written) = (out, 0);
+    section.chunks.iter().map(move |chunk| {
+        let (_, tail) = std::mem::take(&mut rest).split_at_mut((chunk.offset - written) as usize);
+        let (out, tail) = tail.split_at_mut(chunk.size as usize);
+        (rest, written) = (tail, chunk.offset + chunk.size);
+        Part {
+            chunk,
+            out,
+            address: section.address + chunk.offset,
+        }
+    })
+}
 
 /// The contents of `.eh_frame` and, for each function, its address and the one of its entry.
 struct FrameBytes {
@@ -69,10 +100,22 @@ impl Writer<'_, '_> {
     /// The loaded part of the file, with the space of the headers in zeros.
     fn image(&self) -> Result<Vec<u8>> {
         let mut image = vec![0; self.layout.loaded as usize];
+        let frames = self.layout.section(eh_frame::NAME);
+        let frames = frames.map(|section| Ok((section.address, self.frames(section.address)?)));
+        let frames = frames.transpose()?;
         for section in &self.layout.sections {
             if section.is_alloc() && section.has_bytes() {
                 let start = section.offset as usize;
-                self.section(section, &mut image[start..start + section.size as usize])?;
+                let out = &mut image[start..start + section.size as usize];
+                match (section.name, &frames) {
+                    (eh_frame::NAME, Some((_, frames))) => out.copy_from_slice(&frames.data),
+                    (b".eh_frame_hdr", Some((address, frames))) => {
+                        let table = frames.table.clone();
+                        let header = eh_frame::header(section.address, *address, table)?;
+                        out.copy_from_slice(&header);
+                    }
+                    _ => self.section(section, out)?,
+                }
             }
         }
         Ok(image)
@@ -103,24 +146,32 @@ impl Writer<'_, '_> {
         out: &mut [u8],
         relocate: &Relocate<'_>,
     ) -> Result<()> {
-        for chunk in &section.chunks {
-            let out = &mut out[chunk.offset as usize..];
-            match chunk.content {
-                Content::Input {
-                    object,
-                    section: input,
-                } => {
-                    let data = self.program.objects[object].sections[input].data;
-                    let out = &mut out[..data.len()];
-                    out.copy_from_slice(data);
-                    relocate(object, input, out, section.address + chunk.offset)?;
-                }
-                Content::Merged(merged) => {
-                    let data = &self.layout.merged[merged].data;
-                    out[..data.len()].copy_from_slice(data);
-                }
-                Content::Space(_) => {}
+        let runs = parallel::runs(parts(section, out), RUN, |part| part.out.len());
+        let write = |run: Vec<Part<'_, '_>>| {
+            run.into_iter()
+                .try_for_each(|part| self.part(part, relocate))
+        };
+        // The first error in the order of the memory, with any number of threads.
+        parallel::each(self.options.threads, runs, write)
+            .into_iter()
+            .collect()
+    }
+
+    fn part(&self, part: Part<'_, '_>, relocate: &Relocate<'_>) -> Result<()> {
+        let Part {
+            chunk,
+            out,
+            address,
+        } = part;
+        match chunk.content {
+            Content::Input { object, section } => {
+                let data = self.program.objects[object].sections[section].data;
+                let out = &mut out[..data.len()];
+                out.copy_from_slice(data);
+                relocate(object, section, out, address)?;
             }
+            Content::Merged(merged) => out.copy_from_slice(&self.layout.merged[merged].data),
+            Content::Space(_) => {}
         }
         Ok(())
     }
@@ -152,14 +203,6 @@ impl Writer<'_, '_> {
                     put(&mut out, &entry);
                 }
                 out
-            }
-            b".eh_frame" => self.frames(section.address)?.data,
-            b".eh_frame_hdr" => {
-                let frames = self
-                    .layout
-                    .section(eh_frame::NAME)
-                    .map_or(0, |frames| frames.address);
-                eh_frame::header(section.address, frames, self.frames(frames)?.table)?
             }
             // A section of the objects without bytes.
             _ => Vec::new(),

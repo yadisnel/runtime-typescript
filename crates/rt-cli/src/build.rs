@@ -1,7 +1,7 @@
 //! From a checked project to its executable: its objects, which the cache keeps, the link and the
 //! files of `dist/`.
 
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
 use std::fmt::Write as _;
 use std::panic::resume_unwind;
 use std::path::{Path, PathBuf};
@@ -11,6 +11,7 @@ use std::{fs, io, thread};
 use rt_names::{LINUX_X64, LOCK_FILE, Target};
 use rt_project::analysis::Analysis;
 use rt_project::assets::Assets;
+use rt_project::pool::Threads;
 use rt_project::project::{Project, ProjectError, toolchain};
 use rt_project::schema;
 use rtc_cache::Store;
@@ -67,6 +68,8 @@ pub struct Settings {
     pub native: Native,
     /// The settings of the runtime that go before those of the manifest, `key=value` in each line.
     pub runtime: &'static str,
+    /// Whether [`Done::command`] is wanted.
+    pub is_verbose: bool,
     /// Where the list of the places that the program counts goes, for a program that counts them.
     pub places: Option<PathBuf>,
 }
@@ -103,6 +106,8 @@ pub struct Done {
     pub timings: Timings,
     /// What the person should know, one line for each.
     pub warnings: Vec<String>,
+    /// The link as a command line, when it was asked for and there was one.
+    pub command: Option<String>,
     /// The files of the toolchain that the link read, and those it wrote.
     pub files: Vec<PathBuf>,
 }
@@ -298,12 +303,13 @@ pub fn build_with(
     let start = Instant::now();
     let manifest = manifest(project, settings, &functions)?;
     let dist = Dist::new(&settings.out, file_name(project));
-    let done = |files: Vec<PathBuf>| -> Result<Done, Failure> {
+    let done = |command: Option<String>, files: Vec<PathBuf>| -> Result<Done, Failure> {
         let executable = dist.executable();
         let size = fs::metadata(&executable).map_err(|error| Failure::io(&executable, &error))?.len();
         let mut timings = built.timings.clone();
         timings.stages.push((Stage::Link, start.elapsed()));
-        Ok(Done { executable, size, timings, warnings: warnings(&unsigned, &built, settings), files })
+        let warnings = warnings(&unsigned, &built, settings);
+        Ok(Done { executable, size, timings, warnings, command, files })
     };
     let made = Made {
         built: &built,
@@ -315,14 +321,13 @@ pub fn build_with(
         zones: &zones,
         pages,
     };
-    let objects = built.objects.iter().map(|object| &*object.bytes);
-    let record = LinkRecord::new(&store, objects, &made.described(settings));
+    let record = made.record(&store, settings);
     if let Some(files) = record.unchanged() {
-        return done(files);
+        return done(None, files);
     }
-    let files = link(settings, &made, (&store, &dist))?;
+    let (command, files) = link(settings, &made, (&store, &dist))?;
     record.keep(&files);
-    done(files)
+    done(command, files)
 }
 
 /// What goes into the files of a build.
@@ -338,6 +343,12 @@ struct Made<'a> {
 }
 
 impl Made<'_> {
+    fn record<'a>(&self, store: &'a Store, settings: &Settings) -> LinkRecord<'a> {
+        let objects = self.built.objects.iter().map(|object| &*object.bytes).collect();
+        let hashes = Threads(settings.code.workers.get()).each(objects, rt_blake3::hash);
+        LinkRecord::new(store, &hashes, &self.described(settings))
+    }
+
     /// All that changes the files besides the objects: with the same text, those of the last build are right.
     fn described(&self, Settings { debug, out, native, .. }: &Settings) -> String {
         let Self { parts, manifest, functions, locales, zones, .. } = self;
@@ -348,12 +359,21 @@ impl Made<'_> {
     }
 }
 
-/// Links the executable and writes it with the files next to it. Gives the files that it read and wrote.
-fn link(settings: &Settings, made: &Made<'_>, (store, dist): (&Store, &Dist)) -> Result<Vec<PathBuf>, Failure> {
+/// Links the executable and writes it with the files next to it. Gives the command line when it is wanted, and the files
+/// that it read and wrote.
+fn link(
+    settings: &Settings,
+    made: &Made<'_>,
+    (store, dist): (&Store, &Dist),
+) -> Result<(Option<String>, Vec<PathBuf>), Failure> {
     let folder = store.link_folder(settings.target.name, settings.code.mode.name());
     let is_release = settings.code.mode == BuildMode::Release;
     let profile = is_release && settings.llvm.profile.is_generated();
-    let program = Program { application: objects(&folder, made.built)?, profile, ..settings.native.program() };
+    let program = Program {
+        application: objects(&folder, made.built, Threads(settings.code.workers.get()))?,
+        profile,
+        ..settings.native.program()
+    };
     let inputs = inputs(&Toolchain::new(toolchain()), settings.target, settings.libc, &program, Path::new("/"))
         .map_err(Failure::Found)?;
     let mut files: Vec<PathBuf> = inputs.iter().map(|input| input.path.clone()).collect();
@@ -377,14 +397,30 @@ fn link(settings: &Settings, made: &Made<'_>, (store, dist): (&Store, &Dist)) ->
         zones: made.zones,
         pages: made.pages,
     };
-    let link = Link::read(inputs, made.manifest, sections).map_err(|error| Failure::Other(error.to_string()))?;
+    let link = Link::read(inputs, made.manifest, sections, settings.code.workers.get())
+        .map_err(|error| Failure::Other(error.to_string()))?;
+    let command = settings.is_verbose.then(|| command_line(&link.arguments(&dist.executable())));
     let linked = link.run(settings.debug.option(&dist.debug_name())).map_err(Failure::Found)?;
     let written = dist.write(&linked, &bill).and_then(|()| made.served.write(dist));
     files.extend(written.map_err(|error| Failure::Other(error.to_string()))?);
     files.extend(dist.written());
     let sizes = sizes(made, &linked, &folder);
     History::new(&folder).keep(&sizes).map_err(|error| Failure::io(&folder, &error))?;
-    Ok(files)
+    Ok((command, files))
+}
+
+/// The arguments as a shell reads them.
+fn command_line(arguments: &[OsString]) -> String {
+    let is_plain = |c: char| c.is_ascii_alphanumeric() || "-_./=:,+@%".contains(c);
+    let quoted = arguments.iter().map(|argument| {
+        let argument = argument.to_string_lossy();
+        if argument.chars().all(is_plain) {
+            argument.into_owned()
+        } else {
+            format!("'{}'", argument.replace('\'', r"'\''"))
+        }
+    });
+    quoted.collect::<Vec<_>>().join(" ")
 }
 
 /// What takes the room of the executable.
@@ -441,20 +477,19 @@ fn bill(manifest: &Manifest, program: &Program, packages: &[Package], crates: &[
 }
 
 /// Writes the objects where the linker reads them, by their place in the program.
-fn objects(folder: &Path, built: &Built) -> Result<Vec<PathBuf>, Failure> {
+fn objects(folder: &Path, built: &Built, threads: Threads) -> Result<Vec<PathBuf>, Failure> {
     let failed = |error: io::Error| Failure::io(folder, &error);
     // Those of another program are not of this link.
     match fs::remove_dir_all(folder) {
         Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(failed(error)),
         _ => fs::create_dir_all(folder).map_err(failed)?,
     }
-    let mut paths = Vec::with_capacity(built.objects.len());
-    for (place, object) in built.objects.iter().enumerate() {
+    let write = |(place, bytes): (usize, &[u8])| {
         let path = folder.join(format!("{place}.o"));
-        fs::write(&path, &object.bytes).map_err(failed)?;
-        paths.push(path);
-    }
-    Ok(paths)
+        fs::write(&path, bytes).map(|()| path)
+    };
+    let objects = built.objects.iter().map(|object| &*object.bytes).enumerate().collect();
+    threads.each(objects, write).into_iter().collect::<io::Result<_>>().map_err(failed)
 }
 
 /// What the person should know of a build, after what is known of the code of its packages.

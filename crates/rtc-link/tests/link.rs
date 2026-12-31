@@ -30,7 +30,7 @@ const PARTS: Sections<'static> = Sections {
 };
 
 fn id(inputs: &[Input], manifest: &Manifest, sections: Sections<'_>) -> BuildId {
-    Link::read(inputs.to_vec(), manifest, sections).expect("files").build_id()
+    Link::read(inputs.to_vec(), manifest, sections, 4).expect("files").build_id()
 }
 
 #[test]
@@ -40,7 +40,7 @@ fn the_command_of_the_contract() {
     for (block, libc) in blocks[..2].iter().zip([Libc::Musl, Libc::Gnu]) {
         let manifest = manifest(LINUX_ARM64, libc);
         let inputs = vec![input(SECTIONS.into(), Reason::Sections)];
-        let link = Link::read(inputs, &manifest, PARTS).expect("nothing to read");
+        let link = Link::read(inputs, &manifest, PARTS, 4).expect("nothing to read");
         let words = link.arguments(Path::new("dist/app"));
         let words: Vec<&str> = words.iter().map(|word| word.to_str().expect("text")).collect();
         let id: String = link.build_id().iter().map(|byte| format!("{byte:02x}")).collect::<Vec<_>>().concat();
@@ -88,7 +88,7 @@ fn an_input_that_cannot_be_read_is_named() {
     let folder = Folder::new("link-missing");
     let path = folder.path().join("missing.o");
     let manifest = manifest(LINUX_X64, Libc::Musl);
-    let error = Link::read(vec![input(path.clone(), Reason::Application)], &manifest, PARTS).expect_err("no file");
+    let error = Link::read(vec![input(path.clone(), Reason::Application)], &manifest, PARTS, 4).expect_err("no file");
     assert!(error.to_string().starts_with(&format!("{}: ", path.display())), "{error}");
 }
 
@@ -108,7 +108,7 @@ fn texts(section: &[u8]) -> [&str; 3] {
 fn check(name: &str, target: Target, libc: Libc) {
     let folder = Folder::new(name);
     let manifest = manifest(target, libc);
-    let link = Link::read(inputs(&folder, target), &manifest, PARTS).expect("files");
+    let link = Link::read(inputs(&folder, target), &manifest, PARTS, 4).expect("files");
     let linked = link.run(Debug::Keep).expect("a program");
     let find = |name: &str| section(&linked.executable, name);
     assert_eq!(linked.manifest, manifest.json(link.build_id()));
@@ -137,13 +137,13 @@ fn each_problem_of_the_link_is_an_error() {
     let manifest = manifest(LINUX_X64, Libc::Musl);
     let mut without = inputs(&folder, LINUX_X64);
     without.remove(1);
-    let errors = Link::read(without, &manifest, PARTS).expect("files").run(Debug::Keep).expect_err("no greeting");
+    let errors = Link::read(without, &manifest, PARTS, 4).expect("files").run(Debug::Keep).expect_err("no greeting");
     assert_eq!(errors.len(), 1, "{errors:?}");
     assert_eq!(errors[0].code, Code::BuildLink.name());
     assert!(errors[0].message.contains("greeting") && errors[0].message.contains("start.o"), "{errors:?}");
 
     let mut other = inputs(&folder, LINUX_X64);
     other[1] = input(folder.write("arm.o", &greeting(LINUX_ARM64, "hello")), Reason::Ffi);
-    let errors = Link::read(other, &manifest, PARTS).expect("files").run(Debug::Keep).expect_err("another machine");
+    let errors = Link::read(other, &manifest, PARTS, 4).expect("files").run(Debug::Keep).expect_err("another machine");
     assert!(errors[0].message.contains("arm.o"), "{errors:?}");
 }

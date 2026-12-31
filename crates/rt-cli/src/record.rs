@@ -85,10 +85,10 @@ pub struct LinkRecord<'a> {
 }
 
 impl<'a> LinkRecord<'a> {
-    /// The link of `objects`, where `described` says everything else that goes in the executable or decides its files.
+    /// The link of the objects with these hashes, where `described` says everything else that goes in the executable or decides its files.
     #[must_use]
-    pub fn new<'o>(store: &'a Store, objects: impl Iterator<Item = &'o [u8]>, described: &str) -> Self {
-        let hashes: Vec<u8> = objects.flat_map(rt_blake3::hash).collect();
+    pub fn new(store: &'a Store, objects: &[[u8; 32]], described: &str) -> Self {
+        let hashes = objects.concat();
         let inputs =
             Inputs { toolchain: env!("CARGO_PKG_VERSION"), abi: ABI_VERSION, module: &hashes, ..Inputs::default() };
         Self { store, key: Inputs { facts: described.as_bytes(), ..inputs }.key("link") }

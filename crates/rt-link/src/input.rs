@@ -1,7 +1,6 @@
 //! The objects and the shared libraries of the link, with their sections and symbols.
 
-use std::collections::HashMap;
-
+use rt_fast_hash::Map;
 use rt_object::LittleEndian as LE;
 use rt_object::elf::{self, SectionType, SymbolSection};
 use rt_object::read::elf::{ElfFile, Rela, SectionHeader, Sym, SymbolTable};
@@ -192,7 +191,7 @@ pub(crate) struct SharedSymbol<'data> {
 pub(crate) struct Library<'data> {
     /// The name with which the loader looks for it.
     pub(crate) soname: &'data [u8],
-    pub(crate) symbols: HashMap<&'data [u8], SharedSymbol<'data>>,
+    pub(crate) symbols: Map<&'data [u8], SharedSymbol<'data>>,
 }
 
 impl<'data> Library<'data> {
@@ -209,7 +208,7 @@ impl<'data> Library<'data> {
         };
         let versions = sections.versions(data)?;
         let table = sections.symbols(data, elf::SHT_DYNSYM)?;
-        let mut symbols = HashMap::new();
+        let mut symbols = Map::default();
         for (index, sym) in table.enumerate().skip(1) {
             let version = versions.version_index(index);
             let defined = sym.st_shndx.get(LE) != elf::SHN_UNDEF;

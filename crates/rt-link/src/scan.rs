@@ -1,13 +1,15 @@
 //! What the relocations need from the linker: entries of the GOT and of the PLT, and relocations for the program to apply
 //! when it starts.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::BTreeSet;
 
+use rt_fast_hash::Map;
 use rt_object::LittleEndian as LE;
 use rt_object::elf;
 use rt_object::read::elf::Rela;
 
 use crate::machine::Change;
+use crate::parallel;
 use crate::relocation::{Place, RelocationKind, RelocationKindInfo, RelocationSize, Target};
 use crate::resolve::{Definition, Program, Symbol, SymbolId};
 use crate::{Error, Result, text};
@@ -36,33 +38,43 @@ pub(crate) struct Word {
 pub(crate) struct Needs {
     /// The entries of the GOT, in order.
     pub(crate) got: Vec<(SymbolId, GotValue)>,
-    pub(crate) got_index: HashMap<(SymbolId, GotValue), usize>,
+    pub(crate) got_index: Map<(SymbolId, GotValue), usize>,
     /// The functions of shared libraries that are called, in the order of the PLT.
     pub(crate) plt: Vec<usize>,
-    pub(crate) plt_index: HashMap<usize, usize>,
+    pub(crate) plt_index: Map<usize, usize>,
     pub(crate) words: Vec<Word>,
     /// The symbols of shared libraries.
     pub(crate) imports: BTreeSet<usize>,
 }
 
 impl Needs {
-    fn got(&mut self, symbol: &Symbol<'_>, value: GotValue) {
+    /// Adds what the next object needs.
+    fn extend(&mut self, other: Self) {
+        for (symbol, value) in other.got {
+            self.got(symbol, value);
+        }
+        for global in other.plt {
+            self.plt(global);
+        }
+        self.words.extend(other.words);
+        self.imports.extend(other.imports);
+    }
+
+    fn got(&mut self, symbol: SymbolId, value: GotValue) {
         let next = self.got.len();
-        self.got_index.entry((symbol.id, value)).or_insert_with(|| {
-            self.got.push((symbol.id, value));
+        self.got_index.entry((symbol, value)).or_insert_with(|| {
+            self.got.push((symbol, value));
             next
         });
     }
 
-    fn plt(&mut self, symbol: &Symbol<'_>) {
-        self.got(symbol, GotValue::Address);
-        if let SymbolId::Global(global) = symbol.id {
-            let next = self.plt.len();
-            self.plt_index.entry(global).or_insert_with(|| {
-                self.plt.push(global);
-                next
-            });
-        }
+    fn plt(&mut self, global: usize) {
+        self.got(SymbolId::Global(global), GotValue::Address);
+        let next = self.plt.len();
+        self.plt_index.entry(global).or_insert_with(|| {
+            self.plt.push(global);
+            next
+        });
     }
 
     fn import(&mut self, symbol: &Symbol<'_>) {
@@ -137,32 +149,44 @@ pub(crate) fn is_absolute(definition: Definition<'_>) -> bool {
     matches!(definition, Definition::Undefined | Definition::Absolute(_))
 }
 
-pub(crate) fn scan(program: &Program<'_>) -> Result<Needs> {
+pub(crate) fn scan(program: &Program<'_>, threads: usize) -> Result<Needs> {
     let mut needs = Needs::default();
     let mut problems = BTreeSet::new();
-    for (object, file) in program.objects.iter().enumerate() {
-        for (section, content) in file.sections.iter().enumerate() {
-            if !content.live || !content.is_alloc() || content.name == crate::eh_frame::NAME {
-                continue;
-            }
-            let mut skip = false;
-            for rela in content.relas.iter() {
-                if std::mem::take(&mut skip) {
-                    continue;
-                }
-                let plan = plan(program, object, section, &rela)?;
-                skip = plan.change.is_some_and(Change::skips_next_relocation);
-                if let Err(problem) = needs.add(program, (object, section), &rela, &plan)? {
-                    let name = program.name(plan.symbol.id);
-                    problems.insert(format!("{}: {name} {problem}", file.name));
-                }
-            }
-        }
+    let objects = (0..program.objects.len()).collect();
+    for found in parallel::each(threads, objects, |object| scan_object(program, object)) {
+        let (found, of_object) = found?;
+        needs.extend(found);
+        problems.extend(of_object);
     }
     if problems.is_empty() {
         return Ok(needs);
     }
     Err(Error::new(Vec::from_iter(problems).join("\n")))
+}
+
+/// What an object needs, and its problems.
+fn scan_object(program: &Program<'_>, object: usize) -> Result<(Needs, BTreeSet<String>)> {
+    let mut needs = Needs::default();
+    let mut problems = BTreeSet::new();
+    let file = &program.objects[object];
+    for (section, content) in file.sections.iter().enumerate() {
+        if !content.live || !content.is_alloc() || content.name == crate::eh_frame::NAME {
+            continue;
+        }
+        let mut skip = false;
+        for rela in content.relas.iter() {
+            if std::mem::take(&mut skip) {
+                continue;
+            }
+            let plan = plan(program, object, section, &rela)?;
+            skip = plan.change.is_some_and(Change::skips_next_relocation);
+            if let Err(problem) = needs.add(program, (object, section), &rela, &plan)? {
+                let name = program.name(plan.symbol.id);
+                problems.insert(format!("{}: {name} {problem}", file.name));
+            }
+        }
+    }
+    Ok((needs, problems))
 }
 
 type Checked = std::result::Result<(), String>;
@@ -188,15 +212,17 @@ impl Needs {
             return Ok(Err("is an indirect function, which is not supported".into()));
         }
         let content = &program.objects[object].sections[section];
-        let used = Err(format!(
-            "is used in {} by code that is not position-independent",
-            text(content.name)
-        ));
+        let used = || {
+            Err(format!(
+                "is used in {} by code that is not position-independent",
+                text(content.name)
+            ))
+        };
         match plan.info.kind {
             RelocationKind::Absolute if is_absolute(symbol.definition) => {}
             RelocationKind::Absolute => {
                 if plan.info.size != RelocationSize::ByteSize(8) || !content.is(elf::SHF_WRITE) {
-                    return Ok(used);
+                    return Ok(used());
                 }
                 self.words.push(Word {
                     object,
@@ -206,12 +232,16 @@ impl Needs {
                     addend: rela.r_addend.get(LE),
                 });
             }
-            RelocationKind::PltRelative if shared => self.plt(symbol),
+            RelocationKind::PltRelative if shared => {
+                if let SymbolId::Global(global) = symbol.id {
+                    self.plt(global);
+                }
+            }
             RelocationKind::Got | RelocationKind::GotRelative => {
-                self.got(symbol, GotValue::Address);
+                self.got(symbol.id, GotValue::Address);
             }
             RelocationKind::GotTpOff | RelocationKind::GotTpOffGot => {
-                self.got(symbol, GotValue::ThreadOffset);
+                self.got(symbol.id, GotValue::ThreadOffset);
             }
             RelocationKind::TlsGd
             | RelocationKind::TlsLd
@@ -230,7 +260,7 @@ impl Needs {
             | RelocationKind::TpOff
                 if shared =>
             {
-                return Ok(used);
+                return Ok(used());
             }
             RelocationKind::Relative
             | RelocationKind::PltRelative

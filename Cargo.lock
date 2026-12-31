@@ -223,6 +223,10 @@ name = "rt-export-syn"
 version = "0.1.0"
 
 [[package]]
+name = "rt-fast-hash"
+version = "0.1.0"
+
+[[package]]
 name = "rt-fmt"
 version = "0.1.0"
 dependencies = [
@@ -302,6 +306,7 @@ name = "rt-link"
 version = "0.1.0"
 dependencies = [
  "rt-dwarf",
+ "rt-fast-hash",
  "rt-object",
 ]
 
@@ -1121,6 +1126,7 @@ name = "rtc-types"
 version = "0.1.0"
 dependencies = [
  "rt-blake3",
+ "rt-fast-hash",
  "rt-jsnum",
  "rtc-swc",
  "rtc-syntax",

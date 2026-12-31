@@ -1,7 +1,6 @@
 //! Where everything goes: the sections of the output, their addresses and the segments that load them.
 
-use std::collections::HashMap;
-
+use rt_fast_hash::Map;
 use rt_object::elf::{self, ProgramFlags, ProgramType, SectionFlags, SectionType};
 use rt_object::read::elf::{FileHeader, ProgramHeader, Rela, Sym};
 
@@ -21,7 +20,7 @@ pub(crate) const PLT_ENTRY_SIZE: u64 = 16;
 pub(crate) const WORD_SIZE: u64 = 8;
 
 /// A part of a section of the output.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug)]
 pub(crate) enum Content {
     Input {
         object: usize,
@@ -37,7 +36,7 @@ pub(crate) enum Content {
 pub(crate) struct Chunk {
     pub(crate) content: Content,
     pub(crate) offset: u64,
-    size: u64,
+    pub(crate) size: u64,
     align: u64,
     priority: u32,
 }
@@ -99,17 +98,23 @@ pub(crate) struct Tls {
     align: u64,
 }
 
+/// Where a section of an object went.
+#[derive(Clone, Debug)]
+enum Destination {
+    /// To an output section, at an offset.
+    Output(usize, u64),
+    /// Among the merged parts of several sections.
+    Merged(usize, Pieces),
+}
+
 #[derive(Debug)]
 pub(crate) struct Layout<'data, 'a> {
     machine: Machine,
     /// The sections: first the ones of the program, in the order of their addresses, and then the others.
     pub(crate) sections: Vec<OutputSection<'data>>,
-    names: HashMap<&'data [u8], usize>,
+    names: Map<&'data [u8], usize>,
     pub(crate) segments: Vec<Segment>,
-    /// The section and the offset of each part.
-    places: HashMap<Content, (usize, u64)>,
-    /// For the merged sections: the one that has their parts, and where.
-    pieces: HashMap<(usize, usize), (usize, Pieces)>,
+    places: Places,
     pub(crate) merged: Vec<Merged<'data>>,
     pub(crate) frames: Vec<Placed>,
     pub(crate) tls: Tls,
@@ -119,17 +124,44 @@ pub(crate) struct Layout<'data, 'a> {
     pub(crate) loaded: u64,
 }
 
+/// The output section and the offset of each part.
+#[derive(Debug, Default)]
+struct Places {
+    /// For each object, the ones of its sections.
+    inputs: Vec<Vec<Option<Destination>>>,
+    /// The ones of the merged parts.
+    merged: Vec<(usize, u64)>,
+    /// The ones of the common symbols, by their global.
+    spaces: Map<usize, (usize, u64)>,
+}
+
 /// Gathers the sections of the objects by their output section.
-#[derive(Default)]
 struct Builder<'data> {
     sections: Vec<OutputSection<'data>>,
-    names: HashMap<&'data [u8], usize>,
-    pieces: HashMap<(usize, usize), (usize, Pieces)>,
+    names: Map<&'data [u8], usize>,
+    places: Places,
     merged: Vec<Merged<'data>>,
-    merged_index: HashMap<(usize, bool, u64, u64), usize>,
+    merged_index: Map<(usize, bool, u64, u64), usize>,
 }
 
 impl<'data> Builder<'data> {
+    fn new(program: &Program<'data>) -> Self {
+        let inputs = program.objects.iter();
+        let places = Places {
+            inputs: inputs
+                .map(|object| vec![None; object.sections.len()])
+                .collect(),
+            ..Places::default()
+        };
+        Self {
+            sections: Vec::new(),
+            names: Map::default(),
+            places,
+            merged: Vec::new(),
+            merged_index: Map::default(),
+        }
+    }
+
     fn section(&mut self, name: &'data [u8], sh_type: SectionType, flags: SectionFlags) -> usize {
         let index = *self.names.entry(name).or_insert_with(|| {
             self.sections.push(OutputSection {
@@ -213,7 +245,7 @@ impl<'data> Builder<'data> {
                 self.merged.push(merged);
                 pieces
             };
-            self.pieces.insert((object, index), (merged, pieces));
+            self.places.inputs[object][index] = Some(Destination::Merged(merged, pieces));
         } else {
             self.sections[output].chunks.push(chunk);
         }
@@ -232,7 +264,7 @@ impl<'data> Builder<'data> {
     }
 
     /// Puts the sections in their order and gives each part its place.
-    fn arrange(&mut self) -> HashMap<Content, (usize, u64)> {
+    fn arrange(&mut self) {
         self.sections.sort_by_key(|section| {
             let rank = sections::rank(section.name, section.sh_type, section.flags);
             (!section.is_alloc(), rank)
@@ -243,7 +275,7 @@ impl<'data> Builder<'data> {
             .map(|section| section.name)
             .zip(0..)
             .collect();
-        let mut places = HashMap::new();
+        self.places.merged = vec![(0, 0); self.merged.len()];
         for (output, section) in self.sections.iter_mut().enumerate() {
             // The sorts keep the order of what has the same key.
             section.chunks.sort_by_key(|chunk| chunk.priority);
@@ -254,10 +286,19 @@ impl<'data> Builder<'data> {
                 chunk.offset = section.size.next_multiple_of(chunk.align);
                 section.size = chunk.offset + chunk.size;
                 section.align = section.align.max(chunk.align);
-                places.insert(chunk.content, (output, chunk.offset));
+                let place = (output, chunk.offset);
+                match chunk.content {
+                    Content::Input { object, section } => {
+                        self.places.inputs[object][section] =
+                            Some(Destination::Output(output, chunk.offset));
+                    }
+                    Content::Merged(merged) => self.places.merged[merged] = place,
+                    Content::Space(global) => {
+                        self.places.spaces.insert(global, place);
+                    }
+                }
             }
         }
-        places
     }
 }
 
@@ -268,7 +309,7 @@ pub(crate) fn layout<'data, 'a>(
     frames: &Frames,
     needs: &'a Needs,
 ) -> Result<Layout<'data, 'a>> {
-    let mut builder = Builder::default();
+    let mut builder = Builder::new(program);
     for (object, file) in program.objects.iter().enumerate() {
         for (index, section) in file.sections.iter().enumerate() {
             let wanted = section.is_alloc() || options.debug != Debug::Strip;
@@ -302,7 +343,7 @@ pub(crate) fn layout<'data, 'a>(
             frames_size,
         );
     }
-    let mut places = builder.arrange();
+    builder.arrange();
     if let Some(&output) = builder.names.get(eh_frame::NAME) {
         // The startup objects of a C compiler register the unwind information of the whole program: for them the start of
         // their section is the start of all of it.
@@ -312,7 +353,7 @@ pub(crate) fn layout<'data, 'a>(
                 .iter()
                 .position(|section| section.name == eh_frame::NAME);
             if let Some(section) = named {
-                places.insert(Content::Input { object, section }, (output, 0));
+                builder.places.inputs[object][section] = Some(Destination::Output(output, 0));
             }
         }
     }
@@ -321,8 +362,7 @@ pub(crate) fn layout<'data, 'a>(
         sections: builder.sections,
         names: builder.names,
         segments: Vec::new(),
-        places,
-        pieces: builder.pieces,
+        places: builder.places,
         merged: builder.merged,
         frames: placed,
         tls: Tls::default(),
@@ -441,12 +481,13 @@ impl<'data> Layout<'data, '_> {
 
     /// The part of a section of an object, with the offset in it.
     pub(crate) fn place(&self, object: usize, section: usize, offset: u64) -> Option<(usize, u64)> {
-        let (content, offset) = match self.pieces.get(&(object, section)) {
-            Some((merged, pieces)) => (Content::Merged(*merged), pieces.map(offset)),
-            None => (Content::Input { object, section }, offset),
-        };
-        let &(output, start) = self.places.get(&content)?;
-        Some((output, start.wrapping_add(offset)))
+        match self.places.inputs[object][section].as_ref()? {
+            Destination::Output(output, start) => Some((*output, start.wrapping_add(offset))),
+            Destination::Merged(merged, pieces) => {
+                let (output, start) = self.places.merged[*merged];
+                Some((output, start.wrapping_add(pieces.map(offset))))
+            }
+        }
     }
 
     /// The address of a symbol plus its addend, `None` for one without address: of a shared library, or in a section that
@@ -477,7 +518,7 @@ impl<'data> Layout<'data, '_> {
                 }
                 of(self.place(object, section, value)?)
             }
-            Definition::Common { .. } => of(*self.places.get(&Content::Space(id))?),
+            Definition::Common { .. } => of(*self.places.spaces.get(&id)?),
             Definition::Shared { .. } => return None,
             Definition::Boundary(boundary) => self.boundary(boundary),
         };

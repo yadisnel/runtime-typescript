@@ -9,7 +9,7 @@ repository.workspace = true
 publish.workspace = true
 
 [package.metadata.rt]
-io = false
+io = true
 
 # The import keeps the lint configuration of its source, the part of the table of its Cargo.toml that this code needs
 #.
@@ -33,5 +33,6 @@ too_many_lines = "allow"
 unreadable_literal = "allow"
 
 [dependencies]
+rt-fast-hash = { path = "../rt-fast-hash" }
 rt-dwarf = { path = "../rt-dwarf" }
 rt-object = { path = "../rt-object" }

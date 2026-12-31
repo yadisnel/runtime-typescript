@@ -27,6 +27,7 @@ mod input;
 mod layout;
 mod machine;
 mod merge;
+pub mod parallel;
 mod relocation;
 mod resolve;
 mod scan;
@@ -55,6 +56,8 @@ pub struct Options<'a> {
     pub build_id: &'a [u8],
     /// What happens with the symbols and the debugging information.
     pub debug: Debug<'a>,
+    /// How many threads work. The bytes are the same with any number.
+    pub threads: usize,
 }
 
 /// What happens with the symbols and the debugging information.
@@ -130,7 +133,7 @@ pub fn link(options: &Options<'_>, inputs: &[Input<'_>]) -> Result<Output> {
     let mut program = resolve::resolve(options, inputs)?;
     let frames = eh_frame::parse(&program)?;
     gc::mark(&mut program, &frames)?;
-    let needs = scan::scan(&program)?;
+    let needs = scan::scan(&program, options.threads)?;
     let layout = layout::layout(options, &program, &frames, &needs)?;
     write::write(options, &program, &layout)
 }

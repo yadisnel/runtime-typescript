@@ -178,3 +178,48 @@ fn a_link_says_what_is_left_of_each_object() {
     );
     assert_eq!(of(".text"), Some(image.contents(".text").len() as u64));
 }
+
+/// More relocations than those that a thread takes at once.
+const MANY: u64 = 70_000;
+
+/// A section of information with an address for each number of `places`, linked with some threads.
+fn long_information(places: impl Iterator<Item = u64>, threads: usize) -> Result<Output, String> {
+    let (mut unit, _) = start(X86, &[0xc3; 16]);
+    let own = unit.undefined("_start");
+    let info = unit.data(".debug_info", NONE, &vec![0; MANY as usize * 8]);
+    for place in places {
+        unit.relocate(info, place * 8, own, elf::R_X86_64_64, place.cast_signed());
+    }
+    let options = Options {
+        threads,
+        ..Options::default()
+    };
+    try_link(&options, &[("a.o", &unit.finish()[..])]).map_err(|error| error.to_string())
+}
+
+#[test]
+fn long_information_is_the_same_with_any_number_of_threads() {
+    let one = long_information(0..MANY, 1).expect("a link").executable;
+    let image = Image::new(one.clone());
+    let expected = (0..MANY).flat_map(|place| (image.entry() + place).to_le_bytes());
+    assert!(image.contents(".debug_info").iter().copied().eq(expected));
+    let several = long_information(0..MANY, 8).expect("a link").executable;
+    assert_eq!(one, several);
+    // No compiler writes them so, and they are right too.
+    let reversed = long_information((0..MANY).rev(), 8).expect("a link");
+    assert_eq!(one, reversed.executable);
+}
+
+#[test]
+fn an_error_in_long_information_says_its_place() {
+    for threads in [1, 8] {
+        let error = long_information((0..=MANY).filter(|place| *place != 3), threads);
+        assert_eq!(
+            error.map(|_| ()),
+            Err(
+                "a.o: .debug_info+0x88b80: the use of _start: the place is outside its section"
+                    .into()
+            )
+        );
+    }
+}

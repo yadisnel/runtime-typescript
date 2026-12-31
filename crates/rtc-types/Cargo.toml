@@ -16,6 +16,7 @@ workspace = true
 
 [dependencies]
 rt-blake3 = { path = "../rt-blake3" }
+rt-fast-hash = { path = "../rt-fast-hash" }
 rt-jsnum = { path = "../rt-jsnum" }
 rtc-swc = { path = "../rtc-swc" }
 rtc-syntax = { path = "../rtc-syntax" }

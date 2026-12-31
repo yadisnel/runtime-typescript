@@ -1,7 +1,8 @@
 //! What the dynamic loader reads: the symbols of the shared libraries that the program uses, with their versions.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::BTreeSet;
 
+use rt_fast_hash::Map;
 use rt_object::LittleEndian as LE;
 use rt_object::elf::{self, DynamicTag, SymbolBind, SymbolInfo};
 use rt_object::endian::{U16, U32};
@@ -51,7 +52,7 @@ pub(crate) struct Imports {
     /// The names of the libraries in `dynstr`.
     pub(crate) needed: Vec<u32>,
     /// The entry of each global in `dynsym`.
-    pub(crate) index: HashMap<usize, u32>,
+    pub(crate) index: Map<usize, u32>,
 }
 
 /// The versions of a library that the program needs, with their index in `versym`.

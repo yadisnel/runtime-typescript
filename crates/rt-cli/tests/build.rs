@@ -67,8 +67,10 @@ fn the_executable_and_its_descriptions_are_in_dist() {
     assert!(!ran.err.contains("built"), "{}", ran.err);
     assert_eq!(std::fs::read(project.0.join("other/app")).expect("the executable"), executable, "the same bytes");
 
-    let ran = project.rt("build --target linux-arm64 --split-debuginfo");
+    let ran = project.rt("build --target linux-arm64 --split-debuginfo --verbose");
     assert!(ran.code == 0 && project.0.join("dist/app.debug").is_file(), "{}", ran.err);
+    let link = ran.err.lines().find(|line| line.starts_with("-static -pie ")).expect("the link");
+    assert!(link.contains(" --build-id=0x") && link.contains("/dist/app ") && link.contains("/2.o "), "{link}");
 }
 
 /// Where `rt build --explain` says that each thing made in the lines of `src/list.tsx` that have `mark` is.

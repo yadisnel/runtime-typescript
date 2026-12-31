@@ -94,7 +94,7 @@ fn build(folder: &Folder, libc: Libc, debug: DebugInfo) -> Dist {
     let manifest = manifest(target(), libc);
     let sections = Sections { sbom: SBOM, licenses: "The licenses\n", locales: &locales(), ..Sections::default() };
     let dist = Dist::new(folder.path().join("dist"), "hello");
-    let link = Link::read(files, &manifest, sections).expect("the files");
+    let link = Link::read(files, &manifest, sections, 4).expect("the files");
     let linked = link.run(debug.option(&dist.debug_name())).expect("a program");
     dist.write(&linked, SBOM).expect("written");
     dist

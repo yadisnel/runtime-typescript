@@ -18,9 +18,10 @@ symbol that an archive and a shared library have comes from the first of the two
 
 `--eh-frame-hdr` writes the table with which `libunwind` finds the unwind information of a static executable.
 
-The build id is the first 20 bytes of a BLAKE3 hash of the options, of the bytes of each input in order, of the
-contents of the sections rt adds and of the manifest with zeros in place of the id. It is known before the link, so the manifest inside the executable can hold it, and it
-does not depend on where the files are.
+The build id is the first 20 bytes of a BLAKE3 hash of the options, of each input in order, of the contents of the
+sections rt adds and of the manifest with zeros in place of the id. The hash of an input is that of the hashes of its
+pieces of 1 MiB, which several threads make. It is known before the link, so the manifest inside the executable can hold
+it, and it does not depend on where the files are.
 
 ## Inputs with musl
 

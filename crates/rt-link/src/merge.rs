@@ -1,7 +1,8 @@
 //! Sections whose parts, strings or constants, are written once however many objects have them.
 
-use std::collections::HashMap;
+use std::ffi::CStr;
 
+use rt_fast_hash::Map;
 use rt_object::elf::{SHF_STRINGS, SectionFlags};
 
 use crate::input::Section;
@@ -10,7 +11,7 @@ use crate::input::Section;
 #[derive(Debug, Default)]
 pub(crate) struct Merged<'data> {
     pub(crate) data: Vec<u8>,
-    offsets: HashMap<&'data [u8], u64>,
+    offsets: Map<&'data [u8], u64>,
 }
 
 /// Where the parts of a section went: for each one, its offset in the section and in the output, in order.
@@ -55,7 +56,7 @@ fn piece_len(data: &[u8], flags: SectionFlags, entsize: usize) -> usize {
         return entsize;
     }
     let end = if entsize == 1 {
-        data.iter().position(|&byte| byte == 0)
+        CStr::from_bytes_until_nul(data).ok().map(CStr::count_bytes)
     } else {
         data.chunks(entsize)
             .position(|unit| unit.iter().all(|&byte| byte == 0))

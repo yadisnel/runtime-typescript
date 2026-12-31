@@ -3,14 +3,30 @@
 use rt_object::LittleEndian as LE;
 use rt_object::elf::{self, SymbolSection};
 use rt_object::endian::{U16, U32, U64};
-use rt_object::read::elf::Sym;
+use rt_object::read::Table;
+use rt_object::read::elf::{Rela, Sym};
 
 use crate::dynamic::{Strings, put};
 use crate::file::{Extra, File};
+use crate::layout::{Content, OutputSection};
+use crate::parallel;
 use crate::relocation::RelocationKind;
 use crate::resolve::{Definition, SymbolId};
-use crate::write::Writer;
+use crate::write::{self, Writer};
 use crate::{Error, Result, text};
+
+/// The relocations that a thread applies each time.
+const RUN: usize = 32 << 10;
+
+/// Some relocations of a section of an object, and the bytes of the output that they change.
+struct Piece<'data, 'out> {
+    object: usize,
+    section: usize,
+    relas: Table<'data, Rela>,
+    /// Where `out` starts in the section.
+    start: usize,
+    out: &'out mut [u8],
+}
 
 /// Adds the debugging information and the symbols to a file.
 pub(crate) fn add<'a>(writer: Writer<'_, 'a>, file: &mut File<'_, 'a>) -> Result<()> {
@@ -20,10 +36,7 @@ pub(crate) fn add<'a>(writer: Writer<'_, 'a>, file: &mut File<'_, 'a>) -> Result
         .iter()
         .filter(|section| !section.is_alloc())
     {
-        let mut data = vec![0; section.size as usize];
-        writer.chunks(section, &mut data, &|object, input, out, _| {
-            writer.relocate_debug(object, input, out)
-        })?;
+        let data = writer.debug_section(section)?;
         file.add(Extra::new(
             section.name,
             section.sh_type,
@@ -68,14 +81,79 @@ fn crc32(data: &[u8]) -> u32 {
 }
 
 impl Writer<'_, '_> {
-    /// Relocates a section of debugging information. What talks about code that is not in the executable gets an address
+    fn debug_section(&self, section: &OutputSection<'_>) -> Result<Vec<u8>> {
+        let mut data = vec![0; section.size as usize];
+        self.chunks(section, &mut data, &|_, _, _, _| Ok(()))?;
+        let pieces = write::parts(section, &mut data).flat_map(|part| match part.chunk.content {
+            Content::Input { object, section } => self.pieces(object, section, part.out),
+            Content::Merged(_) | Content::Space(_) => Vec::new(),
+        });
+        let runs = parallel::runs(pieces, RUN, |piece| piece.relas.len());
+        let relocate = |run: Vec<Piece<'_, '_>>| {
+            run.into_iter()
+                .try_for_each(|piece| self.relocate_debug(piece))
+        };
+        let done = parallel::each(self.options.threads, runs, relocate);
+        if done.iter().all(Result::is_ok) {
+            return Ok(data);
+        }
+        // Either there is an error, or the relocations of a section are not in the order of its bytes and a piece had
+        // one of another. Without pieces the error is the right one.
+        self.chunks(section, &mut data, &|object, section, out, _| {
+            self.relocate_debug(Piece {
+                object,
+                section,
+                relas: self.program.objects[object].sections[section].relas,
+                start: 0,
+                out,
+            })
+        })?;
+        Ok(data)
+    }
+
+    /// Splits the relocations of a section, which compilers write in the order of its bytes.
+    fn pieces<'out>(
+        &self,
+        object: usize,
+        section: usize,
+        out: &'out mut [u8],
+    ) -> Vec<Piece<'_, 'out>> {
+        let relas = self.program.objects[object].sections[section].relas;
+        let mut pieces = Vec::new();
+        let (mut rest, mut start) = (out, 0);
+        for first in (0..relas.len()).step_by(RUN) {
+            let next = relas.get(first + RUN);
+            let end = next.map_or(usize::MAX, |rela| rela.r_offset.get(LE) as usize);
+            let size = end.saturating_sub(start).min(rest.len());
+            let (out, tail) = std::mem::take(&mut rest).split_at_mut(size);
+            pieces.push(Piece {
+                object,
+                section,
+                relas: relas.part(first, RUN),
+                start,
+                out,
+            });
+            start += size;
+            rest = tail;
+        }
+        pieces
+    }
+
+    /// Relocates a piece of debugging information. What talks about code that is not in the executable gets an address
     /// that no code has.
-    fn relocate_debug(&self, object: usize, section: usize, out: &mut [u8]) -> Result<()> {
+    fn relocate_debug(&self, piece: Piece<'_, '_>) -> Result<()> {
+        let Piece {
+            object,
+            section,
+            relas,
+            start,
+            out,
+        } = piece;
         let file = &self.program.objects[object];
         let input = &file.sections[section];
         // In the lists of ranges, 0 is the end.
         let missing = u64::from(matches!(input.name, b".debug_ranges" | b".debug_loc"));
-        for rela in input.relas.iter() {
+        for rela in relas.iter() {
             let r_type = rela.r_type(LE, false);
             let info = self.program.machine.relocation(r_type);
             let info = info.filter(|info| {
@@ -115,7 +193,10 @@ impl Writer<'_, '_> {
                 (address, _) => address.unwrap_or(missing),
             };
             let offset = rela.r_offset.get(LE) as usize;
-            info.write_to_buffer(value, out.get_mut(offset..).unwrap_or_default())
+            let out = offset
+                .checked_sub(start)
+                .and_then(|offset| out.get_mut(offset..));
+            info.write_to_buffer(value, out.unwrap_or_default())
                 .map_err(|problem| {
                     self.at(object, section, offset, symbol.id, &Error::new(problem))
                 })?;

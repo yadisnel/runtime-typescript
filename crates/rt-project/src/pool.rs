@@ -47,6 +47,13 @@ impl<'a> Pool<'a> for Threads {
     }
 }
 
+/// Frees `value`, which may have deep trees, while the caller goes on. The end of the process does not wait for it.
+pub fn free<T: Send + 'static>(value: T) {
+    let freed = std::thread::Builder::new().stack_size(PARSER_STACK).spawn(move || drop(value));
+    // Without a thread, `spawn` has freed it.
+    drop(freed);
+}
+
 /// Runs `work` on a thread with the stack the parser and the checker need.
 ///
 /// # Panics

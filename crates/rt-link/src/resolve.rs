@@ -1,7 +1,8 @@
 //! Which definition each symbol has, and which members of the archives are linked.
 
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::VecDeque;
 
+use rt_fast_hash::{Map, Set};
 use rt_object::LittleEndian as LE;
 use rt_object::elf;
 use rt_object::read::archive::{ArchiveFile, ArchiveOffset};
@@ -108,6 +109,19 @@ pub(crate) struct Symbol<'data> {
     pub(crate) sym: Sym,
 }
 
+/// What a symbol of an object is in the link.
+#[derive(Clone, Copy, Debug)]
+enum Link {
+    Global(usize),
+    /// Only of the object, in one of its sections.
+    Section {
+        section: usize,
+        value: u64,
+    },
+    /// Only of the object, and its entry says the rest.
+    Other,
+}
+
 /// The files of the link and their symbols.
 #[derive(Debug)]
 pub(crate) struct Program<'data> {
@@ -115,30 +129,57 @@ pub(crate) struct Program<'data> {
     pub(crate) objects: Vec<Object<'data>>,
     pub(crate) libraries: Vec<Library<'data>>,
     pub(crate) globals: Vec<Global<'data>>,
-    /// For each object, the global that each of its symbols is.
-    links: Vec<Vec<Option<usize>>>,
-    names: HashMap<(Scope, &'data [u8]), usize>,
+    /// For each object, what each of its symbols is.
+    links: Vec<Vec<Link>>,
+    names: Map<(Scope, &'data [u8]), usize>,
 }
 
 impl<'data> Program<'data> {
     /// A symbol of an object.
     pub(crate) fn symbol(&self, object: usize, index: usize) -> Result<Symbol<'data>> {
-        if let Some(&Some(global)) = self.links[object].get(index) {
-            let Global {
-                definition, sym, ..
-            } = self.globals[global];
-            return Ok(Symbol {
-                id: SymbolId::Global(global),
-                definition,
-                sym,
-            });
+        let id = SymbolId::Local { object, index };
+        match self.links[object].get(index) {
+            Some(&Link::Global(global)) => {
+                let Global {
+                    definition, sym, ..
+                } = self.globals[global];
+                Ok(Symbol {
+                    id: SymbolId::Global(global),
+                    definition,
+                    sym,
+                })
+            }
+            Some(&Link::Section { section, value }) => Ok(Symbol {
+                id,
+                definition: Definition::Section {
+                    object,
+                    section,
+                    value,
+                },
+                sym: self.objects[object].symbol(index)?,
+            }),
+            _ => {
+                let sym = self.objects[object].symbol(index)?;
+                Ok(Symbol {
+                    id,
+                    definition: definition(&self.objects[object], object, &sym, index)?,
+                    sym,
+                })
+            }
         }
-        let sym = self.objects[object].symbol(index)?;
-        Ok(Symbol {
-            id: SymbolId::Local { object, index },
-            definition: definition(&self.objects[object], object, &sym, index)?,
-            sym,
-        })
+    }
+
+    /// Where a symbol of an object is defined, without its entry.
+    pub(crate) fn target(&self, object: usize, index: usize) -> Result<Definition<'data>> {
+        match self.links[object].get(index) {
+            Some(&Link::Global(global)) => Ok(self.globals[global].definition),
+            Some(&Link::Section { section, value }) => Ok(Definition::Section {
+                object,
+                section,
+                value,
+            }),
+            _ => Ok(self.symbol(object, index)?.definition),
+        }
     }
 
     pub(crate) fn global(&self, name: &[u8]) -> Option<&Global<'data>> {
@@ -150,7 +191,7 @@ impl<'data> Program<'data> {
     pub(crate) fn definition(&self, id: SymbolId) -> Result<Definition<'data>> {
         match id {
             SymbolId::Global(index) => Ok(self.globals[index].definition),
-            SymbolId::Local { object, index } => Ok(self.symbol(object, index)?.definition),
+            SymbolId::Local { object, index } => self.target(object, index),
         }
     }
 
@@ -252,15 +293,15 @@ struct Resolver<'data> {
     objects: Vec<Object<'data>>,
     libraries: Vec<Library<'data>>,
     globals: Vec<Global<'data>>,
-    links: Vec<Vec<Option<usize>>>,
-    names: HashMap<(Scope, &'data [u8]), usize>,
-    groups: HashSet<(Scope, &'data [u8])>,
+    links: Vec<Vec<Link>>,
+    names: Map<(Scope, &'data [u8]), usize>,
+    groups: Set<(Scope, &'data [u8])>,
     /// The archives by the position of their input.
-    archives: HashMap<usize, (&'data str, ArchiveFile<'data>, Scope)>,
-    members: HashMap<(Scope, &'data [u8]), Member>,
-    extracted: HashSet<(usize, u64)>,
+    archives: Map<usize, (&'data str, ArchiveFile<'data>, Scope)>,
+    members: Map<(Scope, &'data [u8]), Member>,
+    extracted: Set<(usize, u64)>,
     /// The library of a symbol and the position of its input.
-    shared: HashMap<&'data [u8], (usize, usize)>,
+    shared: Map<&'data [u8], (usize, usize)>,
     /// The symbols to look for in the archives.
     pending: VecDeque<usize>,
 }
@@ -276,12 +317,12 @@ pub(crate) fn resolve<'data>(
         libraries: Vec::new(),
         globals: Vec::new(),
         links: Vec::new(),
-        names: HashMap::new(),
-        groups: HashSet::new(),
-        archives: HashMap::new(),
-        members: HashMap::new(),
-        extracted: HashSet::new(),
-        shared: HashMap::new(),
+        names: Map::default(),
+        groups: Set::default(),
+        archives: Map::default(),
+        members: Map::default(),
+        extracted: Set::default(),
+        shared: Map::default(),
         pending: VecDeque::new(),
     };
     let start = resolver.intern(Scope::Program, b"_start");
@@ -433,12 +474,18 @@ impl<'data> Resolver<'data> {
 
     fn add_symbols(&mut self, object: usize, scope: Scope) -> Result<()> {
         let symbols = self.objects[object].symbols;
-        let mut links = vec![None; symbols.len()];
+        let mut links = vec![Link::Other; symbols.len()];
         for (index, sym) in symbols.enumerate().skip(1) {
+            let file = &self.objects[object];
             if sym.st_bind() == elf::STB_LOCAL {
+                // What is wrong in a symbol that nothing uses is no problem.
+                if let Ok(Definition::Section { section, value, .. }) =
+                    definition(file, object, &sym, index.0)
+                {
+                    links[index.0] = Link::Section { section, value };
+                }
                 continue;
             }
-            let file = &self.objects[object];
             let name = file.symbol_name(&sym)?;
             let definition = definition(file, object, &sym, index.0)?;
             // The symbols of a repeated group are the ones of the first.
@@ -447,7 +494,7 @@ impl<'data> Resolver<'data> {
             // What the archive does not define is of the program.
             let is_own = self.members.contains_key(&(scope, name));
             let global = self.intern(if is_own { scope } else { Scope::Program }, name);
-            links[index.0] = Some(global);
+            links[index.0] = Link::Global(global);
             if discarded {
                 continue;
             }

@@ -2,6 +2,8 @@
 //! hash is a multiplication for each word, without the protection against chosen keys that the standard one has. What
 //! goes through one in order must not reach the program: the order is that of the hashes.
 
+#![forbid(unsafe_code)]
+
 use std::collections::{HashMap, HashSet};
 use std::hash::{BuildHasherDefault, Hasher};
 

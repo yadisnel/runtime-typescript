@@ -1,9 +1,8 @@
 //! The unwind information: which entries the executable has, and the table that finds them.
 
-use std::collections::HashMap;
-
 use rt_dwarf::constants::{DW_EH_PE_datarel, DW_EH_PE_pcrel, DW_EH_PE_sdata4, DW_EH_PE_udata4};
 use rt_dwarf::read::{CieOrFde, EhFrame};
+use rt_fast_hash::Map;
 use rt_object::LittleEndian as LE;
 use rt_object::read::elf::Rela;
 
@@ -43,7 +42,7 @@ pub(crate) struct Frames {
     pub(crate) cies: Vec<Entry>,
     pub(crate) fdes: Vec<Fde>,
     /// The entries of the functions of a section.
-    pub(crate) by_section: HashMap<(usize, usize), Vec<usize>>,
+    pub(crate) by_section: Map<(usize, usize), Vec<usize>>,
 }
 
 pub(crate) fn parse(program: &Program<'_>) -> Result<Frames> {
@@ -78,7 +77,7 @@ impl Frames {
             }
         };
         // The entries of this section by their offset.
-        let mut cies = HashMap::new();
+        let mut cies = Map::default();
         for item in EhFrame::new(content.data, 0).entries() {
             let fde = match item.map_err(error)? {
                 CieOrFde::Cie(cie) => {
@@ -143,7 +142,7 @@ pub(crate) struct Placed {
 pub(crate) fn place(program: &Program<'_>, frames: &Frames) -> Result<(Vec<Placed>, u64)> {
     let mut placed = Vec::new();
     let mut size = 0;
-    let mut offsets: HashMap<CieKey<'_>, u64> = HashMap::new();
+    let mut offsets: Map<CieKey<'_>, u64> = Map::default();
     let mut of_cie: Vec<Option<u64>> = vec![None; frames.cies.len()];
     for fde in &frames.fdes {
         let (object, section) = fde.function;
