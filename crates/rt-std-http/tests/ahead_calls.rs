@@ -27,11 +27,17 @@ fn folder() -> PathBuf {
 
 fn own() -> Own {
     let section = section(outputs(), Embed::UpTo(LARGE / 2)).expect("it fits");
-    let routing = Routing { base_path: "/shop".to_owned(), ..Routing::default() };
+    let rules = "permanent\u{1f}/old/:id\u{1f}/new/:id\u{1e}rewrite\u{1f}/say/:word\u{1f}/echo?word=:word";
+    let routing = Routing::of(|key| match key {
+        "routing.base_path" => Some("/shop"),
+        "routing.trailing_slash" => Some("never"),
+        _ => Some(rules),
+    });
     Own { assets: ServedAssets::new(section.leak(), folder()), routing }
 }
 
-/// The status, the headers and the body that the operation gives; no status for a request of the program.
+/// The status, the headers and the body that the operation gives; for a request of the program, a status of 0 and its
+/// target.
 fn asked(method: &str, target: &str, header: (&str, &str)) -> (Option<i64>, Vec<String>, Vec<u8>) {
     let texts = [method, target, header.0, header.1].map(str::to_owned).to_vec();
     let answer = now(Asked { operation: AHEAD, numbers: vec![0], texts, ..Asked::default() });
@@ -72,7 +78,13 @@ fn a_test_gets_the_files_as_a_client_of_the_server() {
     let (status, _, body) = asked("GET", &path(large), ("range", "bytes=4090-"));
     assert_eq!((status, body), (Some(206), vec![7; 6]));
 
-    assert_eq!(asked("GET", "/shop/", none).0, None);
-    assert_eq!(asked("GET", &format!("/_a/{}", small.name), none).0, None, "the files are under the base path");
+    assert_eq!(asked("GET", &format!("/_a/{}", small.name), none).0, Some(404), "the files are under the base path");
+    for (target, own) in [("/shop", "/"), ("/shop/a?b=c", "/a?b=c"), ("/shop/say/hi?x=1", "/echo?word=hi&x=1")] {
+        assert_eq!(asked("GET", target, none), (Some(0), vec![own.to_owned()], Vec::new()));
+    }
+    for (target, place) in [("/shop/old/1?x=1", "/shop/new/1?x=1"), ("/shop/a/", "/shop/a")] {
+        let location = ["Location", place].map(str::to_owned).to_vec();
+        assert_eq!(asked("GET", target, none), (Some(308), location, Vec::new()));
+    }
     std::fs::remove_dir_all(folder()).expect("the folder");
 }

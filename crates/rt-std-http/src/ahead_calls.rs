@@ -1,5 +1,5 @@
-//! The operation that `std/test/ahead.ts` asks for: what the server answers to a request for a file of the program, in
-//! a program of tests, which has the files and no server.
+//! The operation that `std/test/ahead.ts` asks for: what the server does with a request before the program, in a program
+//! of tests, which has its files and its rules and no server.
 
 use std::cell::OnceCell;
 use std::io;
@@ -14,8 +14,8 @@ use crate::assets::{FileBody, ServedAssets};
 use crate::routing::Routing;
 
 /// Its number, after those of [`crate::still_calls`]. It takes the number of a request, which counts for nothing, its
-/// method, its target, and the names and the values of its headers. Gives no number when the request is for the program;
-/// else the status and how many bytes the body has, the names and the values of the headers, and the bytes.
+/// method, its target, and the names and the values of its headers. Gives the status and how many bytes the body has, the
+/// names and the values of the headers, and the bytes; or a status of 0 and the target that the program gets.
 pub const AHEAD: i64 = 37;
 const INTERNAL_SERVER_ERROR: u16 = 500;
 
@@ -24,7 +24,7 @@ const INTERNAL_SERVER_ERROR: u16 = 500;
 pub struct Own {
     /// The files.
     pub assets: ServedAssets,
-    /// The rules of the project, for its `base_path`.
+    /// The rules of the project.
     pub routing: Routing,
 }
 
@@ -72,7 +72,13 @@ pub fn answer(asked: Asked) -> Answer {
     while let (Some(name), Some(value)) = (fields.next(), fields.next()) {
         request.headers.push((name, value));
     }
-    let Some(response) = OWN.with(|own| found(own.get_or_init(source), &request)) else { return Answer::default() };
+    let response = OWN.with(|own| {
+        let own = own.get_or_init(source);
+        found(own, &request).or_else(|| own.routing.apply(&mut request))
+    });
+    let Some(response) = response else {
+        return Answer { numbers: vec![0, 0], texts: vec![request.target], ..Answer::default() };
+    };
     let length = i64::try_from(response.body.len()).unwrap_or(i64::MAX);
     Answer {
         numbers: vec![response.status.into(), length],

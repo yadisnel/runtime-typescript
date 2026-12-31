@@ -101,10 +101,10 @@ async function answered(app: Application, request: Request): Promise<Answered> {
   const served = new Served(0);
   // Neither the program nor its middleware sees these requests.
   const ahead = aheadOf(request, served);
-  if (ahead !== undefined) {
+  if (ahead instanceof Response) {
     return { response: ahead, served };
   }
-  const ctx = Ctx.received$(request, CLIENT, served);
+  const ctx = Ctx.received$(ahead, CLIENT, served);
   served.onFailure = (error): void => tell(ctx, error);
   const answers: Response[] = [];
   const work = async (): Promise<void> => {
