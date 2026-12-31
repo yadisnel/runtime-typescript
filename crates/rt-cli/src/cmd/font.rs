@@ -243,7 +243,10 @@ fn written(folder: &Path, files: &BTreeMap<String, Vec<u8>>) -> Result<(), (Path
 
 #[cfg(test)]
 mod tests {
-    use super::{Refusal, Wanted, files, named};
+    use std::collections::BTreeMap;
+    use std::fs;
+
+    use super::{Refusal, Wanted, files, named, written};
 
     const DESCRIPTION: &str = "name: \"Open Sans\"\nlicense: \"OFL\"\nfonts {\n  name: \"Open Sans\"\n}\n";
     const SHEET: &str = "/* greek */\n@font-face {\n  font-weight: 400;\n  src: url(https://fonts.gstatic.com/s/g.woff2) format('woff2');\n}\n\
@@ -283,6 +286,22 @@ mod tests {
             ["LICENSE.txt", "open-sans-400-700-latin.woff2", "open-sans-400-greek.woff2"]
         );
         assert_eq!(named("Open Sans", "-"), "open-sans");
+    }
+
+    #[test]
+    fn the_license_is_next_to_the_font() {
+        let place = std::env::temp_dir().join(format!("rt-font-{}", std::process::id()));
+        let files = [("LICENSE.txt", "the license"), ("open-sans-400-latin.woff2", "latin")];
+        let files: BTreeMap<_, _> = files.map(|(name, text)| (name.to_owned(), text.as_bytes().to_vec())).into();
+        written(&place.join("open-sans"), &files).expect("the files");
+        for (name, bytes) in &files {
+            assert_eq!(&fs::read(place.join("open-sans").join(name)).expect("a file"), bytes);
+        }
+        // A folder that has a part of the files would say that the font is there.
+        let wrong = BTreeMap::from([("a".to_owned(), Vec::new()), ("no/folder".to_owned(), Vec::new())]);
+        let (path, _) = written(&place.join("other"), &wrong).expect_err("no folder");
+        assert_eq!((path, place.join("other").exists()), (place.join("other/no/folder"), false));
+        fs::remove_dir_all(&place).expect("the folder of the test");
     }
 
     #[test]

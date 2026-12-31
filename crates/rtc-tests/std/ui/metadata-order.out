@@ -1,0 +1,6 @@
+the metadata begin
+the loader begins
+the loader ends
+the answer begins
+the metadata end
+<p>text</p><template><title>Late</title></template><script>{let s=document.currentScript,t=s.previousSibling;document.head.append(t.content);t.remove();s.remove()}</script>
