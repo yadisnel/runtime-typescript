@@ -187,7 +187,14 @@ fn every_command_of_the_help_has_a_test() {
 fn a_toolchain_without_the_target_says_what_is_missing() {
     let project = project("target");
     let other = if cfg!(target_arch = "x86_64") { "linux-arm64" } else { "linux-x64" };
-    let output = rt(&project, &format!("build --target {other}"));
+    // The toolchain that all the tests use has the targets that any of them added.
+    let place = folder("bare");
+    let toolchain = TOOLCHAIN.copied(&place);
+    let part = place.join(format!("lib/rt/{other}-musl"));
+    if part.exists() {
+        fs::remove_dir_all(&part).expect("the runtime of the other target");
+    }
+    let output = toolchain.rt().args(["build", "--target", other]).current_dir(&project).output().expect("rt");
     let text = String::from_utf8_lossy(&output.stderr).into_owned();
     assert_eq!(output.status.code(), Some(FAILED), "{text}");
     assert!(text.contains("build::target-missing"), "{text}");
