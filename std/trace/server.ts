@@ -6,7 +6,8 @@ import { HashMap } from "../collections/mod.ts";
 import type { Ctx } from "../web/context.ts";
 import type { Served } from "../web/served.ts";
 import { traced } from "../web/traced.ts";
-import { type AttributeValue, begun, extract, rename, type Span, tracing } from "./span.ts";
+import { methodAttributes, shownMethod } from "./methods.ts";
+import { type AttributeValue, begun, extract, fail, rename, type Span, tracing } from "./span.ts";
 import "./telemetry.ts";
 
 /** The first status that says that the server failed. */
@@ -20,7 +21,7 @@ const HTTPS = "https:";
 function finish(own: Span, ctx: Ctx, served: Served): void {
   const route = ctx.pattern$;
   if (route !== "") {
-    rename(own, `${ctx.method} ${route}`);
+    rename(own, `${shownMethod(ctx.method)} ${route}`);
     own.setAttribute("http.route", route);
   }
   own.setAttribute("http.response.status_code", served.status);
@@ -29,6 +30,7 @@ function finish(own: Span, ctx: Ctx, served: Served): void {
     own.recordError(served.failure);
   } else if (served.status >= FAILURE) {
     own.setAttribute("error.type", `${served.status}`);
+    fail(own);
   }
 }
 
@@ -41,10 +43,10 @@ function begin(ctx: Ctx, served: Served): (() => void) | undefined {
   const { method, url } = ctx;
   const port = url.port || (url.protocol === HTTPS ? HTTPS_PORT : HTTP_PORT);
   const parent = extract(ctx.headers);
-  const { own, end } = begun(method, {
+  const { own, end } = begun(shownMethod(method), {
     kind: "server",
     attributes: new HashMap<string, AttributeValue>([
-      ["http.request.method", method],
+      ...methodAttributes(method),
       ["url.path", url.pathname],
       ["url.scheme", url.protocol.slice(0, -1)],
       ["server.address", url.hostname],

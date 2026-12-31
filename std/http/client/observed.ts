@@ -1,6 +1,7 @@
 // The span of each request that `httpClient` sends, with the names of OpenTelemetry for HTTP.
 import { inChild } from "../../trace/child.ts";
-import { carried, current } from "../../trace/span.ts";
+import { methodAttributes, shownMethod } from "../../trace/methods.ts";
+import { carried, current, fail } from "../../trace/span.ts";
 import { type Opened, type Outgoing, portOf } from "./exchange.ts";
 
 /** The first status of an error. */
@@ -17,10 +18,10 @@ export async function observed(
 ): Promise<Opened> {
   const { method, url } = request;
   return await inChild(
-    method,
+    shownMethod(method),
     "client",
     [
-      ["http.request.method", method],
+      ...methodAttributes(method),
       ["server.address", url.hostname],
       ["server.port", portOf(url)],
       ["url.full", `${url.origin}${url.pathname}`],
@@ -31,9 +32,11 @@ export async function observed(
       }
       const answer = await send();
       const status = Number(answer.status);
-      current()?.setAttribute("http.response.status_code", status);
-      if (status >= ERRORS) {
-        current()?.setAttribute("error.type", `${status}`);
+      const own = current();
+      own?.setAttribute("http.response.status_code", status);
+      if (own !== undefined && status >= ERRORS) {
+        own.setAttribute("error.type", `${status}`);
+        fail(own);
       }
       return answer;
     },

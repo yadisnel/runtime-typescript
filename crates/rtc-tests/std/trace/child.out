@@ -1,0 +1,7 @@
+client GET error.type=ECONNRESET failed: the server left
+client GET error.type=TypeError failed: no
+rejected
+rejected
+producer store orders messaging.destination.name=orders messaging.operation.name=store messaging.operation.type=send messaging.system=nats
+client request orders messaging.destination.name=orders messaging.operation.name=request messaging.operation.type=send messaging.system=nats
+internal outer 

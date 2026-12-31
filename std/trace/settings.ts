@@ -85,11 +85,13 @@ function decoded(name: string, value: string): string {
 export function resourceNow(options: Described): Map<string, string> {
   const ofOptions = options.resource?.toMap() ?? new Map<string, string>();
   const variable = "OTEL_RESOURCE_ATTRIBUTES";
-  const all = new Map([...ofOptions, ...pairs(variable, programSetting(variable))]);
+  const ofEnvironment = pairs(variable, programSetting(variable));
+  const all = new Map([...ofOptions, ...ofEnvironment]);
   const name =
     programSetting("OTEL_SERVICE_NAME") ||
+    ofEnvironment.get(NAME) ||
     options.serviceName ||
-    all.get(NAME) ||
+    ofOptions.get(NAME) ||
     programSetting("telemetry.service_name") ||
     UNKNOWN;
   all.set(NAME, name);

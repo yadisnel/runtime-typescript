@@ -7,7 +7,7 @@
 /_rt/fn/bbb 409
   internal action src/a.server.ts#refuse - rt.function.kind=action code.function.name=src/a.server.ts#refuse
 /_rt/fn/bbb It is taken
-  internal action src/b.server.ts#fail broken rt.function.kind=action code.function.name=src/b.server.ts#fail
+  internal action src/b.server.ts#fail broken rt.function.kind=action code.function.name=src/b.server.ts#fail error.type=TypeError
 /_rt/fn/ccc broken
 /_rt/fn/ddd 409
 / 200

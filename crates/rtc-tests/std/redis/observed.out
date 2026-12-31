@@ -1,12 +1,12 @@
-client SET child true db.operation.name=SET db.system.name=redis
+client SET child true db.operation.name=SET db.system.name=redis error.type=ECONNREFUSED
 an error
 client PIPELINE child true db.operation.batch.size=2 db.operation.name=PIPELINE db.system.name=redis
 no error
-client MULTI child true db.operation.name=MULTI db.system.name=redis
+client MULTI child true db.operation.name=MULTI db.system.name=redis error.type=ECONNREFUSED
 an error
-client EVALSHA child true db.operation.name=EVALSHA db.system.name=redis
+client EVALSHA child true db.operation.name=EVALSHA db.system.name=redis error.type=ECONNREFUSED
 an error
-client GET child true db.operation.name=GET db.system.name=redis
+client GET child true db.operation.name=GET db.system.name=redis error.type=ECONNREFUSED
 an error
 internal outer child false 
 rt_redis_command_duration_seconds_count{command="SET"} 2

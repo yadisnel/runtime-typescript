@@ -12,13 +12,13 @@ const PARENT = /traceparent: 00-([0-9a-f]{32})-([0-9a-f]{16})-0[01]/;
 
 tracing.isExported = true;
 tracing.sampler = "always";
-tracing.export = ({ context, parentId, name, kind, attributes }) => {
+tracing.export = ({ context, parentId, name, kind, attributes, failure }) => {
   const shown = [...attributes]
     .filter(([key]) => key !== "server.port")
     .map(([key, value]) => `${key}=${value}`);
   const isChild = new Identity(0, 0, parentId, false, "").shown.spanId === outer && context.shown.traceId === whole;
   sent.push(context.shown.spanId);
-  lines.push(`${kind} ${name} child ${isChild} ${shown.join(" ").replace(/:\d+\//, "/")}`);
+  lines.push(`${kind} ${name} child ${isChild} ${shown.join(" ").replace(/:\d+\//, "/")}${failure === undefined ? "" : " failed"}`);
 };
 
 let outer = "";
@@ -37,6 +37,7 @@ export async function run(): Promise<string> {
     const [, traceId, spanId] = PARENT.exec(text) ?? [];
     lines.push(`the header is of the request: ${traceId === whole} ${spanId === sent.at(-1)}`);
     await client.get("/status/404");
+    await client.request("PURGE", "/a");
   });
   await client.close();
   return lines.join("\n");

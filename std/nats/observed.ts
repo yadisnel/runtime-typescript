@@ -39,6 +39,7 @@ export async function observed<T>(
       [
         ["messaging.system", "nats"],
         ["messaging.operation.name", operation],
+        ["messaging.operation.type", "send"],
         ["messaging.destination.name", subject],
       ],
       run,

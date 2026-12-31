@@ -78,11 +78,14 @@ Each request that a server answers has a span of the kind `server`, and its code
 `ctx.waitUntil` are inside. The parent is the one of its `traceparent`. The name is the method with the pattern of the route,
 as `GET /users/:id`, and the attributes are those of OpenTelemetry for HTTP: `http.request.method`, `url.path`, `url.scheme`,
 `server.address`, `server.port`, `http.route`, `http.response.status_code` and `error.type`. An error that ends the
-request with a status of 500 or more is an event of the span. The query and the address of the client are not in it.
+request with a status of 500 or more is an event of the span, and any answer with one marks the span as failed. A method that
+is not of RFC 9110 nor RFC 5789 is `_OTHER`, with its text in `http.request.method_original` and `HTTP` in the name. The query
+and the address of the client are not in it.
 
 An application has these spans without an import of `rt:trace`, and none of them while no collector gets the spans. With
 `observability.traces = false` it does not have the module either. A query of `rt:sql`, a command of `rt:redis` or of `rt:nats`
-and a request of `httpClient` have a span of the kind `client` inside the current one.
+and a request of `httpClient` have a span of the kind `client` inside the current one. When one fails, `error.type` is the
+code of the error, or its name when it has none; for `httpClient` an answer with a status of 400 or more fails too.
 
 ### `trace.span`
 
@@ -153,7 +156,8 @@ Called in `src/main.ts`, which each core runs. Without it the traces are as the 
 say. For each option the variable of the environment goes first, then the option, and then `rt.toml`. What cannot be used is a
 `TypeError` with code `ERR_TELEMETRY`, and a `ratio` out of range a `RangeError` with code `ERR_OUT_OF_RANGE`.
 
-- `serviceName` is `unknown_service` when nothing says it (`OTEL_SERVICE_NAME`, `telemetry.service_name`).
+- `serviceName` is `unknown_service` when nothing says it (`OTEL_SERVICE_NAME`, or `service.name` in
+  `OTEL_RESOURCE_ATTRIBUTES`, and `telemetry.service_name`).
 - `otlpEndpoint` is the URL of the collector, to which `/v1/traces` is added (`OTEL_EXPORTER_OTLP_ENDPOINT`,
   `telemetry.otlp_endpoint`); `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` is used as it is. Without one no span is exported, though
   `trace.inject` works. `OTEL_SDK_DISABLED=true` and `OTEL_TRACES_EXPORTER=none` turn the export off.
@@ -167,8 +171,9 @@ say. For each option the variable of the environment goes first, then the option
 The headers of the requests come only from `OTEL_EXPORTER_OTLP_HEADERS`, as they may have a key. Each core keeps up to 2048
 spans that ended, and one thread sends them, 512 in each request, when the interval ends or a core has 1024. A collector that
 does not answer, or that answers 429, 502, 503 or 504, gets the request up to 5 times, after the wait of `Retry-After` or one
-that doubles from a second. The spans that find a full buffer and those that no collector takes are in
-`rt_spans_dropped_total`, and a line of the log says it once per minute. When the program ends it sends what is left, once.
+that doubles from a second. The spans that find a full buffer, those that no collector takes and those that one says that it
+rejected are in `rt_spans_dropped_total`, and a line of the standard error says how many at most once per minute. When the
+program ends it sends what is left, once.
 
 ### `/_rt/metrics`
 

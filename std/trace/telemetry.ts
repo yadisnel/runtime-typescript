@@ -33,6 +33,8 @@ const PATH = "/v1/traces";
 const INTERVAL: i64 = 5_000_000_000;
 const NANOS_PER_MILLI: i64 = 1_000_000;
 const NANOS_PER_MICRO: i64 = 1_000;
+/** The longest interval: more than a century, which 64 bits hold. */
+const LONGEST = 2 ** 62;
 
 /** The URL of the traces of a collector, or `undefined` when nothing says where it is. */
 function endpointNow(option: string | undefined): URL | undefined {
@@ -95,10 +97,11 @@ function timeOf(name: string, unit: i64): i64 | undefined {
   if (text === "") {
     return undefined;
   }
-  if (!/^[1-9][0-9]{0,8}$/.test(text)) {
+  const nanos = Number(text) * Number(unit);
+  if (!/^[1-9][0-9]*$/.test(text) || nanos > LONGEST) {
     throw badTelemetry(name, "a whole number over 0");
   }
-  return Duration.nanos(Number(text) * Number(unit)).totalNanos;
+  return Duration.nanos(nanos).totalNanos;
 }
 
 function intervalNow(option: Duration | undefined): i64 {

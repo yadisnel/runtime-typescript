@@ -22,14 +22,20 @@ const waits = metrics.histogram(
   { labels: ["database"] },
 );
 
-const known = new Map<string, string>();
+const known = new Map<string, Known>();
 const statements = new Set<string>();
+
+/** The statement of a text, and how the metrics call it. */
+interface Known {
+  readonly statement: string;
+  readonly label: string;
+}
 
 /**
  * The statement of a text: every parameter is `?`, and a list has one, so that its length makes no other statement. The
  * values are no part of the text.
  */
-function statementOf(text: string): string {
+function statementOf(text: string): Known {
   const own = known.get(text);
   if (own !== undefined) {
     return own;
@@ -40,16 +46,14 @@ function statementOf(text: string): string {
     .trim()
     .replace(/\?(?:, ?\?)+/g, "?")
     .replace(/\(\?\)(?:, ?\(\?\))+/g, "(?)");
-  if (!statements.has(statement)) {
-    if (statements.size >= MOST_STATEMENTS) {
-      return OTHER;
-    }
+  if (statements.size < MOST_STATEMENTS) {
     statements.add(statement);
   }
+  const made = { statement, label: statements.has(statement) ? statement : OTHER };
   if (known.size < MOST_TEXTS) {
-    known.set(text, statement);
+    known.set(text, made);
   }
-  return statement;
+  return made;
 }
 
 /** Runs a query with the text `text` in the database called `database`. */
@@ -59,9 +63,9 @@ export async function observed<T>(
   text: string,
   run: () => Promise<T>,
 ): Promise<T> {
-  const statement = statementOf(text);
+  const { statement, label } = statementOf(text);
   const name = (statement.split(" ")[0] ?? "").toUpperCase();
-  const of = new HashMap([["database", database], ["statement", statement]]);
+  const of = new HashMap([["database", database], ["statement", label]]);
   total.inc(1, of);
   try {
     return await time.time(

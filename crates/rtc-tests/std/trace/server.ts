@@ -18,15 +18,17 @@ function shown(span: EndedSpan): string {
   const own = context.shown.traceId === PARENT.split("-")[1] ? "its trace" : "a new trace";
   // The id of a span of the program is another one each time.
   const parent = parentId === "" || PARENT.includes(parentId) ? parentId : "a span";
-  return `${kind} ${name} [${parent}] ${own} ${events.length} ${failure ?? ""}\n  ${values}`;
+  const end = failure === undefined ? "" : failure === "" ? "failed" : `failed: ${failure}`;
+  return `${kind} ${name} [${parent}] ${own} ${events.length} ${end}\n  ${values}`;
 }
 
 async function answered(
   url: string,
   headers: [string, string][],
   work: (ctx: Ctx, served: Served) => Promise<void>,
+  method: string,
 ): Promise<void> {
-  const request = new Request(url, { headers });
+  const request = new Request(url, { headers, method });
   const ctx = Ctx.of(request, {});
   const served = new Served(0);
   const end = traced.begin?.(ctx, served);
@@ -39,8 +41,9 @@ function answer(
   url: string,
   headers: [string, string][],
   work: (ctx: Ctx, served: Served) => Promise<void>,
+  method: string = "GET",
 ): Promise<void> {
-  return inside(0, () => answered(url, headers, work));
+  return inside(0, () => answered(url, headers, work, method));
 }
 
 export async function run(): Promise<string> {
@@ -70,6 +73,11 @@ export async function run(): Promise<string> {
   await answer("https://a.example/", [], async (_ctx, served) => {
     served.status = 502;
   });
+  // A client can write any method, and none of them makes the name of another span.
+  await answer("https://a.example/users/7", [], async (ctx, served) => {
+    ctx.route$("/users/:id", ["7"]);
+    served.status = 405;
+  }, "PURGE");
   lines.push(`outside: ${trace.current() === undefined}`);
   return lines.join("\n");
 }

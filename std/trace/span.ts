@@ -27,7 +27,9 @@ export interface EndedSpan {
   readonly end: i64;
   readonly attributes: ReadonlyMap<string, AttributeValue>;
   readonly events: readonly SpanEvent[];
-  /** The message of the error that ended the span, or `undefined` when none did. */
+  /**
+   * The message of the error that ended the span: empty when only its attributes say it, and `undefined` when none did.
+   */
   readonly failure: string | undefined;
 }
 
@@ -39,6 +41,7 @@ let made: (context: Identity, parentId: i64, name: string, kind: SpanKind) => Sp
 let ended: (span: Span) => EndedSpan;
 let identityOf: (span: Span) => Identity;
 let named: (span: Span, name: string) => void;
+let failed: (span: Span) => void;
 
 /** The span of the running code. */
 const spans = new TaskLocal<Span>();
@@ -94,6 +97,9 @@ export class Span {
     identityOf = (span) => span.#context;
     named = (span, name) => {
       span.#name = name;
+    };
+    failed = (span) => {
+      span.#failure ??= "";
     };
   }
 
@@ -151,6 +157,11 @@ function identityNow(): Identity | undefined {
 /** Gives a span that has not ended another name. */
 export function rename(span: Span, name: string): void {
   named(span, name);
+}
+
+/** Marks a span as failed without an error: its attributes say why. */
+export function fail(span: Span): void {
+  failed(span);
 }
 
 /** The options of `trace.span`, and what a request brings, for the modules of the library. */
