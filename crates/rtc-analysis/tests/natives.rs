@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use rtc_analysis::natives::{OPAQUE, function};
 
 /// The modules that declare what the browser has.
-const OF_THE_BROWSER: [&str; 2] = ["ui/client/dom.ts", "ui/client/measures.ts"];
+const OF_THE_BROWSER: [&str; 3] = ["ui/client/dom.ts", "ui/client/measures.ts", "ui/client/worker_scope.ts"];
 
 /// The names a `native.ts` declares.
 fn declared(text: &str) -> Vec<&str> {
