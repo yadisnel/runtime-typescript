@@ -4,6 +4,7 @@
 mod requests;
 
 use requests::{answer, compiled};
+use rtc_codegen_common::backend::BuildMode;
 
 const REQUESTS: usize = 200;
 
@@ -46,8 +47,8 @@ const HANDLERS: [&str; 3] = ["constants", "variables", "told"];
 
 #[test]
 fn what_a_returned_function_holds_outlives_the_request() {
-    let program = compiled(PROGRAM, &HANDLERS, false);
+    let program = compiled(PROGRAM, &HANDLERS, false, BuildMode::Development);
     let boxes = REQUESTS * 2;
     let expected = format!("{boxes} {} {boxes}", boxes * (boxes + 1) / 2);
-    assert_eq!(answer(program, &HANDLERS[..2], REQUESTS, HANDLERS[2]), expected);
+    assert_eq!(answer(program, BuildMode::Development, &HANDLERS[..2], REQUESTS, HANDLERS[2]), expected);
 }

@@ -333,21 +333,8 @@ fn overlap(types: &Interner, (one, other): (TypeId, TypeId), way: Way, depth: us
         let is_empty = |ty| types.members(ty).iter().any(|ty| kind(types, *ty) == NOTHING || is_never(types, *ty));
         return is_empty(one) || is_empty(other) || overlap(types, (one, other), way, depth - 1);
     }
-    // No value of a type without a `then` is given where a promise is asked for.
-    if way == Way::Given && types.promised(other).is_some() && has_no_then(types, one) {
-        return false;
-    }
     let (Some(ones), Some(others)) = (parts(types, one), parts(types, other)) else { return true };
     ones.iter().any(|a| others.iter().any(|b| parts_overlap(types, (*a, *b), way, depth)))
-}
-
-/// Whether `ty` is made of object types that say nothing of a `then`.
-fn has_no_then(types: &Interner, ty: TypeId) -> bool {
-    let is_without = |part: &TypeId| match types.get(*part) {
-        Type::Object { properties, .. } => !properties.is_empty() && properties.iter().all(|p| p.name != THEN),
-        _ => false,
-    };
-    parts(types, ty).is_some_and(|parts| !parts.is_empty() && parts.iter().all(is_without))
 }
 
 fn parts_overlap(types: &Interner, (one, other): (TypeId, TypeId), way: Way, depth: usize) -> bool {

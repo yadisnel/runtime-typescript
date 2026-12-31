@@ -1124,8 +1124,10 @@ union 4 = promise<void> | undefined
 union 5 = closure<(union<0>) -> ptr> | undefined
 union 6 = closure<(union<3>) -> ptr> | undefined
 union 7 = promise<ptr> | undefined
-union 8 = i1 | undefined
-union 9 = promise<ptr> | ptr
+union 8 = closure<(undefined) -> promise<ptr>> | undefined
+union 9 = closure<(union<3>) -> promise<ptr>> | undefined
+union 10 = i1 | undefined
+union 11 = promise<ptr> | ptr
 vtable 0 { "@get.stack"(struct<4>) -> str = abstract, toString(struct<4>) -> str = @"rt:errors.ts#Error.toString" }
 vtable 1 extends 0 { "@get.stack"(struct<4>) -> str = abstract, toString(struct<4>) -> str = @"rt:errors.ts#Error.toString" }
 vtable 2 { next(struct<7>, union<2>) -> ptr = abstract, "@get.[Symbol.toStringTag]"(struct<7>) -> str = @"rt:lang/iterator.ts#Iterator<number, string, number>.@get.[Symbol.toStringTag]", "[Symbol.iterator]"(struct<7>) -> ptr = @"rt:lang/iterator.ts#Iterator<number, string, number>.[Symbol.iterator]", "[Symbol.dispose]"(struct<7>) -> void = @"rt:lang/iterator.ts#Iterator<number, string, number>.[Symbol.dispose]", take(struct<7>, f64) -> ptr = abstract, drop(struct<7>, f64) -> ptr = abstract, reduce$1(struct<7>, closure<(f64, f64, f64) -> f64>) -> f64 = abstract, toArray(struct<7>) -> array<f64> = abstract, forEach(struct<7>, closure<(f64, f64) -> void>) -> void = abstract, some(struct<7>, closure<(f64, f64) -> union<3>>) -> i1 = abstract, every(struct<7>, closure<(f64, f64) -> union<3>>) -> i1 = abstract }
@@ -1146,7 +1148,7 @@ declare @"rt:lang/iterator.ts#Iterator<number, void, number>.[Symbol.dispose]"(s
 declare @"rt:lang/promise.ts#resolve<IteratorResult<string, void>, IteratorResult<string, void>>"(ptr) -> promise<ptr>
 declare @"rt:lang/iterator.ts#Iterator<number, string, number>.@constructor"(struct<7>) -> void
 declare @"rt:lang/iterator.ts#Iterator<number, void, number>.@constructor"(struct<9>) -> void
-declare @"rt:lang/promise.ts#made<IteratorResult<string, void>>"(closure<(closure<(union<9>) -> void>, closure<(union<3>) -> void>) -> void>) -> promise<ptr>
+declare @"rt:lang/promise.ts#made<IteratorResult<string, void>>"(closure<(closure<(union<11>) -> void>, closure<(union<3>) -> void>) -> void>) -> promise<ptr>
 declare @"rt:lang/array.ts#slice<Request<string, void, unknown>>"(array<ptr>, union<2>, union<2>) -> array<ptr>
 runtime rt_cast_fail(str) -> void safepoint
 runtime rt_null_assertion_fail() -> void safepoint
@@ -1672,62 +1674,201 @@ block0:
     branch v6, block1, block2 span(102:5)
 block1:
     v7 = load_field v0, 0 span(103:14)
-    v8 = cast.struct<11> v7 span(103:23)
-    v9 = call @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.next"(v8, v2)
-    v10 = cast.promise<union<1>> v9 span(103:7)
-    return v10
+    v8 = instance_of v7, struct<7> span(103:23)
+    branch v8, block5, block6
 block2:
     jump block3 span(102:5)
 block3:
-    v11 = load_global 1 span(105:17)
-    v12 = fcmp.eq v1, v11 span(105:9)
-    branch v12, block4, block5 span(105:5)
-block4:
-    v13 = load_field v0, 0 span(106:14)
-    v14 = cast.struct<11> v13 span(106:31)
-    v15 = make_union 4, 1, v3
-    v16 = call @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.return"(v14, v15)
-    v17 = make_union 7, 0, v16
-    jump block7(v17)
+    v9 = load_global 1 span(105:17)
+    v10 = fcmp.eq v1, v9 span(105:9)
+    branch v10, block11, block12 span(105:5)
+block4(v11: promise<ptr>):
+    v12 = cast.promise<union<1>> v11 span(103:7)
+    return v12
 block5:
-    jump block6 span(105:5)
+    v13 = strconst "AsyncSteps<string, void, unknown>" span(103:23)
+    call_runtime rt_cast_fail(v13)
+    unreachable
 block6:
-    v18 = load_field v0, 0 span(108:12)
-    v19 = cast.struct<11> v18 span(108:28)
-    v20 = call @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.throw"(v19, v4)
-    v21 = make_union 7, 0, v20
-    jump block11(v21)
-block7(v22: union<7>):
-    v23 = union_tag v22 span(106:14)
-    v24 = iconst.i32 1
-    v25 = icmp.eq v23, v24
-    branch v25, block8, block9
+    v14 = instance_of v7, struct<9>
+    branch v14, block7, block8
+block7:
+    v15 = strconst "AsyncSteps<string, void, unknown>"
+    call_runtime rt_cast_fail(v15)
+    unreachable
 block8:
-    v26 = call @"rt:lang/generator.ts#ended<string, void>"(v3) span(106:58)
-    v27 = call @"rt:lang/promise.ts#resolve<IteratorResult<string, void>, IteratorResult<string, void>>"(v26) span(106:50)
-    jump block10(v27) span(106:14)
+    v16 = instance_of v7, struct<11>
+    branch v16, block9, block10
 block9:
-    v28 = union_payload v22, 0
-    jump block10(v28)
-block10(v29: promise<ptr>):
-    v30 = cast.promise<union<1>> v29 span(106:7)
-    return v30
-block11(v31: union<7>):
-    v32 = union_tag v31 span(108:12)
-    v33 = iconst.i32 1
-    v34 = icmp.eq v32, v33
-    branch v34, block12, block13
+    v17 = cast.struct<11> v7
+    v18 = call @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.next"(v17, v2)
+    jump block4(v18)
+block10:
+    unreachable
+block11:
+    v19 = load_field v0, 0 span(106:14)
+    v20 = instance_of v19, struct<8> span(106:31)
+    branch v20, block17, block18
 block12:
-    v35 = load_field v0, 0 span(108:46)
-    v36 = call @"rt:lang/generator.ts#closed<string, void, unknown>"(v35) span(108:39)
-    v37 = cast.promise<union<1>> v36 span(108:12)
-    jump block14(v37)
+    jump block13 span(105:5)
 block13:
-    v38 = union_payload v31, 0
-    v39 = cast.promise<union<1>> v38
-    jump block14(v39)
-block14(v40: promise<union<1>>):
-    return v40 span(108:5)
+    v21 = load_field v0, 0 span(108:12)
+    v22 = instance_of v21, struct<8> span(108:28)
+    branch v22, block37, block38
+block14(v23: union<7>):
+    v24 = union_tag v23 span(106:14)
+    v25 = iconst.i32 1
+    v26 = icmp.eq v24, v25
+    branch v26, block31, block32
+block15:
+    v27 = undefined span(106:31)
+    v28 = make_union 7, 1, v27
+    jump block14(v28)
+block16(v29: union<8>):
+    v30 = instance_of v19, struct<8>
+    branch v30, block25, block26
+block17:
+    v31 = undefined
+    v32 = make_union 8, 1, v31
+    jump block16(v32)
+block18:
+    v33 = instance_of v19, struct<10>
+    branch v33, block19, block20
+block19:
+    v34 = undefined
+    v35 = make_union 8, 1, v34
+    jump block16(v35)
+block20:
+    v36 = instance_of v19, struct<11>
+    branch v36, block21, block22
+block21:
+    v37 = undefined
+    v38 = make_union 8, 1, v37
+    jump block16(v38)
+block22:
+    v39 = undefined
+    v40 = make_union 8, 1, v39
+    v41 = union_tag v40
+    v42 = iconst.i32 1
+    v43 = icmp.eq v41, v42
+    branch v43, block15, block23
+block23:
+    v44 = union_payload v40, 0
+    v45 = make_union 8, 0, v44
+    jump block16(v45)
+block24(v46: promise<ptr>):
+    v47 = make_union 7, 0, v46
+    jump block14(v47)
+block25:
+    v48 = strconst "AsyncSteps<string, void, unknown>"
+    call_runtime rt_cast_fail(v48)
+    unreachable
+block26:
+    v49 = instance_of v19, struct<10>
+    branch v49, block27, block28
+block27:
+    v50 = strconst "AsyncSteps<string, void, unknown>"
+    call_runtime rt_cast_fail(v50)
+    unreachable
+block28:
+    v51 = instance_of v19, struct<11>
+    branch v51, block29, block30
+block29:
+    v52 = cast.struct<11> v19
+    v53 = make_union 4, 1, v3
+    v54 = call @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.return"(v52, v53)
+    jump block24(v54)
+block30:
+    v55 = union_payload v29, 0
+    v56 = call_indirect v55(v3)
+    jump block24(v56)
+block31:
+    v57 = call @"rt:lang/generator.ts#ended<string, void>"(v3) span(106:58)
+    v58 = call @"rt:lang/promise.ts#resolve<IteratorResult<string, void>, IteratorResult<string, void>>"(v57) span(106:50)
+    jump block33(v58) span(106:14)
+block32:
+    v59 = union_payload v23, 0
+    jump block33(v59)
+block33(v60: promise<ptr>):
+    v61 = cast.promise<union<1>> v60 span(106:7)
+    return v61
+block34(v62: union<7>):
+    v63 = union_tag v62 span(108:12)
+    v64 = iconst.i32 1
+    v65 = icmp.eq v63, v64
+    branch v65, block51, block52
+block35:
+    v66 = undefined span(108:28)
+    v67 = make_union 7, 1, v66
+    jump block34(v67)
+block36(v68: union<9>):
+    v69 = instance_of v21, struct<8>
+    branch v69, block45, block46
+block37:
+    v70 = undefined
+    v71 = make_union 9, 1, v70
+    jump block36(v71)
+block38:
+    v72 = instance_of v21, struct<10>
+    branch v72, block39, block40
+block39:
+    v73 = undefined
+    v74 = make_union 9, 1, v73
+    jump block36(v74)
+block40:
+    v75 = instance_of v21, struct<11>
+    branch v75, block41, block42
+block41:
+    v76 = undefined
+    v77 = make_union 9, 1, v76
+    jump block36(v77)
+block42:
+    v78 = undefined
+    v79 = make_union 9, 1, v78
+    v80 = union_tag v79
+    v81 = iconst.i32 1
+    v82 = icmp.eq v80, v81
+    branch v82, block35, block43
+block43:
+    v83 = union_payload v79, 0
+    v84 = make_union 9, 0, v83
+    jump block36(v84)
+block44(v85: promise<ptr>):
+    v86 = make_union 7, 0, v85
+    jump block34(v86)
+block45:
+    v87 = strconst "AsyncSteps<string, void, unknown>"
+    call_runtime rt_cast_fail(v87)
+    unreachable
+block46:
+    v88 = instance_of v21, struct<10>
+    branch v88, block47, block48
+block47:
+    v89 = strconst "AsyncSteps<string, void, unknown>"
+    call_runtime rt_cast_fail(v89)
+    unreachable
+block48:
+    v90 = instance_of v21, struct<11>
+    branch v90, block49, block50
+block49:
+    v91 = cast.struct<11> v21
+    v92 = call @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.throw"(v91, v4)
+    jump block44(v92)
+block50:
+    v93 = union_payload v68, 0
+    v94 = call_indirect v93(v4)
+    jump block44(v94)
+block51:
+    v95 = load_field v0, 0 span(108:46)
+    v96 = call @"rt:lang/generator.ts#closed<string, void, unknown>"(v95) span(108:39)
+    v97 = cast.promise<union<1>> v96 span(108:12)
+    jump block53(v97)
+block52:
+    v98 = union_payload v62, 0
+    v99 = cast.promise<union<1>> v98
+    jump block53(v99)
+block53(v100: promise<union<1>>):
+    return v100 span(108:5)
 }
 
 fn @"rt:lang/generator.ts#@settled.1"(v0: promise<ptr>) -> union<1> span("rt:lang/generator.ts":103:7) {
@@ -1772,32 +1913,91 @@ block2:
 fn @"rt:lang/generator.ts#closed<string, void, unknown>"(v0: ptr) -> promise<void> async.heap.heap span("rt:lang/generator.ts":112:1) {
     local iterator v0
 block0:
-    v1 = undefined span(113:26)
-    v2 = cast.struct<11> v0
-    v3 = make_union 4, 1, v1
-    v4 = call @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.return"(v2, v3)
-    v5 = make_union 7, 0, v4
+    v1 = instance_of v0, struct<8> span(113:26)
+    branch v1, block4, block5
+block1(v2: union<7>):
+    v3 = union_tag v2 span(113:3)
+    switch v3, block19 [0: block20]
+block2:
+    v4 = undefined span(113:26)
+    v5 = make_union 7, 1, v4
     jump block1(v5)
-block1(v6: union<7>):
-    v7 = union_tag v6 span(113:3)
-    switch v7, block3 [0: block4]
-block2(v8: union<1>):
+block3(v6: union<8>):
+    v7 = undefined
+    v8 = instance_of v0, struct<8>
+    branch v8, block12, block13
+block4:
+    v9 = undefined
+    v10 = make_union 8, 1, v9
+    jump block3(v10)
+block5:
+    v11 = instance_of v0, struct<10>
+    branch v11, block6, block7
+block6:
+    v12 = undefined
+    v13 = make_union 8, 1, v12
+    jump block3(v13)
+block7:
+    v14 = instance_of v0, struct<11>
+    branch v14, block8, block9
+block8:
+    v15 = undefined
+    v16 = make_union 8, 1, v15
+    jump block3(v16)
+block9:
+    v17 = undefined
+    v18 = make_union 8, 1, v17
+    v19 = union_tag v18
+    v20 = iconst.i32 1
+    v21 = icmp.eq v19, v20
+    branch v21, block2, block10
+block10:
+    v22 = union_payload v18, 0
+    v23 = make_union 8, 0, v22
+    jump block3(v23)
+block11(v24: promise<ptr>):
+    v25 = make_union 7, 0, v24
+    jump block1(v25)
+block12:
+    v26 = strconst "AsyncSteps<string, void, unknown>"
+    call_runtime rt_cast_fail(v26)
+    unreachable
+block13:
+    v27 = instance_of v0, struct<10>
+    branch v27, block14, block15
+block14:
+    v28 = strconst "AsyncSteps<string, void, unknown>"
+    call_runtime rt_cast_fail(v28)
+    unreachable
+block15:
+    v29 = instance_of v0, struct<11>
+    branch v29, block16, block17
+block16:
+    v30 = cast.struct<11> v0
+    v31 = make_union 4, 1, v7
+    v32 = call @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.return"(v30, v31)
+    jump block11(v32)
+block17:
+    v33 = union_payload v6, 0
+    v34 = call_indirect v33(v7)
+    jump block11(v34)
+block18(v35: union<1>):
     call @"rt:lang/generator.ts#noThrow"() span(114:10)
     unreachable
-block3:
-    v9 = promise_new.heap void span(113:3)
-    promise_resolve v9
-    suspend v9, block6
-block4:
-    v10 = union_payload v6, 0
-    suspend v10, block5
-block5(v11: ptr):
-    v12 = make_union 1, 0, v11
-    jump block2(v12)
-block6:
-    v13 = undefined
-    v14 = make_union 1, 1, v13
-    jump block2(v14)
+block19:
+    v36 = promise_new.heap void span(113:3)
+    promise_resolve v36
+    suspend v36, block22
+block20:
+    v37 = union_payload v2, 0
+    suspend v37, block21
+block21(v38: ptr):
+    v39 = make_union 1, 0, v38
+    jump block18(v39)
+block22:
+    v40 = undefined
+    v41 = make_union 1, 1, v40
+    jump block18(v41)
 }
 
 fn @"rt:lang/generator.ts#generatorOf<number, string, number>"(v0: closure<(f64, union<2>, union<0>, union<3>) -> ptr>) -> ptr span("rt:lang/generator.ts":222:8) {
@@ -2033,7 +2233,7 @@ block3:
     v21 = call_indirect v20(v1, v2, v3, v4) unwind block4
     v22 = cast.struct<0> v21 span(214:21)
     v23 = load_field v22, 1
-    v24 = make_union 8, 0, v23
+    v24 = make_union 10, 0, v23
     v25 = iconst.i1 1 span(214:30)
     v26 = union_tag v24 span(214:16)
     switch v26, block6 [0: block5]
@@ -2273,7 +2473,7 @@ block3:
     v21 = call_indirect v20(v1, v2, v3, v4) unwind block4
     v22 = cast.struct<0> v21 span(214:21)
     v23 = load_field v22, 1
-    v24 = make_union 8, 0, v23
+    v24 = make_union 10, 0, v23
     v25 = iconst.i1 1 span(214:30)
     v26 = union_tag v24 span(214:16)
     switch v26, block6 [0: block5]
@@ -2405,7 +2605,7 @@ block0:
     return v7 span(276:5)
 }
 
-fn @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.ask.@arrow"(v0: struct<14>, v1: closure<(union<9>) -> void>, v2: closure<(union<3>) -> void>) -> void span("rt:lang/generator.ts":276:52) {
+fn @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.ask.@arrow"(v0: struct<14>, v1: closure<(union<11>) -> void>, v2: closure<(union<3>) -> void>) -> void span("rt:lang/generator.ts":276:52) {
     local how v0, 0
     local sent v0, 1
     local given v0, 2
@@ -2444,8 +2644,8 @@ block0:
 fn @"rt:lang/generator.ts#@adapter.5"(v0: struct<12>, v1: ptr) -> void span("rt:lang/generator.ts":277:53) {
 block0:
     v2 = load_field v0, 0
-    v3 = cast.closure<(union<9>) -> void> v2
-    v4 = make_union 9, 1, v1
+    v3 = cast.closure<(union<11>) -> void> v2
+    v4 = make_union 11, 1, v1
     call_indirect v3(v4)
     return
 }
@@ -2654,7 +2854,7 @@ fn @"rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.tell"(v0: struct
 block0:
     v2 = cast.struct<2> v1 span(322:23)
     v3 = load_field v2, 1
-    v4 = make_union 8, 0, v3
+    v4 = make_union 10, 0, v3
     v5 = iconst.i1 1 span(322:32)
     v6 = union_tag v4 span(322:18)
     switch v6, block5 [0: block4]

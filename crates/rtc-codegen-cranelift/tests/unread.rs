@@ -4,6 +4,7 @@
 mod requests;
 
 use requests::{answer, compiled};
+use rtc_codegen_common::backend::BuildMode;
 use rtc_ir::printer::print;
 
 const REQUESTS: usize = 200;
@@ -62,18 +63,18 @@ fn stores(text: &str, name: &str) -> usize {
 
 #[test]
 fn a_variable_that_nothing_reads_holds_nothing_of_a_request_that_ended() {
-    let program = compiled(PROGRAM, &HANDLERS, false);
+    let program = compiled(PROGRAM, &HANDLERS, false, BuildMode::Development);
     let text: String = program.modules.iter().map(print).collect();
     assert!(text.contains("alloc_arena"), "a request has objects in its arena");
     assert_eq!(["last", "first", "each"].map(|name| stores(&text, name)), [0, 0, 0]);
     assert!(stores(&text, "kept") > 0);
     let expected = format!("{REQUESTS} {} /pages/{REQUESTS} last of {REQUESTS}", REQUESTS * 40);
-    assert_eq!(answer(program, &HANDLERS[..2], REQUESTS, HANDLERS[2]), expected);
+    assert_eq!(answer(program, BuildMode::Development, &HANDLERS[..2], REQUESTS, HANDLERS[2]), expected);
 }
 
 #[test]
 fn a_debugger_sees_what_a_variable_that_nothing_reads_has() {
-    let program = compiled(PROGRAM, &HANDLERS, true);
+    let program = compiled(PROGRAM, &HANDLERS, true, BuildMode::Development);
     let text: String = program.modules.iter().map(print).collect();
     assert!(["last", "first", "each"].iter().all(|name| stores(&text, name) > 0));
 }
