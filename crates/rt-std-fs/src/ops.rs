@@ -1,7 +1,9 @@
 //! The operations on paths and whole files. Each one is a call that may block.
 
+use std::ffi::OsStr;
 use std::fs::{self, DirBuilder, File, Metadata, OpenOptions, Permissions};
 use std::io::{self, Read as _};
+use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{DirBuilderExt, FileTypeExt, MetadataExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Component, Path, PathBuf};
 use std::time::SystemTime;
@@ -259,6 +261,16 @@ pub struct RemoveOptions {
     pub force: bool,
 }
 
+/// The path to remove: the system follows a link whose path ends in a slash, and here it is still a link.
+fn removed_path(path: &Path) -> &Path {
+    let mut bytes = path.as_os_str().as_bytes();
+    while let Some(rest) = bytes.strip_suffix(b"/") {
+        bytes = rest;
+    }
+    let bare = Path::new(OsStr::from_bytes(bytes));
+    if fs::symlink_metadata(bare).is_ok_and(|info| info.is_symlink()) { bare } else { path }
+}
+
 /// Removes a file, a link or a folder. A link is removed, never what it names.
 ///
 /// # Errors
@@ -267,6 +279,7 @@ pub struct RemoveOptions {
 /// system.
 pub fn remove(path: &Path, how: RemoveOptions, project: Option<&Path>) -> Result<(), Error> {
     check(path)?;
+    let path = removed_path(path);
     let info = match fs::symlink_metadata(path) {
         Err(e) if e.kind() == io::ErrorKind::NotFound && how.force => return Ok(()),
         info => info.map_err(Error::of("lstat", path))?,

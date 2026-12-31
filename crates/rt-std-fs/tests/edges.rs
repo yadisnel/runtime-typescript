@@ -40,6 +40,23 @@ fn soon<T: Send + 'static>(call: impl FnOnce() -> T + Send + 'static) -> T {
 }
 
 #[test]
+fn a_link_with_a_slash_at_its_end_is_still_a_link() {
+    let folder = Folder::new("remove-slash");
+    for end in ["/", "//"] {
+        fs::create_dir_all(folder.at("d")).expect("a folder");
+        fs::write(folder.at("d/kept"), "1").expect("a file");
+        symlink("d", folder.at("link")).expect("a link");
+        ops::remove(&folder.at(&format!("link{end}")), ALL, None).expect("removed");
+        assert_eq!(fs::read(folder.at("d/kept")).expect("what the link names stays"), b"1");
+        assert!(fs::symlink_metadata(folder.at("link")).is_err(), "the link is gone");
+    }
+    ops::remove(&folder.at("d/"), ALL, None).expect("a folder with its slash");
+    fs::write(folder.at("a"), "1").expect("a file");
+    let error = ops::remove(&folder.at("a/"), ALL, None).expect_err("a file is no folder");
+    assert_eq!(error.code(), "ENOTDIR");
+}
+
+#[test]
 fn the_times_change_without_opening_the_file() {
     let folder = Folder::new("times");
     let path = folder.at("pipe");
