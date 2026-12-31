@@ -9,8 +9,10 @@ use xtask::strict_suite::node_of_tests;
 
 use crate::support::{client, client_served, text};
 
-/// Calls the `f` of the module twice, which gives a promise. The runtime looks for the islands of the page when it runs.
-const RUNNER: &str = "globalThis.document = { readyState: \"complete\", querySelectorAll: () => [] };\n\
+/// Calls the `f` of the module twice, which gives a promise. The runtime looks for the islands of the page when it runs, and
+/// that of a development build waits for their new code.
+const RUNNER: &str = "const addEventListener = () => {};\n\
+    globalThis.document = { readyState: \"complete\", querySelectorAll: () => [], addEventListener };\n\
     const { f } = await import(\"./main.js\");\nconsole.log(await f());\nconsole.log(await f());\n";
 
 /// What the browser prints for the `f` of the first one of `files`, in each build.
