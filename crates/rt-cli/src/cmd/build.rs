@@ -285,7 +285,7 @@ fn made(
         let written = build_static::write(invocation, (project, analysis), &ran, settings)?;
         return Ok((exported(invocation, project, &written), None));
     }
-    let pages = stills::section(ran.iter().flat_map(|ran| &ran.pages))?;
+    let pages = stills::section(stills::made(analysis, ran.iter().flat_map(|ran| &ran.pages))?)?;
     let done = build_with(project, lowered, (&analysis.assets, &pages), settings)?;
     Ok((told(invocation, project, &done, (settings, asked.start)), Some(done)))
 }

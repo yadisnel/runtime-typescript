@@ -137,6 +137,7 @@ read = ["rt.toml"]
 "./ui/still" = "ui/still.ts"
 "./ui/render" = "ui/render.ts"
 "./ui/social_route" = "ui/social_route.ts"
+"./ui/worker" = "ui/worker.ts"
 "./ws" = "ws/mod.ts"
 "./trace" = "trace/mod.ts"
 "./trace/client_errors" = "trace/client_errors.ts"

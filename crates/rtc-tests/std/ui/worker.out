@@ -1,0 +1,13 @@
+no script
+no script
+HttpError: Not found
+text/javascript; charset=utf-8 no-cache work();
+<script>addEventListener("load",()=>{navigator.serviceWorker?.register("/sw.js").catch(console.warn)})</script>
+no script
+public, max-age=0, s-maxage=60
+private, no-cache
+private, no-store
+nothing
+public, max-age=0, s-maxage=60
+private, no-cache
+public, max-age=0, s-maxage=60

@@ -16,6 +16,7 @@ use crate::provider::SourceProvider;
 use crate::rules::{Context, ModuleRef, ResolveError, Root, Target, TargetKind, resolve, root_folder};
 use crate::still;
 use crate::tdz::{Binding, exported_bindings, name, top_level_reads};
+use crate::worker;
 
 /// An import of a module in the graph.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -258,6 +259,9 @@ fn of_the_build(program: &Module) -> Vec<&'static str> {
         if [still::PRERENDER, still::REVALIDATE].contains(&name) {
             modules.push(STILL);
         }
+        if name == worker::NAME {
+            modules.push(worker::MODULE);
+        }
         let is_partial =
             matches!(one.init.as_deref(), Some(Expr::Lit(Lit::Str(text))) if text.value == *still::PARTIAL);
         if name == still::PRERENDER && is_partial {
@@ -292,10 +296,12 @@ fn load(
     let is_site_file = root == Root::Project && site_file(&path).is_some();
     let of_router = is_page.then_some(PAGES).or_else(|| is_site_file.then_some(SITE_FILES));
     let of_image = (is_page && is_social_image(&path)).then_some(SOCIAL_IMAGES);
+    let of_exports = program.as_ref().filter(|_| is_page).map(of_the_build).unwrap_or_default();
     let of_build = if context.is_static && (is_page || is_site_file) {
-        vec![STILL]
+        let others = of_exports.into_iter().filter(|module| *module == worker::MODULE);
+        others.chain([STILL]).collect()
     } else {
-        program.as_ref().filter(|_| is_page).map(of_the_build).unwrap_or_default()
+        of_exports
     };
     let of_elements = runtime.into_iter().chain(of_router).chain(of_build).chain(of_image);
     let of_application = context.of_application.iter().copied().filter(|_| serves);

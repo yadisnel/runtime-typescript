@@ -17,6 +17,7 @@ import { type Child, type Element, errorOf, Html } from "./html.ts";
 import { headOf, type Step } from "./page_head.ts";
 import { filled, type Late, NO_STYLES, opened, type Styles } from "./render.ts";
 import { hasLayouts, type LayoutMark, Segments, type SlotPart } from "./segments.ts";
+import { registration } from "./worker.ts";
 
 const OK: i32 = 200;
 /** More layouts than a page has. */
@@ -325,7 +326,7 @@ async function answered(
   const element = body(answer);
   const { shell, rest, segment } = await opened(element, {
     head,
-    styles,
+    styles: { ...styles, end: styles.end + registration(ctx) },
     ctx,
     segments: answer.segments,
   });

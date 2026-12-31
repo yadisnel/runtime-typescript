@@ -64,7 +64,7 @@ pub fn write(
     settings: &Settings,
 ) -> Result<Written, Failure> {
     let mut files: BTreeMap<PathBuf, Vec<u8>> = BTreeMap::new();
-    for (address, (info, text)) in stills::read(ran.iter().flat_map(|ran| &ran.pages))? {
+    for (address, (info, text)) in stills::made(analysis, ran.iter().flat_map(|ran| &ran.pages))? {
         let is_page = info.headers.iter().any(|(name, value)| name == "content-type" && value.starts_with(HTML));
         let file = file_of(&address, is_page)
             .ok_or_else(|| Failure::Other(format!("no file can have the address `{address}`")))?;

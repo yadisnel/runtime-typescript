@@ -1,15 +1,18 @@
 //! The islands of a project: what is wrong with them, and the modules of the browser that a build serves.
 
+use std::collections::HashMap;
+
 use rtc_assets::manifest::address;
 use rtc_assets::output::{Output, hashed};
 use rtc_client::islands::{Island, follow, found, has_links, keep_maps, mark, place};
 use rtc_client::props::{NotSerializable, check};
-use rtc_client::{Client, Functions, Live, Problem, Settings, Wanted, misplaced, said_module, write};
+use rtc_client::{Client, Functions, Live, NoStubs, Problem, Settings, Wanted, misplaced, said_module, write};
 use rtc_diag::Code;
 use rtc_resolve::graph::Graph;
 use rtc_resolve::hosted::function_name;
 use rtc_resolve::provider::SourceProvider;
 use rtc_resolve::rules::{Context, Root, TargetKind, root_folder};
+use rtc_resolve::worker::Worker;
 use rtc_types::Checked;
 use rtc_types::intern::Interner;
 use rtc_types::ir::{Callable, Program, ServerFunction};
@@ -20,6 +23,7 @@ use crate::messages::{Extracted, TextFile, extracted};
 use crate::project::Project;
 use crate::source_maps::{self, Written};
 use crate::text_names::Misfit;
+use crate::worker::SiteWorker;
 
 /// What the end of the address of a module says before the name of its island.
 const SEPARATOR: &str = "#";
@@ -70,19 +74,10 @@ pub(crate) fn browser<'a>(
     let base_path = project.manifest.text("routing.base_path");
     let beacons = Beacons::of(&project.manifest);
     let library = |path: &str| {
-        if let Some(text) = beacons.module(path) {
-            return Some(text);
-        }
-        if path == USUAL {
-            return Some(format!("export const usual = {:?};\n", project.manifest.text("i18n.default")));
-        }
-        let folder = root_folder(context, &Root::Std).ok()?;
-        String::from_utf8(files.read(&format!("{folder}/{path}"))?).ok()
+        let made = beacons.module(path).or_else(|| usual(path, project));
+        made.or_else(|| of_library(path, (context, files)))
     };
-    let (is_release, base) = match making {
-        Making::Files { cdn, is_release, .. } => (is_release, cdn.unwrap_or(base_path)),
-        Making::Types | Making::Whole { .. } => (false, base_path),
-    };
+    let (is_release, base) = form(making, base_path);
     let served = |name: &str, bytes: &[u8]| hashed(&format!("{name}.js"), bytes);
     let callable = callable(&checked.program);
     let stubs = Functions { all: &callable.all, forms: &callable.forms, base: base_path };
@@ -114,6 +109,51 @@ pub(crate) fn browser<'a>(
         Vec::new()
     };
     Browser { outputs, misfits }
+}
+
+/// The module with the usual language of the site, if `path` is that one.
+fn usual(path: &str, project: &Project) -> Option<String> {
+    (path == USUAL).then(|| format!("export const usual = {:?};\n", project.manifest.text("i18n.default")))
+}
+
+/// The text of the file `path` of `std/`.
+fn of_library(path: &str, (context, files): (&Context, &dyn SourceProvider)) -> Option<String> {
+    let folder = root_folder(context, &Root::Std).ok()?;
+    String::from_utf8(files.read(&format!("{folder}/{path}"))?).ok()
+}
+
+/// Whether the files are those of the release mode, and what their addresses start with.
+fn form<'m>(making: Making<'m>, base_path: &'m str) -> (bool, &'m str) {
+    match making {
+        Making::Files { cdn, is_release, .. } => (is_release, cdn.unwrap_or(base_path)),
+        Making::Types | Making::Whole { .. } => (false, base_path),
+    }
+}
+
+/// The service worker with the rules `rules`; none for a command that makes no file.
+pub(crate) fn worker(
+    rules: Worker,
+    program: &Program,
+    library: (&Context, &dyn SourceProvider),
+    making: Making<'_>,
+    project: &Project,
+) -> Option<SiteWorker> {
+    if matches!(making, Making::Types) {
+        return None;
+    }
+    let pages = project.manifest.text("routing.base_path");
+    let (is_release, files) = form(making, pages);
+    let settings = Settings {
+        is_release,
+        library: &|path| of_library(path, library),
+        messages: &HashMap::new(),
+        stubs: &NoStubs,
+        has_links: false,
+        first: &[],
+        served: &|name, _| name.to_owned(),
+    };
+    let code = rtc_client::worker(program, &settings);
+    Some(SiteWorker { rules, code, files: files.to_owned(), pages: pages.to_owned() })
 }
 
 /// The server functions that the islands may call, by the names that they have in their URLs.

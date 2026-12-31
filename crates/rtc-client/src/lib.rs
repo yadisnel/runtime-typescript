@@ -42,6 +42,8 @@ use unit::{Key, Loader, RUNTIME};
 const START: &str = "start.ts";
 /// What runs on the pages of a program with links or actions, whether they have islands or not.
 const PAGES: &str = "pages.ts";
+/// The code of the service worker of a site.
+const WORKER: &str = "sw.ts";
 /// The name of the module with the runtime.
 const RUNTIME_NAME: &str = "rt";
 
@@ -130,7 +132,17 @@ pub fn write(program: &Program, wanted: &[Wanted], settings: &Settings<'_>) -> C
     let problems = std::mem::take(&mut linker.loader.problems);
     let live = linker.live();
     let reached = found.found.iter().map(|one| linker.reach(*one)).collect();
-    Client { problems, live, reached, ..written(program, found, settings) }
+    Client { reached, problems, live, ..written(program, found, settings) }
+}
+
+/// The script of the service worker of a site, which the browser runs apart from its pages. It reads what it keeps from
+/// `rtSite`, a constant that goes before it.
+#[must_use]
+pub fn worker(program: &Program, settings: &Settings<'_>) -> String {
+    let runtime = |path: &str| (settings.library)(path).and_then(|text| print::parse(&text));
+    let mut linker = Linker::new(Loader::new(program, settings), &runtime);
+    let found = linker.link(&[], &[Key::Runtime(format!("{RUNTIME}{WORKER}"))]);
+    written(program, found, settings).modules.pop().map(|module| module.text).unwrap_or_default()
 }
 
 /// The uses, in the files `files` of `program`, of what only the browser runs where no island has them.

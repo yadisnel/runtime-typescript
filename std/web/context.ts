@@ -26,7 +26,16 @@ const UNSUPPORTED = 415;
 const MULTIPART_TYPE = "multipart/form-data";
 const FORM_TYPE = "application/x-www-form-urlencoded";
 /** The headers that speak of one answer. */
-const OF_AN_ANSWER = [TYPE, "cache-control", "etag", "last-modified"];
+const CACHE_CONTROL = "cache-control";
+const OF_AN_ANSWER = [TYPE, CACHE_CONTROL, "etag", "last-modified"];
+/** What `ui/client/sw.ts` asks with for the pages that it keeps. */
+const PRECACHE = "rt-precache";
+const PRIVATE = "private, no-cache";
+
+/** What the caches may do with an answer that has a cookie, when without it they do what `usual` says. */
+function privately(usual: string): string {
+  return /\b(?:private|no-store)\b/.test(usual) ? usual : PRIVATE;
+}
 const REDIRECTS = [301, FOUND, 303, 307, 308];
 const SCHEMES = ["http:", "https:"];
 
@@ -599,9 +608,14 @@ export class Ctx<P extends object = object, S extends object = object, A extends
         headers.append(name, value);
       }
     }
+    // A cookie is of one person. The service worker, which never sees one, asks for the pages that everybody gets.
+    const isOfOne = headers.has("set-cookie");
+    if (isOfOne && this.#req.headers.has(PRECACHE)) {
+      headers.set(CACHE_CONTROL, PRIVATE);
+    }
     for (const [name, value] of this.#shared.defaults) {
       if (!headers.has(name)) {
-        headers.set(name, value);
+        headers.set(name, isOfOne && name === CACHE_CONTROL ? privately(value) : value);
       }
     }
     return headers;

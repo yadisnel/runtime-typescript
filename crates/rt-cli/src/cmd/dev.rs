@@ -21,7 +21,7 @@ use rtc_diag::{Report, Severity, Source, json, terminal};
 
 use crate::args::{Invocation, UsageError};
 use crate::assets::{KeptImages, Placing};
-use crate::build::{Failure, Settings, build, lower};
+use crate::build::{Failure, Settings, build_with, lower};
 use crate::cmd::build::{settings, with_crates};
 use crate::cmd::check::{printed, without_project};
 use crate::cmd::clean::PROJECT_CACHE;
@@ -34,7 +34,9 @@ use crate::dev::folder::Folder;
 use crate::dev::hub::Hub;
 use crate::dev::process::{INSPECT_ADDRESS, Options, Processes, Start};
 use crate::record::Records;
+use crate::stills;
 use crate::watch::folders;
+use crate::worker;
 
 /// The folder of the executable, in the cache of the project: `dist` is of `rt build`.
 const EXECUTABLES: &str = "dev";
@@ -137,7 +139,8 @@ fn compiled(invocation: &Invocation, project: &Project, settings: &Settings, rec
     analysis.checked = analysis.checked.link();
     let done = lower(&analysis, settings).and_then(|mut lowered| {
         comptime::resolve(&mut lowered, (project, &analysis), settings, &files)?;
-        build(project, lowered, &analysis.assets, settings)
+        let pages = stills::section(analysis.worker.as_ref().map(worker::gone).unwrap_or_default())?;
+        build_with(project, lowered, (&analysis.assets, &pages), settings)
     });
     let done = done.map_err(|failure| match failure {
         Failure::Other(message) => Wrong::plain(Output::error(&message, exit::FAILURE)),

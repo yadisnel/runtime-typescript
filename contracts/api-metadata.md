@@ -204,4 +204,18 @@ that is there already is left as it is, and the command says so.
 export const serviceWorker = { precache: "assets" | "pages" | "none", offline?: TypedHref };
 ```
 
-Optional generated service worker: precaches hashed assets and chosen static pages, serves an offline page, never caches HTML from the server unless listed.
+`src/routes/_layout.tsx` exports it, and the site has a service worker at `/sw.js`, below `routing.base_path`. The build reads
+the rules from the text of the file, so they are written with literals. Every page starts the worker when it has loaded.
+
+- `"assets"`: the browser keeps the scripts, the style sheets and the fonts of the build, whose names have the hash of their
+  bytes. The images come from the network.
+- `"pages"`: it keeps those and each page that the build makes whole.
+- `"none"`: it keeps neither. Without `offline` the worker removes itself and all that the ones before it kept, which is how a
+  site stops having one.
+
+`offline` is a page with `prerender = true`. The browser keeps it with the files that it names, and shows it without a
+network in the place of a page that it does not have. The pages that it has come from the network when there is one.
+
+The worker asks for the pages without cookies. It never keeps an answer with `Set-Cookie`, with `Cache-Control: private` or
+with `no-store`, nor a redirection or an error, nor a page that the build does not list. It takes the place of the one before
+when no page of the site is open, and then removes what that one kept. In `rt dev` the worker removes itself.

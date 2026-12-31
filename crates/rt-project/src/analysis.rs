@@ -31,6 +31,7 @@ use crate::project::{Project, ProjectError};
 use crate::source_maps::Written;
 use crate::templates::RT_ENV;
 use crate::text_names::Misfit;
+use crate::worker::SiteWorker;
 use crate::{
     comptime_calls, durations, islands, messages, proto_types, request_data, rtx, schedules, sql, text_format,
     text_template, text_types, tsconfig, validated_types, zones,
@@ -66,6 +67,8 @@ pub struct Analysis {
     pub content: Places,
     /// The routes whose pages the build makes.
     pub stills: Vec<StillRoute>,
+    /// The service worker of the site, when the files are made.
+    pub worker: Option<SiteWorker>,
 }
 
 /// The address of the site, for the pages that the build makes.
@@ -169,6 +172,20 @@ fn routed(graph: &Graph, roots: &Entries, given: Given<'_>, found: &mut Vec<Diag
     router.diagnostics.is_empty().then_some(router)
 }
 
+/// What is wrong with the entry points, the files that are not code, the imports, and the packages and scripts.
+fn of_modules(
+    roots: &Entries,
+    graph: &Graph,
+    [of_assets, of_packages, of_scripts]: [Vec<Diagnostic>; 3],
+) -> Vec<Diagnostic> {
+    let mut found = of_entries(roots, graph);
+    found.extend(of_assets);
+    found.extend(graph.diagnostics.iter().map(of_graph));
+    found.extend(of_packages);
+    found.extend(of_scripts);
+    found
+}
+
 /// Checks the modules that these entry points reach.
 pub(crate) fn built(
     project: &Project,
@@ -195,17 +212,14 @@ pub(crate) fn built(
     if imported == Imported::Interface {
         leave_interfaces(&mut graph);
     }
-    let mut found = of_entries(roots, &graph);
-    found.extend(of_assets);
-    found.extend(graph.diagnostics.iter().map(of_graph));
-    found.extend(of_packages);
-    found.extend(of_scripts);
+    let mut found = of_modules(roots, &graph, [of_assets, of_packages, of_scripts]);
     let habits = of_project(&graph);
     let styles = assets.styles_of(&graph, making);
     let styles_of = |modules: &[usize]| styles.as_ref()?.of(modules);
     let given = Given { styles: &styles_of, site: project.manifest.text(SITE), is_static: context.is_static };
     let router = routed(&graph, roots, given, &mut found);
     let stills = router.as_ref().map(|router| router.still.clone()).unwrap_or_default();
+    let rules = router.as_ref().and_then(|router| router.worker.clone());
     let records = records_of(project)?;
     let (graph, Typed { mut checked, ids: typed, origins }) = with_rows(graph, &mut sources, router, &records);
     found.extend(of_checks(&mut checked, &typed, &origins, &broken));
@@ -214,6 +228,7 @@ pub(crate) fn built(
     let browser = islands::browser(&mut checked, (&own, &text_of), (context, files), making, project);
     found.extend(browser.misfits.into_iter().map(|misfit| of_misfit(misfit, &typed)));
     assets.outputs.extend(browser.outputs);
+    let worker = rules.and_then(|rules| islands::worker(rules, &checked.program, (context, files), making, project));
     found = with_habits(found, &habits);
     found.extend(rtx::warnings(&graph, Path::new(&context.toolchain)));
     if let Some((drift, file)) = tsconfig::drift(&project.folder, sources.len()) {
@@ -222,7 +237,7 @@ pub(crate) fn built(
     }
     let times = Times::default();
     let mut analysis =
-        Analysis { found: Vec::new(), sources, graph, checked, typed, times, assets, content: places, stills };
+        Analysis { found: Vec::new(), sources, graph, checked, typed, times, assets, content: places, stills, worker };
     found.extend(sql::problems(&records, &analysis));
     let found = content::placed(found, written, (&analysis.graph, &mut analysis.content), &mut analysis.sources);
     analysis.found = complete(found, &analysis.sources);
@@ -470,6 +485,7 @@ fn with_rows(mut graph: Graph, sources: &mut Vec<Source>, router: Option<Router>
         assets: Assets::default(),
         content: Places::default(),
         stills: Vec::new(),
+        worker: None,
     };
     let rows = sql::rows(records, &analysis);
     let Analysis { sources: read, mut graph, checked, typed: ids, .. } = analysis;

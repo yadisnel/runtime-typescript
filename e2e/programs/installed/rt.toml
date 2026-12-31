@@ -1,0 +1,6 @@
+[package]
+name = "installed"
+version = "0.1.0"
+
+[build]
+site = "https://shop.example"

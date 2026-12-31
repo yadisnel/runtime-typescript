@@ -10,11 +10,13 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use rt_cli::stills;
-use rt_project::analysis::{Analysis, analyse};
+use rt_project::analysis::{Analysis, analyse_with};
+use rt_project::assets::Making;
 use rt_project::disk::Disk;
-use rt_project::pool::Threads;
+use rt_project::pool::{Threads, deep};
 use rt_project::project::Project;
 use rt_std_assets::pages::Page;
+use rtc_assets::image::Kept;
 use rtc_codegen_common::backend::{BuildMode, CodegenOptions};
 use rtc_codegen_cranelift::Cranelift;
 use rtc_comptime::build::{Build, Package, Refused, Why};
@@ -61,6 +63,28 @@ export default function Mine(props: { ctx: Ctx }): JSX.Element {
 }
 ";
 
+const LAYOUT: &str = "import type { Layout } from \"rt:ui\";
+export const serviceWorker = { precache: \"pages\", offline: \"/offline\" };
+const Root: Layout = (props) => <html><body>{props.children}</body></html>;
+export default Root;
+";
+const OFFLINE: &str = "export const prerender = true;
+export default function Offline() {
+  return <h1>There is no network</h1>;
+}
+";
+
+/// No build came before.
+struct Nothing;
+
+impl Kept for Nothing {
+    fn read(&self, _: &str) -> Option<Vec<u8>> {
+        None
+    }
+
+    fn write(&self, _: &str, _: &[u8]) {}
+}
+
 /// The folder of a project, removed at the end.
 struct Folder(PathBuf);
 
@@ -84,7 +108,9 @@ fn project(name: &str, more: &str, files: &[(&str, &str)]) -> (Folder, Project) 
 }
 
 fn analysed(project: &Project) -> Analysis {
-    let analysis = analyse(project, &[], Threads(1), &Disk).unwrap_or_else(|error| panic!("{}", error.text()));
+    let making = Making::Files { kept: &Nothing, cdn: None, is_static: false, is_release: false };
+    let analysis = analyse_with(project, &[], (Threads(1), making), &Disk);
+    let analysis = analysis.unwrap_or_else(|error| panic!("{}", error.text()));
     assert!(analysis.found.is_empty(), "{:?}", analysis.found);
     Analysis { checked: analysis.checked.link(), ..analysis }
 }
@@ -125,7 +151,8 @@ fn built(project: &Project) -> Result<&'static [u8], (Reason, String)> {
     let left: Vec<&str> =
         functions.map(|f| &*f.name).filter(|name| name.contains("#start$") || name.contains("#take$")).collect();
     assert_eq!(left, [""; 0]);
-    Ok(stills::section(ran.iter().flat_map(|ran| &ran.pages)).expect("a section").leak())
+    let pages = stills::made(analysis, ran.iter().flat_map(|ran| &ran.pages)).expect("the pages");
+    Ok(stills::section(pages).expect("a section").leak())
 }
 
 /// The answer of a process of its own to `request`.
@@ -134,13 +161,14 @@ fn evaluated(request: &Request) -> Answer {
     let mut child = command.arg(EVALUATE).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().expect("a process");
     child.stdin.take().expect("its input").write_all(&request.encode()).expect("a reader");
     let output = child.wait_with_output().expect("its end");
-    answer_of(&output.stdout).expect("an answer").1
+    let answer = answer_of(&output.stdout);
+    answer.unwrap_or_else(|| panic!("{:?}: {}", output.status, String::from_utf8_lossy(&output.stdout))).1
 }
 
 fn evaluate() {
     let mut bytes = Vec::new();
     std::io::stdin().read_to_end(&mut bytes).expect("a request");
-    give(&run(Request::decode(&bytes).expect("a request"), &Cranelift)).expect("a reader");
+    give(&deep(|| run(Request::decode(&bytes).expect("a request"), &Cranelift))).expect("a reader");
 }
 
 fn text(section: &'static [u8], path: &str) -> String {
@@ -180,6 +208,24 @@ fn a_page_that_cannot_be_made_stops_the_build() {
     assert!(format!("{reason:?}").contains("build.site"), "{reason:?}");
 }
 
+fn a_build_writes_the_service_worker_with_the_pages_that_it_made() {
+    let files = [
+        ("src/routes/_layout.tsx", LAYOUT),
+        ("src/routes/index.tsx", HOME),
+        ("src/routes/offline.tsx", OFFLINE),
+        ("src/routes/now.tsx", NOW),
+    ];
+    let (_folder, project) = project("worker", SITE, &files);
+    let section = built(&project).unwrap_or_else(|(reason, _)| panic!("{reason:?}"));
+    let worker = text(section, "/sw.js");
+    assert!(worker.contains("files: [], pages: [\"/\", \"/offline\"], offline: \"/offline\" };\n"), "{worker}");
+    assert!(worker.contains("addEventListener(\"install\""), "{worker}");
+    assert!(!worker.contains("import "), "{worker}");
+    let home = text(section, "/");
+    let script = "<script>addEventListener(\"load\",()=>{navigator.serviceWorker?.register(\"/sw.js\")";
+    assert!(home.contains(script), "{home}");
+}
+
 /// Puts the standard library of the repository where a program in this folder looks for it.
 fn install() {
     let program = std::env::current_exe().and_then(fs::canonicalize).expect("this program");
@@ -195,7 +241,11 @@ fn main() {
         return evaluate();
     }
     install();
-    a_build_makes_the_pages_that_ask_for_it();
-    a_project_without_them_has_no_section();
-    a_page_that_cannot_be_made_stops_the_build();
+    // The commands of rt build with the same stack.
+    deep(|| {
+        a_build_makes_the_pages_that_ask_for_it();
+        a_project_without_them_has_no_section();
+        a_page_that_cannot_be_made_stops_the_build();
+        a_build_writes_the_service_worker_with_the_pages_that_it_made();
+    });
 }

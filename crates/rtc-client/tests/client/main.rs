@@ -7,3 +7,4 @@ mod islands;
 mod mappings;
 mod runs;
 mod support;
+mod worker;

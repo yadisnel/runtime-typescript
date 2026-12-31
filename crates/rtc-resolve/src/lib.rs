@@ -32,3 +32,4 @@ mod specifier;
 pub mod still;
 mod still_site;
 mod tdz;
+pub mod worker;

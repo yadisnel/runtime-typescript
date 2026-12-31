@@ -20,3 +20,4 @@ pub mod sandbox;
 pub mod stills;
 pub mod toolchain;
 pub mod watch;
+pub mod worker;

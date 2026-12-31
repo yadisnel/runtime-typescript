@@ -18,6 +18,7 @@ under it (`route::reserved`). Paths marked "restricted" answer only to the addre
 | `/_rt/img` | off until configured | public, allow-listed sources |
 | `/_rt/dev/ws`, `/_rt/dev/client.js` | development builds only | loopback |
 | `/_a/<asset>` | on | public |
+| `/sw.js` | off until the first layout has `serviceWorker` | public |
 
 `/_rt/health` and `/_rt/live` answer `GET` and `HEAD` with a word of plain text: `ready`, `starting`, `stopping` or
 `alive`. Another method gets 405, and an address that is not in `observability.allow` gets 403. Behind a proxy of

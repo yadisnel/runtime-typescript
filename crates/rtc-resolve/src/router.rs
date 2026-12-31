@@ -22,6 +22,7 @@ use crate::slots::{Slot, Slots, marks};
 use crate::still::{self, Still, StillRoute};
 use crate::still_site;
 use crate::tdz::name;
+use crate::worker::{self, Worker};
 
 /// The methods that a route file exports, in the order in which `Allow` names them.
 pub const METHODS: [&str; 7] = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
@@ -80,6 +81,8 @@ pub struct Router {
     pub diagnostics: Vec<GraphDiagnostic>,
     /// The routes whose pages the build makes.
     pub still: Vec<StillRoute>,
+    /// The rules of the service worker of the site.
+    pub worker: Option<Worker>,
     /// The style sheets of the pages, as [`Router::text`] writes them. Many pages have the same.
     pub(crate) styles: Vec<String>,
 }
@@ -133,6 +136,8 @@ pub(crate) struct File {
     pub site: Option<&'static str>,
     /// What the file of a social image exports for it, with the start of the name that the router gives it.
     of_image: Vec<(&'static str, &'static str)>,
+    /// The rules of the service worker, for the layout that has them.
+    pub worker: Option<String>,
 }
 
 /// The function that makes the handler of a social image.
@@ -147,7 +152,7 @@ impl File {
     fn of(graph: &Graph, module: usize, route: &Route, diagnostics: &mut Vec<GraphDiagnostic>) -> Self {
         if route.kind == EntryKind::Page {
             let (page, methods) = pages::page(graph, module, diagnostics);
-            return Self { module, methods, page, site: None, of_image: Vec::new() };
+            return Self { module, methods, page, site: None, of_image: Vec::new(), worker: None };
         }
         let mut found = BTreeMap::new();
         exports(graph, module, &mut found, &mut HashSet::new());
@@ -167,11 +172,17 @@ impl File {
             }
             (None, own)
         };
-        Self { module, methods, page: None, site, of_image }
+        Self { module, methods, page: None, site, of_image, worker: None }
+    }
+
+    /// The service worker with the rules `rules`, which a layout exports at `export`.
+    pub fn of_worker(export: Export, rules: String) -> Self {
+        let methods = vec![(GET, export)];
+        Self { module: export.0, methods, page: None, site: None, of_image: Vec::new(), worker: Some(rules) }
     }
 
     /// What it asks of the build, for a page that it makes.
-    fn still(&self) -> Option<Still> {
+    pub fn still(&self) -> Option<Still> {
         self.page.as_ref()?.still
     }
 
@@ -284,9 +295,11 @@ pub fn styled_router(graph: &Graph, entries: &Entries, given: Given<'_>) -> Opti
         diagnostics.extend(still_site::prepare(graph, &mut all, &served));
     }
     diagnostics.extend(served.iter().filter_map(|route| all[route.file].still()?.check(graph, route.pattern)));
+    let worker = worker::add(graph, &mut all, &mut served, &mut diagnostics);
     (!served.is_empty()).then(|| {
         let mut own = written(graph, (&all, &places), &served, (slots, intercepts, given));
         own.diagnostics.splice(0..0, diagnostics);
+        own.worker = worker;
         own
     })
 }
@@ -305,6 +318,7 @@ fn import_makers(text: &mut String, graph: &Graph, files: &[File], (site, is_sta
     text.push_str(if has(|site| site != IMAGE) { SITE_FILES } else { "" });
     text.push_str(if has(|site| site == IMAGE) { SOCIAL } else { "" });
     text.push_str(if is_static { still_site::head(files) } else { "" });
+    text.push_str(worker::head(files));
 }
 
 /// Writes the middleware of each scope around what it is given.
@@ -491,6 +505,9 @@ fn handler(what: &str) -> What<'_> {
 /// The import of the methods of the route file `at`, and of what it has as a page. `more` goes after the function of a
 /// site file.
 fn import_handlers(router: &mut Router, at: usize, file: &File, more: &str) {
+    if let Some((rules, (_, export))) = file.worker.as_ref().zip(file.methods.first()) {
+        return worker::write(router, at, rules, *export);
+    }
     let of_page = file.page.as_ref().map(|page| page.imported(at)).unwrap_or_default();
     router.text.push_str("import { ");
     router.text.push_str(&of_page.join(", "));

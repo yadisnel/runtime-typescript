@@ -11,10 +11,11 @@ use rtc_diag::Code;
 use rtc_driver::PageRoute;
 
 use crate::build::Failure;
+use crate::worker::{self, Pages};
 
 /// The nonce that `std/ui/still.ts` gives to the renderer in a build. The text of the pages is that of the project, so
 /// nobody else can write it.
-const MARK: &str = "rt-build";
+pub(crate) const MARK: &str = "rt-build";
 
 /// The routes of the project whose pages the build makes.
 #[must_use]
@@ -27,14 +28,14 @@ pub fn routes(analysis: &Analysis) -> Vec<PageRoute> {
     analysis.stills.iter().filter_map(route).collect()
 }
 
-/// The section `.rt_pages` with the pages that the functions of the build gave as `texts`, empty without any.
+/// The section `.rt_pages` with the pages `made`, empty without any.
 ///
 /// # Errors
 ///
-/// When they do not fit, or a text is not what `std/ui/still.ts` writes.
-pub fn section<'t>(texts: impl Iterator<Item = &'t String>) -> Result<Vec<u8>, Failure> {
+/// When they do not fit.
+pub fn section(made: Pages) -> Result<Vec<u8>, Failure> {
     let form = |(path, page): (String, (Info, String))| (path, Page::formed(page, rt_brotli::MAX_QUALITY));
-    let all: BTreeMap<String, Page> = read(texts)?.into_iter().map(form).collect();
+    let all: BTreeMap<String, Page> = made.into_iter().map(form).collect();
     if all.is_empty() {
         return Ok(Vec::new());
     }
@@ -44,12 +45,20 @@ pub fn section<'t>(texts: impl Iterator<Item = &'t String>) -> Result<Vec<u8>, F
     })
 }
 
-/// The pages that the functions of the build gave as `texts`, by their paths, with what each one says of itself.
+/// The pages that the functions of the build gave as `texts`, with the service worker that keeps some of them.
 ///
 /// # Errors
 ///
-/// When a text is not what `std/ui/still.ts` writes.
-pub fn read<'t>(texts: impl Iterator<Item = &'t String>) -> Result<BTreeMap<String, (Info, String)>, Failure> {
+/// When a text is not what `std/ui/still.ts` writes, or a browser cannot keep the page of the worker.
+pub fn made<'t>(analysis: &Analysis, texts: impl Iterator<Item = &'t String>) -> Result<Pages, Failure> {
+    let mut pages = read(texts)?;
+    if let Some(worker) = &analysis.worker {
+        worker::add(&mut pages, worker, &analysis.assets.outputs)?;
+    }
+    Ok(pages)
+}
+
+fn read<'t>(texts: impl Iterator<Item = &'t String>) -> Result<Pages, Failure> {
     let mut all = BTreeMap::new();
     for text in texts {
         let given = parse(text.as_bytes()).ok().and_then(|given| given.as_array()?.iter().map(page).collect());

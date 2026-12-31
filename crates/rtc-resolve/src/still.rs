@@ -65,7 +65,7 @@ impl Place<'_> {
 }
 
 /// The value with which `module` declares the constant whose name is at `at`.
-fn value(graph: &Graph, (module, at): Export) -> Option<&Expr> {
+pub(crate) fn value(graph: &Graph, (module, at): Export) -> Option<&Expr> {
     let program = graph.modules[module].program.as_ref()?;
     let declared = program.body.iter().filter_map(|item| match item {
         ModuleItem::ModuleDecl(ModuleDecl::ExportDecl(export)) => Some(&export.decl),
