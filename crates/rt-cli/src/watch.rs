@@ -16,9 +16,10 @@ pub(crate) const PERIOD: Duration = Duration::from_millis(200);
 /// The files a check reads.
 const EXTENSIONS: [&str; 4] = ["ts", "tsx", "toml", "json"];
 /// Those that an application is made of besides (`contracts/api-rt-dev.md`).
-const EXTENSIONS_OF_AN_APP: [&str; 2] = ["css", "sql"];
-/// The folder of an application whose files all count.
-const ASSETS: &str = "assets";
+/// A collection may have its folder anywhere in the project.
+const EXTENSIONS_OF_AN_APP: [&str; 6] = ["css", "sql", "md", "mdx", "yaml", "yml"];
+/// The folders of an application whose files all count: a page may have any file beside its code.
+const WHOLE: [&str; 2] = ["assets", "src"];
 /// Folders with files that rt or other tools write. Those whose name starts with a point are left out too.
 const WRITTEN: [&str; 3] = ["target", "dist", "node_modules"];
 
@@ -36,11 +37,11 @@ impl Files {
     /// The same with the files that only `rt dev` waits for.
     #[must_use]
     pub fn of_app(folders: &[PathBuf]) -> Self {
-        let assets: Vec<PathBuf> = folders.iter().map(|folder| folder.join(ASSETS)).collect();
+        let whole: Vec<PathBuf> = folders.iter().flat_map(|folder| WHOLE.map(|name| folder.join(name))).collect();
         Self::which(folders, &|path| {
             has_extension(path, &EXTENSIONS)
                 || has_extension(path, &EXTENSIONS_OF_AN_APP)
-                || assets.iter().any(|assets| path.starts_with(assets))
+                || (!is_of_editor(path) && whole.iter().any(|whole| path.starts_with(whole)))
         })
     }
 
@@ -62,6 +63,14 @@ impl Files {
         let gone = before.0.keys().filter(|path| !self.0.contains_key(*path));
         new.chain(gone).cloned().collect()
     }
+}
+
+/// Whether an editor keeps in `path` what is not saved.
+fn is_of_editor(path: &Path) -> bool {
+    path.file_name().is_some_and(|name| {
+        let name = name.to_string_lossy();
+        name.starts_with('.') || name.ends_with('~')
+    })
 }
 
 fn has_extension(path: &Path, known: &[&str]) -> bool {

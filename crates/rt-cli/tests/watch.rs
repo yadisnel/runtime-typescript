@@ -95,6 +95,23 @@ fn it_ends_when_nobody_reads() {
 }
 
 #[test]
+fn an_application_waits_for_every_file_beside_its_code() {
+    let root = Folder::new("app", &[("src/a.ts", "1"), ("notes.txt", "1")]);
+    let folders = [root.0.clone()];
+    for path in ["src/logo.png", "content/one.md", "assets/font.woff2", "migrations/1.sql", "rt.toml"] {
+        let before = Files::of_app(&folders);
+        root.write(path, "another text");
+        let changed = Files::of_app(&folders).changed_since(&before);
+        assert_eq!(changed, [root.0.join(path)]);
+    }
+    let before = Files::of_app(&folders);
+    for path in ["notes.txt", "src/.a.ts.swp", "src/a.ts~", "src/.cache/b.png", "dist/logo.png"] {
+        root.write(path, "another text");
+    }
+    assert_eq!(Files::of_app(&folders), before);
+}
+
+#[test]
 fn files_that_no_check_reads_are_not_looked_at() {
     let root = Folder::new("files", &[("src/a.ts", "1"), ("notes.md", "1"), ("target/b.ts", "1"), (".rt/c.ts", "1")]);
     let folders = [root.0.clone()];

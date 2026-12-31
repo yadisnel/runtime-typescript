@@ -8,8 +8,8 @@ The command, its endpoints and the client protocol.
 rt dev [--port <n>] [--host <h>] [--cores <n>] [--open] [--no-reload] [--inspect]
 ```
 
-Builds with Cranelift, starts the executable, watches `src/`, `assets/`, `rt.toml`, `rt.config.toml`, `migrations/` and
-the packages of the project that are in folders, with inotify, and on each change rebuilds the affected modules, relinks,
+Builds with Cranelift, starts the executable, watches `src/`, `assets/`, `rt.toml`, `rt.config.toml`, `migrations/`,
+the files of the collections and the packages of the project that are in folders, with inotify, and on each change rebuilds the affected modules, relinks,
 starts the new process with the listening sockets handed over and stops the old one when the new one is ready.
 Prints the build time and the URL; shows compile errors in the terminal and in the browser overlay.
 
