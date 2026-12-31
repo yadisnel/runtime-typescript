@@ -1,11 +1,11 @@
-get: 200 Said false server/base/a?b=c GET /base/a?b=c [x-one: 1, x-two: 2] 
-own headers: 200 Said false server/a GET /a [x-one: 1, x-two: own] 
-text: 200 Said false server/base/a POST /base/a [content-type: text/plain;charset=UTF-8, x-one: 1, x-two: 2, content-length: 6] héllo
-form: 200 Said false server/base/a POST /base/a [content-type: application/x-www-form-urlencoded;charset=UTF-8, x-one: 1, x-two: 2, content-length: 5] a=1+2
-bytes: 200 Said false server/base/a PUT /base/a [x-one: 1, x-two: 2, content-length: 2] hi
-json: 200 Said false server/base/a PATCH /base/a [content-type: application/json, x-one: 1, x-two: 2, content-length: 14] {"a":[1,null]}
-query: 200 Said false server/base/a?x=1&y=2 DELETE /base/a?x=1&y=2 [x-one: 1, x-two: 2] 
-map: 200 Said false server/base/a?ok=true GET /base/a?ok=true [x-one: 1, x-two: 2] 
+get: 200 Said false server/base/a?b=c GET /base/a?b=c [user-agent: rt, x-one: 1, x-two: 2] 
+own headers: 200 Said false server/a GET /a [user-agent: rt, x-one: 1, x-two: own] 
+text: 200 Said false server/base/a POST /base/a [content-type: text/plain;charset=UTF-8, user-agent: rt, x-one: 1, x-two: 2, content-length: 6] héllo
+form: 200 Said false server/base/a POST /base/a [content-type: application/x-www-form-urlencoded;charset=UTF-8, user-agent: rt, x-one: 1, x-two: 2, content-length: 5] a=1+2
+bytes: 200 Said false server/base/a PUT /base/a [user-agent: rt, x-one: 1, x-two: 2, content-length: 2] hi
+json: 200 Said false server/base/a PATCH /base/a [content-type: application/json, user-agent: rt, x-one: 1, x-two: 2, content-length: 14] {"a":[1,null]}
+query: 200 Said false server/base/a?x=1&y=2 DELETE /base/a?x=1&y=2 [user-agent: rt, x-one: 1, x-two: 2] 
+map: 200 Said false server/base/a?ok=true GET /base/a?ok=true [user-agent: rt, x-one: 1, x-two: 2] 
 head: 200 Said false server/base/a 
 status: 404 Said false server/status/404 status 404
 {"a":[1,2]}
@@ -18,33 +18,33 @@ after a post: 2
 another type: ValidationError
 no json: SyntaxError
 no success: 404 server/status/404 [status 404]
-what a post sends: 400 server/refuses [POST /refuses [content-type: application/json, content-length: 5] ["x"]]
-post 301: 200 Said true server/a GET /a [authorization: secret] 
-post 302: 200 Said true server/a GET /a [authorization: secret] 
-post 303: 200 Said true server/a GET /a [authorization: secret] 
-post 307: 200 Said true server/a POST /a [authorization: secret, content-type: text/plain;charset=UTF-8, content-length: 1] x
-post 308: 200 Said true server/a POST /a [authorization: secret, content-type: text/plain;charset=UTF-8, content-length: 1] x
-put 303: 200 Said true server/a GET /a [authorization: secret] 
-put 301: 200 Said true server/a PUT /a [authorization: secret, content-type: text/plain;charset=UTF-8, content-length: 1] x
+what a post sends: 400 server/refuses [POST /refuses [content-type: application/json, user-agent: rt, content-length: 5] ["x"]]
+post 301: 200 Said true server/a GET /a [authorization: secret, user-agent: rt] 
+post 302: 200 Said true server/a GET /a [authorization: secret, user-agent: rt] 
+post 303: 200 Said true server/a GET /a [authorization: secret, user-agent: rt] 
+post 307: 200 Said true server/a POST /a [authorization: secret, content-type: text/plain;charset=UTF-8, user-agent: rt, content-length: 1] x
+post 308: 200 Said true server/a POST /a [authorization: secret, content-type: text/plain;charset=UTF-8, user-agent: rt, content-length: 1] x
+put 303: 200 Said true server/a GET /a [authorization: secret, user-agent: rt] 
+put 301: 200 Said true server/a PUT /a [authorization: secret, content-type: text/plain;charset=UTF-8, user-agent: rt, content-length: 1] x
 head 303: 200 Said true server/a 
-another origin: GET /a [] 
+another origin: GET /a [user-agent: rt] 
 too many: ERR_HTTP_REDIRECT
 none: 302 Said false server/to/302?/a 
 another scheme: ERR_HTTP_REDIRECT
 busy: 503 Said false server/busy busy
-free: 200 Said false server/busy GET /busy [] 
+free: 200 Said false server/busy GET /busy [user-agent: rt] 
 always busy: 503 Said false server/status/503 status 503
 post: 503 Said false server/status/503 status 503
 refused: ECONNREFUSED
 sets: 200 Said false server/cookies 
-sends: 200 Said false server/a GET /a [cookie: a=1] 
-sends by path: 200 Said false server/x/y GET /x/y [cookie: b=2; a=1] 
-own: 200 Said false server/a GET /a [cookie: c=3] 
+sends: 200 Said false server/a GET /a [cookie: a=1, user-agent: rt] 
+sends by path: 200 Said false server/x/y GET /x/y [cookie: b=2; a=1, user-agent: rt] 
+own: 200 Said false server/a GET /a [cookie: c=3, user-agent: rt] 
 aborted before: Error no more
 aborted between attempts: AbortError This operation was aborted
 over: TimeoutError The operation was aborted due to timeout
-not aborted: 200 Said false server/a GET /a [] 
+not aborted: 200 Said false server/a GET /a [user-agent: rt] 
 private: ERR_DESTINATION_BLOCKED
 strict: ERR_DESTINATION_BLOCKED
-allowed: 200 Said false server/a GET /a [] 
+allowed: 200 Said false server/a GET /a [user-agent: rt] 
 denied: ERR_DESTINATION_BLOCKED

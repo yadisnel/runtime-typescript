@@ -12,6 +12,9 @@ A client with its own per-core connection pools: `baseUrl`, `headers`, `timeout`
 
 `timeout` is for the whole request, with its redirects, its retries and its body. `retry` has 3 attempts by default. A `Retry-After` in seconds or with a date replaces the wait of `retry`, and an answer whose wait passes `timeout` goes to the program as it is. With `followRedirects` 0 the program gets the redirect; one more redirect than the limit, or one to a URL that is not of HTTP, gives a `NetError` with the code `ERR_HTTP_REDIRECT`. `proxy: null` is for no proxy, also when the environment has one.
 
+A request has `User-Agent: rt`, as those of `fetch` do, unless the program gives another one: there are services that refuse one
+without it.
+
 A proxy is `http://user:password@host:port` or `https://…`. Each variable may be in lower case, which goes first, or in upper case. `NO_PROXY` has names, which are also those of the names under them, names with a dot before them, which are only the ones under them, addresses, blocks as `10.0.0.0/8`, each name or address with a port or without it, and `*` for all. Requests to `localhost` and to loopback addresses go through no proxy.
 
 ### `HttpClient`

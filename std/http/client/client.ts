@@ -17,6 +17,7 @@ import { Headers as AnswerHeaders } from "../../web/headers.ts";
 import type { Fields } from "../../web/native.ts";
 import { Response as Answer } from "../../web/response.ts";
 import { URL as Address } from "../../web/url.ts";
+import { introduce } from "../../web/user_agent.ts";
 import { replacement } from "../replaced.ts";
 import { CLOSE_IDLE, COUNT, clientCall } from "./calls.ts";
 import { HttpClientError } from "./errors.ts";
@@ -319,6 +320,7 @@ export class HttpClient {
     if (init.headers !== undefined) {
       new Headers(init.headers).forEach((value, name) => headers.set(name, value));
     }
+    introduce(headers);
     // `Request` checks the method and the URL, and gives the name of the method its usual form.
     const checked = new Request(url, { method });
     const isWithout = checked.method === "GET" || checked.method === "HEAD";

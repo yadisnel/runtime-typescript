@@ -1,8 +1,8 @@
-POST /a [accept: */*, transfer-encoding: chunked] in parts
-POST /a [accept: */*, transfer-encoding: chunked]
-POST /a [accept: */*, content-length: 3] abc
-put PUT /a [accept: */*, transfer-encoding: chunked] x
-true GET /a [accept: */*]
+POST /a [accept: */*, user-agent: rt, transfer-encoding: chunked] in parts
+POST /a [accept: */*, user-agent: rt, transfer-encoding: chunked]
+POST /a [accept: */*, content-length: 3, user-agent: rt] abc
+put PUT /a [accept: */*, user-agent: rt, transfer-encoding: chunked] x
+true GET /a [accept: */*, user-agent: rt]
 first
 second
 33554432

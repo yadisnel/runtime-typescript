@@ -8,6 +8,7 @@ import { ReadableStream } from "./readable.ts";
 import { Request, type RequestJar, type RequestParts } from "./request.ts";
 import { Response } from "./response.ts";
 import { URL } from "./url.ts";
+import { introduce } from "./user_agent.ts";
 
 const MOST_REDIRECTS = 20;
 const REDIRECTS = [301, 302, 303, 307, 308];
@@ -158,6 +159,7 @@ async function overNetwork(
   if (!headers.has("accept")) {
     headers.set("accept", "*/*");
   }
+  introduce(headers);
   const { method, signal } = request;
   let outgoing: Outgoing = { method, url: first, headers, body: request.body$.move(), signal };
   let count = 0;

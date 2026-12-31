@@ -1,16 +1,16 @@
-200 Said false /a?b=c GET /a?b=c [accept: */*, x-one: 1]
-200 Said false /a POST /a [accept: */*, content-type: text/plain;charset=UTF-8, content-length: 6] héllo
+200 Said false /a?b=c GET /a?b=c [accept: */*, user-agent: rt, x-one: 1]
+200 Said false /a POST /a [accept: */*, content-type: text/plain;charset=UTF-8, user-agent: rt, content-length: 6] héllo
 200 Said false /a
 204 Said false /status/204
-200 Said true /a GET /a [accept: */*]
+200 Said true /a GET /a [accept: */*, user-agent: rt]
 302 Said false /to/302?/a
 {"a":[1,2]}
 200 Said false /cookies
-200 Said false /x/y GET /x/y [accept: */*, cookie: b=2; a=1]
-200 Said false /x/y GET /x/y [accept: */*, cookie: own=1]
-200 Said false /x/y GET /x/y [accept: */*]
-GET /a [accept: */*]
-200 Said false /a GET /a [accept: */*]
+200 Said false /x/y GET /x/y [accept: */*, cookie: b=2; a=1, user-agent: rt]
+200 Said false /x/y GET /x/y [accept: */*, cookie: own=1, user-agent: rt]
+200 Said false /x/y GET /x/y [accept: */*, user-agent: rt]
+GET /a [accept: */*, user-agent: rt]
+200 Said false /a GET /a [accept: */*, user-agent: rt]
 TypeError ERR_FETCH_FAILED ERR_DESTINATION_BLOCKED
 TypeError ERR_FETCH_FAILED ECONNREFUSED
 AbortError ERR_DOM_EXCEPTION undefined

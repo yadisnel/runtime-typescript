@@ -1,9 +1,9 @@
-POST /a [content-type: image/png, content-length: 4] blob
-POST /a [content-length: 2] hi
-POST /a [content-length: 8] in parts
-POST /a [content-length: 5] again
-PUT /a [content-type: a/b, content-length: 1] x
-POST /a [content-type: multipart/form-data; boundary=limit, content-length: 302] --limit|Content-Disposition: form-data; name="name"||Ana|--limit|Content-Disposition: form-data; name="file"; filename="a.txt"|Content-Type: text/plain||12345|--limit--|
+POST /a [content-type: image/png, user-agent: rt, content-length: 4] blob
+POST /a [user-agent: rt, content-length: 2] hi
+POST /a [user-agent: rt, content-length: 8] in parts
+POST /a [user-agent: rt, content-length: 5] again
+PUT /a [content-type: a/b, user-agent: rt, content-length: 1] x
+POST /a [content-type: multipart/form-data; boundary=limit, user-agent: rt, content-length: 302] --limit|Content-Disposition: form-data; name="name"||Ana|--limit|Content-Disposition: form-data; name="file"; filename="a.txt"|Content-Type: text/plain||12345|--limit--|
 ETIMEDOUT
 Error: no more
 TypeError: A request with the method GET has no body

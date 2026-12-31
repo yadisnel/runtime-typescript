@@ -30,7 +30,7 @@ const WRITABLE: &str = "rt:web/writable.ts";
 const ITERATORS: &str = "rt:lang/iterator.ts";
 
 /// The name and the text of each module. A program gets those of the names that it writes, and what they import.
-pub(crate) const MODULES: [(&str, &str); 75] = [
+pub(crate) const MODULES: [(&str, &str); 76] = [
     ("rt:web/abort.ts", include_str!("../../../std/web/abort.ts")),
     ("rt:web/arriving.ts", include_str!("../../../std/web/arriving.ts")),
     ("rt:web/base64.ts", include_str!("../../../std/web/base64.ts")),
@@ -86,6 +86,7 @@ pub(crate) const MODULES: [(&str, &str); 75] = [
     ("rt:web/upload.ts", include_str!("../../../std/web/upload.ts")),
     ("rt:web/url.ts", include_str!("../../../std/web/url.ts")),
     ("rt:web/url_pattern.ts", include_str!("../../../std/web/url_pattern.ts")),
+    ("rt:web/user_agent.ts", include_str!("../../../std/web/user_agent.ts")),
     ("rt:web/writable.ts", include_str!("../../../std/web/writable.ts")),
     ("rt:web/cors.ts", include_str!("../../../std/web/cors.ts")),
     ("rt:web/middleware.ts", include_str!("../../../std/web/middleware.ts")),

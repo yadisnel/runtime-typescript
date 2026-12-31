@@ -1,4 +1,4 @@
-400 POST /refuses [content-type: application/json, content-length: 18] {"tags":["books"]}
-400 POST /refuses [content-type: application/json, content-length: 23] {"tags":["a \"b\" ñ"]}
+400 POST /refuses [content-type: application/json, user-agent: rt, content-length: 18] {"tags":["books"]}
+400 POST /refuses [content-type: application/json, user-agent: rt, content-length: 23] {"tags":["a \"b\" ñ"]}
 1 nothing
 100 of 100
