@@ -15,4 +15,4 @@ compose=(docker compose --project-name "$project" -f "$root/e2e/compose.yaml" -f
 trap '"${compose[@]}" down --volumes >&2' EXIT
 "${compose[@]}" up --detach --wait postgres mysql mariadb >&2
 "$root/scripts/test-linux.sh" "$@" --network "${project}_default" -- \
-  cargo test --package rt-e2e --features databases --test databases
+  cargo test --package rt-e2e --features databases --test databases --test checked_sql
