@@ -3,7 +3,6 @@
 
 use std::cell::Cell;
 use std::sync::OnceLock;
-use std::thread::LocalKey;
 
 /// The magic number and the version of the tables this module reads.
 const MAGIC: [u8; 4] = *b"RTLN";
@@ -317,7 +316,9 @@ pub fn locate_in_signal(address: usize) -> Option<Frames<'static>> {
 /// Whether the call that returns to `address` is in compiled code. Without a table nobody knows, and it may be.
 #[must_use]
 pub fn is_compiled(address: usize) -> bool {
-    program().is_none_or(|table| known(&KNOWN, address, || table.function(address.wrapping_sub(1)).is_some()))
+    program().is_none_or(|table| {
+        KNOWN.with(|kept| known(kept, address, || table.function(address.wrapping_sub(1)).is_some()))
+    })
 }
 
 /// How many answers of [`is_compiled`] a thread keeps.
@@ -325,27 +326,23 @@ const KEPT: usize = 256;
 /// The bit of a kept address that is in compiled code. No address of code has it.
 const COMPILED: usize = 1 << (usize::BITS - 1);
 
-type Known = LocalKey<[Cell<usize>; KEPT]>;
-
 thread_local! {
     /// The last addresses that [`is_compiled`] answered for: the errors of a program are made in few places. Each answer
     /// is one word, so a signal handler finds it whole.
     static KNOWN: [Cell<usize>; KEPT] = const { [const { Cell::new(0) }; KEPT] };
 }
 
-/// Whether `address` is in compiled code, from `known` or else from `find`.
-fn known(known: &'static Known, address: usize, find: impl FnOnce() -> bool) -> bool {
-    known.with(|known| {
-        // The instructions of arm64 have four bytes.
-        let place = &known[(address >> 2) % KEPT];
-        let kept = place.get();
-        if address != 0 && kept & !COMPILED == address {
-            return kept & COMPILED != 0;
-        }
-        let compiled = find();
-        place.set(if compiled { address | COMPILED } else { address });
-        compiled
-    })
+/// Whether `address` is in compiled code, from the answers `kept` or else from `find`.
+fn known(kept: &[Cell<usize>; KEPT], address: usize, find: impl FnOnce() -> bool) -> bool {
+    // The instructions of arm64 have four bytes.
+    let place = &kept[(address >> 2) % KEPT];
+    let answer = place.get();
+    if address != 0 && answer & !COMPILED == address {
+        return answer & COMPILED != 0;
+    }
+    let compiled = find();
+    place.set(if compiled { address | COMPILED } else { address });
+    compiled
 }
 
 #[cfg(test)]
@@ -356,17 +353,15 @@ mod tests {
 
     #[test]
     fn an_answer_is_kept_until_another_address_takes_its_place() {
-        thread_local! {
-            static OWN: [Cell<usize>; KEPT] = const { [const { Cell::new(0) }; KEPT] };
-        }
+        let own = [const { Cell::new(0) }; KEPT];
         let (one, same_place) = (0x1000, 0x1000 + 4 * KEPT);
-        assert!(known(&OWN, one, || true));
-        assert!(known(&OWN, one, || panic!("it is kept")));
-        assert!(!known(&OWN, same_place, || false));
-        assert!(!known(&OWN, same_place, || panic!("it is kept")));
-        assert!(!known(&OWN, one, || false), "the other address took its place");
+        assert!(known(&own, one, || true));
+        assert!(known(&own, one, || panic!("it is kept")));
+        assert!(!known(&own, same_place, || false));
+        assert!(!known(&own, same_place, || panic!("it is kept")));
+        assert!(!known(&own, one, || false), "the other address took its place");
         // No call returns to the address 0, which is what an empty place has.
-        assert!(known(&OWN, 0, || true));
+        assert!(known(&own, 0, || true));
         assert_eq!(0x7fff_ffff_ffff & COMPILED, 0);
     }
 
