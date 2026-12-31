@@ -326,7 +326,7 @@ fn the_font_keeps_the_characters_that_the_sheets_show() {
         ("src/font.ttf", &boxes),
     ];
     let built = Folder::new("font-of-sheets", &files).built();
-    let font = built.assets.outputs.iter().find(|output| output.name.ends_with(".woff2")).expect("a font");
+    let font = built.assets.outputs.iter().find(|output| output.media_type == "font/woff2").expect("a font");
     let font = Font::read(&font.plain).expect("a font");
     assert!("☀😀".chars().all(|character| font.has(character)));
 }
