@@ -2,7 +2,6 @@
 import { Bytes } from "rt:bytes";
 import { nats, type NatsClient, NatsError, type NatsMessage } from "rt:nats";
 import { Duration } from "rt:time";
-import { sleep } from "rt:timer";
 
 import { counted } from "./counted.ts";
 
@@ -181,20 +180,16 @@ export async function buckets(client: NatsClient): Promise<string[]> {
   await bucket.delete("b");
   lines.push(`${await bucket.get("b")} ${await bucket.create("b", "again")}`);
   const seen: string[] = [];
-  const watching = (async (): Promise<void> => {
-    for await (const { key, value } of bucket.watch()) {
-      seen.push(`${key}=${value === null ? "deleted" : value.toText()}`);
-      if (seen.length === 4) {
-        break;
-      }
+  for await (const { key, value } of bucket.watch()) {
+    seen.push(`${key}=${value === null ? "deleted" : value.toText()}`);
+    if (seen.length === 2) {
+      await bucket.put("c.d", "new");
+      await bucket.delete("a");
     }
-  })();
-  while (seen.length < 2) {
-    await sleep(Duration.millis(5));
+    if (seen.length === 4) {
+      break;
+    }
   }
-  await bucket.put("c.d", "new");
-  await bucket.delete("a");
-  await watching;
   lines.push(seen.join(" "));
   return lines;
 }
