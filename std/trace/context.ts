@@ -17,17 +17,29 @@ const FIRST_VERSION = "00";
 const NOTHING = /^0+$/;
 const SAMPLED = 1;
 const HEX = 16;
-/** The digits that one random number gives, and the numbers that they can be. */
-const DIGITS = 8;
+/** The numbers that eight digits can be. */
 const RANDOM = 0x1_0000_0000;
+const BYTE = 0xff;
+/** The two digits of each byte. */
+const BYTES: readonly string[] = Array.from(
+  { length: BYTE + 1 },
+  (_, byte) => byte.toString(HEX).padStart(2, "0"),
+);
+
+function digitsOf(byte: number): string {
+  return BYTES[byte & BYTE] ?? "";
+}
 
 /** A random identifier of some groups of eight digits, never all zeros. */
 export function randomId(groups: number): string {
   let id = "";
+  let isNothing = true;
   for (let group = 0; group < groups; group += 1) {
-    id += Math.floor(Math.random() * RANDOM).toString(HEX).padStart(DIGITS, "0");
+    const four = Math.floor(Math.random() * RANDOM);
+    isNothing &&= four === 0;
+    id += `${digitsOf(four >> 24)}${digitsOf(four >> 16)}${digitsOf(four >> 8)}${digitsOf(four)}`;
   }
-  return NOTHING.test(id) ? randomId(groups) : id;
+  return isNothing ? randomId(groups) : id;
 }
 
 /** What the text of `traceparent` says, or `undefined` when it is not one. */

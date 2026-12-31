@@ -72,8 +72,9 @@ export class Span {
   #name: string;
   readonly #kind: SpanKind;
   readonly #start: i64 = timeNow();
-  readonly #attributes = new Map<string, AttributeValue>();
-  readonly #events: SpanEvent[] = [];
+  // Most spans have neither.
+  #attributes: Map<string, AttributeValue> | undefined = undefined;
+  #events: SpanEvent[] | undefined = undefined;
   #failure: string | undefined = undefined;
 
   static {
@@ -85,8 +86,8 @@ export class Span {
       kind: span.#kind,
       start: span.#start,
       end: timeNow(),
-      attributes: span.#attributes,
-      events: span.#events,
+      attributes: span.#attributes ?? new Map(),
+      events: span.#events ?? [],
       failure: span.#failure,
     });
     named = (span, name) => {
@@ -107,14 +108,20 @@ export class Span {
 
   setAttribute(k: string, v: AttributeValue): void {
     if (this.#context.isSampled) {
+      this.#attributes ??= new Map();
       this.#attributes.set(k, v);
     }
   }
 
   addEvent(name: string, attributes?: Attributes): void {
     if (this.#context.isSampled) {
-      this.#events.push({ name, time: timeNow(), attributes: copied(attributes) });
+      this.#happened({ name, time: timeNow(), attributes: copied(attributes) });
     }
+  }
+
+  #happened(event: SpanEvent): void {
+    this.#events ??= [];
+    this.#events.push(event);
   }
 
   recordError(e: Error): void {
@@ -124,7 +131,7 @@ export class Span {
         ["exception.message", e.message],
         ["exception.stacktrace", e.stack ?? ""],
       ]);
-      this.#events.push({ name: "exception", time: timeNow(), attributes });
+      this.#happened({ name: "exception", time: timeNow(), attributes });
       this.#failure = e.message;
     }
   }
@@ -156,8 +163,10 @@ function started(name: string, options: SpanOptions | undefined): Span {
   const isSampled = isKept(tracing.sampler, traceId, parent);
   const context = { traceId, spanId: randomId(SPAN_GROUPS), isSampled, state: parent?.state ?? "" };
   const span = made(context, parent?.spanId ?? "", name, options?.kind ?? "internal");
-  for (const [k, v] of copied(options?.attributes)) {
-    span.setAttribute(k, v);
+  if (options?.attributes !== undefined) {
+    for (const [k, v] of copied(options.attributes)) {
+      span.setAttribute(k, v);
+    }
   }
   return span;
 }
