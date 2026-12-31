@@ -58,6 +58,7 @@ runtime! {
     DivZeroFail = "rt_div_zero_fail"(),
     DebuggerAttached = "rt_debugger_attached"() -> I8,
     NeedPreempt = "rt_need_preempt"() -> I8,
+    PreemptMonitor = "rt_preempt_monitor"() -> I64,
     PreemptYield = "rt_preempt_yield"(),
     PromiseNew = "rt_promise_new"(I32, I8) -> I64,
     PromiseResolve = "rt_promise_resolve"(I64, I64),

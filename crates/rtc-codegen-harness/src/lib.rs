@@ -51,6 +51,15 @@ extern "C" fn need_preempt() -> bool {
     true
 }
 
+/// Two integers that differ, as `need_preempt` says.
+#[repr(align(8))]
+struct Monitor([u32; 2]);
+
+extern "C" fn preempt_monitor() -> *const u32 {
+    static ASKED: Monitor = Monitor([1, 0]);
+    ASKED.0.as_ptr()
+}
+
 extern "C" fn fs_module() -> i64 {
     rt_std_fs::calls::MODULE.address()
 }
@@ -105,6 +114,7 @@ extern "C" fn redis_module() -> i64 {
 fn external(name: &str) -> Option<u64> {
     let engine = [
         ("rt_need_preempt", need_preempt as *const ()),
+        ("rt_preempt_monitor", preempt_monitor as *const ()),
         ("__tls_get_addr", need_preempt as *const ()),
         ("rt_fs_module", fs_module as *const ()),
         ("rt_sql_module", sql_module as *const ()),

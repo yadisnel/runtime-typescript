@@ -15,7 +15,7 @@ pub mod internal {
     use super::*;
 
     /// The ring whose head and tail differ when the current task should yield.
-    #[repr(C)]
+    #[repr(C, align(8))]
     #[derive(Debug, Default)]
     pub struct PreemptionMonitor {
         // We preempt when head != tail
@@ -126,4 +126,12 @@ pub fn need_preempt() -> bool {
 #[unsafe(no_mangle)]
 pub extern "C" fn rt_need_preempt() -> bool {
     need_preempt()
+}
+
+/// The monitor of this thread for the loops of a release build, which read it at each back-edge without a call: a task
+/// yields when its two halves of 32 bits differ. It is aligned to 8 bytes, so one load reads both, and while a reactor runs
+/// tasks it is always the same.
+#[unsafe(no_mangle)]
+pub extern "C" fn rt_preempt_monitor() -> *const internal::PreemptionMonitor {
+    internal::get_need_preempt_var()
 }

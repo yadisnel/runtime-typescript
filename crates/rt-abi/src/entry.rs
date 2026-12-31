@@ -682,7 +682,7 @@ fn core_entry_points() -> [EntryPoint; 37] {
     ]
 }
 
-/// Every entry point this crate defines. `rt_need_preempt` is the engine's.
+/// Every entry point this crate defines. `rt_need_preempt` and `rt_preempt_monitor` are the engine's.
 #[must_use]
 pub fn entry_points() -> Vec<EntryPoint> {
     core_entry_points()

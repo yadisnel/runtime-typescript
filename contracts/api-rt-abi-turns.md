@@ -11,6 +11,16 @@ extern "C" fn rt_need_preempt() -> bool;
 The engine's preemption flag. `rt-engine` defines the symbol and every rt program links it; `rt-abi` lists
 it in the ABI without defining it again.
 
+### `rt_preempt_monitor`
+
+```rust
+extern "C" fn rt_preempt_monitor() -> *const PreemptionMonitor;
+```
+
+Where the preemption flag of the thread is: two integers of 32 bits, aligned to 8 bytes, that differ when the turn has to
+yield. It stays the same while a turn runs, so a release build asks for it once in each function and its loops read the flag
+without a call. `rt-engine` defines this symbol too.
+
 ### `rt_preempt_yield`
 
 ```rust

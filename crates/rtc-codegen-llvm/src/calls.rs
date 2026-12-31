@@ -28,6 +28,8 @@ const fn attributes(function: Runtime) -> &'static str {
         Runtime::Throw | Runtime::CheckedCastFail | Runtime::OverflowFail | Runtime::DivZeroFail => "cold noreturn",
         Runtime::NumberRemainder | Runtime::NumberPower | Runtime::NumberToInt32 => "nounwind willreturn memory(none)",
         Runtime::PreemptYield => "cold",
+        // So that a loop asks once, before its first turn.
+        Runtime::PreemptMonitor => "nounwind willreturn speculatable memory(none)",
         _ => "",
     }
 }
@@ -176,8 +178,14 @@ impl FunctionCx<'_, '_> {
                 Ok(vec![closure[0].clone(), self.select(&has_none, &object, &closure[1])])
             }
             Op::PreemptCheck => {
-                let asked = self.runtime_value(Runtime::NeedPreempt, &[])?;
-                let asked = self.compare_with("ne", &asked, 0);
+                let monitor = self.runtime_value(Runtime::PreemptMonitor, &[])?;
+                // Its two halves differ when the turn has to yield.
+                let address = self.at(&monitor, 0);
+                let both = self.give(Ty::I64, format_args!("load atomic i64, {address} monotonic, align 8"));
+                let first = self.cast("trunc", &both, Ty::I32);
+                let second = self.give(Ty::I64, format_args!("lshr {both}, 32"));
+                let second = self.cast("trunc", &second, Ty::I32);
+                let asked = self.compare("ne", &first, &second);
                 self.when(&asked, |f| f.runtime(Runtime::PreemptYield, &[]).map(drop))?;
                 Ok(Vec::new())
             }

@@ -1,12 +1,13 @@
 //! The exported symbols are those of the contract: the entry points of `contracts/api-rt-abi.md`
-//! and the contracts beside it, with those of the process and of the tests, all of them and no other. The engine defines `rt_need_preempt`.
+//! and the contracts beside it, with those of the process and of the tests, all of them and no other. The engine defines
+//! those of the preemption flag.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use rt_abi::entry::{EntryPoint, entry_points};
 
-const ENGINE: &str = "rt_need_preempt";
+const ENGINE: [&str; 2] = ["rt_need_preempt", "rt_preempt_monitor"];
 
 fn read(path: &str) -> String {
     std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(path)).expect("a file of the repository")
@@ -44,7 +45,9 @@ fn contract() -> BTreeSet<String> {
 fn the_entry_points_are_those_of_the_contract() {
     let mut defined: BTreeSet<String> = entry_points().iter().map(|(name, _)| (*name).to_owned()).collect();
     assert_eq!(defined.len(), entry_points().len(), "no name twice");
-    assert!(defined.insert(ENGINE.to_owned()), "the engine defines it, not this crate");
+    for name in ENGINE {
+        assert!(defined.insert(name.to_owned()), "the engine defines {name}, not this crate");
+    }
     assert_eq!(defined, contract());
 }
 
