@@ -52,6 +52,8 @@ const REQUEST: Duration = Duration::from_millis(2_500);
 const LATE: Duration = Duration::from_millis(3_500);
 /// The body of `/large`, which no socket keeps whole.
 const LARGE: usize = 64 << 20;
+/// The body of `/megabyte`.
+const MEGABYTE: usize = 1 << 20;
 /// The limit of the body of a request.
 const BODY_LIMIT: usize = 1 << 20;
 
@@ -243,8 +245,10 @@ fn fetch() {
         let body = format!("{} {}", received.address, received.url).into_bytes();
         return end(id, Ok(Reply { status: 200, body, ..Reply::default() }));
     }
-    if received.url.ends_with("/large") {
-        return end(id, Ok(Reply { status: 200, body: vec![b'x'; LARGE], ..Reply::default() }));
+    for (path, length) in [("/large", LARGE), ("/megabyte", MEGABYTE)] {
+        if received.url.ends_with(path) {
+            return end(id, Ok(Reply { status: 200, body: vec![b'x'; length], ..Reply::default() }));
+        }
     }
     let is_in_arena = Arena::contains(Arena::alloc(kind::RAW, 64).as_ptr());
     let body = String::from_utf8(received.body).expect("a text");
@@ -429,6 +433,27 @@ fn requests_that_come_together(server: &Server) {
     send(&mut connection, all.concat().as_bytes());
     for n in 0..TOGETHER {
         assert_eq!(answer(&mut connection).2, format!("GET http://a/{n} \"\" true"));
+    }
+}
+
+/// The memory of the server, in bytes.
+fn memory_of(server: &Server) -> usize {
+    let status = std::fs::read_to_string(format!("/proc/{}/status", server.0.id())).expect("the server runs");
+    let line = status.lines().find_map(|line| line.strip_prefix("VmRSS:")).expect("its memory");
+    line.trim().trim_end_matches(" kB").parse::<usize>().expect("a number") << 10
+}
+
+/// A client that asks for much and does not read makes the server hold a few answers, and gets all once it reads.
+fn a_client_that_asks_and_does_not_read(server: &Server) {
+    const REQUESTS: usize = 800;
+    let mut connection = connect(server);
+    let before = memory_of(server);
+    send(&mut connection, b"GET /megabyte HTTP/1.1\r\nHost: a\r\n\r\n".repeat(REQUESTS).as_slice());
+    std::thread::sleep(Duration::from_millis(500));
+    let held = memory_of(server).saturating_sub(before);
+    assert!(held < REQUESTS / 2 * MEGABYTE, "{held}");
+    for n in 0..REQUESTS {
+        assert_eq!(answer_bytes(&mut connection).2.len(), MEGABYTE, "{n}");
     }
 }
 
@@ -897,6 +922,7 @@ pub fn main() {
     the_client_of_a_request(&server);
     the_headers_that_protect(&server);
     requests_that_come_together(&server);
+    a_client_that_asks_and_does_not_read(&server);
     requests_without_program(&server);
     a_program_that_fails(&server);
     a_client_that_leaves(&server);

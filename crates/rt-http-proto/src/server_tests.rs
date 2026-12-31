@@ -440,3 +440,30 @@ fn a_connection_of_http2_says_goodbye_and_ends_with_its_streams() {
         assert!(c.is_idle() && c.is_closed());
     }
 }
+
+#[test]
+fn a_client_that_does_not_read_its_answers_gets_no_more_of_them() {
+    let mut c = h1();
+    assert_eq!(ids(&c.feed(GET, 0)), [1]);
+    c.respond(1, &ok(&"~".repeat(limits::MAX_OUTPUT)));
+    assert!(!c.wants_read());
+    // What had arrived waits too, and it is not the client who is late.
+    assert_eq!(c.feed(&[GET, GET].concat(), 1), []);
+    assert_eq!(c.deadline_ms(), 1 + limits::IDLE_TIMEOUT_MS);
+    c.take_output();
+    assert!(c.wants_read());
+    assert_eq!(ids(&c.feed(&[], 2)), [2, 3]);
+}
+
+#[test]
+fn a_connection_of_http2_waits_for_a_client_that_does_not_read() {
+    let mut c = Conn::new(Some(Protocol::Http2), Settings::default(), 0);
+    let hello = [PREFACE, &frame(kind::SETTINGS, 0, 0, &[]), &stream(1)].concat();
+    assert_eq!(ids(&c.feed(&hello, 0)), [1]);
+    // No window holds the fields of an answer.
+    let headers = vec![("x".to_owned(), "~".repeat(limits::MAX_OUTPUT))];
+    c.respond(1, &Response { status: 200, headers, body: Vec::new() });
+    assert!(!c.wants_read());
+    c.take_output();
+    assert!(c.wants_read());
+}

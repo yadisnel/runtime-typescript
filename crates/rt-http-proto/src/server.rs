@@ -399,7 +399,7 @@ impl Conn {
         };
         let partial = match &self.wire {
             Wire::Undecided(buf) => !buf.is_empty(),
-            Wire::Http1(h1) => h1.in_head(),
+            Wire::Http1(h1) => !self.is_full() && h1.in_head(),
             Wire::Http2(h2) => h2.in_head(),
             Wire::Switched(_) => false,
         };
@@ -407,11 +407,17 @@ impl Conn {
         found
     }
 
-    /// Whether the connection takes more bytes: not while too many requests of HTTP/1.1 wait for their
-    /// answer, a body for [`Conn::allow`], or a part of one for [`Conn::take_part`].
+    /// Whether the client has not read so much of its answers that it gets no more.
+    fn is_full(&self) -> bool {
+        self.out.len() >= limits::MAX_OUTPUT
+    }
+
+    /// Whether the connection takes more bytes: not while [`limits::MAX_OUTPUT`] bytes wait for the client, too many
+    /// requests of HTTP/1.1 wait for their answer, a body for [`Conn::allow`], or a part of one for [`Conn::take_part`].
     #[must_use]
     pub fn wants_read(&self) -> bool {
         match &self.wire {
+            Wire::Http1(_) | Wire::Http2(_) if self.is_full() => false,
             Wire::Http1(h1) => {
                 !self.closing && h1.has_room() && h1.reader.large().is_none() && !h1.has_part()
             }
@@ -443,11 +449,12 @@ impl Conn {
 
     fn take_h1(&mut self, bytes: &[u8]) -> Vec<Incoming> {
         let mut found = Vec::new();
+        let is_full = self.is_full();
         let Wire::Http1(h1) = &mut self.wire else {
             return found;
         };
         h1.reader.push(bytes);
-        while !self.closing && h1.has_room() {
+        while !self.closing && h1.has_room() && (!is_full || h1.large.is_some()) {
             let id = self.next_id;
             let read = h1.reader.next_request();
             if let Some(id) = h1.large {
@@ -775,3 +782,7 @@ mod tests;
 #[cfg(test)]
 #[path = "server_large_tests.rs"]
 mod large_tests;
+
+#[cfg(test)]
+#[path = "server_output_tests.rs"]
+mod output_tests;

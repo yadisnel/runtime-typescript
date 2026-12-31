@@ -7,6 +7,9 @@ pub const IDLE_TIMEOUT_MS: u64 = 75_000;
 /// The most requests of a connection of HTTP/1.1 that wait for their answer; the ones behind are read
 /// once one of them has it.
 pub const MAX_PIPELINED: usize = 100;
+/// The bytes that wait for a client past which its connection takes no more from it: a client that asks and does not read
+/// would fill the memory with its answers.
+pub const MAX_OUTPUT: usize = 1 << 20;
 
 /// The times of the connections of a server.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
