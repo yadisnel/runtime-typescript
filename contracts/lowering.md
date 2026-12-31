@@ -6,7 +6,13 @@
 | `iadd.wrapping` | `iadd` |
 | `fadd`, `fsub`, `fmul`, `fdiv` | the same |
 | `frem`, `fpow` | call of `rt_number_remainder`, `rt_number_power`; an `f32` goes through `f64` |
+| `iadd.or_null` and friends | the same instruction as the checked one; its overflow flag is the tag of the `T \| null` that results |
 | `idiv`, `irem` | a test of the divisor with a branch to `rt_div_zero_fail`, then `sdiv` or `udiv`; the quotient of the least integer by −1 overflows |
+| arithmetic of 8 and 16 bits | the operation in 32 bits, then `ireduce`; it overflows when the reduced value, widened again, is another |
+| `ishl`, `sshr`, `ushr`, `rotl` | the same; the count is taken modulo the width |
+| `fmin`, `fmax` | the same: a `NaN` gives `NaN`, and −0 is less than 0 |
+| `popcnt`, `clz`, `ctz`, `bswap` | the same; an integer of 8 or 16 bits is counted in 32, and `ctz` of 0 is its width |
+| `strcmp`, `streq` | call of `rt_string_compare`, `rt_string_equals` |
 | `toint` | `fcvt_to_sint_sat` to 64 bits; a value outside that range calls `rt_number_to_int32` |
 | `ftosi`, `ftoui` | `fcvt_to_sint_sat`, `fcvt_to_uint_sat`, and a clamp for 8 and 16 bits |
 | `strconst`, `bigconst` | the address of an immortal object in read-only memory; a `bigint` of 62 bits is an immediate |
