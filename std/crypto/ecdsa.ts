@@ -2,19 +2,11 @@
 
 import type { Bytes } from "../bytes/bytes.ts";
 import { check, numberIn, run } from "./call.ts";
+import { CURVES } from "./curves.ts";
 import { ECDSA_SIGN, ECDSA_VERIFY } from "./native.ts";
 
 /** The curves of the ECDSA keys. */
 export type Curve = "p256" | "p384";
-
-/**
- * The curves that ECDSA has here.
- * @example
- * ```ts
- * console.log(sign.ecdsa.CURVES.includes("p256")); // true
- * ```
- */
-export const CURVES: readonly Curve[] = ["p256", "p384"];
 
 /**
  * Signs a message with an ECDSA key.

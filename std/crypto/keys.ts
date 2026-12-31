@@ -4,7 +4,8 @@ import type { Bytes } from "../bytes/bytes.ts";
 import { wholeOf } from "../bytes/native.ts";
 import { Reader } from "../bytes/reader.ts";
 import { numberIn, run, runApart } from "./call.ts";
-import { type Curve, CURVES } from "./ecdsa.ts";
+import { CURVES } from "./curves.ts";
+import type { Curve } from "./ecdsa.ts";
 import { GENERATE_ECDSA, GENERATE_RSA, PARSE_PEM } from "./native.ts";
 
 /** A pair of keys in PEM. */
