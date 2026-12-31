@@ -16,6 +16,16 @@ const HTML: &str = "text/html; charset=utf-8";
 /// What the loader of `early.tsx` waits.
 const WAIT: Duration = Duration::from_millis(500);
 
+/// A page without the marks that a browser replaces its parts by.
+fn unmarked(page: &str) -> String {
+    let mut parts = page.split("<!--");
+    let first = parts.next().unwrap_or_default().to_owned();
+    parts.fold(first, |text, part| match part.split_once("-->") {
+        Some((mark, rest)) if mark.contains("rt-s:") => text + rest,
+        _ => text + "<!--" + part,
+    })
+}
+
 fn pages(client: &mut Client) {
     for (path, status, parts) in [
         ("/", 200, vec!["<title>Shop</title>", "<nav>/</nav><h1>Home</h1>"]),
@@ -31,8 +41,9 @@ fn pages(client: &mut Client) {
     ] {
         let answer = client.get(path);
         assert_eq!((answer.status, answer.header("content-type")), (status, Some(HTML)), "{path}");
+        let body = unmarked(&answer.body);
         for part in parts {
-            assert!(answer.body.contains(part), "{path} has no {part}: {}", answer.body);
+            assert!(body.contains(part), "{path} has no {part}: {body}");
         }
     }
     let moved = client.get("/books/2");

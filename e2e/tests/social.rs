@@ -4,7 +4,8 @@
 #![cfg(target_os = "linux")]
 
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
 use rt_e2e::client::Client;
@@ -72,7 +73,10 @@ fn images(client: &mut Client, files: &[Vec<u8>]) {
 }
 
 /// Each name without a title of its own is another image, with that of `all`.
-fn times(client: &mut Client) {
+#[test]
+fn an_image_is_soon_drawn() {
+    let server = Server::start(&site().0, &[("RT_CORES", "1")]);
+    let mut client = Client::connect(server.address);
     let mut times: Vec<Duration> = Vec::new();
     for image in 0..TIMED {
         let start = Instant::now();
@@ -85,8 +89,8 @@ fn times(client: &mut Client) {
     assert!(times[TIMED / 2] < MOST, "{times:?}");
 }
 
-#[test]
-fn a_site_draws_the_titles_of_its_pages_in_three_scripts() {
+/// Builds the site with its fonts, and gives its executable and them.
+fn build() -> (PathBuf, [Vec<u8>; 3]) {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR"));
     let toolchain = Toolchain::install(folder);
     let project = folder.join("social");
@@ -100,10 +104,19 @@ fn a_site_draws_the_titles_of_its_pages_in_three_scripts() {
         font
     });
     done(toolchain.rt().arg("build").current_dir(&project));
+    (project.join("dist/social"), files)
+}
 
-    let server = Server::start(&project.join("dist/social"), &[("RT_CORES", "1")]);
+fn site() -> &'static (PathBuf, [Vec<u8>; 3]) {
+    static SITE: OnceLock<(PathBuf, [Vec<u8>; 3])> = OnceLock::new();
+    SITE.get_or_init(build)
+}
+
+#[test]
+fn a_site_draws_the_titles_of_its_pages_in_three_scripts() {
+    let (program, files) = site();
+    let server = Server::start(program, &[("RT_CORES", "1")]);
     let mut client = Client::connect(server.address);
-    images(&mut client, &files);
-    times(&mut client);
+    images(&mut client, files);
     assert_eq!(server.stop().code, Some(0));
 }
