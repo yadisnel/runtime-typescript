@@ -3,6 +3,7 @@
 import json
 import os
 import pathlib
+import re
 import socket
 import sys
 import tarfile
@@ -166,6 +167,29 @@ class Programs(unittest.TestCase):
         calls = self.calls.read_text(encoding="utf-8")
         self.assertIn(f"{rt} build --release -C {built}/techempower\n", calls)
         self.assertIn(f"{rt} build -C {built}/development/techempower\n", calls)
+
+    def test_the_program_of_the_languages_is_built_with_one_more_each_time(self):
+        build = 'mkdir -p dist; grep "^locales =" rt.toml > dist/locales'
+        builds = f'#!/bin/sh\nif [ "$1" = build ]; then {build}; fi\necho "rt 0.1.0"\n'
+        write(self.root / "target/tmp/toolchain/bin/rt", builds)
+        write(self.root / "bench/apps/locales/rt.toml", '[package]\nname = "locales"\n\n[i18n]\nlocales = ["en"]\n')
+        made = prepare.make(self.root, ["locales"])["locales"]
+        folder = self.root / "target/bench/locales/built"
+        self.assertEqual(made, {"command": [str(folder)], "version": "rt 0.1.0"})
+        self.assertEqual({file.name for file in folder.iterdir()}, {special.ALONE, *special.LANGUAGES})
+        self.assertEqual((folder / special.ALONE).read_text(encoding="utf-8"), 'locales = ["en"]\n')
+        self.assertEqual((folder / "es").read_text(encoding="utf-8"), 'locales = ["en", "es"]\n')
+
+    def test_the_project_of_the_queries_has_two_hundred_that_are_different(self):
+        rt = write(self.root / "target/tmp/toolchain/bin/rt", TOOL.format(answer="rt 0.1.0"))
+        write(self.root / "bench/apps/queries/src/main.ts", "")
+        made = prepare.make(self.root, ["rt sql"])["rt sql"]
+        project = self.root / "target/bench/queries"
+        self.assertEqual(made["command"], [str(rt), "sql", "prepare", "-C", str(project)])
+        text = (project / "src/queries.ts").read_text(encoding="utf-8")
+        queries = re.findall(r"`([^`]+)`", text)
+        self.assertEqual((len(queries), len(set(queries))), (special.QUERIES, special.QUERIES))
+        self.assertEqual(text.count("export async function"), special.QUERIES)
 
     def test_a_project_in_development_has_the_route_that_is_saved(self):
         rt = write(self.root / "target/tmp/toolchain/bin/rt", TOOL.format(answer="rt 0.1.0"))

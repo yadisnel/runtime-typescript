@@ -39,6 +39,8 @@ GOALS = {
     "sockets": (Goal("bytes for each socket", 4 * 2**30 / 1_000_000, "limits"), Goal("publish_ms", 5, "limits")),
     "release": Goal("requests_per_second", 1.3, at_least=True, other="rt development"),
     "command": Goal("command_ms", 20, "rt command"),
+    "prepare": Goal("prepare_ms", 5000, "rt sql"),
+    "locales": Goal(" KiB", 400, "locales"),
 }
 
 

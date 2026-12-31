@@ -178,6 +178,23 @@ The release build has at least 1.3 times the requests per second of the other.
 
 The median of 21 runs is under 20 ms.
 
+### `scenario prepare`
+
+```ts
+`rt sql prepare` in a project with 200 queries, against the PostgreSQL of `DATABASE_URL`
+```
+
+The project has four tables and no records from another time. The median of 5 runs is under 5 s.
+
+### `scenario locales`
+
+```ts
+A release build with the data of one language, and with that of each of ten more, one at a time
+```
+
+The program writes dates and amounts of money and compares texts, so the executable has all the data of its languages. Each
+one adds under 400 KiB.
+
 ### `scenario reference`
 
 ```ts

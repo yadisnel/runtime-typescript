@@ -3,6 +3,7 @@
 import importlib.util
 import pathlib
 import re
+import tempfile
 import unittest
 
 MICRO = pathlib.Path(__file__).resolve().parents[1] / "micro"
@@ -88,6 +89,27 @@ class Machine(unittest.TestCase):
         self.assertTrue(all(value <= limit for _, value, limit in found))
         found = judge.measures("services", rt, {"get": rounds(101.0), "upload": rounds(99.0)})
         self.assertTrue(all(value > limit for _, value, limit in found))
+
+    def test_a_route_is_found_among_a_thousand(self):
+        found = judge.measures("routes", {"routes": 1_000, "find": rounds(49.0)}, None)
+        self.assertEqual([value <= limit for _, value, limit in found], [True])
+        found = judge.measures("routes", {"routes": 1_000, "find": rounds(51.0)}, None)
+        self.assertEqual([value <= limit for _, value, limit in found], [False])
+        with self.assertRaisesRegex(SystemExit, "of 1,000 routes, and the program has 10"):
+            judge.measures("routes", {"routes": 10, "find": rounds(1.0)}, None)
+
+    def test_the_router_of_the_library_is_shown_once(self):
+        spec = importlib.util.spec_from_file_location("expose", MICRO / "routes/expose.py")
+        expose = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(expose)
+        with tempfile.TemporaryDirectory() as folder:
+            index = pathlib.Path(folder) / "mod.ts"
+            index.write_text("// rt:http\n", encoding="utf-8")
+            expose.expose(index)
+            shown = index.read_text(encoding="utf-8")
+            expose.expose(index)
+            self.assertEqual(index.read_text(encoding="utf-8"), shown)
+        self.assertTrue(shown.startswith("// rt:http\n") and "find" in shown and shown.count("export") == 1)
 
 
 if __name__ == "__main__":

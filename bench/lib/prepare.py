@@ -13,6 +13,19 @@ import special
 ONLINE = {"CARGO_NET_OFFLINE": "false"}
 # The bytes of the file that `limits` reads.
 LARGE = 100_000_000
+# The languages of the program that grows with each one.
+LOCALES = 'locales = ["en"]'
+# The queries of a shop, each with its parameter. The number makes each one different.
+SHOP = (
+    ("price: i32", "select id, name, price from products where price > ${{price}} order by id limit {number}"),
+    ("id: i64", "select name, price + {number} as price from products where id = ${{id}}"),
+    ("email: string", "select id, name from customers where email = ${{email}} limit {number}"),
+    ("id: i64", "select o.id, email from orders o join customers c on c.id = customer where c.id = ${{id}} limit {number}"),
+    ("id: i64", "select product, sum(units) + {number} as units from lines where purchase = ${{id}} group by product"),
+    ("id: i64", "update products set price = price + {number} where id = ${{id}} returning price"),
+    ("id: i64", "insert into orders (id, customer) values (${{id}}, {number})"),
+    ("id: i64", "delete from lines where units > {number} and purchase = ${{id}}"),
+)
 PROFILING = "\n[observability]\nprofiling = true\n"
 
 
@@ -140,6 +153,32 @@ def command(root: pathlib.Path) -> dict:
     return {"command": [str(rt), "--version"], "version": output([rt, "--version"], root)}
 
 
+def locales(root: pathlib.Path) -> dict:
+    """The folder with a program built for one language and for that one with each of the others."""
+    rt, copy = copied(root, "bench/apps/locales")
+    manifest, folder = copy / "rt.toml", copy / "built"
+    text = manifest.read_text(encoding="utf-8")
+    folder.mkdir()
+    for name in (special.ALONE, *special.LANGUAGES):
+        added = LOCALES if name == special.ALONE else f'locales = ["en", "{name}"]'
+        manifest.write_text(text.replace(LOCALES, added), encoding="utf-8")
+        made = built(rt, copy, "--release")
+        pathlib.Path(made["command"][0]).rename(folder / name)
+    return {"command": [str(folder)], "version": made["version"]}
+
+
+def queries(root: pathlib.Path) -> dict:
+    """`rt sql prepare` in a project with many queries."""
+    rt, copy = copied(root, "bench/apps/queries")
+    text = 'import { sql } from "rt:sql";\n'
+    for number in range(1, special.QUERIES + 1):
+        parameter, query = SHOP[number % len(SHOP)]
+        body = f"  await sql`{query.format(number=number)}`;\n"
+        text += f"\nexport async function query{number}({parameter}): Promise<void> {{\n{body}}}\n"
+    (copy / "src/queries.ts").write_text(text, encoding="utf-8")
+    return {"command": [str(rt), "sql", "prepare", "-C", str(copy)], "version": output([rt, "--version"], root)}
+
+
 def development(root: pathlib.Path, folder: str) -> dict:
     """A project of rt under `rt dev`, with the route that `dev-cycle` saves."""
     rt, copy = copied(root, folder)
@@ -161,6 +200,8 @@ MAKERS = {
     "fullstack server": fullstack_server,
     "rt development": lambda root: unoptimized(root, "examples/techempower"),
     "rt command": command,
+    "rt sql": queries,
+    "locales": locales,
     "limits": limits,
     "sockets": lambda root: project(root, "bench/apps/sockets"),
 }

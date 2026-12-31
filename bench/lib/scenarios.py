@@ -86,6 +86,8 @@ ALL = {
     "sockets": Scenario({}, programs=("limits",), helpers=("sockets",)),
     "release": Scenario({"json": JSON}, programs=("rt", "rt development")),
     "command": Scenario({}, programs=("rt command",)),
+    "prepare": Scenario({}, needs_database=True, programs=("rt sql",)),
+    "locales": Scenario({}, programs=("locales",)),
     "reference": Scenario(
         {"plaintext": PLAINTEXT["256 connections"], "json": JSON},
         rates=(0.5,),

@@ -25,7 +25,7 @@ tar -xJf "$archive" -C "$folder" --strip-components=1
 
 names=("$@")
 if ((${#names[@]} == 0)); then
-  names=(exceptions chains json hashmap typed-json validate calls cores reads render)
+  names=(exceptions chains json hashmap typed-json validate calls cores reads render routes)
 fi
 failed=0
 for name in "${names[@]}"; do
@@ -34,6 +34,9 @@ for name in "${names[@]}"; do
   cp -R "bench/micro/$name" "$project"
   if [[ $name == hashmap ]]; then
     python3 -I bench/micro/hashmap/specialize.py "$toolchain/std/collections" "$project/src/by_hand.ts"
+  fi
+  if [[ $name == routes ]]; then
+    python3 -I bench/micro/routes/expose.py "$toolchain/std/http/mod.ts"
   fi
   "$toolchain/bin/rt" build --release -C "$project"
   if [[ $name == typed-json ]]; then

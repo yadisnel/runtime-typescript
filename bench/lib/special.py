@@ -4,6 +4,7 @@ HTTP client and the time from a save to its answer under `rt dev`."""
 import os
 import pathlib
 import resource
+import shutil
 import socket
 import statistics
 import subprocess
@@ -36,6 +37,14 @@ SOCKETS = 10_000
 # What the clients wait between the last WebSocket and the first message.
 IDLE_SECONDS = 5
 COMMANDS = 21
+# The languages that are added one at a time to an executable, and the name of the one that has none of them: those with
+# the most speakers, and those whose texts have the longest orders.
+LANGUAGES = ("ar", "de", "es", "fr", "hi", "ja", "ko", "pt", "ru", "zh")
+ALONE = "alone"
+QUERIES = 200
+PREPARES = 5
+# What `rt sql prepare` leaves in a project.
+RECORDS = pathlib.Path(".rt/sql")
 
 
 def family(process: int, folder: pathlib.Path = PROCESSES) -> list[int]:
@@ -126,6 +135,29 @@ def command_ms(command: list[str], cpus: list[int]) -> dict[str, float]:
         if ran.returncode != 0:
             raise loads.FailedLoad(f"the command ended with {ran.returncode}")
     return {"command_ms": statistics.median(times)}
+
+
+def prepare_ms(command: list[str], cpus: list[int], address: str) -> dict[str, float]:
+    """The median of the time that `rt sql prepare` takes in the project at the end of `command`, without records from
+    another time. The address may have a password, so no error has it."""
+    pinned = ["taskset", "-c", machine.text_of(cpus), *command, "--database", address]
+    times = []
+    for _ in range(PREPARES):
+        shutil.rmtree(pathlib.Path(command[-1]) / RECORDS, ignore_errors=True)
+        begin = time.monotonic()
+        ran = subprocess.run(pinned, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, check=False)
+        times.append((time.monotonic() - begin) * 1000)
+        if ran.returncode != 0:
+            raise loads.FailedLoad(f"the command ended with {ran.returncode}")
+        if f"prepared {QUERIES} queries" not in ran.stderr:
+            raise loads.FailedLoad(f"the command did not prepare {QUERIES} queries")
+    return {"prepare_ms": statistics.median(times)}
+
+
+def growth(folder: pathlib.Path) -> dict[str, float]:
+    """What the executable of `folder` grows with each language."""
+    alone = (folder / ALONE).stat().st_size
+    return {f"{language} KiB": ((folder / language).stat().st_size - alone) / 1024 for language in LANGUAGES}
 
 
 def size(executable: pathlib.Path) -> dict[str, float]:

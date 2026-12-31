@@ -38,6 +38,9 @@ BROADCAST = 10_000.0
 CORES = 16
 MEBIBYTE = 1024 * 1024
 CSV_MEBIBYTES = 32.0
+# The routes that the limit of a route is for, and its nanoseconds.
+ROUTES = 1_000
+ROUTE = 50.0
 
 
 def median(times: dict, series: str) -> float:
@@ -110,6 +113,10 @@ def measures(name: str, rt: dict, other: dict | None) -> list[tuple[str, float, 
             ("nanoseconds of a round trip", median(rt, "trip"), TRIP),
             ("nanoseconds of a broadcast", median(rt, "broadcast"), BROADCAST),
         ]
+    if name == "routes":
+        if rt["routes"] != ROUTES:
+            sys.exit(f"micro: the limit is of {ROUTES:,} routes, and the program has {rt['routes']}")
+        return [("nanoseconds to find a route", median(rt, "find"), ROUTE)]
     if name == "reads" and other is not None:
         return [
             ("u32le of rt / of Rust", median(rt, "u32le") / median(other, "u32le"), 1.2),

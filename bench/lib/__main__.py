@@ -65,6 +65,10 @@ def measured(asked, target: servers.Target, client, cpus: list[int], made: dict)
                 return special.dev_cycle(pathlib.Path(target.command[-1]), servers.PORT, saves)
         if name == "command":
             return special.command_ms(list(target.command), cpus)
+        if name == "prepare":
+            return special.prepare_ms(list(target.command), cpus, os.environ["DATABASE_URL"])
+        if name == "locales":
+            return special.growth(pathlib.Path(target.command[0]))
         log = pathlib.Path(os.devnull) if scenarios.ALL[name].writes_much else LOG
         with servers.running(target, cpus, log) as (process, startup_ms):
             if name == "slow-clients":

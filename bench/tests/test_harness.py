@@ -372,6 +372,47 @@ class Harness(unittest.TestCase):
         self.assertEqual(self.run_bench("size", "--rounds", "1")[0], 0)
         self.assertEqual(self.result()["targets"]["fullstack"]["metrics"]["executable MB"]["mean"], 2.5)
 
+    def test_a_language_takes_what_the_executable_grows(self):
+        for name, size in ((special.ALONE, 1_000_000), *((language, 1_002_048) for language in special.LANGUAGES)):
+            (self.folder / name).write_bytes(bytes(size))
+        metrics = self.metrics_of("locales", "locales", [str(self.folder)])
+        self.assertEqual(metrics, {f"{language} KiB": 2.0 for language in special.LANGUAGES})
+
+    def prepares(self, said: str) -> dict[str, float]:
+        """The numbers of the scenario of the queries, with a command that says `said`."""
+        project = self.folder / "queries"
+        old = project / special.RECORDS / "old"
+        old.parent.mkdir(parents=True, exist_ok=True)
+        old.write_text("", encoding="utf-8")
+        found = f"os.path.exists({str(old)!r}) and sys.exit(9)"
+        text = f"import os, sys; {found}; print({said!r}, sys.argv[-1], file=sys.stderr)"
+        with mock.patch.dict(os.environ, {"DATABASE_URL": "postgres://a:secret@b/c"}):
+            return self.metrics_of("prepare", "rt sql", [sys.executable, "-c", text, str(project)])
+
+    def test_the_queries_are_prepared_without_the_records_of_before(self):
+        self.assertGreater(self.prepares("prepared 200 queries: 200 files changed")["prepare_ms"], 0)
+
+    def test_the_address_of_the_database_is_in_no_result(self):
+        self.prepares("prepared 200 queries: 200 files changed")
+        self.assertNotIn("secret", json.dumps(self.result()))
+
+    def test_a_project_with_fewer_queries_is_not_measured(self):
+        project = self.folder / "queries"
+        command = [sys.executable, "-c", "import sys; print('prepared 1 query', file=sys.stderr)", str(project)]
+        with self.assertRaisesRegex(loads.FailedLoad, "did not prepare 200 queries"):
+            special.prepare_ms(command, [0], "postgres://a:secret@b/c")
+        command = ["sh", "-c", "echo postgres://a:secret@b/c >&2; exit 3", str(project)]
+        with self.assertRaisesRegex(loads.FailedLoad, "ended with 3") as failure:
+            special.prepare_ms(command, [0], "postgres://a:secret@b/c")
+        self.assertNotIn("secret", str(failure.exception))
+
+    def test_the_scenario_of_the_queries_asks_for_its_database(self):
+        with mock.patch.dict(os.environ):
+            os.environ.pop("DATABASE_URL", None)
+            code, out = self.run_bench("prepare")
+        self.assertEqual(code, 2)
+        self.assertIn("DATABASE_URL", out)
+
     def profiles(self, status: int) -> dict:
         """The result of a round with a server that answers `status` to who asks for a profile."""
         text = SERVER.replace("send_response(200)", f"send_response({status} if 'profile' in self.path else 200)")
