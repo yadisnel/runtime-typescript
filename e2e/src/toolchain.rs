@@ -1,7 +1,9 @@
 //! The toolchain that a person installs: `bin/rt`, `std/`, the runtime and the C library.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
+use std::sync::{Mutex, PoisonError};
 use std::{env, fs};
 
 use rt_names::{CLI, LINUX_ARM64, LINUX_X64, Target};
@@ -64,6 +66,14 @@ pub fn copy_folder(from: &Path, to: &Path) {
     }
 }
 
+/// The turn of who writes in `folder`: the tests of a file run at once, and two of them may ask for the same program.
+fn turn_of(folder: &Path) -> &'static Mutex<()> {
+    static TURNS: Mutex<BTreeMap<PathBuf, &'static Mutex<()>>> = Mutex::new(BTreeMap::new());
+    // Nothing panics with the map half changed.
+    let mut turns = TURNS.lock().unwrap_or_else(PoisonError::into_inner);
+    turns.entry(folder.to_path_buf()).or_insert_with(|| Box::leak(Box::default()))
+}
+
 /// The folder that cargo gives to all the tests, `target/tmp`, which has `folder`; `folder` itself outside of it.
 fn shared(folder: &Path) -> &Path {
     folder.ancestors().find(|at| at.ends_with("tmp")).unwrap_or(folder)
@@ -79,6 +89,8 @@ impl Toolchain {
     #[must_use]
     pub fn install(folder: &Path) -> Self {
         let toolchain = Self { parts: shared(folder).join("parts"), folder: folder.join("toolchain") };
+        // Who had the turn and failed says so itself.
+        let _turn = turn_of(&toolchain.folder).lock().unwrap_or_else(PoisonError::into_inner);
         toolchain.cargo("build", &["--package", "rt-cli"], &[]);
         copy(&toolchain.parts.join("release").join(CLI), &toolchain.folder.join("bin").join(CLI));
         copy_folder(&root().join("std"), &toolchain.folder.join("std"));
@@ -207,6 +219,8 @@ impl Toolchain {
 
     fn project(&self, from: &Path, name: &str, folder: &Path, options: &[&str], settings: &str) -> PathBuf {
         let project = folder.join(name);
+        // As in `install`.
+        let _turn = turn_of(&project).lock().unwrap_or_else(PoisonError::into_inner);
         copy_folder(&from.join(name), &project);
         let manifest = project.join("rt.toml");
         let own = fs::read_to_string(&manifest).expect("the manifest");
@@ -225,5 +239,14 @@ mod tests {
         assert_eq!(shared(Path::new("/t/tmp")), Path::new("/t/tmp"));
         assert_eq!(shared(Path::new("/t/tmp/islands/one")), Path::new("/t/tmp"));
         assert_eq!(shared(Path::new("/other/place")), Path::new("/other/place"));
+    }
+
+    #[test]
+    fn a_folder_has_one_turn_and_two_folders_have_two() {
+        let [one, other] = [Path::new("/t/one"), Path::new("/t/other")];
+        assert!(std::ptr::eq(turn_of(one), turn_of(one)));
+        let _turn = turn_of(one).lock().expect("nobody has it");
+        assert!(turn_of(one).try_lock().is_err());
+        assert!(turn_of(other).try_lock().is_ok());
     }
 }
