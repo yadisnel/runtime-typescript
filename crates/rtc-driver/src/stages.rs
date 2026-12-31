@@ -22,7 +22,7 @@ use rtc_ir::printer::print;
 use rtc_lower::coverage::Counted;
 use rtc_lower::{
     ComptimeCall, Evaluated, Unsupported, async_sm, frames, inline, lower_with, module_functions, module_numbers,
-    preempt, stack_check,
+    preempt, stack_check, unread,
 };
 use rtc_types::ir::{Program, ServerFunction};
 use rtc_types::{APPLICATION, File};
@@ -202,6 +202,7 @@ impl Driver<'_> {
                 inline::run_with(&mut lowered.program, &lowered.inlined, &workers);
                 if release {
                     module_numbers::run(&mut lowered.program);
+                    unread::run(&mut lowered.program);
                 }
                 frames::run_with(&mut lowered.program, &workers);
                 async_sm::split_with(&mut lowered.program, &workers);

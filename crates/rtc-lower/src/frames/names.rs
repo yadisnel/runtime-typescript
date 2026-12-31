@@ -151,7 +151,7 @@ impl Object {
 }
 
 /// Whether a value of type `ty` may be an object with a shape.
-pub(super) fn may_be_object(ty: &Type) -> bool {
+pub(crate) fn may_be_object(ty: &Type) -> bool {
     matches!(ty, Type::Ptr | Type::Struct(_) | Type::Union(_))
 }
 

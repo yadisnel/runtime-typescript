@@ -21,6 +21,7 @@ mod names;
 
 use crate::inline::{tidy, values_of};
 use life::Life;
+pub(crate) use names::may_be_object;
 use names::{Object, Place, Reads, Uses, called, insts};
 
 /// What the name of the version of a function that makes its result in a place of its caller ends in.
@@ -73,7 +74,7 @@ pub fn run_with(program: &mut Program, workers: &dyn Workers) {
     let places: BTreeMap<String, (usize, usize)> = functions.collect();
     let returns_object = |name: &str| {
         let place = places.get(name);
-        place.is_some_and(|(module, at)| names::may_be_object(&program.modules[*module].functions[*at].ret))
+        place.is_some_and(|(module, at)| may_be_object(&program.modules[*module].functions[*at].ret))
     };
     let all: Vec<&(usize, usize)> = places.values().collect();
     let found = in_parallel(workers, all.len(), |place| {

@@ -27,6 +27,23 @@ captures nothing. Its value stays in the binding, so one with 40 instructions or
 else calls it. A development build calls it through its value: with another function in the binding, only the module
 of the binding is compiled again.
 
+## What nothing reads
+
+A release build leaves out, once the calls are inlined:
+
+- A call whose value nothing reads, when the function only makes values and always ends. It writes to nothing
+  that was there before the call and throws nothing. No function that the call may reach has a loop, whatever
+  its condition is, or calls itself, directly or through others: a call that may go on for ever stays.
+- With such a call go the ways in which only the size of the machine ends it: running out of memory, running
+  out of stack, and the `ERR_STRING_TOO_LONG` of a text over 4 GiB. No program can count on them (JD-145).
+- A write to a field of an object that the function made, when nothing reads that field and the object goes to no
+  other place: a binding, another object, an array, a `throw` or a call that keeps it. The field stays zeroed.
+
+When a caller reads only some fields of what a function gives, it calls a version of the function that leaves out
+what goes to the others. `i32.tryParse(text).isErr()` makes no error. A function has a version for each set of
+fields that its callers read, when that version is shorter and the function has 500 instructions of the lowered
+IR at most. In a stack it has the name of the function.
+
 ## Chains of `map` and `filter`
 
 `xs.map(f).filter(g)` over an array is one loop that makes only the last array. Each function runs for an element before
