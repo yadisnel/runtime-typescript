@@ -47,6 +47,13 @@ fn a_clippy_warning_and_a_shellcheck_finding_fail() {
     assert_eq!(gate(&gates::lint(&clean).expect("steps")), Ok(()));
     fs::write(clean.join("scripts/bad.sh"), "#!/bin/sh\necho $1\n").expect("script");
     assert!(gate(&gates::lint(&clean).expect("steps")).is_err());
+    fs::remove_file(clean.join("scripts/bad.sh")).expect("script");
+    fs::create_dir_all(clean.join("tests/fixtures")).expect("dir");
+    fs::write(clean.join("tests/fixtures/data.sh"), "#!/bin/sh\necho $1\n").expect("script");
+    assert_eq!(gate(&gates::lint(&clean).expect("steps")), Ok(()), "a fixture is the data of a test");
+    fs::create_dir_all(clean.join("other/deep")).expect("dir");
+    fs::write(clean.join("other/deep/bad.sh"), "#!/bin/sh\necho $1\n").expect("script");
+    assert!(gate(&gates::lint(&clean).expect("steps")).is_err(), "a script in any folder");
     cleanup(&warn);
     cleanup(&clean);
 }

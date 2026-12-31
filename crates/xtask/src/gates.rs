@@ -188,6 +188,15 @@ fn projects(root: &Path) -> std::io::Result<BTreeSet<PathBuf>> {
     Ok(found)
 }
 
+/// The shell scripts of the repository. Those among the fixtures of a test are its data.
+fn scripts(root: &Path) -> std::io::Result<Vec<String>> {
+    let found = files(root)?;
+    let own = found.iter().map(|file| file.strip_prefix(root).unwrap_or(file));
+    let own = own.filter(|file| file.extension().is_some_and(|extension| extension == "sh"));
+    let own = own.filter(|file| !file.components().any(|part| part.as_os_str() == "fixtures"));
+    Ok(own.map(|file| file.to_string_lossy().into_owned()).collect())
+}
+
 /// `cargo xtask lint`: Clippy with warnings as errors, `shellcheck` on every shell script, and
 /// `rt lint` on every program of the repository.
 ///
@@ -196,17 +205,10 @@ fn projects(root: &Path) -> std::io::Result<BTreeSet<PathBuf>> {
 /// The I/O error of listing the scripts and the programs.
 pub fn lint(root: &Path) -> std::io::Result<Vec<Step>> {
     let mut steps = vec![Step::new("cargo", &["clippy", "--workspace", "--all-targets", "--", "-D", "warnings"], root)];
-    let mut scripts = Vec::new();
-    for dir in ["scripts", "docker", "e2e", "bench"] {
-        for file in files(&root.join(dir))? {
-            if file.extension().is_some_and(|ext| ext == "sh") {
-                scripts.push(file.strip_prefix(root).unwrap_or(&file).to_string_lossy().into_owned());
-            }
-        }
-    }
+    let scripts = scripts(root)?;
     if !scripts.is_empty() {
-        let mut step = Step::new("shellcheck", &[], root);
-        step.args = scripts;
+        let mut step = Step::new("shellcheck", &["-x"], root);
+        step.args.extend(scripts);
         steps.push(step);
     }
     let projects = projects(root)?;

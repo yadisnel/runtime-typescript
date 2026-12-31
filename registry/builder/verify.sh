@@ -1,6 +1,7 @@
 #!/bin/sh
 # Says whether the registry takes a package: /work/out/manifest.json with what its manifest says, or /work/out/problem.txt
 # with the reason. Another end than 0 is a fault of the registry, not of the package. No code of the package runs here.
+# shellcheck source=registry/builder/common.sh
 . /opt/registry/common.sh
 
 # The end of a command of `rt` for something wrong in what it reads. Any other one is of the machine or of the network.

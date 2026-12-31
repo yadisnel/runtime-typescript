@@ -1,6 +1,7 @@
 #!/bin/sh
 # The reference build of PACKAGE at VERSION: /work/out/ir.tar.zst with the IR that the cache of `rt` keeps for it, and its
 # documentation. The tests are in test.sh, so that no code of the package runs before the files of this one are taken.
+# shellcheck source=registry/builder/common.sh
 . /opt/registry/common.sh
 
 # 128 MiB. The registry holds the file in memory while it stores it.
