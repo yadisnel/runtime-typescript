@@ -24,6 +24,7 @@ use rt_runtime::settings::Settings;
 use rt_runtime::start::{self, Image, Program, Serving};
 use rt_std_assets::embedded::{Assets, Content};
 use rt_std_http::address;
+use rt_std_http::ahead_calls::{self, Own};
 use rt_std_http::assets::ServedAssets;
 use rt_std_http::dev::{self, Dev};
 use rt_std_http::fetch_bridge::{self, Inspectors, Later, Limits, Options, Protocol};
@@ -163,6 +164,11 @@ fn files() -> (&'static [u8], PathBuf) {
 fn assets() -> ServedAssets {
     let (section, folder) = files();
     ServedAssets::new(section, folder)
+}
+
+/// The files that a program of tests gives to its own requests.
+fn own_files() -> Own {
+    Own { assets: assets(), routing: Routing::of(|key| settings().text(key)) }
 }
 
 /// The bytes of a file of the program by the address that its import gives.
@@ -436,6 +442,7 @@ pub unsafe extern "C" fn main(count: c_int, values: *const *const c_char) -> c_i
             zones: between(&raw const ZONES_START, &raw const ZONES_STOP),
         }
     };
+    ahead_calls::set_files(own_files);
     process::install(settings());
     let serve: Option<fn() -> Serving> = if is_check { Some(is_right) } else { serves.then_some(serve) };
     let settings = settings();

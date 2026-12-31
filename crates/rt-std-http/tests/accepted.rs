@@ -243,5 +243,5 @@ fn the_operations_reach_the_web_socket_of_a_request() {
     assert!(is_over());
     drop(exchange);
     assert_eq!(next().numbers, [2, 1_006], "the server has forgotten the request");
-    assert!(now(asked(37, &[id], &[], b"")).is_err(), "there is no such operation");
+    assert!(now(asked(i64::MAX, &[id], &[], b"")).is_err(), "there is no such operation");
 }

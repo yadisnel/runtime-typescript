@@ -15,6 +15,7 @@ use rt_std_fs::Error;
 use rt_std_fs::calls::{closed, failed};
 
 use crate::accepted_calls;
+use crate::ahead_calls::{self, AHEAD};
 use crate::compress::{self, After};
 use crate::date;
 use crate::decode::decoded;
@@ -48,8 +49,8 @@ const HINT: i64 = 33;
 /// [`DATA`], none at the end, or the status as [`Operation::Allow`] does.
 const PART: i64 = 34;
 
-/// An operation; its number is its place. After them come those of [`accepted_calls`], [`HINT`]
-/// and those of [`still_calls`].
+/// An operation; its number is its place. After them come those of [`accepted_calls`], [`HINT`],
+/// those of [`still_calls`] and [`AHEAD`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Operation {
     /// Takes also the milliseconds that the request has from its start.
@@ -351,10 +352,18 @@ pub fn now(asked: Asked) -> Ended {
     if asked.operation == HINT {
         return Ok(hinted(asked));
     }
+    if asked.operation == AHEAD {
+        return Ok(ahead_calls::answer(asked));
+    }
     if still_calls::has(&asked) {
         return still_calls::now(asked);
     }
     let Some(operation) = Operation::of(&asked) else { return accepted_calls::now(asked) };
+    run(operation, asked)
+}
+
+/// Runs `operation`, which takes what `asked` has.
+fn run(operation: Operation, asked: Asked) -> Ended {
     let mut given = asked.arguments();
     let id = given.number();
     match operation {

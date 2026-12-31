@@ -7,6 +7,7 @@ pub mod accepted_calls;
 #[cfg(target_os = "linux")]
 mod accepted_link;
 pub mod address;
+pub mod ahead_calls;
 pub mod assets;
 pub mod authority;
 pub mod blocks;

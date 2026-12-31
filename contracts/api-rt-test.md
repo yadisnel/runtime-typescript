@@ -184,6 +184,8 @@ fetch(path: string, init?: RequestInit): Promise<Response>;
 The answer of the application to a request, which goes through the router, the middleware and the server functions. `path`
 is relative to `http://localhost`, and a whole URL is for the routes of its host. An error of the application is the
 answer that a client gets, and one of the server goes to the standard error too. A redirect is the answer as it is.
+The files that the program serves under `/_a/` are answered as the server does, by the rules of
+[`api-assets.md`](api-assets.md).
 What the server adds by itself is not there: its security headers, the compression, the files of `public/` and the
 paths of the health of the process. The `url` of a server function is the one that it has in the executable. When the test
 cancels the body of an answer that comes in parts, `ctx.signal` is aborted, as it is when a client leaves.

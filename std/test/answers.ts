@@ -14,6 +14,7 @@ import type { Response as Answer } from "../web/response.ts";
 import type { Application } from "../web/serve.ts";
 import { Served } from "../web/served.ts";
 import { traced } from "../web/traced.ts";
+import { aheadOf } from "./ahead.ts";
 import { reasonOf } from "./reasons.ts";
 
 const INTERNAL_ERROR = 500;
@@ -96,6 +97,11 @@ function refused(ctx: Ctx, error: unknown): Response {
 
 export async function answerOf(app: Application, request: Request): Promise<Answered> {
   const served = new Served(0);
+  // Neither the program nor its middleware sees these requests.
+  const ahead = aheadOf(request, served);
+  if (ahead !== undefined) {
+    return { response: ahead, served };
+  }
   const ctx = Ctx.received$(request, CLIENT, served);
   served.onFailure = (error): void => tell(ctx, error);
   const answers: Response[] = [];
