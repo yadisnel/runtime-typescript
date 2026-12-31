@@ -5,15 +5,15 @@
 //! parameters whose arguments are all the same value are then removed, which leaves the minimal form for the control
 //! flow the lowering produces.
 
+mod live;
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use rtc_ir::{Block, BlockId, Inst, Local, Op, Param, Value};
 
 use crate::body::{Body, Draft, Item, Var};
 use crate::locals::{Named, Origin};
-
-/// The variables with their values.
-type Env = BTreeMap<usize, Value>;
+use live::{Vars, live_at_start};
 
 /// A count as the number of a value or a block; a function never has 2^32 of them.
 pub(crate) fn index(count: usize) -> u32 {
@@ -44,9 +44,9 @@ pub(crate) type Finished = (Vec<Param>, Vec<Local>, Vec<Block>);
 /// The parameters of `body`, the values that hold the variables `named`, and its blocks in SSA form.
 pub(crate) fn construct(mut body: Body, named: &[Named]) -> Result<Finished, Var> {
     let order = prune(&mut body);
-    let live = live_at_start(&body);
-    if let Some(var) = live[0].first() {
-        return Err(Var(*var));
+    let live = live_at_start(&body, &order);
+    if let Some(var) = live[0].iter().next() {
+        return Err(Var(var));
     }
     let mut incoming = vec![0; body.blocks.len()];
     for edge in body.blocks.iter().flat_map(targets) {
@@ -55,7 +55,7 @@ pub(crate) fn construct(mut body: Body, named: &[Named]) -> Result<Finished, Var
     let mut phis = Vec::new();
     for (block, live) in live.iter().enumerate() {
         let vars = live.iter().filter(|_| incoming[block] > 1);
-        let phi = |&var: &usize| {
+        let phi = |var: usize| {
             body.types.push(body.vars[var].clone());
             Phi { var, value: Value(index(body.types.len() - 1)), args: Vec::new() }
         };
@@ -109,38 +109,6 @@ fn prune(body: &mut Body) -> Vec<usize> {
     order.into_iter().map(|b| numbers[b]).collect()
 }
 
-/// The variables each block reads, or lets a later block read, before it gives them a value.
-fn live_at_start(body: &Body) -> Vec<BTreeSet<usize>> {
-    let mut live: Vec<BTreeSet<usize>> = vec![BTreeSet::new(); body.blocks.len()];
-    let mut changed = true;
-    while changed {
-        changed = false;
-        for block in (0..body.blocks.len()).rev() {
-            let mut now = BTreeSet::new();
-            for item in body.blocks[block].items.iter().rev() {
-                match item {
-                    Item::Inst(inst) => {
-                        for edge in inst.all_edges() {
-                            now.extend(live[edge.block.0 as usize].iter().copied());
-                        }
-                    }
-                    Item::Set { var, .. } => {
-                        now.remove(&var.0);
-                    }
-                    Item::Get { var, .. } => {
-                        now.insert(var.0);
-                    }
-                }
-            }
-            if now != live[block] {
-                live[block] = now;
-                changed = true;
-            }
-        }
-    }
-    live
-}
-
 impl Construction {
     /// The value that stands for `value` in the end.
     fn resolve(&self, mut value: Value) -> Value {
@@ -151,25 +119,29 @@ impl Construction {
     }
 
     /// Walks the blocks with the value of each variable, and gives the parameters their arguments.
-    fn rename(&mut self, live: &[BTreeSet<usize>]) {
-        let mut starts: Vec<Env> = vec![Env::new(); live.len()];
+    fn rename(&mut self, live: &[Vars]) {
+        let mut starts: Vec<Vec<(usize, Value)>> = vec![Vec::new(); live.len()];
+        // A block reads only what is live at its start, which it gets here, and what it sets itself.
+        let mut env = vec![Value(0); self.body.vars.len()];
         for block in self.order.clone() {
-            let mut env = std::mem::take(&mut starts[block]);
-            env.extend(self.phis[block].iter().map(|phi| (phi.var, phi.value)));
+            let given = std::mem::take(&mut starts[block]);
+            for (var, value) in given.into_iter().chain(self.phis[block].iter().map(|phi| (phi.var, phi.value))) {
+                env[var] = value;
+            }
             let items = std::mem::take(&mut self.body.blocks[block].items);
             for item in &items {
                 match item {
                     Item::Set { var, value } => {
-                        env.insert(var.0, self.resolve(*value));
+                        env[var.0] = self.resolve(*value);
                     }
-                    Item::Get { var, value } => self.replaced[value.0 as usize] = env[&var.0],
+                    Item::Get { var, value } => self.replaced[value.0 as usize] = env[var.0],
                     Item::Inst(inst) => {
                         for target in inst.all_edges().iter().map(|e| e.block.0 as usize) {
                             if self.incoming[target] == 1 {
-                                starts[target] = live[target].iter().map(|var| (*var, env[var])).collect();
+                                starts[target] = live[target].iter().map(|var| (var, env[var])).collect();
                             }
                             for phi in &mut self.phis[target] {
-                                phi.args.push(env[&phi.var]);
+                                phi.args.push(env[phi.var]);
                             }
                         }
                     }
@@ -187,14 +159,14 @@ impl Construction {
             for block in 0..self.phis.len() {
                 let phis = std::mem::take(&mut self.phis[block]);
                 for phi in phis {
-                    let args: BTreeSet<Value> =
-                        phi.args.iter().map(|a| self.resolve(*a)).filter(|a| *a != phi.value).collect();
-                    match args.first() {
-                        Some(only) if args.len() == 1 => {
-                            self.replaced[phi.value.0 as usize] = *only;
+                    let mut args = phi.args.iter().map(|a| self.resolve(*a)).filter(|a| *a != phi.value);
+                    let only = args.next().filter(|first| args.all(|other| other == *first));
+                    match only {
+                        Some(only) => {
+                            self.replaced[phi.value.0 as usize] = only;
                             changed = true;
                         }
-                        _ => self.phis[block].push(phi),
+                        None => self.phis[block].push(phi),
                     }
                 }
             }
@@ -229,7 +201,7 @@ impl Construction {
         let mut locals = self.holders(named);
         let drafts = std::mem::take(&mut self.body.blocks);
         // The edges into each block were given their arguments in the order of the walk; follow it again.
-        let mut taken: BTreeMap<Value, usize> = BTreeMap::new();
+        let mut taken = vec![0; drafts.len()];
         let mut blocks: Vec<Block> = Vec::new();
         for draft in drafts {
             let insts =
@@ -240,11 +212,9 @@ impl Construction {
             for inst in &mut blocks[block].insts {
                 inst.map_uses(&|v| self.resolve(v));
                 for edge in inst.all_edges_mut() {
-                    for phi in &self.phis[edge.block.0 as usize] {
-                        let next = taken.entry(phi.value).or_default();
-                        edge.args.push(self.resolve(phi.args[*next]));
-                        *next += 1;
-                    }
+                    let to = edge.block.0 as usize;
+                    edge.args.extend(self.phis[to].iter().map(|phi| self.resolve(phi.args[taken[to]])));
+                    taken[to] += 1;
                 }
             }
         }
