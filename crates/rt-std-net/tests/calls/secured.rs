@@ -4,8 +4,8 @@
 use std::sync::mpsc::Sender;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use rt_abi::calls::Answer;
-use rt_std_net::calls::{Operation, serve};
+use rt_abi::calls::{Answer, Asked};
+use rt_std_net::calls::{MODULE, Operation, serve};
 use rt_x509::ext::GeneralName;
 use rt_x509::generate::{CertificateParams, SERIAL_LEN, issue, self_signed};
 use rt_x509::{Certificate, Name, PrivateKey, oid, pem};
@@ -224,6 +224,17 @@ pub async fn check_options(parties: &Parties) {
     assert_eq!(config(&[0, 0, 0], &[&cert, "no key", "", ""]), wrong);
     assert_eq!(config(&[0, 0, 0], &[&cert, &other, "", ""]), wrong);
     assert_eq!(config(&[0, 1, 0], &[&cert, &key, "", ""]), wrong, "it asks for certificates of nobody");
+    let long = "a".repeat(256);
+    for name in ["", long.as_str()] {
+        assert_eq!(config(&[0, 0, 1], &[&cert, &key, "", "", name]), wrong, "the length has one byte");
+        let wants = Wants { name: NAME, alpn: &[name], ..Wants::default() };
+        assert_eq!(failure(connect(1, &wants).await), wrong);
+    }
+    let stapled = Asked {
+        bytes: vec![b"no response".to_vec()],
+        ..asked(Operation::NewServer, &[0, 0, 0], &[&cert, &key, "", ""], b"")
+    };
+    assert_eq!(failure((MODULE.now)(stapled)), wrong, "no client would take it");
     let insecure = Wants { name: NAME, is_insecure: true, ..Wants::default() };
     assert_eq!(failure(connect(1, &insecure).await), wrong, "the environment does not allow it");
     rt_std_net::allow_unchecked();

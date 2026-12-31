@@ -298,6 +298,15 @@ fn read_basic(response: &[u8]) -> Result<Basic<'_>, Error> {
     Ok(Basic { tbs, alg, signature, certs })
 }
 
+/// Whether `response` is an `OCSPResponse` of a responder that answered. [`check`] says whether it is good.
+///
+/// # Errors
+///
+/// [`Error::RevocationUnknown`] when the responder did not answer, and those of a malformed response.
+pub fn read(response: &[u8]) -> Result<(), Error> {
+    read_basic(response).map(drop)
+}
+
 /// Whether `issuer` authorized `cert` to answer for it, and `cert` is valid at `now` (RFC 6960, 4.2.2.2).
 fn is_responder(cert: &Certificate, issuer: &Certificate, now: i64) -> bool {
     cert.ext_key_usage.as_ref().is_some_and(|u| u.iter().any(|o| o == OCSP_SIGNING))

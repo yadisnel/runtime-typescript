@@ -12,7 +12,7 @@ use rt_tls::{CertifiedKey, ClientAuth, ClientConfig, ServerConfig, Ticket, Trust
 use rt_x509::chain::CrlCheck;
 use rt_x509::crl::Crl;
 use rt_x509::key::PrivateKey;
-use rt_x509::{AnchorLimits, Certificate};
+use rt_x509::{AnchorLimits, Certificate, ocsp};
 
 use super::random;
 use crate::error::NetError;
@@ -111,8 +111,12 @@ fn trust(ca: &str, ca_name: &str, crl: &str, crl_name: &str) -> Result<Trust, Ne
     Ok(Trust { crls, crl_check: CrlCheck::All, ..trust })
 }
 
-fn protocols(names: &[String]) -> Vec<Vec<u8>> {
-    names.iter().map(|name| name.clone().into_bytes()).collect()
+/// The names of the protocols, which have one byte for their length (RFC 7301, section 3.1).
+fn protocols(names: &[String]) -> Result<Vec<Vec<u8>>, NetError> {
+    if names.iter().any(|name| name.is_empty() || name.len() > usize::from(u8::MAX)) {
+        return Err(wrong("a name of `alpn` has from 1 to 255 bytes"));
+    }
+    Ok(names.iter().map(|name| name.clone().into_bytes()).collect())
 }
 
 fn lowest(only_13: bool) -> Version {
@@ -132,7 +136,7 @@ fn client_config(options: &ClientOptions) -> Result<ClientConfig, NetError> {
         Staples::Off => OcspPolicy::Off,
     };
     let config = ClientConfig {
-        alpn: protocols(&options.alpn),
+        alpn: protocols(&options.alpn)?,
         min_version: lowest(options.only_13),
         identity,
         ..ClientConfig::new(trust)
@@ -221,8 +225,11 @@ pub(crate) struct ServerOptions {
 pub(crate) fn server_config(options: &ServerOptions) -> Result<ServerConfig, NetError> {
     let identity = identity(&options.cert, &options.key)?;
     let ocsp = Some(options.ocsp.clone()).filter(|response| !response.is_empty());
+    if let Some(response) = &ocsp {
+        ocsp::read(response).map_err(|e| wrong(&format!("`ocspResponse` cannot be read: {e}")))?;
+    }
     let config = ServerConfig {
-        alpn: protocols(&options.alpn),
+        alpn: protocols(&options.alpn)?,
         min_version: lowest(options.only_13),
         ticket_key: Some(Secret(random::<32>()?.to_vec())),
         ..ServerConfig::new(CertifiedKey { ocsp, ..identity })
