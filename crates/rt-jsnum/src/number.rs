@@ -7,7 +7,8 @@ mod tests;
 
 /// The shortest decimal digits of `x` (finite, positive) and its exponent `n` such that
 /// `x = 0.d1d2… × 10^n`.
-fn digits(x: f64) -> (String, i32) {
+#[must_use]
+pub fn digits(x: f64) -> (String, i32) {
     // Rust's `{:e}` writes the shortest representation that reads back as `x`.
     let s = format!("{x:e}");
     let (mantissa, exp) = s.split_once('e').unwrap_or((&s, "0"));

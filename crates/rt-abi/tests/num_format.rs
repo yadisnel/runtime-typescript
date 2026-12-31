@@ -49,3 +49,11 @@ fn arguments_out_of_range_are_range_errors() {
     assert!(to_precision(1.0, Some(0)).is_err() && to_precision(1.0, Some(101)).is_err());
     assert_eq!(to_precision(1.5, None), Ok("1.5".to_owned()));
 }
+
+#[test]
+fn an_exponent_without_digits_has_those_of_the_text_of_the_number() {
+    // Two texts as short are at the same distance: the one that ends in an even digit is taken.
+    assert_eq!(to_exponential(-(7_026_311_398_517_977.0 / 4.0), None).as_deref(), Ok("-1.7565778496294942e+15"));
+    assert_eq!(to_exponential(5e-324, None).as_deref(), Ok("5e-324"));
+    assert_eq!(to_exponential(100.0, None).as_deref(), Ok("1e+2"));
+}

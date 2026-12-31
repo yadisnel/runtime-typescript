@@ -216,12 +216,11 @@ fn rounded_digits(x: f64, count: usize) -> (Vec<u8>, i32) {
     (digits, exponent)
 }
 
-/// The shortest digits that read back as `x` (finite, above zero) and the exponent of the first one.
+/// The shortest digits that read back as `x` (finite, above zero) and the exponent of the first one: those of
+/// `Number::toString`.
 fn shortest_digits(x: f64) -> (Vec<u8>, i32) {
-    let text = format!("{x:e}");
-    let (mantissa, exponent) = text.split_once('e').unwrap_or((&text, "0"));
-    let digits = mantissa.bytes().filter(u8::is_ascii_digit).map(|b| b - b'0').collect();
-    (digits, exponent.parse().unwrap_or(0))
+    let (digits, exponent) = rt_jsnum::number::digits(x);
+    (digits.bytes().map(|digit| digit - b'0').collect(), exponent - 1)
 }
 
 /// `d.ddd` from the digits.
