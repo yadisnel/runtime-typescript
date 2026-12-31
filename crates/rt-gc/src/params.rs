@@ -12,7 +12,7 @@ pub const ARENA_SHARED_MAX: usize = 16 << 10;
 /// block starts with 16 bytes of its own, and the first one has room for 1 KiB of objects besides them.
 pub const FIRST_ARENA_BLOCKS: [usize; 4] = [(1 << 10) + 16, 1 << 9, 2 << 10, 8 << 10];
 /// The bytes of the heap one card covers.
-pub const CARD_SIZE: usize = 512;
+pub const CARD_SIZE: usize = 64;
 
 /// The parameters of a core's heap and arenas.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
