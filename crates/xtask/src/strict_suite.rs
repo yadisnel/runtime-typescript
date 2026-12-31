@@ -117,7 +117,8 @@ impl Compiler for RtCompiler {
         let project = make_project(out_dir, source)?;
         let bin = out_dir.join("bin");
         let mut command = Command::new(&self.rt);
-        command.current_dir(&project).arg("build").arg("--out").arg(&bin);
+        // The suites build several programs at once, and each thread of a release build has its part of the program.
+        command.current_dir(&project).args(["build", "--jobs", "1", "--out"]).arg(&bin);
         if release {
             command.arg("--release");
         }

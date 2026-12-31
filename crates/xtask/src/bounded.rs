@@ -38,6 +38,15 @@ impl From<io::Error> for Stop {
     }
 }
 
+/// The command that runs `program`, an executable of rt, on one core. The modules of a program run on every core, and each
+/// one would write its output.
+#[must_use]
+pub fn on_one_core(program: &Path) -> Command {
+    let mut command = Command::new(program);
+    command.env("RT_CORES", "1");
+    command
+}
+
 /// What `command` writes and how it ends.
 ///
 /// # Errors

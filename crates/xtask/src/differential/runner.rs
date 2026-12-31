@@ -1,7 +1,7 @@
 //! A program run by both sides, and the verdict on what they printed.
 
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::Output;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -254,7 +254,7 @@ fn is_refused_as_said(program: &Program, errors: &str) -> bool {
 
 /// Runs the executable `exe` in the zone that rt has without `TZ` (JD-012). The inner error is why it was killed.
 fn execute(exe: &Path) -> Result<Result<Ran, String>, String> {
-    match bounded::output(Command::new(exe).env("TZ", "UTC")) {
+    match bounded::output(bounded::on_one_core(exe).env("TZ", "UTC")) {
         Ok(output) => Ok(Ok(output.into())),
         Err(stop @ Stop::Memory(_)) => Ok(Err(stop.to_string())),
         Err(Stop::Io(error)) => Err(at(exe)(error)),

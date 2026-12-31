@@ -374,7 +374,7 @@ impl Run<'_> {
         let main = row.join("main.ts");
         write(&main, &module)?;
         let program = self.compiler.build(&main, &work.join("out"), self.release)?;
-        let output = ctx(bounded::output(Command::new(&program).env(ZONE.0, ZONE.1)), program.display())?;
+        let output = ctx(bounded::output(bounded::on_one_core(&program).env(ZONE.0, ZONE.1)), program.display())?;
         if output.status.success() {
             return Ok(());
         }

@@ -29,18 +29,18 @@ fn source(dir: &Path, text: &str) -> PathBuf {
     path
 }
 
-/// `rt build --out <dir> [--release]`: rejects a `src/main.ts` that says `reject`, leaves no program for `no program`,
+/// `rt build --jobs 1 --out <dir> [--release]`: rejects a `src/main.ts` that says `reject`, leaves no program for `no program`,
 /// otherwise writes one that prints `built` and, in release, `release`, beside the lists of what it holds.
 const FAKE_RT: &str = r#"#!/bin/bash
-[ "$1" = "build" ] && [ "$2" = "--out" ] || { echo "usage" >&2; exit 2; }
+[ "$1" = "build" ] && [ "$2 $3 $4" = "--jobs 1 --out" ] || { echo "usage" >&2; exit 2; }
 [ -f rt.toml ] && [ -f tsconfig.json ] && [ -f rt-env.d.ts ] || { echo "not a project" >&2; exit 2; }
 grep -q reject src/main.ts && { echo "error[strict::eval]: rejected" >&2; exit 1; }
-mkdir -p "$3"
-touch "$3/strict.licenses.txt" "$3/strict.sbom.json"
+mkdir -p "$5"
+touch "$5/strict.licenses.txt" "$5/strict.sbom.json"
 grep -q "no program" src/main.ts && exit 0
-printf '#!/bin/bash\necho built\n' > "$3/strict"
-[ "$4" = "--release" ] && echo 'echo release' >> "$3/strict"
-chmod +x "$3/strict"
+printf '#!/bin/bash\necho built\n' > "$5/strict"
+[ "$6" = "--release" ] && echo 'echo release' >> "$5/strict"
+chmod +x "$5/strict"
 "#;
 
 #[test]

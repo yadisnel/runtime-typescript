@@ -373,7 +373,7 @@ fn run(
     let main = row.join("main.ts");
     write(&main, &module(suite, group, harness)?)?;
     let program = compiler.build(&main, &work.join("out"), release)?;
-    let output = ctx(bounded::output(Command::new(&program).env("TZ", "UTC")), program.display())?;
+    let output = ctx(bounded::output(bounded::on_one_core(&program).env("TZ", "UTC")), program.display())?;
     if output.status.success() {
         return Ok(());
     }
