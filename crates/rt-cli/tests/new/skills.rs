@@ -55,6 +55,11 @@ fn skill(name: &str) -> &'static str {
     SKILLS.iter().find(|(known, _)| *known == path).map(|(_, text)| *text).expect("the skill")
 }
 
+/// The file `path` that a skill writes.
+fn skill_file(name: &str, path: &str) -> String {
+    blocks(skill(name)).into_iter().find(|block| block.path == path).expect("a block with this path").text
+}
+
 /// Follows the steps of a skill in `project`.
 fn follow(project: &Project, name: &str) {
     for Block { kind, path, text } in blocks(skill(name)) {
@@ -99,6 +104,18 @@ fn a_route_is_added() {
 #[test]
 fn a_server_function_is_added() {
     follow(&project(), "rt-add-server-function");
+}
+
+#[test]
+fn an_island_is_added() {
+    let project = project();
+    follow(&project, "rt-add-island");
+    // Its conventions say what happens outside an island.
+    let outside = skill_file("rt-add-island", "src/components/Quantity.tsx").replace("island(Stepper)", "Stepper");
+    project.write("app/src/components/Quantity.tsx", outside.as_bytes());
+    let ran = project.rt_in(APP, "check");
+    let shown = ran.out + &ran.err;
+    assert!(ran.code == 1 && shown.contains("ui::client-only"), "{shown}");
 }
 
 #[test]

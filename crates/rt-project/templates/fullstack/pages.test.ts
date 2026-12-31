@@ -7,6 +7,8 @@ test("the page has the items of the API", async () => {
   await server.fetch("/api/items/1", { method: "PUT", headers, body });
   const page = await server.fetch("/");
   expect(page.status).toBe(200);
-  expect((await page.text()).includes("<li>tea: 2</li>")).toBe(true);
+  const text = await page.text();
+  expect(text.includes("<li>tea: 2</li>")).toBe(true);
+  expect(text.includes("<rt-island")).toBe(true);
   await server.close();
 });

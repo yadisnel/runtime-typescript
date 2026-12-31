@@ -14,12 +14,14 @@ use rt_project::templates::{ALL, SKILLS};
 use support::{Project, Ran};
 
 /// The files of the template `minimal`, with the skills.
-const FILES: [&str; 21] = [
+const FILES: [&str; 23] = [
+    ".agents/skills/rt-add-island/SKILL.md",
     ".agents/skills/rt-add-migration/SKILL.md",
     ".agents/skills/rt-add-module/SKILL.md",
     ".agents/skills/rt-add-route/SKILL.md",
     ".agents/skills/rt-add-server-function/SKILL.md",
     ".agents/skills/rt-fix-diagnostics/SKILL.md",
+    ".claude/skills/rt-add-island/SKILL.md",
     ".claude/skills/rt-add-migration/SKILL.md",
     ".claude/skills/rt-add-module/SKILL.md",
     ".claude/skills/rt-add-route/SKILL.md",

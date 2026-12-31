@@ -13,7 +13,8 @@ rt build   # make the executable
 
 `rt dev` serves the page in <http://localhost:3000>. Its form works without JavaScript.
 
-The functions of `src/server/items.server.ts` read the items and add them. That file never goes to the browser.
+The functions of `src/server/items.server.ts` read the items and add them. That file never goes to the browser. The only
+code that does is `src/components/Counter.tsx`, whose buttons change the number of units.
 `src/routes/_layout.tsx` is what every page has around it, and the executable carries the files of `assets/` that the
 pages import.
 
