@@ -648,6 +648,17 @@ fn is_of_others(types: &mut Interner, ty: TypeId, unit: TypeId) -> bool {
     members.iter().all(|member| *member != unit && is_unit(types.get(*member)))
 }
 
+/// The properties of a literal that writes the names `written` and is one of the object type `ty`. One given as an
+/// interface whose place a class of `std/` takes has none of the members that only the class has.
+fn own_properties(types: &Interner, ty: TypeId, written: &[(String, FunctionKind)]) -> Vec<Property> {
+    let asked = types.asked_by_interface(ty);
+    let is_own = |p: &Property| {
+        let is_asked = |asked: &Vec<Property>| asked.iter().any(|q| q.name == p.name);
+        asked.as_ref().is_none_or(is_asked) || written.iter().any(|(name, _)| *name == p.name)
+    };
+    types.declared_properties(ty).into_iter().filter(|p| !is_signature_key(&p.name) && is_own(p)).collect()
+}
+
 /// The properties of the object type among the members of `ty` that a literal writing the names `written` makes: the
 /// first one that has them all and takes the literals `units`, or the first object type. The values that an index
 /// signature speaks of are no property of the object.
@@ -661,7 +672,7 @@ fn chosen_member(
     let objects: Vec<Vec<Property>> = members
         .into_iter()
         .filter(|m| matches!(types.get(*m), Type::Object { .. }))
-        .map(|m| types.declared_properties(m).into_iter().filter(|p| !is_signature_key(&p.name)).collect())
+        .map(|m| own_properties(types, m, written))
         .collect();
     let mut fits = |object: &Vec<Property>| {
         written.iter().all(|(n, _)| object.iter().any(|p| p.name == *n))

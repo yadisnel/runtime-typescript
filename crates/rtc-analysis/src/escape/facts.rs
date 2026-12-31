@@ -3,15 +3,19 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use rtc_swc::ast::{Prop, PropOrSpread};
+use rtc_swc::ast::{Expr, Prop, PropName, PropOrSpread};
 use rtc_types::intern::{Property, Type, TypeId};
 use rtc_types::ir::SymbolId;
 
-use crate::compat::{admits, is_function, is_nominal, may_be_library};
-use crate::model::{ClassId, FunctionId, FunctionKind, Model, key_name};
+use crate::compat::{admits, has_no_literal, is_function, may_be_library};
+use crate::model::{ClassId, FunctionId, FunctionKind, Model, key_name, member_name};
 use crate::reach::Reach;
 use crate::served::{self, Served};
-use crate::uses::Uses;
+use crate::shapes::rest_type;
+use crate::uses::{MemberUseKind, Uses};
+
+/// The function of `Object` that copies the properties of objects to another.
+const ASSIGN: &str = "assign";
 
 /// The facts.
 #[derive(Debug, Default)]
@@ -22,13 +26,18 @@ pub struct Facts {
     /// The accessors of object literals that use `this`, which is the object.
     captures_object: Vec<bool>,
     captured: BTreeSet<SymbolId>,
-    /// The names object literals store values under.
+    /// The names object literals store values under, with those of the fields that they copy from an instance.
     stored: BTreeSet<String>,
     /// The classes that store values under each name of a field.
     fields: BTreeMap<String, BTreeSet<ClassId>>,
     accessors: BTreeSet<String>,
     /// The names of the accessors of object literals, which hold them as functions.
     held_accessors: BTreeSet<String>,
+    /// The names that a program gives to an object that is not of a class of its own: those that literals write, each of
+    /// the ones that a computed key may have, and those of the properties assigned later.
+    written: BTreeSet<String>,
+    /// Whether a property is written by a key whose names are not known.
+    writes_any: bool,
     /// The classes with instances, each with the properties of those.
     instantiated: BTreeMap<ClassId, Vec<Property>>,
     /// The classes with instances that have a method or an accessor of each name, their own or of an ancestor.
@@ -57,6 +66,7 @@ impl Facts {
         facts.captured = facts.captures.iter().flatten().copied().collect();
         for uses in model.uses.iter().chain(model.binding_uses.values()) {
             facts.literals(model, uses);
+            facts.names_written(model, uses);
         }
         for (id, class) in model.classes.iter().enumerate().filter_map(|(id, c)| Some((id, c.as_ref()?))) {
             for name in crate::shapes::field_names(model, class) {
@@ -64,6 +74,9 @@ impl Facts {
             }
             let accessors = class.methods.iter().filter(|m| m.kind != FunctionKind::Method);
             facts.accessors.extend(accessors.map(|m| m.name.clone()));
+        }
+        for uses in model.uses.iter().chain(model.binding_uses.values()) {
+            facts.fields_copied(model, uses);
         }
         for class in &reach.instantiated {
             let infos = model.ancestry(*class).into_iter().filter_map(|class| model.classes[class].as_ref());
@@ -99,6 +112,35 @@ impl Facts {
         grew
     }
 
+    /// Adds the names that `uses` writes in objects.
+    fn names_written(&mut self, model: &Model<'_>, uses: &Uses<'_>) {
+        self.writes_any |= uses.writes_any;
+        let assigned = uses.members.iter().filter(|member| member.kind == MemberUseKind::Written);
+        self.written.extend(assigned.map(|member| member.name.clone()));
+        for (file, object) in uses.objects.iter().map(|(file, _, object)| (*file, object)) {
+            for prop in &object.props {
+                let PropOrSpread::Prop(prop) = prop else { continue };
+                let key = match prop.as_ref() {
+                    Prop::Shorthand(name) => {
+                        self.written.insert(name.sym.to_string());
+                        continue;
+                    }
+                    Prop::Assign(_) => continue,
+                    Prop::KeyValue(kv) => &kv.key,
+                    Prop::Method(m) => &m.key,
+                    Prop::Getter(g) => &g.key,
+                    Prop::Setter(s) => &s.key,
+                };
+                let names = match key {
+                    PropName::Computed(computed) => model.key_names(file, &computed.expr),
+                    _ => key_name(model, file, key).into_iter().collect(),
+                };
+                self.writes_any |= names.is_empty();
+                self.written.extend(names);
+            }
+        }
+    }
+
     fn literals(&mut self, model: &Model<'_>, uses: &Uses<'_>) {
         for (file, object) in uses.objects.iter().map(|(file, _, object)| (*file, object)) {
             for prop in &object.props {
@@ -122,6 +164,32 @@ impl Facts {
                 };
                 self.stored.extend(key_name(model, file, key));
             }
+        }
+    }
+
+    /// Adds the fields of the instances that `uses` copies to an object without a class: with `...`, with `Object.assign`
+    /// or as the rest of a pattern. What is copied may be of any class that its type admits.
+    fn fields_copied(&mut self, model: &Model<'_>, uses: &Uses<'_>) {
+        let type_of = |file: usize, expr: &Expr| model.program.type_of(file, expr);
+        let spreads = uses.objects.iter().flat_map(|(file, _, object)| {
+            object.props.iter().filter_map(|prop| match prop {
+                PropOrSpread::Spread(spread) => Some(type_of(*file, &spread.expr)),
+                PropOrSpread::Prop(_) => None,
+            })
+        });
+        let assigns = uses.calls.iter().filter(|call| {
+            let Some(Expr::Member(member)) = call.callee() else { return false };
+            member_name(&member.prop).is_some_and(|name| name == ASSIGN)
+        });
+        let assigned = assigns.flat_map(|call| call.arguments().into_iter().map(|expr| type_of(call.node.file, expr)));
+        let rests = uses.rests.iter().map(|(file, rest)| rest_type(model, *file, rest));
+        let copied: BTreeSet<Option<TypeId>> = spreads.chain(assigned).chain(rests).collect();
+        for ty in copied {
+            let classes: BTreeSet<ClassId> =
+                self.instances(model, ty).flat_map(|class| model.ancestry(class)).collect();
+            let fields = self.fields.iter().filter(|(_, owners)| !owners.is_disjoint(&classes));
+            let names: Vec<String> = fields.map(|(name, _)| name.clone()).collect();
+            self.stored.extend(names);
         }
     }
 
@@ -165,18 +233,25 @@ impl Facts {
     /// class with that field.
     #[must_use]
     pub fn is_stored_in(&self, model: &Model<'_>, ty: Option<TypeId>, name: &str) -> bool {
-        // No literal has the private member of a class.
-        let is_instance = ty.is_some_and(|ty| is_nominal(&model.program.types, ty));
+        let is_instance = ty.is_some_and(|ty| self.is_instance(model, ty));
         let in_literal = !is_instance && self.stored.contains(name);
         let Some(classes) = self.fields.get(name) else { return in_literal };
         in_literal || self.instances(model, ty).any(|c| model.ancestry(c).iter().any(|c| classes.contains(c)))
+    }
+
+    /// Whether every object of type `ty` is an instance of a class. In doubt it is not, and what its methods are given is
+    /// kept for as long as the program may read it.
+    fn is_instance(&self, model: &Model<'_>, ty: TypeId) -> bool {
+        has_no_literal(&model.program.types, ty, |name| {
+            self.writes_any || self.written.contains(name) || self.fields.contains_key(name)
+        })
     }
 
     /// Whether the member `name` of a value of type `ty` is a method of classes without instances: nothing calls it.
     #[must_use]
     pub fn has_no_receiver(&self, model: &Model<'_>, ty: Option<TypeId>, name: &str) -> bool {
         let types = &model.program.types;
-        let Some(ty) = ty.filter(|ty| is_nominal(types, *ty)) else { return false };
+        let Some(ty) = ty.filter(|ty| self.is_instance(model, *ty)) else { return false };
         let admitted = admits(types, ty);
         let is_of = |class: ClassId| {
             admitted.object(types, &properties_of(model, class))
@@ -220,7 +295,7 @@ impl Facts {
     /// Whether `name` is an accessor of an object literal that a value of type `ty` may be.
     #[must_use]
     pub fn is_held_accessor_in(&self, model: &Model<'_>, ty: Option<TypeId>, name: &str) -> bool {
-        self.is_held_accessor(name) && !ty.is_some_and(|ty| is_nominal(&model.program.types, ty))
+        self.is_held_accessor(name) && !ty.is_some_and(|ty| self.is_instance(model, ty))
     }
 
     /// Whether some object literal has an accessor.

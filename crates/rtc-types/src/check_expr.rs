@@ -2348,18 +2348,8 @@ impl Checker {
         self.record_field_write(assign, value);
         let is_arithmetic =
             !matches!(assign.op, AssignOp::Assign | AssignOp::AndAssign | AssignOp::OrAssign | AssignOp::NullishAssign);
-        // An assignment to a property narrows the reads of it to what is assigned.
-        if !is_arithmetic
-            && let AssignTarget::Simple(SimpleAssignTarget::Member(member)) = &assign.left
-            && let Some(symbol) = self.assigned_path(member)
-        {
-            self.note_freshness(symbol, &assign.right);
-            self.narrow_assigned(symbol, value);
-        }
-        if assign.op == AssignOp::Assign
-            && let Some(symbol) = self.written_symbol(&assign.left)
-        {
-            self.narrow_assigned(symbol, value);
+        if !is_arithmetic {
+            self.narrow_written_property(assign, value);
         }
         if let AssignTarget::Simple(SimpleAssignTarget::Ident(binding)) = &assign.left
             && let Some(index) = self.lookup(&binding.id.sym)
@@ -2373,7 +2363,25 @@ impl Checker {
             }
         }
         self.note_midway();
+        if self.declared.lone_assignment == Some(assign.span) && assign.op == AssignOp::Assign {
+            self.pass_assigned(assign, target);
+        }
         value
+    }
+
+    /// An assignment to a property narrows the reads of it to the `value` that is assigned.
+    fn narrow_written_property(&mut self, assign: &rtc_swc::ast::AssignExpr, value: TypeId) {
+        if let AssignTarget::Simple(SimpleAssignTarget::Member(member)) = &assign.left
+            && let Some(symbol) = self.assigned_path(member)
+        {
+            self.note_freshness(symbol, &assign.right);
+            self.narrow_assigned(symbol, value);
+        }
+        if assign.op == AssignOp::Assign
+            && let Some(symbol) = self.written_symbol(&assign.left)
+        {
+            self.narrow_assigned(symbol, value);
+        }
     }
 
     /// Records the type of what `target op= value` reads, which the conversion of an object to text depends on.

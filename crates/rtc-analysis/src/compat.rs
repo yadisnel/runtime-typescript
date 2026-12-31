@@ -49,7 +49,11 @@ pub fn admits(types: &Interner, ty: TypeId) -> Admits {
         Type::Object { properties, .. } if types.is_last_step(part) => {
             Some(Wanted::new(properties.iter().map(may_be_none)))
         }
-        Type::Object { properties, .. } => Some(Wanted::new(properties.iter().cloned())),
+        Type::Object { properties, .. } => {
+            // The checker asked for the members of the interface, and not for those of the class with its place.
+            let asked = types.asked_by_interface(part);
+            Some(Wanted::new(asked.unwrap_or_else(|| properties.clone())))
+        }
         Type::NonPrimitive => Some(Wanted::new([])),
         _ => None,
     });
@@ -89,13 +93,17 @@ pub fn may_be_library(types: &Interner, ty: TypeId) -> bool {
     })
 }
 
-/// Whether every object of type `ty` is an instance of the class that declares it, or of a subclass: it has a member that
-/// only they have.
+/// Whether no literal is a value of type `ty`: it has a member that only the instances of a class have, or it is an
+/// interface with the place of a class of `std/` and a method that no literal writes, which `is_written` tells.
 #[must_use]
-pub fn is_nominal(types: &Interner, ty: TypeId) -> bool {
+pub fn has_no_literal(types: &Interner, ty: TypeId, is_written: impl Fn(&str) -> bool) -> bool {
+    let is_missing = |p: &Property| !p.optional && is_function(types, p.ty) && !is_written(&p.name);
     parts(types, ty).is_some_and(|parts| {
         parts.into_iter().all(|part| match types.get(part) {
-            Type::Object { properties, .. } => properties.iter().any(|p| p.access != Access::Public),
+            Type::Object { properties, .. } => match types.asked_by_interface(part) {
+                Some(asked) => asked.iter().any(|p| p.access != Access::Public || is_missing(p)),
+                None => properties.iter().any(|p| p.access != Access::Public),
+            },
             Type::Undefined | Type::Null => true,
             _ => false,
         })

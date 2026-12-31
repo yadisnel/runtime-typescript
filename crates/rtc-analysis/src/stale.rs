@@ -354,10 +354,16 @@ impl<'a, 'p> World<'a, 'p> {
     /// Whether nothing assigns `place` once it has a value.
     pub fn is_constant(&self, place: &Place) -> bool {
         let is_written = |step: &Step| match step {
-            Step::Name(name) => self.writes_any || self.properties.contains_key(name),
+            Step::Name(name) => {
+                self.writes_any || self.properties.contains_key(name) || self.model.program.is_given_as_is(name)
+            }
             Step::At(..) | Step::Key(_) => true,
         };
-        place.root.is_none_or(|root| !self.names.contains_key(&root)) && !place.steps.iter().any(is_written)
+        let is_steady = |root: SymbolId| {
+            !self.names.contains_key(&root)
+                && !self.model.program.is_given_as_is(&self.model.program.symbols[root].name)
+        };
+        place.root.is_none_or(is_steady) && !place.steps.iter().any(is_written)
     }
 
     /// Whether a read of `place` runs code, which may give another value each time.

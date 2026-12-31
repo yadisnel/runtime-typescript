@@ -120,6 +120,17 @@ pub enum Access {
     Protected(u32),
 }
 
+impl Access {
+    /// The class whose members may read the property, when not everyone may.
+    #[must_use]
+    pub fn owner(self) -> Option<u32> {
+        match self {
+            Self::Public => None,
+            Self::Private(class) | Self::Protected(class) => Some(class),
+        }
+    }
+}
+
 /// A parameter of a signature.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Parameter {
@@ -424,6 +435,11 @@ pub struct Interner {
     class_shapes: LayeredMap<u32, TypeId>,
     /// The class that each class extends, by their indexes.
     class_bases: LayeredMap<u32, u32>,
+    /// The public members that each class of `std/` has and the interface whose place it takes does not ask for
+    /// (`open_classes.rs`), by the class's index.
+    pub(crate) left_out: LayeredMap<u32, std::collections::BTreeSet<String>>,
+    /// Each of those classes by the type of its instances.
+    pub(crate) open_bodies: LayeredMap<TypeId, u32>,
     /// The order in which each object type first declared its properties (`order.rs`).
     pub(crate) orders: LayeredMap<TypeId, Vec<String>>,
     /// The order in which the program first writes the members of each union with names in it (`order.rs`).
@@ -515,6 +531,8 @@ impl Default for Interner {
             last_step: None,
             class_shapes: LayeredMap::default(),
             class_bases: LayeredMap::default(),
+            left_out: LayeredMap::default(),
+            open_bodies: LayeredMap::default(),
             orders: LayeredMap::default(),
             name_orders: LayeredMap::default(),
             reader: None,
@@ -558,6 +576,8 @@ impl Interner {
         self.params_of_params.freeze();
         self.class_shapes.freeze();
         self.class_bases.freeze();
+        self.left_out.freeze();
+        self.open_bodies.freeze();
         self.orders.freeze();
         self.name_orders.freeze();
         self.places.freeze();

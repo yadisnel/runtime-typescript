@@ -310,10 +310,13 @@ impl FunctionCx<'_, '_> {
         (result, span): (&Type, Span),
     ) -> Lower<Value> {
         let call = |f: &mut Self, value: Value, ty: &Type| match ty {
+            Type::Closure(signature) if f.cx.never_steps(&signature.ret, result) => {
+                Ok(Some(f.fail_cast(receivers[0], result)))
+            }
             Type::Closure(signature) => {
                 let args = f.passed(values, &signature.params, span)?;
                 let value = f.call_op(Op::CallIndirect { closure: value, args }, signature.ret.clone());
-                f.convert(value, result, span).map(Some)
+                f.given_back(value, result, span).map(Some)
             }
             _ => f.absent(result, span),
         };

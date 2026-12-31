@@ -87,7 +87,7 @@ impl FunctionCx<'_, '_> {
         let classes = self.holders(object, &receivers, Member::method(ONLY_IN_BUFFERS)).classes;
         self.by_class(
             object,
-            &Holders { classes, others: false },
+            &Holders { classes, others: self.cx.may_lack(&receivers, "#bytes") },
             (&Type::Undefined, span),
             |f, key| {
                 let ty = f.cx.class_type(key, span)?;
@@ -96,7 +96,7 @@ impl FunctionCx<'_, '_> {
                 f.put_field(buffer, "#room", room, span)?;
                 Ok(f.undefined())
             },
-            |f| Ok(f.never(Type::Undefined)),
+            |f| Ok(f.fail_cast(receivers[0], &Type::Undefined)),
         )
     }
 

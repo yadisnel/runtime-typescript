@@ -194,6 +194,8 @@ pub(crate) struct Tables {
     any_taken: HashMap<NodeKey, AnyTaken>,
     /// The reads of narrowed places, by their span: a chain and its last member have the same one.
     narrowed_reads: HashMap<(usize, Span), Narrowed>,
+    /// The names of the variables and of the properties that get the value of one of those reads as it is.
+    pub(crate) given_as_is: HashSet<String>,
     /// Where a value with an `any` inside goes to a type that has another one there: the two types.
     lost_any: HashMap<(usize, Span), (TypeId, TypeId)>,
     references: HashMap<(usize, Span), SymbolId>,
@@ -823,6 +825,13 @@ impl Program {
     #[must_use]
     pub fn narrowed_at(&self, file: usize, span: Span) -> Option<Narrowed> {
         self.tables.narrowed_at(file, span)
+    }
+
+    /// Whether some variable or property `name` gets the value of the read of a narrowed place as it is, so that it may
+    /// not be of the type that the assignment leaves the variable or the property with.
+    #[must_use]
+    pub fn is_given_as_is(&self, name: &str) -> bool {
+        self.tables.given_as_is.contains(name)
     }
 
     /// Every read of a narrowed place: its file, its span and its types.

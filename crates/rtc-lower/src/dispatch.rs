@@ -53,8 +53,8 @@ impl FunctionCx<'_, '_> {
         // A list has no class, and an `Iterable` never gets one without its view.
         let is_list = member.name != ITERATOR && self.may_be_list(object, receivers);
         let is_classless = is_list || self.may_be_dynamic(object, receivers);
-        let (mut classes, mut others) = (Vec::new(), is_classless);
-        for id in self.cx.admitted(receivers).iter() {
+        let (mut classes, mut others) = (Vec::new(), is_classless || self.cx.may_lack(receivers, member.name));
+        for id in self.cx.admitted_with(receivers, member.name).iter() {
             match instances.of_shape(*id).filter(|key| self.cx.owner(*key, member).is_some()) {
                 Some(key) => classes.push(key),
                 None => others = true,
@@ -277,6 +277,17 @@ impl FunctionCx<'_, '_> {
         Ok(!members.is_empty() && members.iter().all(is_apart))
     }
 
+    /// Whether the method of the class `key` never gives a `result`.
+    fn gives_other_kind(
+        &mut self,
+        (key, member): (ClassKey, Member<'_>),
+        (result, span): (&Type, Span),
+    ) -> Lower<bool> {
+        let owner = self.cx.owner(key, member).unwrap_or(key);
+        let given = self.cx.member(owner, member, span)?.signature.ret;
+        Ok(self.cx.never_gives(&given, result))
+    }
+
     /// Whether a value of type `ty` is a promise when there is one: an optional call may give none.
     fn wants_promise(&self, ty: &Type) -> bool {
         let members = self.cx.members(ty);
@@ -461,7 +472,10 @@ impl FunctionCx<'_, '_> {
             holders,
             (&result, span),
             |f, key| {
-                let is_other = if holders.classes.len() > 1 {
+                let is_one = holders.classes.len() == 1 && !holders.others;
+                let is_other = if !is_one && f.gives_other_kind((key, member), (&result, span))? {
+                    true
+                } else if holders.classes.len() > 1 {
                     f.moves_other_list((key, member), &values, (&result, span))?
                 } else {
                     f.takes_other_list((key, member), &values, (&result, span))?

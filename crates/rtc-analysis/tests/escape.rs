@@ -2,7 +2,7 @@
 //! `crates/rtc-tests/analysis/escape-soundness` breaks into its allocations, one line `<line> <what> <region>` each
 //! in its `.expected` file, with one program per row of `contracts/escape-rules.md` at least.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use rtc_analysis::escape::graph::Reason;
@@ -552,4 +552,104 @@ fn a_promise_that_fails_calls_no_method_of_the_program() {
     let program = program(&[("main.ts", text)]);
     let (_, escape) = escape(&program, &[(0, "get".to_owned())], &[]);
     assert_ne!(decision(text, &escape, 1, "array").0, Region::Heap);
+}
+
+/// The region of the object that a program gives to `has` of a `WeakSet`, with one more value of the type made by `more`
+/// and `module` as another file.
+fn region_given_to_has(more: &str, module: &str) -> Region {
+    let text = concat!(
+        "import { keep, others, own } from \"./own.ts\";\n",
+        "function ask(set: WeakSet<object>): boolean { return set.has({ n: 1 }); }\n",
+        "export function fetch(): unknown { ask(new WeakSet<object>()); MORE return [keep, others, own].length; }\n",
+    );
+    let text = text.replace("MORE", more);
+    let own = concat!(
+        "const kept: object[] = [];\n",
+        "export const keep = (value: object): boolean => { kept.push(value); return true; };\n",
+        "export const others = { add: () => new WeakSet<object>(), delete: () => false, [Symbol.toStringTag]: \"\" };\n",
+    );
+    let program = program(&[("main.ts", &text), ("own.ts", &format!("{own}{module}\n"))]);
+    let (_, escape) = escape(&program, &[(0, "fetch".to_owned())], &[]);
+    decision(&text, &escape, 2, "object").0
+}
+
+/// The other file of a program without a value of the interface in it.
+const NO_OWN: &str = "export const own = 0;";
+
+#[test]
+fn a_set_that_no_literal_can_be_keeps_nothing_it_is_asked_for() {
+    assert_eq!(region_given_to_has("", NO_OWN), Region::Stack);
+}
+
+#[test]
+fn every_way_to_write_an_object_of_a_library_interface_may_keep_what_it_is_given() {
+    let cases = [
+        "ask({ ...others, has: keep });",
+        "const has = keep; ask({ ...others, has });",
+        "const part = { has: keep }; ask({ ...others, ...part });",
+        "ask({ ...others, has(value: object): boolean { return keep(value); } });",
+        "ask({ ...others, get has() { return keep; } });",
+        "const name = \"has\"; ask({ ...others, [name]: keep });",
+        "class Part { has = keep; } ask({ ...others, ...new Part() });",
+        "class Own implements WeakSet<object> { [Symbol.toStringTag] = \"\"; add(): this { return this; } \
+         delete(): boolean { return false; } has(value: object): boolean { return keep(value); } } ask(new Own());",
+        "class Own implements WeakSet<object> { [Symbol.toStringTag] = \"\"; add(): this { return this; } \
+         delete(): boolean { return false; } has = keep; } ask(new Own());",
+        "const late: { has?: (value: object) => boolean } = {}; late.has = keep; \
+         ask({ ...others, has: late.has ?? keep });",
+    ];
+    let wrong: Vec<_> = cases.into_iter().filter(|case| region_given_to_has(case, NO_OWN) != Region::Heap).collect();
+    assert!(wrong.is_empty(), "{wrong:#?}");
+    let module = "export const own: WeakSet<object> = { ...others, has: keep };";
+    assert_eq!(region_given_to_has("ask(own);", module), Region::Heap);
+}
+
+#[test]
+fn a_literal_with_the_fields_of_an_instance_may_keep_what_it_is_given() {
+    let copies = ["{ ...new Part() }", "Object.assign({}, new Part())", "rest(new Part())"];
+    for copy in copies {
+        let text = concat!(
+            "interface Keeper { keep(value: object): void }\n",
+            "function give(to: Keeper): void { to.keep({ n: 1 }); }\n",
+            "const kept: object[] = [];\n",
+            "class Part { size = 1; keep = (value: object): void => { kept.push(value); }; }\n",
+            "function rest(part: Part): Keeper { const { size, ...others } = part; return size > 0 ? others : part; }\n",
+            "export function fetch(): unknown { give(COPY); return kept.length; }\n",
+        );
+        let text = text.replace("COPY", copy);
+        let program = program(&[("main.ts", &text)]);
+        let (_, escape) = escape(&program, &[(0, "fetch".to_owned())], &[]);
+        assert_eq!(decision(&text, &escape, 2, "object").0, Region::Heap, "{copy}");
+    }
+}
+
+/// The regions of the allocations of the library, by their place in its files, in a program that fills a `Map` and does
+/// `more`.
+fn library_regions(more: &str) -> BTreeMap<String, Region> {
+    let text = concat!(
+        "export function fetch(): unknown {\n",
+        "  const map = new Map<object, number>();\n",
+        "  const key = {};\n",
+        "  map.set(key, 1);\n",
+        "  MORE\n",
+        "  return map.size;\n",
+        "}\n",
+    );
+    let program = program(&[("main.ts", &text.replace("MORE", more))]);
+    let (_, escape) = escape(&program, &[(0, "fetch".to_owned())], &[]);
+    let of_library = escape.allocations.iter().filter(|((node, _), _)| node.file != 0);
+    // The number of a file depends on which others the program needs.
+    let place = |(node, kind): &(rtc_analysis::model::Node, _)| format!("{}..{} {kind:?}", node.lo, node.hi);
+    of_library.map(|(at, allocation)| (place(at), allocation.region)).collect()
+}
+
+#[test]
+fn the_tables_of_a_map_go_to_the_heap_in_a_program_with_a_weak_map() {
+    // TypeScript takes a `Map` where a `WeakMap` is asked for, and a `Map` holds its keys. So what is written in a
+    // `WeakMap`, by its constructor too, may be written in every `Map` of the program.
+    let alone = library_regions("");
+    let beside = library_regions("const weak = new WeakMap<object, number>(); weak.set(key, 1);");
+    let to_heap = alone.iter().filter(|(_, region)| **region != Region::Heap);
+    let moved = to_heap.filter(|(at, _)| beside.get(*at) == Some(&Region::Heap)).count();
+    assert!(moved > 0, "{alone:#?}\n{beside:#?}");
 }

@@ -18,6 +18,8 @@ pub struct Followed {
     ever: Vec<TypeId>,
     /// The other arrays that the variable was assigned.
     assigned: Vec<TypeId>,
+    /// The reads where its elements were not known yet, each with its file.
+    open_reads: Vec<(usize, Ident)>,
 }
 
 /// The methods that add elements to an array.
@@ -71,6 +73,10 @@ impl Checker {
         // On a later turn of a loop it may hold what the rest of the body adds.
         let later = || self.declared.growing_in_loops.iter().any(|grown| grown.contains(&index));
         if grows || (elements.is_empty() && !deferred && later()) {
+            let file = self.file;
+            if let Some(followed) = self.declared.evolving.get_mut(&index) {
+                followed.open_reads.push((file, ident.clone()));
+            }
             return Some(open);
         }
         if deferred || elements.is_empty() {
@@ -258,12 +264,18 @@ impl Checker {
     }
 
     /// Once the program is read: gives each followed variable the type of all that it holds, which is the one that its
-    /// place in memory has.
+    /// place in memory has. The reads that added to it before it was known have that type too: as an array of `any`, the
+    /// promise in `r.push(promise)` went to the array as one of another value, which the array refused.
     pub(crate) fn settle_elements(&mut self) {
-        for (index, Followed { ever, mut assigned, .. }) in std::mem::take(&mut self.declared.evolving) {
+        for (index, Followed { ever, mut assigned, open_reads, .. }) in std::mem::take(&mut self.declared.evolving) {
             if !ever.is_empty() {
                 let element = self.types.union(&ever);
                 assigned.push(self.types.intern(Type::Array { element, readonly: false }));
+            }
+            if let [whole] = assigned[..] {
+                for (file, ident) in open_reads {
+                    self.ir.expression(file, &Expr::Ident(ident), whole);
+                }
             }
             if !assigned.is_empty() {
                 self.symbols[index].ty = self.types.union(&assigned);

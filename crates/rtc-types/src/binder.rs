@@ -133,6 +133,8 @@ pub(crate) struct DeclaredState {
     pub result_literals: ResultLiterals,
     /// Whether the target of the assignment being checked is also read (`x += 1`).
     pub compound_target: bool,
+    /// The assignment that is a whole statement: nothing takes its value.
+    pub lone_assignment: Option<Span>,
     /// What the conditions around tell of the elements of the value that the next array pattern destructures, by the
     /// part of their path.
     pub narrowed_parts: HashMap<String, TypeId>,

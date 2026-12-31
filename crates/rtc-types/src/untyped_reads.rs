@@ -85,10 +85,13 @@ impl Checker {
         let held = self.declared.auto_lets.held.get(&read.symbol).cloned().unwrap_or_default();
         let declared = self.types.union(&held);
         self.read_as_narrowed(read.span, declared, Some(read.narrowed));
-        match &read.taker {
-            Some((expr, Taker::Place(target))) => self.take_as_is(expr, *target),
-            Some((expr, Taker::Template)) if self.is_primitive(declared) => self.take_as_is(expr, well_known::UNKNOWN),
-            _ => {}
+        let target = match &read.taker {
+            Some((expr, Taker::Place(target))) => Some((expr, *target)),
+            Some((expr, Taker::Template)) if self.is_primitive(declared) => Some((expr, well_known::UNKNOWN)),
+            _ => None,
+        };
+        if let Some((expr, target)) = target {
+            self.take_as_is(expr, target);
         }
     }
 }

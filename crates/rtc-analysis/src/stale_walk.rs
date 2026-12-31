@@ -8,7 +8,7 @@ use rtc_swc::ast::{
     OptChainBase, OptChainExpr, Pat, PropName, PropOrSpread, SimpleAssignTarget, Stmt, UnaryExpr, UnaryOp, UsingDecl,
     VarDecl, VarDeclOrExpr, VarDeclarator,
 };
-use rtc_swc::common::Span;
+use rtc_swc::common::{Span, Spanned};
 use rtc_types::intern::Type;
 use rtc_types::walk::{Visit, walk_expr, walk_item, walk_jsx};
 
@@ -147,6 +147,13 @@ impl<'w, 'p> Walker<'w, 'p> {
         if let Some(place) = place.filter(|_| !is_narrowed || reading != Reading::Tested) {
             self.keep(place);
         }
+    }
+
+    /// Whether `value` is the read of a narrowed place that gives what the place holds, of its narrower type or not.
+    fn is_as_it_is(&self, value: &Expr) -> bool {
+        let span = peel(value).span();
+        self.world.model.program.narrowed_at(self.file, span).is_some_and(|read| read.passes)
+            && self.readings.get(&(self.file, span)) != Some(&Reading::Sure)
     }
 
     /// An assignment to `target`, once its object and its key ran; `keeps` says whether the place holds a value of the
@@ -366,7 +373,8 @@ impl<'w, 'p> Walker<'w, 'p> {
             AssignOp::Assign => {
                 self.object_and_key(&target);
                 self.expr(&assign.right);
-                self.write(&target, true);
+                let keeps = !self.is_as_it_is(&assign.right);
+                self.write(&target, keeps);
             }
             AssignOp::AndAssign | AssignOp::OrAssign | AssignOp::NullishAssign => {
                 self.expr(&target);
@@ -489,6 +497,12 @@ impl<'w, 'p> Walker<'w, 'p> {
     fn declarator(&mut self, declarator: &VarDeclarator) {
         declarator.init.iter().for_each(|init| self.expr(init));
         self.declare(&declarator.name);
+        if let (Pat::Ident(name), Some(init)) = (&declarator.name, &declarator.init)
+            && self.is_as_it_is(init)
+            && let Some(symbol) = self.world.model.declared(self.file, &name.id)
+        {
+            self.change(&Changes { names: HashSet::from([symbol]), ..Changes::default() });
+        }
     }
 
     pub fn variables(&mut self, var: &VarDecl) {

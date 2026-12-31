@@ -421,6 +421,7 @@ impl FunctionCx<'_, '_> {
                     |f| f.text_of_object(*object, receivers, span),
                 );
             }
+            self.ask_owner(*object, (receivers, name, span))?;
             let holders = self.holders(*object, receivers, Member::method(name));
             // Without classes nor others the program makes no such object, and nothing runs the call.
             if !holders.classes.is_empty() || !holders.others {

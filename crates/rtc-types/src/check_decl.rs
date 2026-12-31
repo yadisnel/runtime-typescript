@@ -765,6 +765,7 @@ impl Checker {
                     self.yield_expr(value, Some(well_known::ERROR));
                     self.ir.expression(self.file, &expr.expr, well_known::ERROR);
                 } else {
+                    self.declared.lone_assignment = Some(expr.expr.span());
                     self.check_expr(&expr.expr, None);
                     self.apply_assertion(&expr.expr);
                     if self.is_never_call(&expr.expr) {
@@ -1301,6 +1302,9 @@ impl Checker {
             let symbol = self.lookup(&name.sym);
             let is_expando = symbol.is_some_and(|symbol| self.check_annotated_expando(symbol, init, target, name.span));
             let given = if is_expando { None } else { Some(self.check_against(init, target, name.span, false)) };
+            if self.pass_declared(init, target) {
+                self.ir.given_as_is.insert(name.sym.to_string());
+            }
             return (target, given);
         }
         self.name_class_value(&name.sym, init);

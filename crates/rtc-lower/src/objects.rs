@@ -234,7 +234,8 @@ impl FunctionCx<'_, '_> {
             return Ok((placed.into_iter().collect(), absent));
         }
         let names = [name, &format!("{accessor}{name}")];
-        let (places, absent) = shapes.places(&self.cx.admitted(receivers), &names);
+        let (places, absent) = shapes.places(&self.cx.admitted_with(receivers, name), &names);
+        let absent = absent || self.cx.may_lack(receivers, name);
         let mut properties = self.cx.properties(receivers, name);
         if name == "value" && self.cx.may_be_last_step(receivers) {
             let types = &mut *self.cx.shared.types.borrow_mut();
@@ -405,6 +406,7 @@ impl FunctionCx<'_, '_> {
                 |f| f.read_property_as(object, (receivers, name), (ty, span)),
             );
         }
+        self.ask_owner(object, (receivers, name, span))?;
         let holders = self.holders(object, receivers, Member::method(name));
         if !holders.classes.is_empty() {
             return self.method_value((object, receivers, name), &holders, (ty, span));
@@ -437,6 +439,9 @@ impl FunctionCx<'_, '_> {
             let Some(value) = value else { return f.absent(ty, span) };
             let value = f.given_as(value, ty);
             let held = f.ty(value);
+            if f.cx.holds_other_function(&held, ty) {
+                return Ok(Some(f.fail_cast(receivers[0], ty)));
+            }
             let takes = |member: &Type| f.cx.fits(member, ty) || f.cx.is_match_as_texts(member, ty);
             if f.cx.members(&held).iter().any(takes) {
                 f.convert(value, ty, span).map(Some)
@@ -618,6 +623,7 @@ impl FunctionCx<'_, '_> {
         span: Span,
     ) -> Lower<()> {
         let value = self.accepted(value, receivers, name, span)?;
+        self.ask_owner(object, (receivers, name, span))?;
         let member = Member::setter(name);
         let holders = self.holders(object, receivers, member);
         self.by_class(

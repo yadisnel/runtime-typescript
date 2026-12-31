@@ -97,8 +97,8 @@ pub(crate) fn is_of_intl(name: &str) -> bool {
     CLASSES.iter().any(|(interface, _, module)| *module == INTL_CLASSES && *interface == name)
 }
 
-/// The names of the interfaces.
-pub(crate) fn interfaces() -> impl Iterator<Item = &'static str> {
+/// The names of the interfaces of the library whose place a class of `std/` takes.
+pub fn interfaces() -> impl Iterator<Item = &'static str> {
     CLASSES.iter().chain(&web_standards::CLASSES).map(|(interface, ..)| *interface)
 }
 
@@ -127,6 +127,7 @@ impl Classes {
             bases.insert(class, id);
             let instance = info.instance;
             if let Some(generic) = program.library_generics.get(interface) {
+                program.types.open_class(id, instance, *generic);
                 program.types.rename_as(*generic, instance);
                 out.interfaces.push(*generic);
             }

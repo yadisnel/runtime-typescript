@@ -161,7 +161,11 @@ impl FunctionCx<'_, '_> {
         if is_open {
             return Ok(Some(Reference::Indexed { object, receivers: receivers.to_vec(), at }));
         }
-        Ok(Some(Reference::View { view: object, at, holders: Holders { classes, others: false } }))
+        Ok(Some(Reference::View {
+            view: object,
+            at,
+            holders: Holders { classes, others: self.cx.may_lack(receivers, MAKE) },
+        }))
     }
 
     /// The classes of typed arrays that `object`, of one of the types `receivers`, may be of.
@@ -182,7 +186,7 @@ impl FunctionCx<'_, '_> {
                 let (view, element) = f.seen_as(object, key, span)?;
                 f.read_element_of((view, at), element, &ty, span)
             },
-            |f| Ok(f.never(ty.clone())),
+            |f| Ok(f.no_view(&ty)),
         )
     }
 
@@ -204,9 +208,15 @@ impl FunctionCx<'_, '_> {
                 f.write_element_of((view, at), element, value, span)?;
                 Ok(f.undefined())
             },
-            |f| Ok(f.never(Type::Undefined)),
+            |f| Ok(f.no_view(&Type::Undefined)),
         )?;
         Ok(())
+    }
+
+    /// Throws the `ERR_BAD_CAST` of an object that has the members of a typed array and is none.
+    fn no_view(&mut self, result: &Type) -> Value {
+        self.is_no("typed array");
+        self.never(result.clone())
     }
 
     /// `object` as one of the class `key`, a typed array, and its elements.
@@ -413,7 +423,8 @@ impl FunctionCx<'_, '_> {
         let receivers = self.checked(array)?;
         let receivers = self.cx.type_members(receivers);
         let object = self.expr(array)?;
-        let holders = Holders { classes: self.views_of(object, &receivers), others: false };
+        let holders =
+            Holders { classes: self.views_of(object, &receivers), others: self.cx.may_lack(&receivers, MAKE) };
         self.by_class(
             object,
             &holders,
@@ -423,7 +434,7 @@ impl FunctionCx<'_, '_> {
                 let bytes = f.bytes_view(view, span)?.bytes;
                 Ok(f.cast(bytes, &Type::Ptr))
             },
-            |f| Ok(f.never(Type::Ptr)),
+            |f| Ok(f.no_view(&Type::Ptr)),
         )
     }
 

@@ -255,7 +255,8 @@ pub fn lowered(text: &str, build: Build, kind: Kind) -> Result<Lowered, Vec<Stri
     let release = build == Build::Release;
     let (parts, modules) = parts(text, kind.is_script);
     let inputs: Vec<File<'_>> = parts.iter().map(|(name, text)| File { name, text }).collect();
-    let is_native = kind.is_native || text.lines().any(|line| line.starts_with("// @environment"));
+    let is_native =
+        kind.is_native || text.lines().any(|line| line.starts_with("// @environment") || line.starts_with("// @http"));
     let checked = match modules {
         Some(modules) => check_modules(modules, &inputs),
         None if is_native => check_native(&inputs),
