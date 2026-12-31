@@ -193,15 +193,70 @@ class Harness(unittest.TestCase):
 
     def with_baseline(self) -> None:
         """Makes the numbers of the load generators the baseline, with one time to start for every round."""
-        measure = scenarios.round_of
-        start = mock.patch.object(scenarios, "round_of", lambda scenario, client, _: measure(scenario, client, 40.0))
-        start.start()
-        self.addCleanup(start.stop)
+        self.starts_alike()
         self.assertEqual(self.run_bench("reference", "--rounds", "1")[0], 1)
         baseline = self.result()
         self.baselines.mkdir()
         file = self.baselines / f"{baseline['machine']['arch']}.json"
         file.write_text(json.dumps(baseline), encoding="utf-8")
+
+    def starts_alike(self) -> None:
+        """Gives every start the same time, which that of a small server in Python does not have."""
+        measure = scenarios.round_of
+        start = mock.patch.object(scenarios, "round_of", lambda scenario, client, _: measure(scenario, client, 40.0))
+        start.start()
+        self.addCleanup(start.stop)
+
+    def test_a_result_becomes_the_baseline(self):
+        self.starts_alike()
+        code, out = self.run_bench("reference", "--keep")
+        self.assertEqual(code, 0, out)
+        self.assertEqual([file.stem for file in self.baselines.iterdir()], [self.result()["machine"]["arch"]])
+        self.assertEqual(self.run_bench("reference")[0], 0)
+
+    def test_a_program_that_fails_is_no_baseline(self):
+        self.prepare(["false"])
+        code, out = self.run_bench("reference", "--keep")
+        self.assertEqual(code, 1)
+        self.assertIn("before its first answer", out)
+        self.assertFalse(self.baselines.exists())
+
+    def test_the_proof_of_the_gate_needs_the_slower_server_to_be_found(self):
+        self.starts_alike()
+
+        @contextlib.contextmanager
+        def slowed(_: int, percent: int):
+            with mock.patch.dict(os.environ, {"BENCH_RATE": str(1000.0 - 10 * percent)}):
+                yield
+
+        with mock.patch.object(slowdown, "slowed", slowed):
+            code, out = self.run_bench("reference", "--prove", "--rounds", "1")
+        self.assertEqual(code, 0, out)
+        with mock.patch.object(slowdown, "turns"):
+            code, out = self.run_bench("reference", "--prove", "--rounds", "1")
+        self.assertEqual(code, 1)
+        self.assertIn("the gate does not find a server that stands still 15 % of the time", out)
+        self.assertFalse(self.baselines.exists() or (self.folder / "results").exists())
+
+    def test_a_smoke_run_gives_each_load_a_second_and_writes_no_result(self):
+        for scenario in ("plaintext", "json", "latency", "startup", "reference"):
+            code, out = self.run_bench(scenario, "--smoke", "--targets", "rt,node")
+            self.assertEqual((code, out), (0, f"bench: {scenario} works\n"))
+        for call in self.calls.read_text(encoding="utf-8").splitlines():
+            self.assertTrue("-d 1s" in call or "-z 1s" in call, call)
+        self.assertFalse((self.folder / "results").exists())
+
+    def test_a_smoke_run_fails_with_a_program_that_does(self):
+        self.made["bun"] = {"command": ["false"], "version": "1"}
+        code, out = self.run_bench("json", "--smoke")
+        self.assertEqual(code, 1)
+        self.assertIn("bench: bun: it ended with 1 before its first answer", out)
+
+    def test_a_program_of_rt_has_started_when_it_says_so(self):
+        for scenario, wanted in (("startup", ["/_rt/health", "/plaintext"]), ("json", ["/plaintext", "/plaintext"])):
+            with mock.patch.object(servers, "wait", side_effect=servers.wait) as wait:
+                self.assertEqual(self.run_bench(scenario, "--rounds", "1", "--targets", "rt,node")[0], 0)
+            self.assertEqual([call.args[1] for call in wait.call_args_list], wanted)
 
     def test_the_gate_passes_the_same_build_three_times_and_finds_one_that_is_slower(self):
         self.with_baseline()
@@ -415,7 +470,8 @@ class Options(unittest.TestCase):
 
     def test_wrong_arguments_are_refused(self):
         wrong = ["nothing", "json --targets deno", "json --targets rt,rt", "json --rounds 0"]
-        for given in [*wrong, "json --slowed 15", "reference --slowed 100"]:
+        ways = ["json --slowed 15", "json --keep", "json --prove", "reference --keep --smoke"]
+        for given in [*wrong, *ways, "reference --slowed 100"]:
             with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
                 options.read(given.split())
 

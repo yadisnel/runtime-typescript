@@ -12,6 +12,8 @@ import urllib.request
 import machine
 
 PORT = 8080
+# Where a program of rt says that it is ready. The others have no such address.
+HEALTH = "/_rt/health"
 READY_SECONDS = 30.0
 STEP_SECONDS = 0.0005
 STOP_SECONDS = 10.0

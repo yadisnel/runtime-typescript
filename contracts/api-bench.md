@@ -6,7 +6,10 @@ Scenarios, their method and targets.
 
 ```ts
 bench/run.sh <scenario> [--rounds 3] [--cores <n>] [--targets rt,node,bun,axum] [--out bench/results/]
+bench/run.sh <scenario> --smoke
 bench/run.sh reference --slowed <percent>
+bench/run.sh reference --keep
+bench/run.sh reference --prove
 bench/run.sh --table
 ```
 
@@ -21,8 +24,14 @@ least a tenth of its requests per second.
 `--table` writes the table of `bench/README.md` from the last result of each scenario on each architecture. The run ends
 with 1 when `reference` finds a problem, and with 2 when an argument is wrong or something that it needs is missing.
 
-`--slowed 15` is for the test of the gate: the server of `reference` stands still 15 % of the time, and the run has to end
-with 1. Its result has another name and no place in the table.
+`--smoke` runs the scenario once with loads of one second and writes no result. It ends with 1 when a program does not
+start, answers something else or has an error.
+
+`--keep` makes the result of `reference` the baseline of its architecture, unless its rounds vary more than 10 %.
+
+`--slowed 15` makes the server of `reference` stand still 15 % of the time. Its result has another name and no place in the
+table. `--prove` is the test of the gate with it: a baseline that is not kept, three runs of the same build, which have to
+pass, and one with the server slowed 15 %, which the gate has to find worse. It ends with 1 when one of them does not.
 
 ### `scenario plaintext`
 
@@ -61,6 +70,8 @@ p99 stable over 10 minutes with no GC spikes (p99.9 within 2 × p50).
 ```ts
 Time from `exec` to the first 200 on `/_rt/health`
 ```
+
+The applications that are not of rt have no such address, and theirs is `/plaintext`.
 
 Under 50 ms.
 

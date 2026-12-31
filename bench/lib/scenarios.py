@@ -79,6 +79,11 @@ class Client:
 
     cpus: list[int]
     oha: str
+    # In seconds. A run that measures nothing makes every load this short.
+    longest: int | None = None
+
+    def lasting(self, seconds: int) -> int:
+        return seconds if self.longest is None else min(seconds, self.longest)
 
     def _run(self, command: list[str]) -> str:
         pinned = ["taskset", "-c", machine.text_of(self.cpus), *command]
@@ -90,7 +95,7 @@ class Client:
     def most(self, load: Load, seconds: int) -> dict:
         """As many requests as the server takes."""
         threads = min(len(self.cpus), load.connections, MOST_THREADS)
-        given = ["-t", str(threads), "-c", str(load.connections), "-d", f"{seconds}s"]
+        given = ["-t", str(threads), "-c", str(load.connections), "-d", f"{self.lasting(seconds)}s"]
         script = ["-s", str(PIPELINE)] if load.pipelined > 1 else []
         asked = ["--", str(load.pipelined)] if load.pipelined > 1 else []
         address = f"http://127.0.0.1:{servers.PORT}{load.path}"
@@ -98,9 +103,10 @@ class Client:
 
     def steady(self, load: Load, rate: float, seconds: int) -> dict:
         """The latencies at `rate` requests per second, from when each request had to go."""
-        given = ["-z", f"{seconds}s", "-c", str(load.connections), "-q", f"{rate:.0f}", "--latency-correction"]
+        asked = ["-z", f"{self.lasting(seconds)}s", "-c", str(load.connections), "-q", f"{rate:.0f}"]
         address = f"http://127.0.0.1:{servers.PORT}{load.path}"
-        return loads.of_oha(self._run([self.oha, "--no-tui", "--output-format", "json", *given, address]))
+        written = ["--no-tui", "--output-format", "json"]
+        return loads.of_oha(self._run([self.oha, *written, *asked, "--latency-correction", address]))
 
 
 def take_profile(seconds: int) -> None:
@@ -122,7 +128,7 @@ def profiled(client: Client) -> dict[str, float]:
     with concurrent.futures.ThreadPoolExecutor(1) as pool:
         for name in ("idle", "profiled", "profiled", "idle"):
             # The profile lasts longer than the load, which is all inside it.
-            taken = pool.submit(take_profile, JSON.seconds + 1) if name == "profiled" else None
+            taken = pool.submit(take_profile, client.lasting(JSON.seconds) + 1) if name == "profiled" else None
             found[name].append(client.most(JSON, JSON.seconds)["requests_per_second"])
             if taken is not None:
                 taken.result()

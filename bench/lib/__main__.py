@@ -1,5 +1,6 @@
 """Measures a scenario: `bench/run.sh <scenario>`, which prepares the applications before."""
 
+import argparse
 import dataclasses
 import datetime
 import json
@@ -13,6 +14,7 @@ import loads
 import machine
 import options
 import prepare
+import proof
 import reference
 import report
 import scenarios
@@ -22,6 +24,7 @@ import special
 import stats
 
 MOST_REPEATS = 3
+SMOKE_SECONDS = 1
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 README = ROOT / "bench" / "README.md"
 BASELINES = ROOT / "bench" / "scenarios" / "reference"
@@ -52,11 +55,14 @@ def measured(asked, target: servers.Target, client, cpus: list[int], made: dict)
         if name == "client":
             upstream = servers.Target("axum", tuple(made["axum"]["command"]))
             with servers.running(upstream, client.cpus, LOG):
-                return special.client_rate(list(target.command), cpus, f"http://127.0.0.1:{servers.PORT}/json")
+                address = f"http://127.0.0.1:{servers.PORT}/json"
+                seconds = client.lasting(special.CLIENT_SECONDS)
+                return special.client_rate(list(target.command), cpus, address, seconds)
         if name == "dev-cycle":
             developed = dataclasses.replace(target, ready=special.ROUTE, seconds=special.BUILD_SECONDS)
             with servers.running(developed, cpus, LOG):
-                return special.dev_cycle(pathlib.Path(target.command[-1]), servers.PORT)
+                saves = 1 if asked.smoke else special.SAVES
+                return special.dev_cycle(pathlib.Path(target.command[-1]), servers.PORT, saves)
         with servers.running(target, cpus, LOG) as (process, startup_ms):
             if name == "slow-clients":
                 return special.slow_clients(process.pid, servers.PORT)
@@ -91,19 +97,58 @@ def all_rounds(targets: list[servers.Target], count: int, one) -> dict[str, dict
     }
 
 
+def compared(baseline: dict, result: dict) -> list[str]:
+    """What the gate finds in a result next to another of the same machine."""
+    for one in (baseline, result):
+        if "reason" in one["targets"]["rt"]:
+            return [one["targets"]["rt"]["reason"]]
+    return reference.problems(baseline["targets"]["rt"]["metrics"], result["targets"]["rt"]["metrics"])
+
+
+def baseline_of(result: dict) -> pathlib.Path:
+    return BASELINES / f"{result['machine']['arch']}.json"
+
+
 def against_baseline(result: dict) -> list[str]:
     """What the gate finds. The first run on an architecture has nothing to compare with, and says so."""
-    file = BASELINES / f"{result['machine']['arch']}.json"
+    file = baseline_of(result)
     if not file.is_file():
-        return [f"no baseline in {file.relative_to(ROOT)}: copy the result of a build that is known to be right"]
+        return [f"no baseline in {file.relative_to(ROOT)}: make it with --keep, of a build that is known to be right"]
     baseline = json.loads(file.read_text(encoding="utf-8"))
     wrong = [key for key in ("cpu", "cores") if baseline["machine"][key] != result["machine"][key]]
     if wrong:
         return [f"the baseline is of another machine: its {key} is {baseline['machine'][key]}" for key in wrong]
-    own = result["targets"]["rt"]
-    if "reason" in own:
-        return [own["reason"]]
-    return reference.problems(baseline["targets"]["rt"]["metrics"], own["metrics"])
+    return compared(baseline, result)
+
+
+def keep(result: dict) -> list[str]:
+    """Makes a result the baseline of its machine, unless its rounds vary too much to compare anything with it."""
+    problems = compared(result, result)
+    if not problems:
+        file = baseline_of(result)
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        print(f"bench: {file}")
+    return problems
+
+
+def failed(result: dict) -> list[str]:
+    """The programs of a result that have a reason and no numbers."""
+    return [f"{name}: {own['reason']}" for name, own in result["targets"].items() if "reason" in own]
+
+
+def ended(problems: list[str], right: str) -> int:
+    """Says what is wrong, or `right` when nothing is, and gives the code of the run."""
+    for problem in problems:
+        print(f"bench: {problem}", file=sys.stderr)
+    if not problems:
+        print(f"bench: {right}")
+    return 1 if problems else 0
+
+
+def ready_at(scenario: scenarios.Scenario, name: str) -> str:
+    """The address whose first answer says that a program has started."""
+    return servers.HEALTH if scenario.startup and name == "rt" else servers.Target.ready
 
 
 def run(given: list[str]) -> int:
@@ -120,26 +165,36 @@ def run(given: list[str]) -> int:
     except (machine.TooSmall, prepare.NotReady) as error:
         print(f"bench: {error}", file=sys.stderr)
         return 2
-    targets = [servers.Target(name, tuple(made[name]["command"])) for name in names]
-    client = scenarios.Client(others, made["oha"]["command"][0])
-    found = all_rounds(targets, asked.rounds, lambda target: measured(asked, target, client, own, made))
-    day = datetime.date.today().isoformat()
-    result = {
-        "scenario": asked.scenario,
-        "day": day,
-        "commit": machine.commit(ROOT),
-        "machine": machine.described(cpus) | {"server_cores": len(own), "client_cores": len(others)},
-        "versions": {name: tool["version"] for name, tool in made.items()},
-        "targets": found,
-    }
-    if asked.slowed:
-        result["slowed"] = asked.slowed
-    file = report.write(asked.out, day, result)
-    print("\n".join([*report.rows(result), "", *goals.lines(result), f"bench: {file}"]))
-    problems = against_baseline(result) if asked.scenario == "reference" else []
-    for problem in problems:
-        print(f"bench: {problem}", file=sys.stderr)
-    return 1 if problems else 0
+    targets = [servers.Target(name, tuple(made[name]["command"]), ready_at(scenario, name)) for name in names]
+    client = scenarios.Client(others, made["oha"]["command"][0], SMOKE_SECONDS if asked.smoke else None)
+
+    def measure(slowed: int) -> dict:
+        turn = argparse.Namespace(**vars(asked) | {"slowed": slowed})
+        rounds = 1 if asked.smoke else asked.rounds
+        result = {
+            "scenario": asked.scenario,
+            "day": datetime.date.today().isoformat(),
+            "commit": machine.commit(ROOT),
+            "machine": machine.described(cpus) | {"server_cores": len(own), "client_cores": len(others)},
+            "versions": {name: tool["version"] for name, tool in made.items()},
+            "targets": all_rounds(targets, rounds, lambda target: measured(turn, target, client, own, made)),
+        }
+        return result | {"slowed": slowed} if slowed else result
+
+    if asked.smoke:
+        return ended(failed(measure(0)), f"{asked.scenario} works")
+    if asked.prove:
+        return ended(proof.problems(measure, compared), "the gate finds a server that is slower, and passes the others")
+    return concluded(asked, measure(asked.slowed))
+
+
+def concluded(asked, result: dict) -> int:
+    """Writes a result, and gives the code of the run."""
+    file = report.write(asked.out, result["day"], result)
+    print("\n".join([*report.rows(result), "", *goals.lines(result)]))
+    if asked.scenario != "reference":
+        return ended([], str(file))
+    return ended(keep(result) if asked.keep else against_baseline(result), str(file))
 
 
 if __name__ == "__main__":

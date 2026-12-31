@@ -38,8 +38,12 @@ def read(given: list[str]) -> argparse.Namespace:
     parser.add_argument("--cores", type=positive, help="the cores of the server; by default, half of the machine")
     parser.add_argument("--targets", type=targets, default=TARGETS)
     parser.add_argument("--out", type=pathlib.Path, default=pathlib.Path("bench/results"))
-    parser.add_argument("--slowed", type=percent, default=0, help="stops the server this part of the time, in percent")
+    ways = parser.add_mutually_exclusive_group()
+    ways.add_argument("--smoke", action="store_true", help="runs everything for a moment, and measures nothing")
+    ways.add_argument("--slowed", type=percent, default=0, help="stops the server this part of the time, in percent")
+    ways.add_argument("--keep", action="store_true", help="makes the result the baseline of this machine")
+    ways.add_argument("--prove", action="store_true", help="tests that the gate finds a server that is slower")
     asked = parser.parse_args(given)
-    if asked.slowed and asked.scenario != "reference":
-        parser.error("--slowed is for the scenario reference")
+    if (asked.slowed or asked.keep or asked.prove) and asked.scenario != "reference":
+        parser.error("--slowed, --keep and --prove are for the scenario reference")
     return asked

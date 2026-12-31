@@ -8,6 +8,7 @@ import unittest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "lib"))
 
 import loads  # noqa: E402
+import proof  # noqa: E402
 import reference  # noqa: E402
 import stats  # noqa: E402
 
@@ -101,6 +102,19 @@ class Reference(unittest.TestCase):
 
     def test_a_metric_that_is_missing_is_a_problem(self):
         self.assertIn("not measured", reference.problems(measured(p50_ms=[1.0]), {})[0])
+
+
+class Proof(unittest.TestCase):
+    def test_a_gate_that_fails_the_same_build_is_wrong(self):
+        found = proof.problems(lambda slowed: slowed, lambda _, slowed: ["json: 12.0 % worse"])
+        self.assertEqual(found, [f"run {run} of the same build: json: 12.0 % worse" for run in (1, 2, 3)])
+
+    def test_rounds_that_vary_do_not_find_a_slower_server(self):
+        def compare(_: int, slowed: int) -> list[str]:
+            return ["json: the rounds vary 20.0 %: repeat it on an idle machine"] if slowed else []
+
+        (problem,) = proof.problems(lambda slowed: slowed, compare)
+        self.assertIn("does not find", problem)
 
 
 if __name__ == "__main__":

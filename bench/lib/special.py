@@ -23,6 +23,7 @@ SLOW_SECONDS = 3
 SPARE_FILES = 100
 PROCESSES = pathlib.Path("/proc")
 CLIENT_SECONDS = 15
+CLIENT_WARM_UP_SECONDS = 2
 CLIENT_WORKERS = 256
 ROUTE = "/bench"
 ROUTE_FILE = pathlib.Path("src/routes/bench.ts")
@@ -96,13 +97,15 @@ def size(executable: pathlib.Path) -> dict[str, float]:
     return {"executable MB": executable.stat().st_size / 1_000_000}
 
 
-def client_rate(command: list[str], cpus: list[int], upstream: str) -> dict[str, float]:
+def client_rate(
+    command: list[str], cpus: list[int], upstream: str, seconds: int = CLIENT_SECONDS
+) -> dict[str, float]:
     """The answers that a client gets in a second from `upstream`. Its warm-up is a shorter run."""
     cores = str(len(cpus))
     given = os.environ | {"UPSTREAM": upstream, "WORKERS": str(CLIENT_WORKERS), "CORES": cores, "RT_CORES": cores}
     pinned = ["taskset", "-c", machine.text_of(cpus), *command]
-    for seconds in (2, CLIENT_SECONDS):
-        ran = subprocess.run(pinned, env=given | {"SECONDS": str(seconds)}, capture_output=True, text=True, check=False)
+    for lasting in (CLIENT_WARM_UP_SECONDS, seconds):
+        ran = subprocess.run(pinned, env=given | {"SECONDS": str(lasting)}, capture_output=True, text=True, check=False)
         if ran.returncode != 0:
             raise loads.FailedLoad(f"the client ended with {ran.returncode}: {ran.stderr.strip()[:300]}")
     return {"requests_per_second": float(ran.stdout)}
@@ -134,9 +137,9 @@ def save_ms(project: pathlib.Path, port: int, number: int) -> float:
     return (time.monotonic() - begin) * 1000
 
 
-def dev_cycle(project: pathlib.Path, port: int) -> dict[str, float]:
+def dev_cycle(project: pathlib.Path, port: int, saves: int = SAVES) -> dict[str, float]:
     """The median of the saves of a round. The first one, whose build has less in its cache, does not count."""
     # The rounds before have left a number in the file, and the first save has to change it.
     last = int(answer(port) or 0)
     save_ms(project, port, last + 1)
-    return {"save_to_answer_ms": statistics.median(save_ms(project, port, last + 2 + turn) for turn in range(SAVES))}
+    return {"save_to_answer_ms": statistics.median(save_ms(project, port, last + 2 + turn) for turn in range(saves))}
