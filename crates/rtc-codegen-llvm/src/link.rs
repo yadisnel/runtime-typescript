@@ -6,14 +6,14 @@ use std::collections::HashSet;
 
 use rtc_codegen_common::backend::CodegenError;
 use rtc_codegen_common::parallel::in_parallel;
-use rtc_llvm_sys::{Context, Form, Linkage, Llvm, Module, PassOptions, Symbol};
+use rtc_llvm_sys::{Context, Form, LazyModule, Linkage, Llvm, Module, PassOptions, Symbol};
 
 use crate::machine::Cpu;
 use crate::{LlvmBackend, UNIT};
 
 /// The blocks of code of a unit, more or less: enough for a thread to be worth its start.
 const BLOCKS: u32 = 4000;
-/// The most units of a program. Each thread reads the whole program.
+/// The most units of a program.
 const MOST_UNITS: u32 = 16;
 /// Checks the IR first in the debug builds of the compiler.
 const VERIFY: &str = if cfg!(debug_assertions) { "verify," } else { "" };
@@ -95,23 +95,30 @@ pub(crate) fn whole(
         whole.link(module).map_err(at(&input.name))?;
     }
     if let Some(bitcode) = runtime {
-        let module = context.read_bitcode(RUNTIME, bitcode).map_err(at(RUNTIME))?;
+        let module = context.read_lazily(RUNTIME, bitcode).map_err(at(RUNTIME))?;
         // The line of a location is the number of a place of the program, and those of Rust are lines.
         module.strip_debug_info();
-        whole.link(module).map_err(at(RUNTIME))?;
-    }
-    // What the assembly names is only seen from it.
-    let assembly = whole.assembly();
-    let is_name = |c: char| c.is_ascii_alphanumeric() || "_.$@".contains(c);
-    let named: HashSet<&str> = assembly.split(|c| !is_name(c)).collect();
-    let is_seen = |name: &str| roots.contains(name) || named.contains(name) || name.starts_with(PROFILE);
-    for symbol in whole.symbols() {
-        if !symbol.is_declaration && !symbol.is_local && !is_seen(&symbol.name) && !is_of_llvm(&symbol) {
-            whole.set_linkage(&symbol.name, Linkage::Internal);
+        for name in hidden(module.symbols(), &module.assembly(), roots) {
+            module.set_linkage(&name, Linkage::WhenNamed);
         }
+        whole.link_lazily(module).map_err(at(RUNTIME))?;
+    }
+    for name in hidden(whole.symbols(), &whole.assembly(), roots) {
+        whole.set_linkage(&name, Linkage::Internal);
     }
     optimize(tools, &whole, "lto<O3>").map_err(at(NAME))?;
     Ok(Whole { symbols: whole.symbols(), bitcode: whole.bitcode() })
+}
+
+/// The names of `symbols` that nothing outside of their module looks for: it is not one of the `roots` nor in the `assembly`.
+fn hidden(symbols: Vec<Symbol>, assembly: &str, roots: &HashSet<String>) -> Vec<String> {
+    let is_name = |c: char| c.is_ascii_alphanumeric() || "_.$@".contains(c);
+    let named: HashSet<&str> = assembly.split(|c| !is_name(c)).collect();
+    let is_seen = |name: &str| roots.contains(name) || named.contains(name) || name.starts_with(PROFILE);
+    let hidden = symbols
+        .into_iter()
+        .filter(|symbol| !symbol.is_declaration && !symbol.is_local && !is_seen(&symbol.name) && !is_of_llvm(symbol));
+    hidden.map(|symbol| symbol.name).collect()
 }
 
 /// An optimized program.
@@ -128,7 +135,11 @@ pub(crate) fn is_of_llvm(symbol: &Symbol) -> bool {
 impl Whole {
     /// The functions of each unit, one after another in the order of the program, with about as many blocks in each.
     fn units(&self) -> Vec<HashSet<&str>> {
-        let defined = || self.symbols.iter().filter(|symbol| symbol.is_function && !symbol.is_declaration);
+        let defined = || {
+            self.symbols
+                .iter()
+                .filter(|symbol| symbol.is_function && !symbol.is_declaration && symbol.alias_of.is_none())
+        };
         let blocks: u32 = defined().map(|symbol| symbol.blocks).sum();
         let count = (blocks / BLOCKS + 1).min(MOST_UNITS);
         let size = blocks / count + 1;
@@ -153,10 +164,12 @@ impl Whole {
         let objects = in_parallel(&units, tools.workers, |(number, functions)| {
             let name = unit_name(*number);
             let context = Context::new(tools.llvm);
-            let module = context.read_bitcode(&name, &self.bitcode).map_err(at(&name))?;
+            let program = context.read_lazily(&name, &self.bitcode).map_err(at(&name))?;
             // The tables of the lines name the functions from another object, also when there is one unit.
-            self.keep(&module, functions, *number == 0);
-            // The bodies of the others, which the back end of LLVM would go through again.
+            self.keep(&program, functions, *number == 0);
+            let module = context.parse(&name, "").map_err(at(&name))?;
+            module.link_lazily(program).map_err(at(&name))?;
+            // The values of the data of another unit, which the back end of LLVM would go through again.
             optimize(tools, &module, "elim-avail-extern").map_err(at(&name))?;
             tools.cpu.machine(tools.llvm)?.emit(&module, Form::Object).map_err(at(&name))
         });
@@ -164,7 +177,7 @@ impl Whole {
     }
 
     /// Leaves in `module` the code of `functions` only, and the data when it `has_data`: the rest is in other units.
-    fn keep(&self, module: &Module<'_>, functions: &HashSet<&str>, has_data: bool) {
+    fn keep(&self, module: &LazyModule<'_>, functions: &HashSet<&str>, has_data: bool) {
         if !has_data {
             module.delete_assembly();
         }
@@ -175,7 +188,13 @@ impl Whole {
                 }
                 continue;
             }
-            let is_here = if symbol.is_function { functions.contains(&*symbol.name) } else { has_data };
+            // Another name of a function is where the function is.
+            let owner = symbol.alias_of.as_ref().unwrap_or(&symbol.name);
+            let is_here = if symbol.is_function { functions.contains(&**owner) } else { has_data };
+            if !is_here && (symbol.is_function || symbol.alias_of.is_some()) {
+                module.only_declare(&symbol.name);
+                continue;
+            }
             let linkage = if is_here { Linkage::External } else { Linkage::AvailableExternally };
             module.set_linkage(&symbol.name, linkage);
         }

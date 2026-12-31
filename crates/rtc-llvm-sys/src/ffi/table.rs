@@ -18,6 +18,7 @@ macro_rules! opaque {
 }
 
 opaque! {
+    AttributeRef = OpaqueAttribute,
     ComdatRef = OpaqueComdat,
     ContextRef = OpaqueContext,
     DiagnosticInfoRef = OpaqueDiagnosticInfo,
@@ -29,6 +30,7 @@ opaque! {
     TargetMachineOptionsRef = OpaqueTargetMachineOptions,
     TargetMachineRef = OpaqueTargetMachine,
     TargetRef = OpaqueTarget,
+    TypeRef = OpaqueType,
     ValueRef = OpaqueValue,
 }
 
@@ -39,6 +41,7 @@ pub struct ValueMetadataEntry {
     _opaque: [u8; 0],
 }
 
+pub type AttributeIndex = c_uint;
 pub type Bool = c_int;
 pub type CodeGenFileType = c_uint;
 pub type CodeGenOptLevel = c_uint;
@@ -46,6 +49,7 @@ pub type DiagnosticHandler = Option<unsafe extern "C" fn(DiagnosticInfoRef, *mut
 pub type DiagnosticSeverity = c_uint;
 pub type Linkage = c_uint;
 pub type RelocMode = c_uint;
+pub type UnnamedAddr = c_uint;
 pub type Visibility = c_uint;
 
 /// A function of LLVM-C: its name, the types of its parameters and its result.
@@ -133,7 +137,24 @@ functions! {
     get_next_global = "LLVMGetNextGlobal"(ValueRef) -> ValueRef;
     get_named_function = "LLVMGetNamedFunction"(ModuleRef, *const c_char) -> ValueRef;
     get_named_global = "LLVMGetNamedGlobal"(ModuleRef, *const c_char) -> ValueRef;
+    get_named_alias = "LLVMGetNamedGlobalAlias"(ModuleRef, *const c_char, usize) -> ValueRef;
+    get_first_alias = "LLVMGetFirstGlobalAlias"(ModuleRef) -> ValueRef;
+    get_next_alias = "LLVMGetNextGlobalAlias"(ValueRef) -> ValueRef;
+    get_aliasee = "LLVMAliasGetAliasee"(ValueRef) -> ValueRef;
     get_value_name = "LLVMGetValueName2"(ValueRef, *mut usize) -> *const c_char;
+    set_value_name = "LLVMSetValueName2"(ValueRef, *const c_char, usize);
+    add_function = "LLVMAddFunction"(ModuleRef, *const c_char, TypeRef) -> ValueRef;
+    delete_function = "LLVMDeleteFunction"(ValueRef);
+    replace_all_uses = "LLVMReplaceAllUsesWith"(ValueRef, ValueRef);
+    value_type = "LLVMGlobalGetValueType"(ValueRef) -> TypeRef;
+    count_params = "LLVMCountParams"(ValueRef) -> c_uint;
+    get_call_convention = "LLVMGetFunctionCallConv"(ValueRef) -> c_uint;
+    set_call_convention = "LLVMSetFunctionCallConv"(ValueRef, c_uint);
+    count_attributes = "LLVMGetAttributeCountAtIndex"(ValueRef, AttributeIndex) -> c_uint;
+    get_attributes = "LLVMGetAttributesAtIndex"(ValueRef, AttributeIndex, *mut AttributeRef);
+    add_attribute = "LLVMAddAttributeAtIndex"(ValueRef, AttributeIndex, AttributeRef);
+    get_unnamed_address = "LLVMGetUnnamedAddress"(ValueRef) -> UnnamedAddr;
+    set_unnamed_address = "LLVMSetUnnamedAddress"(ValueRef, UnnamedAddr);
     get_md_kind_id = "LLVMGetMDKindIDInContext"(ContextRef, *const c_char, c_uint) -> c_uint;
     global_copy_all_metadata = "LLVMGlobalCopyAllMetadata"(ValueRef, *mut usize) -> *mut ValueMetadataEntry;
     value_metadata_kind = "LLVMValueMetadataEntriesGetKind"(*mut ValueMetadataEntry, c_uint) -> c_uint;
@@ -149,6 +170,8 @@ functions! {
     set_visibility = "LLVMSetVisibility"(ValueRef, Visibility);
     create_memory_buffer = "LLVMCreateMemoryBufferWithMemoryRangeCopy"(*const c_char, usize, *const c_char)
         -> MemoryBufferRef;
+    view_memory_buffer = "LLVMCreateMemoryBufferWithMemoryRange"(*const c_char, usize, *const c_char, Bool)
+        -> MemoryBufferRef;
     get_buffer_start = "LLVMGetBufferStart"(MemoryBufferRef) -> *const c_char;
     get_buffer_size = "LLVMGetBufferSize"(MemoryBufferRef) -> usize;
     dispose_memory_buffer = "LLVMDisposeMemoryBuffer"(MemoryBufferRef);
@@ -158,6 +181,7 @@ functions! {
     // IRReader.h, BitReader.h and BitWriter.h
     parse_ir = "LLVMParseIRInContext2"(ContextRef, MemoryBufferRef, *mut ModuleRef, *mut *mut c_char) -> Bool;
     parse_bitcode = "LLVMParseBitcodeInContext2"(ContextRef, MemoryBufferRef, *mut ModuleRef) -> Bool;
+    read_bitcode_lazily = "LLVMGetBitcodeModuleInContext2"(ContextRef, MemoryBufferRef, *mut ModuleRef) -> Bool;
     write_bitcode = "LLVMWriteBitcodeToMemoryBuffer"(ModuleRef) -> MemoryBufferRef;
     // Linker.h and DebugInfo.h
     link_modules = "LLVMLinkModules2"(ModuleRef, ModuleRef) -> Bool;

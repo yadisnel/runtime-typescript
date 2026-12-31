@@ -29,7 +29,9 @@ fn offer(tools: Tools<'_>, input: &Input) -> Result<Offer, CodegenError> {
     let module = context.read_bitcode(&input.name, &input.content).map_err(at(&input.name))?;
     let seen = |module: &Module<'_>| {
         let symbols = module.symbols().into_iter();
-        symbols.filter(|symbol| !symbol.is_declaration && !symbol.is_local).collect::<Vec<_>>()
+        symbols
+            .filter(|symbol| !symbol.is_declaration && !symbol.is_local && symbol.alias_of.is_none())
+            .collect::<Vec<_>>()
     };
     let all = seen(&module);
     for symbol in all.iter().filter(|symbol| !is_of_llvm(symbol)) {

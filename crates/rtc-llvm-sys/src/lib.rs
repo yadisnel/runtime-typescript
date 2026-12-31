@@ -8,7 +8,9 @@ use std::path::{Path, PathBuf};
 mod ffi;
 
 pub use ffi::table::{DECLARATIONS, Declaration};
-pub use ffi::{Context, Form, Linkage, Llvm, Machine, MachineOptions, Module, PassOptions, Symbol, VERSION};
+pub use ffi::{
+    Context, Form, LazyModule, Linkage, Llvm, Machine, MachineOptions, Module, PassOptions, Symbol, VERSION,
+};
 
 /// The program `name` of LLVM that the pinned `rustc` has, as `llvm-profdata`, when this crate loads its library.
 #[must_use]

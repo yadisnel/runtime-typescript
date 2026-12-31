@@ -2,7 +2,10 @@
 //! stay in one thread, which the raw pointers inside them make sure of.
 #![expect(unsafe_code)]
 
+mod lazy;
 pub mod table;
+
+pub use lazy::LazyModule;
 
 use std::cell::RefCell;
 use std::ffi::{CStr, CString, c_char, c_int, c_void};
@@ -37,11 +40,13 @@ pub enum Linkage {
     External = 0,
     /// Another module has it: this copy is only to be read, and gives no code.
     AvailableExternally = 1,
+    /// Everybody sees it, and a link takes it only when something names it.
+    WhenNamed = 3,
     /// Only this module sees it.
     Internal = 8,
 }
 
-/// A function or a variable of a module.
+/// A function or a variable of a module, or another name of one.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Symbol {
     /// Its name.
@@ -54,6 +59,8 @@ pub struct Symbol {
     pub is_local: bool,
     /// How many blocks of code it has.
     pub blocks: u32,
+    /// The function or the variable that this is another name of.
+    pub alias_of: Option<String>,
 }
 
 /// LLVM, ready to compile for both targets.
@@ -368,8 +375,13 @@ impl Module<'_> {
     /// When both define the same one, or do not agree on it.
     pub fn link(&self, other: Self) -> Result<(), String> {
         let other = ManuallyDrop::new(other);
+        self.link_raw(other.raw)
+    }
+
+    /// Links a module of this context, whose owner has let it go.
+    fn link_raw(&self, other: ModuleRef) -> Result<(), String> {
         // SAFETY: both are of one context, whose handle they share, and LLVM frees `other` whatever happens.
-        let failed = unsafe { (self.functions().link_modules)(self.raw, other.raw) } != 0;
+        let failed = unsafe { (self.functions().link_modules)(self.raw, other) } != 0;
         if failed { Err(self.context.errors("the modules do not go together".to_owned())) } else { Ok(()) }
     }
 
@@ -407,29 +419,32 @@ impl Module<'_> {
         (found, all)
     }
 
-    /// Its functions and its variables with a name.
+    /// Its functions, its variables and the other names of them.
     pub fn symbols(&self) -> Vec<Symbol> {
         let functions = self.functions();
         let mut out = Vec::new();
         let kinds = [
-            (true, functions.get_first_function, functions.get_next_function),
-            (false, functions.get_first_global, functions.get_next_global),
+            (functions.get_first_function, functions.get_next_function),
+            (functions.get_first_global, functions.get_next_global),
+            (functions.get_first_alias, functions.get_next_alias),
         ];
-        for (is_function, first, next) in kinds {
+        for (kind, (first, next)) in kinds.into_iter().enumerate() {
             // SAFETY: the values of the module, which nothing changes meanwhile.
             unsafe {
                 let mut value = first(self.raw);
                 while !value.is_null() {
-                    let mut size = 0;
-                    let name = (functions.get_value_name)(value, &raw mut size).cast::<u8>();
-                    let name = std::slice::from_raw_parts(name, size);
+                    let alias_of = (kind == 2).then(|| self.name_of((functions.get_aliasee)(value)));
+                    let is_function = alias_of.as_ref().map_or(kind == 0, |name| {
+                        !(functions.get_named_function)(self.raw, text(name).as_ptr()).is_null()
+                    });
                     out.push(Symbol {
-                        name: String::from_utf8_lossy(name).into_owned(),
+                        name: self.name_of(value),
                         is_function,
                         is_declaration: (functions.is_declaration)(value) != 0,
                         // `internal` and `private`.
                         is_local: matches!((functions.get_linkage)(value), 8 | 9),
-                        blocks: if is_function { (functions.count_basic_blocks)(value) } else { 0 },
+                        blocks: if kind == 0 { (functions.count_basic_blocks)(value) } else { 0 },
+                        alias_of,
                     });
                     value = next(value);
                 }
@@ -438,14 +453,31 @@ impl Module<'_> {
         out
     }
 
+    /// The name of `value`, empty when it has none.
+    ///
+    /// # Safety
+    ///
+    /// It is a value of this module.
+    unsafe fn name_of(&self, value: ValueRef) -> String {
+        let mut size = 0;
+        // SAFETY: a value of the module, whose name stays while nothing changes it.
+        unsafe {
+            let name = (self.functions().get_value_name)(value, &raw mut size).cast::<u8>();
+            String::from_utf8_lossy(std::slice::from_raw_parts(name, size)).into_owned()
+        }
+    }
+
     fn named(&self, name: &str) -> Option<ValueRef> {
         let (functions, name) = (self.functions(), text(name));
-        // SAFETY: a name that ends in a zero.
-        let value = unsafe {
-            let function = (functions.get_named_function)(self.raw, name.as_ptr());
-            if function.is_null() { (functions.get_named_global)(self.raw, name.as_ptr()) } else { function }
+        // SAFETY: a name that ends in a zero, with its length.
+        let found = unsafe {
+            [
+                (functions.get_named_function)(self.raw, name.as_ptr()),
+                (functions.get_named_global)(self.raw, name.as_ptr()),
+                (functions.get_named_alias)(self.raw, name.as_ptr(), name.as_bytes().len()),
+            ]
         };
-        (!value.is_null()).then_some(value)
+        found.into_iter().find(|value| !value.is_null())
     }
 
     /// Says who sees the function or the variable `name`, which the module defines; whether there is one.

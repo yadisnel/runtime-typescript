@@ -43,6 +43,57 @@ fn a_module_goes_to_another_context_as_bitcode() {
     assert!(context.read_bitcode("none", b"nothing").is_err());
 }
 
+/// Two functions, of which `@four` calls the second one of [`PAIR`].
+const PAIR: &str = "define i64 @other() {\n  ret i64 5\n}\n\
+    define fastcc noundef i64 @double(i64 signext %a) noinline {\n  ret i64 %a\n}\n\
+    define i64 @both() {\n  %a = call fastcc i64 @double(i64 1)\n  ret i64 %a\n}\n";
+
+#[test]
+fn a_link_takes_from_a_lazy_module_what_is_named() {
+    let bitcode = Context::new(llvm()).parse("pair", PAIR).expect("a module").bitcode();
+    let context = Context::new(llvm());
+    let whole = context.parse("four", FOUR).expect("a module");
+    let pair = context.read_lazily("pair", &bitcode).expect("a module");
+    let names: Vec<String> = pair.symbols().into_iter().map(|symbol| symbol.name).collect();
+    assert_eq!(names, ["other", "double", "both"]);
+    for name in &names {
+        assert!(pair.set_linkage(name, Linkage::WhenNamed));
+    }
+    whole.link_lazily(pair).expect("one module");
+    let text = whole.text();
+    assert!(text.contains("ret i64 %a") && !text.contains("@other") && !text.contains("@both"), "{text}");
+    assert!(context.read_lazily("none", b"nothing").is_err());
+}
+
+#[test]
+fn a_function_of_a_lazy_module_can_be_only_declared() {
+    let bitcode = Context::new(llvm()).parse("pair", PAIR).expect("a module").bitcode();
+    let context = Context::new(llvm());
+    let pair = context.read_lazily("pair", &bitcode).expect("a module");
+    assert!(pair.only_declare("double"));
+    assert!(!pair.only_declare("double") && !pair.only_declare("nobody"));
+    let whole = context.parse("whole", "").expect("a module");
+    whole.link_lazily(pair).expect("one module");
+    let text = whole.text();
+    assert!(text.contains("declare hidden fastcc noundef i64 @double(i64 signext) "), "{text}");
+    assert!(text.contains("call fastcc i64 @double(i64 1)") && text.contains("ret i64 5"), "{text}");
+}
+
+#[test]
+fn another_name_of_a_function_can_be_only_declared() {
+    let source = format!("@again = alias i64 (i64), ptr @double\n{PAIR}")
+        .replace("call fastcc i64 @double", "call fastcc i64 @again");
+    let bitcode = Context::new(llvm()).parse("pair", &source).expect("a module").bitcode();
+    let context = Context::new(llvm());
+    let pair = context.read_lazily("pair", &bitcode).expect("a module");
+    assert!(pair.only_declare("double") && pair.only_declare("again"));
+    let whole = context.parse("whole", "").expect("a module");
+    whole.link_lazily(pair).expect("one module");
+    let text = whole.text();
+    assert!(text.contains("declare hidden i64 @again(i64)") && !text.contains("alias"), "{text}");
+    whole.run("verify", &machine(0), OPTIONS).expect("a whole module");
+}
+
 #[test]
 fn what_is_wrong_is_told() {
     let context = Context::new(llvm());
@@ -60,7 +111,8 @@ fn what_is_wrong_is_told() {
 #[test]
 fn the_symbols_say_what_a_module_has() {
     let context = Context::new(llvm());
-    let source = format!("@kept = constant i32 7\n@own = internal global i32 0\n{FOUR}");
+    let source =
+        format!("@kept = constant i32 7\n@own = internal global i32 0\n@again = alias i64 (), ptr @four\n{FOUR}");
     let module = context.parse("names", &source).expect("a module");
     let symbols = module.symbols();
     let seen: Vec<_> = symbols.iter().map(|s| (&*s.name, s.is_function, s.is_declaration, s.is_local)).collect();
@@ -69,8 +121,10 @@ fn the_symbols_say_what_a_module_has() {
         ("four", true, false, false),
         ("kept", false, false, false),
         ("own", false, false, true),
+        ("again", true, false, false),
     ];
     assert_eq!(seen, expected);
+    assert_eq!(symbols[4].alias_of.as_deref(), Some("four"));
     assert!(!module.set_linkage("double", Linkage::Internal), "it is of another module");
     assert!(!module.set_linkage("nobody", Linkage::Internal));
     assert!(module.set_linkage("own", Linkage::External));
