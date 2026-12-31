@@ -188,6 +188,9 @@ fn summarize(model: &Model<'_>, reach: &Reach, flows: &[Flow]) -> Vec<Built> {
 #[derive(Debug, Default)]
 struct Demands {
     places: BTreeMap<FunctionId, BTreeMap<Place, Life>>,
+    /// The same for the function that makes it, with what it gives to the functions it captures: code that is not known
+    /// may call it, and then no caller says which functions those are.
+    captured: BTreeMap<FunctionId, BTreeMap<Place, Life>>,
     /// The functions whose state is in the heap, so the environment it holds must be there too.
     environments: BTreeMap<FunctionId, Reason>,
 }
@@ -225,7 +228,12 @@ impl Known<'_, '_> {
                 out.push((value, (Level::Core, *reason)));
             }
             // Code that is not known may call it, so what it asks of its captures may have no caller to go to.
-            for (place, life) in demands.places.get(&made).into_iter().flatten() {
+            for (place, life) in demands.captured.get(&made).into_iter().flatten() {
+                // A function whose result must live as long is one that any code may call.
+                let place = match place.label {
+                    Label::CallbackReturn(holder) | Label::CallbackThrow(holder) => holder.place(),
+                    _ => *place,
+                };
                 let var = self.captured(id, made, place.label);
                 let var = if place.content { var.and_then(|var| self.settled[id].content(var)) } else { var };
                 out.extend(var.map(|var| (var, *life)));
@@ -352,6 +360,12 @@ impl Down<'_, '_> {
             // What a task nothing waits for runs after its first suspension is outside the request.
             let task = self.known.built[id].labels.get(&Label::Task).map(|v| lives[nodes.find(*v)].0);
             let detached = self.known.model.functions[id].is_async && task == Some(Level::Core);
+            // Any code may call a function that something in the heap holds.
+            for (value, made) in made(&self.known.flows[id]) {
+                if lives[nodes.find(value)].0 == Level::Core && !self.known.built[id].leaked.contains(&made) {
+                    self.any_caller(made);
+                }
+            }
             for (callee, places) in &self.known.built[id].invocations {
                 let levels = places.iter().map(|(place, var)| (*place, lives[nodes.find(*var)])).collect();
                 let asked = Context { levels, inside: context.inside, outside: context.outside || detached };
@@ -369,20 +383,30 @@ impl Down<'_, '_> {
         // The state of a function that waits holds every value of the function, its arguments included.
         let kept = flow.sites.iter().map(|site| site.var).chain(cells).chain(flow.frame);
         raised.extend(kept.map(|var| (var, known[nodes.find(var)])).filter(|(_, (level, _))| *level == Level::Core));
-        let lives = nodes.lives(raised);
-        // Where that state is depends on each call: what is asked is where the values are.
-        let labels = built.labels.iter().filter(|(_, var)| Some(**var) != flow.frame);
-        let asked: BTreeMap<Place, Life> = labels
-            .flat_map(|(label, var)| places(nodes, *label, *var))
-            .map(|(place, var)| (place, lives[nodes.find(var)]))
-            .filter(|(_, (level, _))| *level == Level::Core)
-            .collect();
+        let asked = |lives: &[Life]| -> BTreeMap<Place, Life> {
+            // Where that state is depends on each call: what is asked is where the values are.
+            let labels = built.labels.iter().filter(|(_, var)| Some(**var) != flow.frame);
+            labels
+                .flat_map(|(label, var)| places(nodes, *label, *var))
+                .map(|(place, var)| (place, lives[nodes.find(var)]))
+                .filter(|(_, (level, _))| *level == Level::Core)
+                .collect()
+        };
+        let places = asked(&nodes.lives(raised.iter().copied()));
+        let given = built.labels.iter().filter(|(label, _)| matches!(label, Label::CallbackArgument(..)));
+        let given = given.map(|(_, var)| (*var, known[nodes.find(*var)])).filter(|(_, life)| life.0 == Level::Core);
+        let own = raised.len();
+        raised.extend(given);
+        let captured = if raised.len() == own { places.clone() } else { asked(&nodes.lives(raised)) };
         let state = flow.sites.iter().filter(|site| site.kind == AllocationKind::State);
         let kept = state.map(|site| known[nodes.find(site.var)]).find(|(level, _)| *level == Level::Core);
         let is_new = kept.is_some_and(|(_, reason)| self.demands.environments.insert(id, reason).is_none());
-        if is_new || self.demands.places.get(&id).is_none_or(|before| before.len() != asked.len()) {
-            self.demands.places.insert(id, asked);
+        if self.demands.places.get(&id).is_none_or(|before| before.len() != places.len()) {
+            self.demands.places.insert(id, places);
             self.pending.extend(self.callers.get(&id).into_iter().flatten());
+        }
+        if is_new || self.demands.captured.get(&id).is_none_or(|before| before.len() != captured.len()) {
+            self.demands.captured.insert(id, captured);
             // One that has no context yet reads what is asked of it when it gets one.
             let makers = self.makers.get(&id).into_iter().flatten();
             self.pending.extend(makers.filter(|maker| self.contexts.contains_key(maker)));

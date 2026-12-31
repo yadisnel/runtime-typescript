@@ -119,6 +119,15 @@ fn placed(path: &Path) -> String {
     process::with_folder(&smtp_server::with_server(http_server::with_server(source(path))))
 }
 
+/// The start of the line that says as how many requests a program runs, one after another.
+const REQUESTS: &str = "// @requests: ";
+
+/// As how many requests the program of `source` runs.
+fn requests(source: &str) -> usize {
+    let asked = source.lines().find_map(|line| line.strip_prefix(REQUESTS));
+    asked.map_or(1, |count| count.parse().expect("a number of requests"))
+}
+
 /// Runs the test of the file at `path`, whose text is `source`, in this process and gives how many calls it checked.
 fn run(backend: &dyn Backend, (path, source): (&Path, &str), build: Build) -> usize {
     let test = if path.extension().is_some_and(|e| e == "ir") {
@@ -148,12 +157,16 @@ fn run(backend: &dyn Backend, (path, source): (&Path, &str), build: Build) -> us
         let settled = format!("case.{at}.settled");
         let is_async = test.program.modules.iter().any(|module| module.signature_of(&settled).is_some());
         let case = format!("case.{at}");
-        let given = if !failed.is_empty() {
-            failed.clone()
-        } else if is_async {
-            program.call_async(&case, &settled)
+        let call = || if is_async { program.call_async(&case, &settled) } else { program.call(&case) };
+        let given = if failed.is_empty() {
+            let mut given = vec![call()];
+            for _ in 1..requests(source) {
+                program.collect();
+                given.push(call());
+            }
+            given.join("\n")
         } else {
-            program.call(&case)
+            failed.clone()
         };
         let given = given + &written(path) + &covered::counted(&test.places);
         if given != *expected {

@@ -236,6 +236,12 @@ impl Program {
         function();
     }
 
+    /// Collects the whole heap, whose check fails when an object of it points to an arena that has ended. Called outside
+    /// [`Program::run`].
+    pub fn collect(&self) {
+        on_this_stack(collect);
+    }
+
     /// Calls `name`, a function that takes nothing and gives a promise, inside [`Program::run`], and does not wait.
     ///
     /// # Panics

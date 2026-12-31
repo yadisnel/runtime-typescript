@@ -22,7 +22,9 @@ its task and its promise as long as what holds the result of the call, so a prom
 with it. The state holds the arguments and the environment. When nothing waits for the task of one call, or when code
 that is not known may call the function, the arguments of every call are in the heap, and so are the environment and what
 the function captures. What a function asks of what it captures goes to the function that makes it, since that one may
-return it without calling it. The state of a generator, its arguments, its object and what it
+return it without calling it. The same goes for what it gives to a function it captures when any code may call it. If
+what a captured function returns must live as long as the core, or something in the heap holds that function, any code may
+call it. The state of a generator, its arguments, its object and what it
 gives are in the heap, since whoever has the object may go on with it at any time. The rest of the values that do not outlive the
 request are in the arena.
 
