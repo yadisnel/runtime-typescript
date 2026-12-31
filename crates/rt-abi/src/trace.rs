@@ -100,7 +100,7 @@ pub(crate) unsafe fn walk(mut frame: usize, mut visit: impl FnMut(usize) -> bool
     let base = core_ctx::with(core_ctx::CoreContext::stack_base);
     // Both targets keep at the frame pointer that of the caller, and the return address in the next word. Each frame is
     // above the one it calls and under the base of the stack.
-    while frame != 0 && frame.is_multiple_of(8) && frame + 16 <= base.addr() {
+    while frame != 0 && frame.is_multiple_of(8) && frame <= base.addr().saturating_sub(16) {
         // SAFETY: two words of the stack in use: from the frame of the caller's contract up to the base.
         let [caller, address] = unsafe { base.with_addr(frame).cast::<std::ffi::c_void>().cast::<[usize; 2]>().read() };
         if !visit(address) || caller <= frame {

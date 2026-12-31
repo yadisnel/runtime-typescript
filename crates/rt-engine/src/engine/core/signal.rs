@@ -17,6 +17,7 @@ use crate::engine::core::reactor::{
 use crate::engine::core::reactor_backend::{SiginfoT, errno, set_errno};
 use crate::engine::core::shard_id::this_shard_id;
 use crate::engine::core::smp::Smp;
+use crate::engine::util::interrupted::{Interrupted, in_handler};
 use crate::engine::util::noncopyable_function::NoncopyableFunction;
 
 /// Installs `handler` for signal `signo` on the calling shard's reactor.
@@ -117,7 +118,9 @@ extern "C" fn interrupted(signo: i32, info: *mut SiginfoT, context: *mut std::ff
         }
     }
     if is_shard && engine_is_ready() {
-        (interruption.at_once)();
+        // SAFETY: the kernel gives the handler a valid `context`.
+        let at = unsafe { Interrupted::read(context) };
+        in_handler(at, interruption.at_once);
         Signals::action(signo, info, context);
     }
     set_errno(error);

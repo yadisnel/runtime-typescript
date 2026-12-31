@@ -167,9 +167,10 @@ fn in_turn<R>(owner: Owner, room: usize, f: impl FnOnce() -> R) -> R {
     // Each microtask has the arena of its state, and none has the one of `f`.
     Arena::resume(ArenaId::default(), microtasks::run);
     let outside = OUTSIDE.take().expect("the running turn");
+    // Before the base: a signal between the two must not find the start of one stack with the end of another.
+    stack::replace_lowest(outside.lowest);
     // SAFETY: the code that comes next is that of `outside`.
     unsafe { outside.context.make_current() };
-    stack::replace_lowest(outside.lowest);
     OWNER.set(outside.owner);
     CONTEXT.set(number);
     // Nothing of the turn uses its arenas any more.

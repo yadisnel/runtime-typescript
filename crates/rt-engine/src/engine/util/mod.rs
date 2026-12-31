@@ -14,7 +14,7 @@
 //!   [`noncopyable_function`], [`reference_wrapper`], [`indirect`],
 //!   [`function_input_iterator`], [`transform_iterator`], [`tuple_utils`],
 //!   [`variant_utils`], [`defer`];
-//! - diagnostics: [`backtrace`], [`print_safe`], [`assert`](mod@assert), [`sampler`];
+//! - diagnostics: [`backtrace`], [`interrupted`], [`print_safe`], [`assert`](mod@assert), [`sampler`];
 //! - configuration: [`program_options`], [`conversions`], [`string_utils`].
 //!
 //! Most state here is per thread (one reactor per thread), matching the shared-nothing
@@ -36,6 +36,7 @@ pub mod function_input_iterator;
 pub mod indirect;
 pub(crate) mod initial_exec_tls;
 pub mod internal;
+pub mod interrupted;
 pub mod iostream;
 pub mod is_smart_ptr;
 pub mod later;

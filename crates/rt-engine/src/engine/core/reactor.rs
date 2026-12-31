@@ -925,6 +925,7 @@ use crate::engine::core::reactor_backend::{
 };
 
 use crate::engine::util::internal::iovec_utils::iovec_len;
+use crate::engine::util::interrupted::{Interrupted, in_handler};
 
 /// Evaluates a `Result`, returning the error as a failed future.
 macro_rules! fut_try {
@@ -3417,18 +3418,22 @@ impl Reactor {
     /// the detector is reached through a raw pointer. The detector's
     /// signal path and its task-run hooks share this thread and are not reentrant with each
     /// other in a way that matters: the hooks only store atomics and plain counters.
-    pub(crate) extern "C" fn block_notifier(_: i32) {
+    pub(crate) extern "C" fn block_notifier(
+        _: i32,
+        _: *mut SiginfoT,
+        context: *mut std::ffi::c_void,
+    ) {
         let r = local_engine();
         if r.is_null() {
             return;
         }
         // SAFETY: `r` is the live reactor of this thread, whose detector exists for its
-        // whole life; only the detector is reached.
+        // whole life; only the detector is reached. The kernel gives a valid `context`.
         unsafe {
             let det = (*std::ptr::addr_of_mut!((*r)._cpu_stall_detector))
                 .as_deref_mut()
                 .unwrap_unchecked() as *mut CpuStallDetector;
-            CpuStallDetector::on_signal(det);
+            in_handler(Interrupted::read(context), || CpuStallDetector::on_signal(det));
         }
     }
 }
@@ -6581,7 +6586,7 @@ impl Reactor {
 
         let sa_block_notifier = Sigaction {
             sa_sigaction: Reactor::block_notifier as *const () as usize,
-            sa_flags: SA_RESTART,
+            sa_flags: SA_SIGINFO | SA_RESTART,
             ..Sigaction::default()
         };
         // SAFETY: `sa_block_notifier` is a valid sigaction.
@@ -8083,7 +8088,8 @@ extern "C" fn oneshot_trampoline(sig: i32, info: *mut SiginfoT, p: *mut std::ffi
         if f != 0 {
             // SAFETY: `funcs[idx]` holds a `OneshotFunc` stored by install_oneshot_signal_handler.
             let f: OneshotFunc = unsafe { std::mem::transmute::<usize, OneshotFunc>(f) };
-            f(info, p);
+            // SAFETY: the kernel gives the handler a valid context.
+            in_handler(unsafe { Interrupted::read(p) }, || f(info, p));
         }
     }
 }
@@ -8134,33 +8140,18 @@ const SEGV_MAPERR: i32 = 1;
 const SEGV_ACCERR: i32 = 2;
 #[cfg(not(engine_asan_enabled))]
 const SEGV_BNDERR: i32 = 3;
-#[cfg(target_arch = "x86_64")]
-#[cfg(not(engine_asan_enabled))]
-const UC_RIP_OFFSET: usize = 40 + 16 * 8; // offsetof(ucontext_t, uc_mcontext.gregs[REG_RIP])
-#[cfg(target_arch = "aarch64")]
-#[cfg(not(engine_asan_enabled))]
-const UC_PC_OFFSET: usize = 176 + 8 * 32 + 8; // offsetof(ucontext_t, uc_mcontext.pc)
-
-#[cfg(target_arch = "x86_64")]
-#[cfg(not(engine_asan_enabled))]
-const UC_FP_OFFSET: usize = 40 + 10 * 8; // offsetof(ucontext_t, uc_mcontext.gregs[REG_RBP])
-#[cfg(target_arch = "aarch64")]
-#[cfg(not(engine_asan_enabled))]
-const UC_FP_OFFSET: usize = 176 + 8 + 8 * 29; // offsetof(ucontext_t, uc_mcontext.regs[29])
 
 /// Says what the fault is when the program knows, before the report.
 #[cfg(not(engine_asan_enabled))]
-fn explain_fault(fault: &SiginfoFault, ip: u64, uc: *mut std::ffi::c_void) {
-    if uc.is_null() || !matches!(fault.si_code, SEGV_MAPERR | SEGV_ACCERR) {
+fn explain_fault(fault: &SiginfoFault, at: Interrupted) {
+    if !matches!(fault.si_code, SEGV_MAPERR | SEGV_ACCERR) {
         return;
     }
-    // SAFETY: `uc` is the ucontext_t the kernel passed to the handler.
-    let frame = unsafe { *((uc as *const u8).add(UC_FP_OFFSET) as *const u64) };
     let mut write = |text: &str| crate::engine::util::print_safe::print_safe(text.as_bytes());
     crate::engine::util::backtrace::fault_note(
         fault.si_addr_or_pid as usize,
-        ip as usize,
-        frame as usize,
+        at.ip,
+        at.frame,
         &mut write,
     );
 }
@@ -8172,25 +8163,12 @@ fn sigsegv_action(info: *mut SiginfoT, uc: *mut std::ffi::c_void) {
     };
     // SAFETY: the kernel passes a valid siginfo_t to the handler.
     let fi = unsafe { &*(info as *const SiginfoFault) };
-    let ip: u64 = if !uc.is_null() {
-        #[cfg(target_arch = "x86_64")]
-        {
-            // SAFETY: `uc` is the ucontext_t the kernel passed to the handler.
-            unsafe { *((uc as *const u8).add(UC_RIP_OFFSET) as *const u64) }
-        }
-        #[cfg(target_arch = "aarch64")]
-        {
-            // SAFETY: as above.
-            unsafe { *((uc as *const u8).add(UC_PC_OFFSET) as *const u64) }
-        }
-        #[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
-        {
-            0xBAD
-        }
-    } else {
-        0xBAD2
-    };
-    explain_fault(fi, ip, uc);
+    // SAFETY: `uc` is the ucontext_t the kernel passed to the handler.
+    let at = unsafe { Interrupted::read(uc) };
+    let ip = at.map_or(0xBAD2, |at| at.ip as u64);
+    if let Some(at) = at {
+        explain_fault(fi, at);
+    }
     print_safe(b"Segmentation fault: si_code: ");
     let code = fi.si_code;
     print_decimal_safe(fi.si_code as u32 as u64);

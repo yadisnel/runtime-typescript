@@ -20,6 +20,7 @@ use crate::engine::core::future::ExceptionPtr;
 use crate::engine::core::scheduling::{SchedulingGroup, current_scheduling_group};
 use crate::engine::core::shared_ptr::LwSharedPtr;
 use crate::engine::core::sstring::Sstring;
+use crate::engine::util::interrupted;
 
 /// A loaded ELF object (the executable or a shared library) and its address range.
 pub struct SharedObject {
@@ -77,7 +78,8 @@ const MAX_BACKTRACE: usize = 100;
 /// Calls `visit` with the return address of each frame of the current stack, innermost first,
 /// from the caller of this function's caller, until `visit` returns `false` or
 /// [`MAX_BACKTRACE`] frames were seen. Frames with a null address (the end of the stack on some
-/// architectures) are skipped.
+/// architectures) are skipped. In a signal handler, when the unwinder does not pass the interrupted
+/// code, which has no tables, the walk goes on with its registers (see [`interrupted`]).
 #[inline(never)]
 fn walk_stack(visit: &mut dyn FnMut(usize) -> bool) {
     struct Walk<'a> {
@@ -97,9 +99,15 @@ fn walk_stack(visit: &mut dyn FnMut(usize) -> bool) {
     // The first frame the unwinder reports is this function: skip it, as `backtrace(3)` skips its
     // own frame.
     let mut skipped = false;
+    let (mut last, mut more) = (0, true);
+    let at = interrupted::current();
+    let mut reached = false;
     let mut skip_self = |ip: usize| {
         if skipped {
-            visit(ip)
+            last = ip;
+            reached |= at.is_some_and(|at| at.ip == ip);
+            more = visit(ip);
+            more
         } else {
             skipped = true;
             true
@@ -108,6 +116,16 @@ fn walk_stack(visit: &mut dyn FnMut(usize) -> bool) {
     let mut walk = Walk { visit: &mut skip_self, seen: 0 };
     // SAFETY: `step` matches the unwinder's callback type and `walk` outlives the call.
     unsafe { _Unwind_Backtrace(step, (&raw mut walk).cast()) };
+    let mut left = MAX_BACKTRACE - walk.seen;
+    let Some(at) = at.filter(|at| more && left > 0 && (!reached || last == at.ip)) else { return };
+    let mut go_on = |ip: usize| {
+        left -= 1;
+        visit(ip) && left > 0
+    };
+    // A call to a null pointer interrupts at address 0, which is no frame.
+    if reached || at.ip == 0 || go_on(at.ip) {
+        interrupted::callers(at, &mut go_on);
+    }
 }
 
 /// Writes what the code at an address is, in pieces, when it knows. It runs in signal handlers, so it neither allocates
@@ -601,7 +619,8 @@ static INIT_SHARED_OBJECTS: extern "C" fn() = {
 };
 
 /// Turns an absolute address into a [`Frame`]: the shared object containing it and the
-/// offset inside it. Addresses outside every object are attributed to the executable.
+/// offset inside it. Addresses outside every object are attributed to the executable, or to the
+/// unknown object when they are before it.
 pub fn decorate(addr: usize) -> Frame {
     let shared_objects: &'static Vec<SharedObject> = &SHARED_OBJECTS;
     // If the shared-objects are not enumerated yet, or the enumeration
@@ -612,6 +631,7 @@ pub fn decorate(addr: usize) -> Frame {
     let it = shared_objects.iter().find(|so| addr >= so.begin && addr < so.end);
     // Unidentified addresses are assumed to originate from the executable.
     let so = match it {
+        None if addr < shared_objects[0].begin => &UKNOWN_SHARED_OBJECT,
         None => &shared_objects[0],
         Some(so) => so,
     };

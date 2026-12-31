@@ -3,6 +3,7 @@
 
 use std::cell::Cell;
 use std::ffi::c_void;
+use std::sync::atomic::{Ordering, compiler_fence};
 
 use rt_gc::{Heap, core_ctx};
 
@@ -12,6 +13,8 @@ use crate::{backtrace, symbolize, trace};
 const RESERVE: usize = 64 << 10;
 /// How far under its lowest address an access is still an overflow of the stack: a call can jump over the first page.
 const REACH: usize = 1 << 20;
+/// The bits of an address of a program. The C library of arm64 may sign a return address in those above.
+const ADDRESS: usize = (1 << 48) - 1;
 
 thread_local! {
     /// The lowest address of the stack in use; 0 when nobody said it.
@@ -126,9 +129,13 @@ pub fn use_thread_stack() {
     unsafe { Heap::set_stack(base) };
 }
 
-/// Changes the lowest address of the stack in use, and gives the one before.
+/// Changes the lowest address of the stack in use, and gives the one before. A signal handler reads it with the base, so
+/// the compiler does not move it over the change of the other one.
 pub(crate) fn replace_lowest(lowest: usize) -> usize {
-    LOWEST.replace(lowest)
+    compiler_fence(Ordering::SeqCst);
+    let before = LOWEST.replace(lowest);
+    compiler_fence(Ordering::SeqCst);
+    before
 }
 
 /// Whether the stack has room for another call of a recursion. It has when nobody said where the stack is.
@@ -166,9 +173,37 @@ pub fn explain_fault(address: usize, ip: usize, frame: usize, write: &mut dyn Fn
     write("\n");
 }
 
+/// Gives `visit` the return address of each call that some interrupted code was in, the innermost first, until it is
+/// false. `stack`, `link` and `frame` are its stack pointer, its link register (0 where there is none) and its frame
+/// pointer. Without the bounds of that stack, as while the thread changes stacks, there are none. It is for a signal
+/// handler: it takes neither memory nor a lock, and reads only from `stack` up to the base.
+pub fn interrupted_calls(stack: usize, link: usize, frame: usize, visit: &mut dyn FnMut(usize) -> bool) {
+    let lowest = LOWEST.get();
+    let base = core_ctx::with(core_ctx::CoreContext::stack_base).addr();
+    if lowest == 0 || !(lowest..base).contains(&stack) {
+        return;
+    }
+    // Code that calls nothing has its return address only in the register, and its frame pointer is that of its caller.
+    let mut link = link & ADDRESS;
+    if link != 0 && !visit(link) || frame < stack {
+        return;
+    }
+    // SAFETY: the frame is above the lowest address in use of a stack that ends at the base.
+    unsafe {
+        trace::walk(frame, |caller| {
+            let caller = caller & ADDRESS;
+            // The first frame may be that of the interrupted code, which has saved the register in it.
+            let is_link = std::mem::take(&mut link) == caller;
+            caller != 0 && (is_link || visit(caller))
+        });
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{LOWEST, REACH, RESERVE, explain_fault, has_room, use_thread_stack};
+    use rt_gc::Heap;
+
+    use super::{LOWEST, REACH, RESERVE, explain_fault, has_room, interrupted_calls, replace_lowest, use_thread_stack};
 
     fn said(address: usize) -> String {
         let mut out = String::new();
@@ -195,5 +230,80 @@ mod tests {
         let here = (&raw const lowest).addr();
         LOWEST.set(here);
         assert!(!has_room());
+    }
+
+    /// A stack of 16 words with the frames of three calls, at the words 4, 8 and 12.
+    struct Made {
+        words: Box<[usize; 16]>,
+    }
+
+    const LINK: usize = 0x5000;
+    const CALLS: [usize; 3] = [0x1000, 0x2000, 0x3000];
+
+    impl Made {
+        fn new() -> Self {
+            let mut words = Box::new([usize::MAX; 16]);
+            let start = words.as_ptr().addr();
+            for (at, call) in [4, 8, 12].into_iter().zip(CALLS) {
+                words[at] = if at == 12 { 0 } else { start + (at + 4) * 8 };
+                words[at + 1] = call;
+            }
+            Self { words }
+        }
+
+        fn at(&self, word: usize) -> usize {
+            self.words.as_ptr().addr() + word * 8
+        }
+
+        /// The calls of code interrupted with these registers, up to `limit`.
+        fn calls(&self, stack: usize, link: usize, frame: usize, limit: usize) -> Vec<usize> {
+            replace_lowest(self.at(0));
+            // SAFETY: no collection runs in this thread, and the words live during the walk.
+            let before = unsafe { Heap::set_stack(self.words.as_ptr_range().end.cast()) };
+            let mut found = Vec::new();
+            interrupted_calls(stack, link, frame, &mut |address| {
+                found.push(address);
+                found.len() < limit
+            });
+            // SAFETY: the one that the thread had.
+            unsafe { Heap::set_stack(before) };
+            replace_lowest(0);
+            found
+        }
+    }
+
+    #[test]
+    fn interrupted_code_without_tables_says_its_calls_with_the_registers() {
+        let made = Made::new();
+        let [first, second, third] = CALLS;
+        let (stack, frame) = (made.at(2), made.at(4));
+        assert_eq!(made.calls(stack, LINK, frame, 9), [LINK, first, second, third]);
+        assert_eq!(made.calls(stack, first, frame, 9), [first, second, third], "the register is saved in the frame");
+        assert_eq!(made.calls(stack, 0, frame, 9), [first, second, third], "a target without the register");
+        assert_eq!(made.calls(stack, LINK | 0xab << 56, frame, 9), [LINK, first, second, third], "a signed address");
+        assert_eq!(made.calls(stack, LINK, frame, 1), [LINK]);
+        assert_eq!(made.calls(stack, LINK, frame, 3), [LINK, first, second]);
+    }
+
+    #[test]
+    fn the_walk_of_interrupted_code_does_not_leave_its_stack() {
+        let mut made = Made::new();
+        let stack = made.at(6);
+        for frame in [0, 8, made.at(4), made.at(8) + 1, made.at(15), made.at(16), usize::MAX, usize::MAX - 7] {
+            assert_eq!(made.calls(stack, LINK, frame, 9), [LINK], "the frame {frame:x}");
+        }
+        for stack in [0, made.at(0) - 8, made.at(16), usize::MAX] {
+            assert_eq!(made.calls(stack, LINK, made.at(8), 9), [0; 0], "the stack {stack:x}");
+        }
+        for caller in [made.at(8), made.at(4), made.at(16), 8, usize::MAX - 7] {
+            made.words[8] = caller;
+            assert_eq!(made.calls(stack, LINK, made.at(8), 9), [LINK, CALLS[1]], "the caller {caller:x}");
+        }
+        let mut found = Vec::new();
+        interrupted_calls(stack, LINK, made.at(8), &mut |address| {
+            found.push(address);
+            true
+        });
+        assert_eq!(found, [0; 0], "nobody said where the stack is");
     }
 }
