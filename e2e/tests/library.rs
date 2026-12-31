@@ -70,6 +70,7 @@ fn check(programs: &[(&str, &str)]) {
 fn the_programs_of_the_library_say_the_same_on_the_engine() {
     check(&[
         ("auth/codes", ""),
+        ("auth/passkey-attacks", ""),
         ("auth/passwords", ""),
         ("auth/sessions", ""),
         ("collections/cores", ""),

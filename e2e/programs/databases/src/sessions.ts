@@ -1,9 +1,17 @@
 // The sessions of `rt:auth` in a server that the processes share, and the records that only one may take.
-import { type CookieJar, type RecordServer, session } from "rt:auth";
+import {
+  type CookieJar,
+  passkey,
+  PasskeyError,
+  type Passkeys,
+  type RecordServer,
+  session,
+} from "rt:auth";
 import { Duration } from "rt:time";
 import { sleep } from "rt:timer";
 
 const COOKIE = "__Host-session";
+const QUESTION = "__Host-passkey";
 
 class Browser implements CookieJar {
   readonly cookies = this;
@@ -20,6 +28,34 @@ class Browser implements CookieJar {
   delete(name: string): void {
     this.#values.delete(name);
   }
+}
+
+/** What a replica says of the answer of a passkey that nobody has, which spends its question. */
+async function answered(site: Passkeys, browser: Browser): Promise<string> {
+  const response = { clientDataJSON: "", authenticatorData: "", signature: "" };
+  try {
+    await site.verifyAuthentication(
+      browser,
+      { id: "", rawId: "", type: "public-key", response },
+      undefined,
+    );
+    return "signed in";
+  } catch (error) {
+    return error instanceof PasskeyError ? error.code : String(error);
+  }
+}
+
+/** Two replicas get the answer to a question of one of them: at once, and only the one that did not ask. */
+async function replicas(store: RecordServer): Promise<string[]> {
+  const manager = session<{ userId: string }>({ secret: "a secret of the test", store });
+  const options = { origin: "https://shop.example", session: manager, store };
+  const [one, two] = [passkey.server(options), passkey.server(options)];
+  const [browser, copy] = [new Browser(), new Browser()];
+  await one.authenticationOptions(browser);
+  copy.set(QUESTION, browser.get(QUESTION) ?? "");
+  const both = await Promise.all([answered(one, browser), answered(two, copy)]);
+  await one.authenticationOptions(browser);
+  return [both.sort().join(" "), await answered(two, browser)];
 }
 
 export async function sessions(store: RecordServer): Promise<string[]> {
@@ -45,5 +81,6 @@ export async function sessions(store: RecordServer): Promise<string[]> {
   lines.push(takers.filter((record) => record !== null).join(" "));
   await sleep(Duration.millis(400));
   lines.push(`${await records.load("short")} ${await records.take("short")}`);
+  lines.push(...await replicas(store));
   return lines;
 }

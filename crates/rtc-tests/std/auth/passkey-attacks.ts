@@ -1,4 +1,3 @@
-// @std: auth/public_keys
 // What somebody tries with the answers of the passkeys of another: to send one again, late, from another session or
 // browser, for another ceremony, or to a replica that did not ask. The authenticator does not count its signatures,
 // so nothing but its question says that an answer is an old one.
@@ -19,12 +18,12 @@ import { remove, tempDir } from "rt:fs";
 import { sqlite } from "rt:sqlite";
 import { Duration } from "rt:time";
 
-import { ed25519Key } from "rt:auth/public_keys";
-
 const ORIGIN = "https://example.org";
 const COOKIE = "__Host-passkey";
 const ID = Bytes.from("the id of a passkey");
 const PRESENT_AND_VERIFIED = 0x05;
+/** The start of an Ed25519 key in DER, up to its 32 bytes (RFC 8410). */
+const KEY_START = Bytes.from(Uint8Array.fromHex("302a300506032b6570032100"));
 
 const lines: string[] = [];
 
@@ -97,11 +96,12 @@ class Memory implements RecordServer, RecordStore {
 }
 
 const pair = sign.ed25519.generate();
+const key = Bytes.concat([KEY_START, pair.publicKey]).toBase64();
 
 const credential: StoredCredential = {
   id: ID,
   algorithm: "EdDSA",
-  publicKey: ed25519Key(pair.publicKey.toHex()) ?? "",
+  publicKey: `-----BEGIN PUBLIC KEY-----\n${key}\n-----END PUBLIC KEY-----\n`,
   signCount: 0,
   aaguid: "",
   transports: [],

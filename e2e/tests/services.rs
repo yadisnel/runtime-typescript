@@ -57,7 +57,8 @@ const FIGURES: &str = "rt_redis_commands_total{command=\"INCR\"} 3\n\
                        rt_redis_command_duration_seconds_count{command=\"INCR\"} 3\n\
                        rt_redis_commands_total{command=\"LPUSH\"} 1\n\
                        rt_redis_errors_total{command=\"LPUSH\"} 1";
-const SESSIONS: &str = "nobody\nñ '\\\nnobody ñ '\\\nnobody\nfirst\nnull null";
+const SESSIONS: &str = "nobody\nñ '\\\nnobody ñ '\\\nnobody\nfirst\nnull null\n\
+                        ERR_PASSKEY_CEREMONY ERR_PASSKEY_RESPONSE\nERR_PASSKEY_RESPONSE";
 const USERS: &str = "yes ERR_REDIS_REPLY NOPERM\nERR_REDIS_REPLY NOPERM\nERR_REDIS_REPLY WRONGPASS\n1 null";
 
 #[test]
