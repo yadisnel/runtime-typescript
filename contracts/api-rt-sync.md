@@ -230,7 +230,7 @@ getOrInit(f: () => Promise<T>): Promise<T>;
 ```
 
 The value of the cell. Without one, it calls `f` and keeps what it gives. Concurrent callers on the core wait for one
-initialization. When it fails, all of them get its error and the cell stays empty, so the next call tries again.
+initialization, which goes on when the request that began it ends. When it fails, all of them get its error and the cell stays empty, so the next call tries again.
 
 ### `OnceCell.prototype.set`
 

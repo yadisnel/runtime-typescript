@@ -1,5 +1,6 @@
 // `jwks`: the keys of an issuer (RFC 7517), brought when they are needed and kept for a while.
 
+import { shared } from "../core/as_core.ts";
 import { keysOf } from "./jwk_set.ts";
 import type { JwksSource } from "./jwt.ts";
 import type { JwtKey, PemKey } from "./jwt_keys.ts";
@@ -74,12 +75,8 @@ export class KeyCache implements JwksSource {
 
   /** Brings the set again, once for all that wait for it. */
   async #refresh(): Promise<void> {
-    this.#loading ??= this.#bring();
-    try {
-      await this.#loading;
-    } finally {
-      this.#loading = null;
-    }
+    this.#loading ??= shared(() => this.#bring());
+    await this.#loading;
   }
 
   async #bring(): Promise<void> {
@@ -90,6 +87,8 @@ export class KeyCache implements JwksSource {
     } catch {
       // The keys from before are good until twice their time: `find` says when they are not.
       return;
+    } finally {
+      this.#loading = null;
     }
     if (keys !== null) {
       this.#keys = keys;

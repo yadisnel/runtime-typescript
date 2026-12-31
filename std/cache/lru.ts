@@ -1,5 +1,6 @@
 // `LruCache`: a table and a list of its entries, whose first one is the last that somebody read.
 import { HashMap } from "../collections/structures/hashmap.ts";
+import { shared } from "../core/as_core.ts";
 import { monotonicNanos } from "../time/clock.ts";
 import type { Duration } from "../time/duration.ts";
 
@@ -7,6 +8,8 @@ import type { Duration } from "../time/duration.ts";
 const USUAL_ENTRIES: i64 = 10_000;
 /** The time of an entry that does not expire. */
 const NEVER: i64 = -1;
+/** The end of the clock. */
+const LAST: i64 = 9_223_372_036_854_775_807;
 
 /** The limits of an `LruCache`. */
 export interface LruOptions<V> {
@@ -45,6 +48,12 @@ class Entry<K, V> {
   }
 }
 
+/** A value that is loading. */
+interface Load<V> {
+  readonly number: i64;
+  readonly value: Promise<V>;
+}
+
 function outOfRange(message: string): Error {
   const error = new RangeError(message);
   error.code = "ERR_OUT_OF_RANGE";
@@ -66,7 +75,8 @@ function endOf(ttl: Duration | undefined): i64 {
   if (ttl.totalNanos <= 0) {
     throw outOfRange(`A value cannot last ${ttl}`);
   }
-  return monotonicNanos() + ttl.totalNanos;
+  const now = monotonicNanos();
+  return ttl.totalNanos < LAST - now ? now + ttl.totalNanos : NEVER;
 }
 
 /**
@@ -82,7 +92,8 @@ function endOf(ttl: Duration | undefined): i64 {
 export class LruCache<K, V> {
   readonly #entries = new HashMap<K, Entry<K, V>>();
   /** The loads that have not ended. */
-  readonly #loads = new HashMap<K, { readonly value: Promise<V> }>();
+  readonly #loads = new HashMap<K, Load<V>>();
+  #lastLoad: i64 = 0;
   readonly #maxEntries: i64 | undefined;
   readonly #maxBytes: i64 | undefined;
   readonly #ttl: Duration | undefined;
@@ -219,17 +230,28 @@ export class LruCache<K, V> {
     if (other !== undefined) {
       return await other.value;
     }
-    const own = { value: load(key) };
-    this.#loads.set(key, own);
+    this.#lastLoad += 1;
+    const number = this.#lastLoad;
+    const value = shared(() => this.#loaded(key, load, ttl, number));
+    this.#loads.set(key, { number, value });
+    return await value;
+  }
+
+  async #loaded(
+    key: K,
+    load: (key: K) => Promise<V>,
+    ttl: Duration | undefined,
+    number: i64,
+  ): Promise<V> {
     try {
-      const value = await own.value;
+      const value = await load(key);
       // A `set`, a `delete` or a `clear` since then says more than this value.
-      if (this.#loads.get(key) === own) {
+      if (this.#loads.get(key)?.number === number) {
         this.set(key, value, ttl ?? this.#ttl);
       }
       return value;
     } finally {
-      if (this.#loads.get(key) === own) {
+      if (this.#loads.get(key)?.number === number) {
         this.#loads.delete(key);
       }
     }

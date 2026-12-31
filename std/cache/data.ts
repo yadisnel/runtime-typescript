@@ -1,4 +1,5 @@
 // `cached`: the results of a function by its arguments, in the heap of the core.
+import { asCore, shared } from "../core/as_core.ts";
 import type { Sendable } from "../core/sendable.ts";
 import { error as report } from "../lang/console.ts";
 import { i64 } from "../num/convert.ts";
@@ -9,7 +10,7 @@ import { isDrafting } from "./draft.ts";
 import { countRead, refreshes } from "./figures.ts";
 import { type CacheLife, type Life, lifeOf, NEVER } from "./life.ts";
 import { detached, programSetting, valueKey, valueSize } from "./native.ts";
-import { isBefore, step } from "./paths.ts";
+import { isBefore, ofPath, step } from "./paths.ts";
 import { type Kept, Room } from "./room.ts";
 import { index, isMaking, made, Making, pass, unindex } from "./tags.ts";
 
@@ -77,6 +78,15 @@ interface Pending<R> {
   readonly result: Promise<Result<R>>;
 }
 
+/** Waits for a result that is made while the old one is given. One that fails leaves the old one until it expires. */
+async function reported(making: Promise<unknown>): Promise<void> {
+  try {
+    await making;
+  } catch (error) {
+    report(error);
+  }
+}
+
 /** The results of one function. */
 class Results<R> {
   readonly #life: Life;
@@ -100,7 +110,8 @@ class Results<R> {
     countRead(isOld ? "stale" : "hit");
     if (isOld && !this.#making.has(key)) {
       refreshes.inc();
-      detached(this.#refresh(key, source));
+      const making = this.#made(key, source);
+      asCore(() => detached(reported(making)));
     }
     return this.#taken(isOld && isMaking() ? await this.#newer(key, entry) : entry);
   }
@@ -128,14 +139,12 @@ class Results<R> {
       return before.result;
     }
     const begun = step();
-    const result = this.#make(key, source, begun);
+    const result = shared(ofPath(() => this.#make(key, source, begun)));
     this.#making.set(key, { begun, result });
     return result;
   }
 
   async #make(key: string, { make, tags }: Source<R>, begun: i64): Promise<Result<R>> {
-    // The function starts when `#making` has the promise.
-    await undefined;
     try {
       let left = ATTEMPTS;
       while (true) {
@@ -157,15 +166,6 @@ class Results<R> {
       if (this.#making.get(key)?.begun === begun) {
         this.#making.delete(key);
       }
-    }
-  }
-
-  /** Makes a result again while the old one is given. One that fails leaves the old one until it expires. */
-  async #refresh(key: string, source: Source<R>): Promise<void> {
-    try {
-      await this.#made(key, source);
-    } catch (error) {
-      report(error);
     }
   }
 

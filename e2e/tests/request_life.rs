@@ -2,8 +2,8 @@
 
 #![cfg(target_os = "linux")]
 
-use std::io::{Read as _, Write as _};
-use std::net::TcpStream;
+use std::io::{BufRead as _, BufReader, Read as _, Write as _};
+use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::Path;
 use std::thread::sleep;
 use std::time::{Duration, Instant};
@@ -16,6 +16,53 @@ use rt_e2e::toolchain::Toolchain;
 const WAIT: Duration = Duration::from_millis(600);
 /// How long the start of a page may take.
 const PATIENCE: Duration = Duration::from_secs(10);
+
+/// A server of Redis that takes its time to give each value.
+fn slow_store() -> SocketAddr {
+    let listener = TcpListener::bind("127.0.0.1:0").expect("a listener");
+    let address = listener.local_addr().expect("its address");
+    std::thread::spawn(move || {
+        while let Ok((stream, _)) = listener.accept() {
+            std::thread::spawn(move || {
+                let lines = BufReader::new(&stream).lines().map_while(Result::ok);
+                for line in lines {
+                    let answer = match line.as_str() {
+                        "HELLO" => "+OK\r\n",
+                        "GET" => {
+                            sleep(WAIT);
+                            "+kept\r\n"
+                        }
+                        _ => continue,
+                    };
+                    if (&stream).write_all(answer.as_bytes()).is_err() {
+                        return;
+                    }
+                }
+            });
+        }
+    });
+    address
+}
+
+/// The value that several requests wait for does not end with the one that asked for it first.
+#[test]
+fn a_request_that_ends_leaves_what_others_wait_for() {
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR"));
+    let program = Toolchain::install(folder).program("request-life", &folder.join("request-life-shared"));
+    let store = format!("redis://{}", slow_store());
+    let server = Server::start(&program, &[("RT_CORES", "1"), ("STORE", &store)]);
+    let mut first = Client::connect(server.address);
+    first.send(b"GET /shared HTTP/1.1\r\nhost: localhost\r\n\r\n");
+    sleep(WAIT / 4);
+    let address = server.address;
+    let second = std::thread::spawn(move || Client::connect(address).get("/shared"));
+    sleep(WAIT / 4);
+    drop(first);
+    let answer = second.join().expect("the answer of the second");
+    assert_eq!((answer.status, answer.body.as_str()), (200, "kept"));
+    let ended = server.stop();
+    assert_eq!((ended.code, ended.errors.contains("The client has left")), (Some(0), false), "{}", ended.errors);
+}
 
 #[test]
 fn a_request_works_after_its_answer_and_knows_when_nobody_waits() {

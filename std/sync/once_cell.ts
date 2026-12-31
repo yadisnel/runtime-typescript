@@ -1,3 +1,5 @@
+import { shared } from "../core/as_core.ts";
+
 /** What a cell has when it is not empty. */
 interface Kept<T> {
   readonly value: T;
@@ -24,7 +26,7 @@ export class OnceCell<T> {
     if (this.kept !== undefined) {
       return this.kept.value;
     }
-    this.initializing ??= this.initialize(f);
+    this.initializing ??= shared(() => this.initialize(f));
     return await this.initializing;
   }
 
@@ -38,16 +40,11 @@ export class OnceCell<T> {
 
   private async initialize(f: () => Promise<T>): Promise<T> {
     try {
-      const value = await started(f);
+      const value = await f();
       this.kept = { value };
       return value;
     } finally {
       this.initializing = undefined;
     }
   }
-}
-
-/** Calls `f`, whose error is that of the promise also when `f` throws it before it gives one. */
-async function started<T>(f: () => Promise<T>): Promise<T> {
-  return await f();
 }

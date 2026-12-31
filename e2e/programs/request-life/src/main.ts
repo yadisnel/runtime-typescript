@@ -1,11 +1,17 @@
 // The work after an answer, the signal of a request and a time of its own. `/notes` gives what the others noted.
+import { LruCache } from "rt:cache";
+import { env } from "rt:config";
 import { type Ctx, requestTimeout } from "rt:http";
+import { redis } from "rt:redis";
 import { Duration } from "rt:time";
 
 import { page } from "./page.tsx";
 
 const notes: string[] = [];
 const short = requestTimeout(Duration.millis(300));
+
+const store = redis.connect(env.get("STORE") ?? "redis://127.0.0.1:6379");
+const kept = new LruCache<string, string>({});
 
 function after(millis: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, millis));
@@ -51,6 +57,8 @@ async function answer(ctx: Ctx): Promise<Response> {
       await after(600);
       ctx.signal.throwIfAborted();
       return ctx.text("for nobody");
+    case "/shared":
+      return ctx.text(await kept.getOrLoad("one", async () => await store.get("one") ?? "nothing"));
     case "/page":
       noteEnd(ctx, "page");
       return page(ctx);

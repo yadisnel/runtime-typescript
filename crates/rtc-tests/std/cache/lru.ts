@@ -111,6 +111,14 @@ async function loads(): Promise<string[]> {
   await own.getOrLoad("short", load, Duration.seconds(1));
   now += 1_000_000_000;
   lines.push(`${own.has("short")} ${own.has("bad")}`);
+  // What the load itself writes says more than what it gives.
+  const given = await own.getOrLoad("own", async () => {
+    own.set("own", "written");
+    return "given";
+  }, Duration.days(106_751));
+  // The longest time there is ends after the clock does.
+  own.set("long", "for ever", Duration.days(106_751));
+  lines.push(`${given} ${own.get("own")} ${own.get("long")}`);
   return lines;
 }
 

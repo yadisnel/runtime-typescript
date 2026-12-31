@@ -116,6 +116,12 @@ export function beginPath(ctx: Ctx): (() => void) | undefined {
   return last === undefined ? undefined : oldBefore.begin(last);
 }
 
+/** `f` for the path of the request that runs, also when it goes on after it. */
+export function ofPath<R>(f: () => Promise<R>): () => Promise<R> {
+  const last = oldBefore.value;
+  return last === undefined ? f : () => oldBefore.run(last, f);
+}
+
 /** Whether a result that began at the step `begun` is old for the request that runs. */
 export function isBefore(begun: i64): boolean {
   const last = oldBefore.value;

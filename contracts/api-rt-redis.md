@@ -323,7 +323,7 @@ subscribe(...channels: string[]): AsyncIterable<{ channel: string; message: stri
 
 The subscription starts with the loop and ends with it. When the connection is lost the loop throws its error, since the
 messages of that time do not come back. A loop that leaves 64 MiB of messages without reading gets
-`ERR_REDIS_SLOW_SUBSCRIBER`.
+`ERR_REDIS_SLOW_SUBSCRIBER`. A channel that the user of the server may not hear throws `ERR_REDIS_REPLY`.
 
 ### `Redis.prototype.psubscribe`
 
@@ -349,7 +349,7 @@ xread(streams: [string, string][], options?: { count?: i64; block?: Duration }):
 ```
 
 The entries of each stream after the id that goes with its name, up to `count` for each one. With `block` it waits that long
-for one to come; without any the list is empty.
+for one to come, or without a limit when it is zero; without any the list is empty.
 
 ### `Redis.prototype.xreadgroup`
 
@@ -449,7 +449,8 @@ run(keys: string[], args: string[]): Promise<RespValue>;
 exec(): Promise<RespValue[]>;
 ```
 
-Commands are added with the same methods as `Redis`, but `getBytes`, `scan` and the subscriptions. The reply of a command
+Commands are added with the same methods as `Redis`, but `getBytes`, `scan`, `script`, `ping`, `watch` and
+the subscriptions. The reply of a command
 that failed is its `RedisError`.
 
 ### `RedisTransaction.prototype.exec`

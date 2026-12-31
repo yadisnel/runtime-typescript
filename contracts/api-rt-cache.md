@@ -82,7 +82,7 @@ getOrLoad(key: K, load: (key: K) => Promise<V>, ttl?: Duration): Promise<V>;
 
 The value of the key, or the one that `load` gives, which the cache keeps. The calls on the core that come before `load` ends
 wait for the same one. An error goes to all of them and is not kept. Neither is a value whose key got a `set`, a `delete`
-or a `clear` while it was loading.
+or a `clear` while it was loading. A load goes on when the request that began it ends.
 
 ### `LruCache.prototype.stats`
 
@@ -150,3 +150,6 @@ getOrLoad(key: string, load: () => Promise<V>, ttl?: Duration): Promise<V>;
 ```
 
 The value of the key, or the one that `load` gives, which the server keeps. The calls on one core that come together wait for the same answer, and the core gives it again for 1 s without asking the server, or for `ttl` when it is shorter. A `set` or a `delete` of another core or process is seen when that second ends.
+
+What `load` gives does not replace what a `set` has written meanwhile. After a `delete` on the same core it is not written either;
+the core does not hear of one in another core or process, and what was loading stays for `ttl`.

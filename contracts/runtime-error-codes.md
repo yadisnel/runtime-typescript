@@ -137,7 +137,7 @@ every code of `std/`, `rt-std-*`, the runtime and compiled code is in this table
 | `ERR_NATS_NO_RESPONDERS` | `NatsError` | Nobody hears the subject of a request, or no stream has the one of a message |
 | `ERR_NATS_PAYLOAD` | `NatsError` | A message longer than the server takes |
 | `ERR_NATS_PROTOCOL` | `NatsError` | Bytes of the server that are not of NATS |
-| `ERR_NATS_SERVER` | `NatsError` | The server refused the login or closed the connection, with its reason |
+| `ERR_NATS_SERVER` | `NatsError` | The server refused the login, a message or a subscription, or closed the connection, with its reason |
 | `ERR_NATS_SLOW_SUBSCRIBER` | `NatsError` | A subscriber left 64 MiB of messages without reading |
 | `ERR_NATS_SUBJECT` | `NatsError` | A subject with an empty part, a space, or a wildcard where there are none |
 | `ERR_NOT_RESIZABLE` | `TypeError` | `resize` of an `ArrayBuffer` without `maxByteLength` |
@@ -147,7 +147,7 @@ every code of `std/`, `rt-std-*`, the runtime and compiled code is in this table
 | `ERR_PERMITS` | `RangeError` | A semaphore without permits, or a request for a number of permits that it never has |
 | `ERR_REDIRECT_HOST` | `TypeError` | Redirect to another host that the program has not allowed |
 | `ERR_REDIS_CLOSED` | `RedisError` | The client is closed |
-| `ERR_REDIS_COMMAND` | `RedisError` | A command that changes the connection, as `SELECT` or `SUBSCRIBE`, which other commands share |
+| `ERR_REDIS_COMMAND` | `RedisError` | A command that changes the connection, as `SELECT`, `SUBSCRIBE` or `CLIENT REPLY`, which other commands share |
 | `ERR_REDIS_CONFIG` | `RedisError` | A URL or options that `redis.connect` or a command cannot use |
 | `ERR_REDIS_NO_MASTER` | `RedisError` | No Sentinel gives a master, or no node of the cluster has the slot of a key |
 | `ERR_REDIS_PROTOCOL` | `RedisError` | Bytes of the server that are not of RESP3, or a reply of another command |

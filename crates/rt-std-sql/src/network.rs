@@ -132,6 +132,7 @@ impl Remote {
         let limit = Limit::after(Some(time).filter(|time| !time.is_zero()));
         let opened = async {
             let link = Link::connect(host, *port, limit, None).await?;
+            link.keep_alive()?;
             let transport = Line { link, remote: Rc::new(self.clone()), is_secured: false };
             Ok(Server::open(session, transport).await)
         };

@@ -2,7 +2,7 @@ RedisError ERR_REDIS_CONFIG: http: is not `redis:`, `rediss:` nor `unix:`
 RedisError ERR_REDIS_CONFIG: the database is not a number: first
 RedisError ERR_REDIS_CONFIG: `poolSize` starts at 1, and `database` at 0
 RedisError ECONNREFUSED: connect ECONNREFUSED 127.0.0.1:1
-RedisError ERR_REDIS_REPLY: ECONNREFUSED connect ECONNREFUSED 127.0.0.1:1
+RedisError ECONNREFUSED: connect ECONNREFUSED 127.0.0.1:1
 RedisError ERR_REDIS_COMMAND: SELECT changes the connection, which other commands use
 RedisError ERR_REDIS_CONFIG: `nx` and `xx` do not go together
 0

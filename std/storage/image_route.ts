@@ -1,6 +1,7 @@
 // `imageRoute`: the images of a bucket in the size and the format of who asks.
 
 import type { Bytes } from "../bytes/bytes.ts";
+import { shared } from "../core/as_core.ts";
 import { sha256 } from "../crypto/hash.ts";
 import { FsError } from "../fs/errors.ts";
 import { mkdir, remove, writeFile } from "../fs/file.ts";
@@ -139,7 +140,7 @@ class Images {
     const name = `${path}.${wanted.format ?? ""}`;
     let making = this.#making.get(name);
     if (making === undefined) {
-      making = make(path, wanted).finally(() => this.#making.delete(name));
+      making = shared(() => make(path, wanted).finally(() => this.#making.delete(name)));
       this.#making.set(name, making);
     }
     const { file, format } = await making;

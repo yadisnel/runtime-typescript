@@ -1,3 +1,4 @@
+import { asCore } from "../core/as_core.ts";
 // The runs of a task that several processes share. The server keeps a run until some process says that it
 // ended, so that the end of a process loses none. A run may be done twice when its process ends before it says so.
 import { decode, encode } from "../encoding/msgpack.ts";
@@ -7,7 +8,6 @@ import { pause } from "../timer/pause.ts";
 import { retry } from "../timer/retry.ts";
 import { sleep } from "../timer/sleep.ts";
 import { unattended } from "../web/unattended.ts";
-import { asCore } from "./as_core.ts";
 import { LONGEST, type TaskPolicy } from "./own_runs.ts";
 import { enter } from "./task_drain.ts";
 import type { TakenRun, TaskStore } from "./task_store.ts";

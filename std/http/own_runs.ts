@@ -1,12 +1,12 @@
 // The runs of a task on the core that asks for them. They are code of the core, so that they go on when the
 // request that asked for them has ended.
 import { Deque } from "../collections/structures/deque.ts";
+import { asCore } from "../core/as_core.ts";
 import { error as report } from "../lang/console.ts";
 import { Duration } from "../time/duration.ts";
 import { retry } from "../timer/retry.ts";
 import { nanosOf, runAt, timeIn } from "../timer/wait.ts";
 import { unattended } from "../web/unattended.ts";
-import { asCore } from "./as_core.ts";
 import { enter, leave } from "./task_drain.ts";
 
 /** The longest wait between two attempts. */

@@ -41,7 +41,10 @@ subscribe(subject: string, options?: { queue?: string; max?: i64 }): AsyncIterab
 ```
 
 Queue groups spread messages across subscribers. The subscription starts with the loop and ends with it. A loop that leaves
-64 MiB of messages without reading gets `ERR_NATS_SLOW_SUBSCRIBER`.
+64 MiB of messages without reading gets `ERR_NATS_SLOW_SUBSCRIBER`, and one for a subject that the server does not permit gets
+`ERR_NATS_SERVER`.
+
+A header that `Headers` cannot have, which a program in another language may send, is left out of the message.
 
 ### `NatsClient.prototype.request`
 
@@ -49,7 +52,7 @@ Queue groups spread messages across subscribers. The subscription starts with th
 request(subject: string, data: string | Bytes, options?: { timeout?: Duration }): Promise<NatsMessage>;
 ```
 
-Request-reply with a per-core inbox. It waits 5 seconds unless `timeout` says another time, and then throws `ETIMEDOUT`.
+Request-reply with a per-core inbox. It waits 5 seconds unless `timeout` says another time, and then throws `ETIMEDOUT`. A subject that the server does not permit is `ERR_NATS_SERVER`.
 
 ### `NatsClient.prototype.flush`
 
@@ -57,7 +60,8 @@ Request-reply with a per-core inbox. It waits 5 seconds unless `timeout` says an
 flush(): Promise<void>;
 ```
 
-Waits until the server has read all that was published. Without a connection it throws `ECONNRESET`.
+Waits until the server has read all that was published. Without a connection it throws `ECONNRESET`, and `ERR_NATS_SERVER` when the
+server has refused a message since the last `flush`.
 
 ### `NatsClient.prototype.drain`
 

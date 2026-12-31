@@ -20,6 +20,11 @@ interface Found<V> {
   readonly value: V;
 }
 
+/** A value that a core loads for the server, and whether a `set` or a `delete` has said more meanwhile. */
+interface Loading {
+  isOld: boolean;
+}
+
 /** The value of `data`; none for one that another version of the program wrote with another type. */
 function valueOf<V>(data: Bytes): Found<V> | undefined {
   try {
@@ -47,6 +52,8 @@ export class RemoteCache<V> {
   readonly #ttl: Duration;
   readonly #near = new LruCache<string, V>({ maxEntries: NEAR_ENTRIES, ttl: NEAR });
 
+  readonly #loading = new Map<string, Loading>();
+
   constructor(client: Redis, { prefix, ttl }: RemoteOptions) {
     this.#client = client;
     this.#prefix = prefix;
@@ -63,34 +70,53 @@ export class RemoteCache<V> {
   }
 
   async set(key: string, value: V, ttl: Duration = this.#ttl): Promise<void> {
-    this.#near.delete(key);
+    this.#forget(key);
     await this.#client.set(this.#prefix + key, encode(value), { ex: ttl });
     // Somebody may have asked for the old one meanwhile.
-    this.#near.delete(key);
+    this.#forget(key);
   }
 
   async delete(key: string): Promise<void> {
-    this.#near.delete(key);
+    this.#forget(key);
     await this.#client.del(this.#prefix + key);
+    this.#forget(key);
+  }
+
+  /** Forgets what this core has of a key. What it is loading does not go to the server. */
+  #forget(key: string): void {
     this.#near.delete(key);
+    const loading = this.#loading.get(key);
+    if (loading !== undefined) {
+      loading.isOld = true;
+    }
   }
 
   /** The value of `key`, or the one that `load` gives. The calls of a core that come together wait for one answer. */
   async getOrLoad(key: string, load: () => Promise<V>, ttl: Duration = this.#ttl): Promise<V> {
     const near = ttl.compare(NEAR) < 0 ? ttl : NEAR;
-    return await this.#near.getOrLoad(
-      key,
-      async () => {
-        const found = await this.#found(key);
-        if (found !== undefined) {
-          return found.value;
-        }
-        const value = await load();
-        await this.#client.set(this.#prefix + key, encode(value), { ex: ttl });
-        return value;
-      },
-      near,
-    );
+    return await this.#near.getOrLoad(key, () => this.#loaded(key, load, ttl), near);
+  }
+
+  async #loaded(key: string, load: () => Promise<V>, ttl: Duration): Promise<V> {
+    const data = await this.#client.getBytes(this.#prefix + key);
+    const found = data === null ? undefined : valueOf<V>(data);
+    if (found !== undefined) {
+      return found.value;
+    }
+    const own: Loading = { isOld: false };
+    this.#loading.set(key, own);
+    try {
+      const value = await load();
+      if (!own.isOld) {
+        // A `set` of another core or process since then says more than this value.
+        await this.#client.set(this.#prefix + key, encode(value), { ex: ttl, nx: data === null });
+      }
+      return value;
+    } finally {
+      if (this.#loading.get(key) === own) {
+        this.#loading.delete(key);
+      }
+    }
   }
 }
 

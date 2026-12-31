@@ -23,6 +23,9 @@ function answer([name = "", key = "", value = "", ...options]: string[]): string
   commands.push([name, key, ...options].join(" "));
   switch (name) {
     case "SET":
+      if (options.includes("NX") && values.has(key)) {
+        return "_\r\n";
+      }
       values.set(key, value);
       return "+OK\r\n";
     case "DEL":
@@ -110,6 +113,19 @@ export async function run(): Promise<string> {
   values.set("person:old", "a text of another version");
   tell("another type", await people.get("old"));
   tell("another type is loaded", await people.getOrLoad("old", load, Duration.millis(10)));
+
+  // What somebody writes while a value loads says more than that value.
+  const during = (write: () => Promise<void>) => async (): Promise<Person> => {
+    await write();
+    return { name: "Late", age: 0 };
+  };
+  await people.getOrLoad("sam", during(() => people.set("sam", { name: "Sam", age: 1 })));
+  tell("set meanwhile", await people.get("sam"));
+  await people.getOrLoad("kim", during(() => people.delete("kim")));
+  tell("deleted meanwhile", await people.get("kim"));
+  const other = cache.redis<Person>(client, { prefix: "person:", ttl: Duration.minutes(5) });
+  await people.getOrLoad("lia", during(() => other.set("lia", { name: "Lía", age: 1 })));
+  tell("set by another", await people.get("lia"));
 
   await client.close();
   await served;

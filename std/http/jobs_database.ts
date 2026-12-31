@@ -1,6 +1,7 @@
 // The runs of the jobs between the processes that share a database: `[jobs] leader = "database"`.
 // @internal
 
+import { shared } from "../core/as_core.ts";
 import { lead, type Stored } from "../jobs/leader.ts";
 import { type Database, database } from "../sql/database.ts";
 import { runnerOf } from "../sql/runner.ts";
@@ -12,6 +13,15 @@ interface Line {
 let made: Promise<void> | undefined;
 
 async function makeTables(db: Database): Promise<void> {
+  try {
+    await createTables(db);
+  } catch (error) {
+    made = undefined;
+    throw error;
+  }
+}
+
+async function createTables(db: Database): Promise<void> {
   await db.sql`create table if not exists rt_jobs (job varchar(255) primary key, revision bigint not null, state text not null)`;
   await db.sql`create table if not exists rt_job_runs (job varchar(255) not null, place bigint not null, run text not null, primary key (job, place))`;
 }
@@ -19,13 +29,8 @@ async function makeTables(db: Database): Promise<void> {
 /** The database with its tables. When they cannot be made, the next call tries again. */
 async function ready(): Promise<Database> {
   const db = database();
-  made ??= makeTables(db);
-  try {
-    await made;
-  } catch (error) {
-    made = undefined;
-    throw error;
-  }
+  made ??= shared(() => makeTables(db));
+  await made;
   return db;
 }
 
