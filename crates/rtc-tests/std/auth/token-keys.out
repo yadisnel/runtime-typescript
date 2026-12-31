@@ -1,0 +1,21 @@
+-----BEGIN RSA PRIVATE KEY-----: 7 {"alg":"RS256","typ":"JWT"}
+-----BEGIN EC PARAMETERS-----: 7 {"alg":"ES256","typ":"JWT"}
+-----BEGIN EC PRIVATE KEY-----: 7 {"alg":"ES384","typ":"JWT"}
+an empty text: ERR_CRYPTO_KEY, ERR_CRYPTO_KEY
+no bytes: ERR_CRYPTO_KEY, ERR_CRYPTO_KEY
+bytes of a PEM: ERR_CRYPTO_KEY, ERR_CRYPTO_KEY
+P-521: ERR_CRYPTO_KEY, ERR_CRYPTO_KEY
+no PEM: ERR_CRYPTO_KEY, ERR_CRYPTO_KEY
+a public key: ERR_CRYPTO_KEY, ERR_JWT_ALGORITHM
+iat is now: true
+exp: undefined
+{"alg":"ES256","kid":"of the key","typ":"JWT"}: claims
+{"alg":"ES256","kid":"of the options","typ":"JWT"}: options
+expired and of another key: ERR_JWT_SIGNATURE
+expired and of another audience: ERR_JWT_EXPIRED
+a second out of the tolerance: ERR_JWT_EXPIRED
+nbf of text: ERR_JWT_CLAIM
+iat of text: ERR_JWT_CLAIM
+aud of a number: ERR_JWT_CLAIM
+no issuer: ERR_JWT_CLAIM
+exp asked for: ERR_VALIDATION

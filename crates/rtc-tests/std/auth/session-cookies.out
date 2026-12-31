@@ -1,0 +1,16 @@
+written: __Host-session=…; Path=/; Expires=…; HttpOnly; Secure; SameSite=Lax
+minutes: 120
+another name: sid=…; Path=/; Expires=…; HttpOnly; Secure; SameSite=Lax
+destroyed: __Host-session=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; Secure; SameSite=Lax
+read after it: null
+nobody regenerates: true
+a copy: 7
+in its second half: 7
+not written again: true
+another replica: 7
+the same secret: 7
+another secret: null
+no variable: null
+no secrets: ERR_CRYPTO_KEY
+an empty one: ERR_CRYPTO_KEY
+an empty one of two: ERR_CRYPTO_KEY

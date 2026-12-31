@@ -12,9 +12,10 @@ const MEMORY_KIB: i32 = 65536;
 const ITERATIONS: i32 = 3;
 const PARALLELISM: i32 = 4;
 const SALT_LENGTH: i32 = 16;
-const HASH_LENGTH: i64 = 32;
 /** The start of a hash of now, up to its salt. */
 const CURRENT = `$argon2id$v=19$m=${MEMORY_KIB},t=${ITERATIONS},p=${PARALLELISM}$`;
+/** The rest of it: the 16 bytes of the salt and the 32 of the key. */
+const CURRENT_REST = /^[A-Za-z0-9+/]{22}\$[A-Za-z0-9+/]{43}$/;
 
 const ARGON2ID = /^\$argon2id\$v=19\$m=(\d{1,9}),t=(\d{1,9}),p=(\d{1,9})\$([^$]+)\$([^$]+)$/;
 const SCRYPT_TEXT = /^\$scrypt\$ln=(\d{1,2}),r=(\d{1,9}),p=(\d{1,9})\$([^$]+)\$([^$]+)$/;
@@ -138,6 +139,5 @@ export async function verify(password: string, phc: string): Promise<boolean> {
  * ```
  */
 export function needsRehash(phc: string): boolean {
-  const { expected } = argon2Of(phc) ?? {};
-  return !phc.startsWith(CURRENT) || expected?.length !== HASH_LENGTH;
+  return !phc.startsWith(CURRENT) || !CURRENT_REST.test(phc.slice(CURRENT.length));
 }
