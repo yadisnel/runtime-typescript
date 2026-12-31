@@ -46,10 +46,7 @@ pub(crate) fn join(program: &mut Program, modules: &mut [ModuleIr]) {
     }
     program.thenables = Some(Thenables { adopted, forwarded });
     for module in own {
-        if !module.imports.contains(&file) {
-            module.imports.push(file);
-            module.imports.sort_unstable();
-        }
+        module.needs([file]);
     }
 }
 

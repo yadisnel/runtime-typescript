@@ -79,10 +79,7 @@ pub(crate) fn join(program: &mut Program, modules: &mut [ModuleIr]) {
     }
     program.generators = Some(Generators { made, made_async, yielded, ended });
     for module in with_one {
-        if !module.imports.contains(&file) {
-            module.imports.push(file);
-            module.imports.sort_unstable();
-        }
+        module.needs([file]);
     }
 }
 

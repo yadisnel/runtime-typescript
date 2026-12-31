@@ -263,11 +263,7 @@ pub(crate) fn link(program: &mut Program) {
         // What is still a member of a global is a value, not what a call calls.
         change_expressions(&mut module.ast, &mut |expr| calls.change_value(expr));
         calls.instantiate_read(&mut module.ast);
-        let used = calls.used.into_iter().filter(|file| *file != module.file);
-        let new: Vec<usize> = used.filter(|file| !module.imports.contains(file)).collect();
-        module.imports.extend(new);
-        module.imports.sort_unstable();
-        module.imports.dedup();
+        module.needs(calls.used);
     }
     lang_thenables::join(program, &mut modules);
     lang_generators::join(program, &mut modules);

@@ -171,6 +171,21 @@ impl ModuleIr {
     pub(crate) fn leads(&self) -> impl Iterator<Item = usize> {
         self.imports.iter().copied().chain(self.loads.iter().map(|(_, file)| *file))
     }
+
+    /// The files that run before it: an import of types runs nothing.
+    pub fn runs_after(&self) -> impl Iterator<Item = usize> {
+        self.imports.iter().copied().filter(|file| !self.only_typed.contains(file))
+    }
+
+    /// Makes `files` run before it, since the code that the compiler wrote in it reads them.
+    pub(crate) fn needs(&mut self, files: impl IntoIterator<Item = usize>) {
+        for file in files.into_iter().filter(|file| *file != self.file).collect::<Vec<_>>() {
+            self.only_typed.retain(|typed| *typed != file);
+            self.imports.push(file);
+        }
+        self.imports.sort_unstable();
+        self.imports.dedup();
+    }
 }
 
 /// The key of an expression node: its file, its span and its kind, since a node and its only child may share a span.
@@ -731,7 +746,8 @@ impl Program {
         out
     }
 
-    /// Whether a server runs the module of `file`: only the browser runs one that nothing but `import()` leads to.
+    /// Whether a server runs the module of `file`. It runs none that only imports of types and calls of `import()`
+    /// lead to.
     #[must_use]
     pub fn runs(&self, file: usize) -> bool {
         !self.asleep.contains(&file)
@@ -741,9 +757,10 @@ impl Program {
         // The order depends on where a cycle is entered: at the first of the files.
         modules.sort_by_key(|m| m.file);
         self.asleep = crate::lazy_imports::asleep(&modules);
-        let imports: Vec<(usize, Vec<usize>)> = modules.iter().map(|m| (m.file, m.imports.clone())).collect();
-        let (order, mut entries) = initialization_order(&imports);
-        entries.retain(|file| self.runs(*file));
+        let after = |m: &ModuleIr| (m.file, m.runs_after().collect());
+        let imports: Vec<(usize, Vec<usize>)> = modules.iter().map(after).collect();
+        let running: Vec<(usize, Vec<usize>)> = imports.iter().filter(|(file, _)| self.runs(*file)).cloned().collect();
+        let ((order, _), (_, entries)) = (initialization_order(&imports), initialization_order(&running));
         modules.sort_by_key(|m| order.iter().position(|f| *f == m.file));
         (self.modules, self.entries) = (modules, entries);
     }

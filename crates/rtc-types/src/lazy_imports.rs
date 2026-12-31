@@ -17,6 +17,8 @@ use crate::intern::{TypeId, well_known};
 use crate::ir::{ModuleIr, Program};
 use crate::jsx_calls::ELEMENTS;
 use crate::jsx_tree::Tree;
+use crate::lang::is_core;
+use crate::library::ERRORS_NAME;
 use crate::links::Links;
 
 /// The function of [`ELEMENTS`] that throws, and its name in the code that calls it, which no program writes.
@@ -75,19 +77,15 @@ pub(crate) fn only_typed(links: &Links, file: usize, ast: &Module) -> Vec<usize>
     of(ImportKind::Type).difference(&of(ImportKind::Value)).copied().collect()
 }
 
-/// The files of `modules`, in the order of their files, that no server runs: those that only a call of `import()` leads
-/// to, although others import their types.
+/// The files of `modules`, in the order of their files, that no server runs: those that only imports of types and calls
+/// of `import()` lead to. The code that the compiler writes reads the modules of the language, which always run.
 pub(crate) fn asleep(modules: &[ModuleIr]) -> BTreeSet<usize> {
-    let loaded: HashSet<usize> = modules.iter().flat_map(|module| &module.loads).map(|(_, file)| *file).collect();
-    if loaded.is_empty() {
+    if modules.iter().all(|module| module.loads.is_empty() && module.only_typed.is_empty()) {
         return BTreeSet::new();
     }
     let by_file: HashMap<usize, &ModuleIr> = modules.iter().map(|module| (module.file, module)).collect();
     let all = |module: &ModuleIr| -> Vec<usize> { module.leads().collect() };
-    let run = |module: &ModuleIr| -> Vec<usize> {
-        let is_run = |file: &&usize| !(loaded.contains(*file) && module.only_typed.contains(*file));
-        module.imports.iter().filter(is_run).copied().collect()
-    };
+    let run = |module: &ModuleIr| -> Vec<usize> { module.runs_after().collect() };
     let named: HashSet<usize> = modules.iter().flat_map(all).collect();
     // A circle that nothing leads to starts at its first file.
     let (first, others): (Vec<usize>, Vec<usize>) =
@@ -99,6 +97,8 @@ pub(crate) fn asleep(modules: &[ModuleIr]) -> BTreeSet<usize> {
             reach(&by_file, &all, file, &mut seen);
         }
     }
+    let of_language = modules.iter().filter(|module| is_core(&module.name) || module.name == ERRORS_NAME);
+    starts.extend(of_language.map(|module| module.file));
     let mut runs = HashSet::new();
     for file in starts {
         reach(&by_file, &run, file, &mut runs);

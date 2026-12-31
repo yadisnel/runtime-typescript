@@ -151,7 +151,7 @@ impl Walk<'_, '_> {
             if seen.insert(file)
                 && let Some(module) = self.model.program.module(file)
             {
-                files.extend(module.imports.iter().filter(|file| self.model.program.runs(**file)));
+                files.extend(module.runs_after());
                 self.function(self.model.modules[&file]);
             }
         }

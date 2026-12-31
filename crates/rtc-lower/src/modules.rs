@@ -421,7 +421,7 @@ fn reaches(program: &Program, from: usize, to: usize) -> bool {
     let mut seen = HashSet::new();
     let mut pending = vec![from];
     while let Some(file) = pending.pop() {
-        for &next in program.module(file).map_or(&[][..], |m| &m.imports) {
+        for next in program.module(file).into_iter().flat_map(ModuleIr::runs_after) {
             if next == to {
                 return true;
             }
