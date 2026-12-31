@@ -75,8 +75,10 @@ impl Constraints {
             self.check(&GeneralName::Directory(c.subject.clone()))?;
         }
         if !c.subject_alt_names.iter().any(|g| matches!(g, GeneralName::Email(_))) {
-            for email in c.subject.values(oid::EMAIL_ADDRESS) {
-                self.check(&GeneralName::Email(email))?;
+            let attributes = c.subject.rdns().iter().flatten();
+            for email in attributes.filter(|a| a.oid == oid::EMAIL_ADDRESS) {
+                // One that is no text has no host, so no constraint on addresses lets it through.
+                self.check(&GeneralName::Email(email.text().unwrap_or_default()))?;
             }
         }
         c.subject_alt_names.iter().try_for_each(|g| self.check(g))
@@ -114,7 +116,7 @@ fn within(name: &GeneralName, constraint: &GeneralName) -> Option<bool> {
             let host = uri_host(n).filter(|h| crate::ip::parse(h).is_none())?;
             Some(host_within(host, c))
         }
-        (GeneralName::Directory(n), GeneralName::Directory(c)) => Some(n.starts_with(c)),
+        (GeneralName::Directory(n), GeneralName::Directory(c)) => n.compare_start(c),
         (GeneralName::Ip(n), GeneralName::Ip(c)) => Some(
             c.len() == 2 * n.len()
                 && n.iter().zip(&c[..n.len()]).zip(&c[n.len()..]).all(|((a, b), m)| a & m == b & m),

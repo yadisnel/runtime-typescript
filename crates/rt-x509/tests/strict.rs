@@ -206,6 +206,44 @@ fn a_name_that_cannot_be_compared_fails_a_constraint_on_its_form() {
     assert_eq!(permitting(uri("example.com"), uri("https://example.com:8/x")), Ok(()));
 }
 
+/// A name with one attribute, whose value may break the rules of its type.
+fn odd_name(attribute: &[u8], tag: u8, value: &[u8]) -> Name {
+    let pair = der::sequence(&[&der::object_id(attribute), &der::tlv(tag, value)]);
+    let set = der::constructed(tag::SET, &[&pair]);
+    Name::from_der(&der::sequence(&[&set])).expect("a name")
+}
+
+/// Verifies a certificate of `subject` whose CA has `subtree`, excluded or permitted.
+fn verify_subject(is_excluded: bool, subtree: GeneralName, subject: Name) -> Result<(), Error> {
+    let (root, ca, k) = ca_with(constraint(&subtrees(u8::from(is_excluded), &[subtree])));
+    let p = CertificateParams { subject, ..params(3, "leaf", false) };
+    let leaf = generate::issue(&p, &key(3).public_key(), &ca, &k).expect("a valid leaf");
+    verify(&leaf, &[ca], &root)
+}
+
+#[test]
+fn a_subject_with_an_unreadable_text_does_not_escape_a_constraint() {
+    // A PrintableString has no `&`, and other readers show the name that the CA excludes.
+    let company = |value: &str| Name::build(&[(oid::ORGANIZATION, value)]);
+    let odd = odd_name(oid::ORGANIZATION, tag::PRINTABLE_STRING, b"AT&T");
+    for is_excluded in [true, false] {
+        let subtree = GeneralName::Directory(company("AT&T"));
+        assert_eq!(verify_subject(is_excluded, subtree, odd.clone()), Err(Error::NameConstraints));
+    }
+    let excluded = || GeneralName::Directory(company("AT&T"));
+    assert_eq!(verify_subject(true, excluded(), company("Other")), Ok(()));
+    // Another attribute is not the one of the constraint, whatever its value is.
+    let place = odd_name(oid::LOCALITY, tag::PRINTABLE_STRING, b"A&B");
+    assert_eq!(verify_subject(true, excluded(), place), Ok(()));
+    // An address in the subject that is not ASCII.
+    let address = odd_name(oid::EMAIL_ADDRESS, tag::IA5_STRING, b"\xe9@example.com");
+    for is_excluded in [true, false] {
+        let result = verify_subject(is_excluded, email("example.com"), address.clone());
+        assert_eq!(result, Err(Error::NameConstraints));
+    }
+    assert_eq!(verify_subject(true, dns("example.com"), address), Ok(()));
+}
+
 #[test]
 fn an_empty_constraint_covers_every_name_of_its_form() {
     assert_eq!(excluding(email(""), email("a@example.com")), Err(Error::NameConstraints));

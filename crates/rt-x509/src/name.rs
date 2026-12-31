@@ -102,6 +102,19 @@ fn rdn_eq(a: &[Attribute], b: &[Attribute]) -> bool {
     a.len() == b.len() && sorted(a) == sorted(b)
 }
 
+/// Whether two RDNs are the same one, or `None` when they have the same attributes and a value that breaks the rules of
+/// its type, which other readers may show as the one it is not equal to here.
+fn compare_rdns(a: &[Attribute], b: &[Attribute]) -> Option<bool> {
+    let types = |rdn: &[Attribute]| {
+        let mut types: Vec<_> = rdn.iter().map(|x| x.oid.clone()).collect();
+        types.sort_unstable();
+        types
+    };
+    let is_equal = rdn_eq(a, b);
+    let is_unreadable = a.iter().chain(b).any(|x| x.text().is_none());
+    (is_equal || !is_unreadable || types(a) != types(b)).then_some(is_equal)
+}
+
 /// RFC 4514 short names of the attribute types.
 const SHORT_NAMES: &[(&[u8], &str)] = &[
     (oid::COMMON_NAME, "CN"),
@@ -227,8 +240,23 @@ impl Name {
     /// directoryName, RFC 5280, 4.2.1.10).
     #[must_use]
     pub fn starts_with(&self, prefix: &Name) -> bool {
-        prefix.rdns.len() <= self.rdns.len()
-            && prefix.rdns.iter().zip(&self.rdns).all(|(a, b)| rdn_eq(a, b))
+        self.compare_start(prefix) == Some(true)
+    }
+
+    /// What [`Name::starts_with`] says, or `None` when it depends on a value that cannot be read.
+    pub(crate) fn compare_start(&self, prefix: &Name) -> Option<bool> {
+        if prefix.rdns.len() > self.rdns.len() {
+            return Some(false);
+        }
+        let mut starts = Some(true);
+        for (a, b) in prefix.rdns.iter().zip(&self.rdns) {
+            match compare_rdns(a, b) {
+                Some(true) => {}
+                Some(false) => return Some(false),
+                None => starts = None,
+            }
+        }
+        starts
     }
 
     /// The RFC 4514 string: RDNs from the last to the first, joined with commas.
