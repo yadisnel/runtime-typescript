@@ -11,6 +11,7 @@ import zipfile
 import special
 
 ONLINE = {"CARGO_NET_OFFLINE": "false"}
+PROFILING = "\n[observability]\nprofiling = true\n"
 
 
 class NotReady(Exception):
@@ -89,9 +90,12 @@ def copied(root: pathlib.Path, folder: str) -> tuple[pathlib.Path, pathlib.Path]
     return rt, copy
 
 
-def project(root: pathlib.Path, folder: str) -> dict:
-    """A project of rt, built for release."""
+def project(root: pathlib.Path, folder: str, settings: str = "") -> dict:
+    """A project of rt, built for release with `settings` at the end of its `rt.toml`."""
     rt, copy = copied(root, folder)
+    if settings:
+        with (copy / "rt.toml").open("a", encoding="utf-8") as manifest:
+            manifest.write(settings)
     output([rt, "build", "--release", "-C", copy], root)
     return {"command": [str(copy / "dist" / copy.name)], "version": output([rt, "--version"], root)}
 
@@ -106,6 +110,7 @@ def development(root: pathlib.Path, folder: str) -> dict:
 MAKERS = {
     "oha": oha,
     "rt": lambda root: project(root, "examples/techempower"),
+    "rt profiled": lambda root: project(root, "examples/techempower", PROFILING),
     "node": node,
     "bun": bun,
     "axum": lambda root: crate(root, "axum"),

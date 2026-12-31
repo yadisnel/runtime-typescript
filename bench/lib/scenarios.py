@@ -1,8 +1,11 @@
 """The scenarios of `contracts/api-bench.md` that load a server: the requests of each one, and what a round measures."""
 
+import concurrent.futures
 import dataclasses
 import pathlib
+import statistics
 import subprocess
+import urllib.request
 
 import answers
 import loads
@@ -10,6 +13,8 @@ import machine
 import servers
 
 WARM_UP_SECONDS = 5
+# What a server may take to write a profile once its time is over.
+PROFILE_PATIENCE = 30
 PIPELINE = pathlib.Path(__file__).with_name("pipeline.lua")
 MOST_THREADS = 64
 
@@ -57,6 +62,7 @@ ALL = {
     "size": Scenario({}, programs=("fullstack",)),
     "dev-cycle": Scenario({}, programs=("modules-200",)),
     "client": Scenario({}, programs=("rt client", "reqwest"), helpers=("axum",)),
+    "profile": Scenario({}, programs=("rt profiled",)),
     "reference": Scenario(
         {"plaintext": PLAINTEXT["256 connections"], "json": JSON},
         rates=(0.5,),
@@ -95,6 +101,32 @@ class Client:
         given = ["-z", f"{seconds}s", "-c", str(load.connections), "-q", f"{rate:.0f}", "--latency-correction"]
         address = f"http://127.0.0.1:{servers.PORT}{load.path}"
         return loads.of_oha(self._run([self.oha, "--no-tui", "--output-format", "json", *given, address]))
+
+
+def take_profile(seconds: int) -> None:
+    """Asks the server for a profile of its cores, and waits for it."""
+    address = f"http://127.0.0.1:{servers.PORT}/_rt/debug/profile?seconds={seconds}"
+    try:
+        with urllib.request.urlopen(address, timeout=seconds + PROFILE_PATIENCE) as given:
+            given.read()
+    except OSError as error:
+        raise loads.FailedLoad(f"the server gives no profile: {error}") from error
+
+
+def profiled(client: Client) -> dict[str, float]:
+    """What the server gives with nobody asking for a profile and while it takes one. The turns go there and back, so a
+    machine that gets slower changes both the same."""
+    answers.check(servers.PORT, JSON.path)
+    client.most(JSON, WARM_UP_SECONDS)
+    found: dict[str, list[float]] = {"idle": [], "profiled": []}
+    with concurrent.futures.ThreadPoolExecutor(1) as pool:
+        for name in ("idle", "profiled", "profiled", "idle"):
+            # The profile lasts longer than the load, which is all inside it.
+            taken = pool.submit(take_profile, JSON.seconds + 1) if name == "profiled" else None
+            found[name].append(client.most(JSON, JSON.seconds)["requests_per_second"])
+            if taken is not None:
+                taken.result()
+    return {f"{name} requests_per_second": statistics.fmean(rates) for name, rates in found.items()}
 
 
 def round_of(scenario: Scenario, client: Client, startup_ms: float) -> dict[str, float]:

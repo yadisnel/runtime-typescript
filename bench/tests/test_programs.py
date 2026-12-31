@@ -136,6 +136,14 @@ class Programs(unittest.TestCase):
         self.assertEqual(made, {"command": [str(copy / "dist/techempower")], "version": "rt 0.1.0"})
         self.assertEqual([file.name for file in copy.iterdir()], ["rt.toml"])
 
+    def test_the_program_of_the_profiles_lets_them_be_taken(self):
+        write(self.root / "target/tmp/toolchain/bin/rt", TOOL.format(answer="rt 0.1.0"))
+        own = write(self.root / "examples/techempower/rt.toml", "[server]\nport = 8080\n")
+        prepare.make(self.root, ["rt profiled"])
+        built = (self.root / "target/bench/techempower/rt.toml").read_text(encoding="utf-8")
+        self.assertEqual(built, "[server]\nport = 8080\n\n[observability]\nprofiling = true\n")
+        self.assertEqual(own.read_text(encoding="utf-8"), "[server]\nport = 8080\n")
+
     def test_a_project_in_development_has_the_route_that_is_saved(self):
         rt = write(self.root / "target/tmp/toolchain/bin/rt", TOOL.format(answer="rt 0.1.0"))
         write(self.root / "examples/modules-200/src/routes/index.tsx", "")

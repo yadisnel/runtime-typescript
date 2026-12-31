@@ -99,6 +99,17 @@ The client of `rt:http` and `reqwest`, 256 requests at a time against the axum a
 
 At least 90 % of the requests per second of `reqwest`.
 
+### `scenario profile`
+
+```ts
+TechEmpower JSON serialization while `/_rt/debug/profile` samples the cores, and with nobody asking for it
+```
+
+A round measures `examples/techempower`, with `[observability] profiling = true`, four times: alone, with a profile, with
+a profile and alone. The number of each kind is the mean of its two times.
+
+With a profile, at least 98 % of the requests per second that it has without one.
+
 ### `scenario reference`
 
 ```ts

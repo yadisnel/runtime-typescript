@@ -263,6 +263,32 @@ class Harness(unittest.TestCase):
         self.assertEqual(self.run_bench("size", "--rounds", "1")[0], 0)
         self.assertEqual(self.result()["targets"]["fullstack"]["metrics"]["executable MB"]["mean"], 2.5)
 
+    def profiles(self, status: int) -> dict:
+        """The result of a round with a server that answers `status` to who asks for a profile."""
+        text = SERVER.replace("send_response(200)", f"send_response({status} if 'profile' in self.path else 200)")
+        said = "print(self.path, file=open(os.environ['BENCH_CALLS'], 'a')); body = b''"
+        head = "        self.send_header"
+        text = text.replace(head, f"        if 'profile' in self.path: {said}\n{head}", 1)
+        (self.folder / "server.py").write_text(text, encoding="utf-8")
+        self.made["rt profiled"] = {"command": [sys.executable, str(self.folder / "server.py")], "version": "1"}
+        code, out = self.run_bench("profile", "--rounds", "1")
+        self.assertEqual(code, 0, out)
+        return self.result()["targets"]["rt profiled"]
+
+    def test_the_same_load_comes_with_a_profile_and_without_one(self):
+        metrics = self.profiles(200)["metrics"]
+        self.assertEqual(
+            {name: found["mean"] for name, found in metrics.items()},
+            {"idle requests_per_second": 1000.0, "profiled requests_per_second": 1000.0},
+        )
+        calls = self.calls.read_text(encoding="utf-8").splitlines()
+        self.assertEqual(calls.count("/_rt/debug/profile?seconds=16"), 2)
+        # The warm-up and four turns.
+        self.assertEqual(sum(call.endswith("/json") for call in calls), 5)
+
+    def test_a_server_that_gives_no_profile_is_not_measured(self):
+        self.assertIn("the server gives no profile: HTTP Error 501", self.profiles(501)["reason"])
+
     def test_the_slow_clients_are_of_the_server_that_runs(self):
         with mock.patch.object(bench.special, "slow_clients", return_value={"bytes for each request": 4096.0}) as slow:
             self.assertEqual(self.run_bench("slow-clients", "--rounds", "1", "--targets", "rt")[0], 0)

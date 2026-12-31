@@ -48,6 +48,14 @@ class Goals(unittest.TestCase):
             ],
         )
 
+    def test_a_profile_takes_less_than_two_per_cent(self):
+        def found(rate: float) -> list[str]:
+            rates = {"idle requests_per_second": 100.0, "profiled requests_per_second": rate}
+            return goals.lines(result("profile", rt_profiled=rates))
+
+        what = "- profiled requests_per_second of rt profiled: at least 0.98 times idle requests_per_second"
+        self.assertEqual([found(98.5), found(97.5)], [[f"{what}, met"], [f"{what}, not met"]])
+
     def test_a_result_without_the_program_has_no_goals(self):
         self.assertEqual(goals.lines(result("json", node={"json requests_per_second": 1.0})), [])
         self.assertEqual(goals.lines(result("reference", rt={"startup_ms": 1.0})), [])

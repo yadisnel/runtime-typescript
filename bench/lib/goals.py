@@ -28,6 +28,9 @@ GOALS = {
     "slow-clients": Goal("bytes for each request", 8192),
     "dev-cycle": Goal("save_to_answer_ms", 300, program="modules-200"),
     "client": Goal("requests_per_second", 0.9, program="rt client", at_least=True, other="reqwest"),
+    "profile": Goal(
+        "profiled requests_per_second", 0.98, program="rt profiled", at_least=True, metric="idle requests_per_second"
+    ),
 }
 
 

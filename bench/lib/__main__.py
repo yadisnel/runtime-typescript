@@ -60,6 +60,8 @@ def measured(asked, target: servers.Target, client, cpus: list[int], made: dict)
         with servers.running(target, cpus, LOG) as (process, startup_ms):
             if name == "slow-clients":
                 return special.slow_clients(process.pid, servers.PORT)
+            if name == "profile":
+                return scenarios.profiled(client)
             with slowdown.slowed(process.pid, asked.slowed):
                 return scenarios.round_of(scenarios.ALL[name], client, startup_ms)
 
