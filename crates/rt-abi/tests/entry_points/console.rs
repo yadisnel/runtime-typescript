@@ -43,9 +43,11 @@ fn each_call_writes_its_text_once_to_its_stream() {
 }
 
 #[test]
-fn the_time_goes_on_and_never_back() {
+fn the_time_starts_with_the_core_and_never_goes_back() {
+    let _core = Core::start();
+    std::thread::sleep(std::time::Duration::from_millis(2));
     let first = rt_console_time();
     std::thread::sleep(std::time::Duration::from_millis(2));
     let second = rt_console_time();
-    assert!(first >= 0.0 && second - first >= 2.0, "{first} {second}");
+    assert!(first >= 2.0 && second - first >= 2.0, "{first} {second}");
 }

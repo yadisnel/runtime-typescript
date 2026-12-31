@@ -100,6 +100,7 @@ pub const ABI_VERSION: u32 = 36;
 ///
 /// When the core has no heap.
 pub fn start_core() {
+    console_entry::start();
     error::register_types();
     microtasks::start();
     rt_gc::Heap::add_root_source(rejection::roots);
