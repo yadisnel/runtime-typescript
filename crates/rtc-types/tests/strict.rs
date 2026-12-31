@@ -176,6 +176,12 @@ const FORMS: &[(&str, &str, u32, u32)] = &[
         53,
     ),
     ("export const r: unknown = /a/.compile(\"b\");\n", "strict::annex-b", 1, 31),
+    (
+        "const none = (): never => {\n  throw new Error();\n};\nexport const r: RegExp = {\n  compile: none,\n  exec: none,\n  test: none,\n  toString: none,\n  source: \"\",\n  flags: \"\",\n  global: true,\n  ignoreCase: true,\n  multiline: true,\n  sticky: true,\n  unicode: true,\n  dotAll: true,\n  hasIndices: true,\n  unicodeSets: true,\n  lastIndex: 0,\n  [Symbol.match]: none,\n  [Symbol.matchAll]: none,\n  [Symbol.replace]: none,\n  [Symbol.search]: none,\n  [Symbol.split]: none,\n};\n",
+        "strict::annex-b",
+        5,
+        3,
+    ),
     ("export const text: unknown = escape(\"a b\");\n", "strict::annex-b", 1, 30),
     ("const a: { valueOf(): unknown } = {};\nexport const b = a.valueOf();\n", "strict::inherited-member", 2, 20),
     (
@@ -487,6 +493,23 @@ const FORMS: &[(&str, &str, u32, u32)] = &[
         11,
     ),
     ("export const a = [[1]].concat([2]);\n", "strict::concat-elements", 1, 31),
+    ("export const a = { one<T>(of: T): T {\n  return of;\n} };\n", "strict::generic-member", 1, 20),
+    ("export const a = { one<T>(of: T): boolean {\n  return of === undefined;\n} };\n", "", 0, 0),
+    ("export const a = { one<T>(...of: T[]): number {\n  return of.length;\n} };\n", "strict::generic-member", 1, 20),
+    ("export const a = { one: <T>(of: T[]): void => {} };\n", "strict::generic-member", 1, 20),
+    (
+        "type One<A> = <T>(of: T) => T | A;\nfunction same<T>(of: T): T {\n  return of;\n}\n\
+         export const a: { one: One<string> } = { one: same };\n",
+        "strict::generic-member",
+        5,
+        42,
+    ),
+    (
+        "interface One {\n  one<T>(of: T): T;\n}\nexport function f(of: One): One {\n  return { ...of };\n}\n",
+        "strict::generic-member",
+        5,
+        15,
+    ),
     ("export const a = [[1]].concat([[2]], [3]);\n", "strict::concat-elements", 1, 38),
     ("export const a = [[1]].concat(...[[2]]);\n", "strict::concat-elements", 1, 35),
     ("const more = [[2]];\nexport const a = [[1]].concat(...more);\n", "strict::concat-elements", 2, 34),

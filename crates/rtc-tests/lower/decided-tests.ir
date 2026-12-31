@@ -488,7 +488,7 @@ block8:
     jump block3 span(166:3)
 }
 
-fn @"rt:lang/array.ts#filter<{ cause?: Error; code?: string; readonly level: 2; message: string; name: string; readonly stack: string; toString: () => string; }, { cause?: Error; code?: string; readonly level: 2; message: string; name: string; readonly stack: string; toString: () => string; }>"(v0: array<ptr>, v1: closure<(ptr, f64, array<ptr>) -> i1>) -> array<ptr> span("rt:lang/array.ts":160:8) {
+fn @"rt:lang/array.ts#filter<{ cause?: Error; code?: string; readonly level: 2; message: string; name: string; readonly stack?: string; toString: () => string; }, { cause?: Error; code?: string; readonly level: 2; message: string; name: string; readonly stack?: string; toString: () => string; }>"(v0: array<ptr>, v1: closure<(ptr, f64, array<ptr>) -> i1>) -> array<ptr> span("rt:lang/array.ts":160:8) {
     local self v0
     local predicate v1
     local kept v3
@@ -720,7 +720,7 @@ declare @"rt:lang/array.ts#filter<string & Failure, string & Failure>"(array<str
 declare @"rt:lang/array.ts#filter<number & Failure, number & Failure>"(array<f64>, closure<(f64, f64, array<f64>) -> i1>) -> array<f64>
 declare @"rt:errors.ts#Error.toString"(struct<0>) -> str
 declare @"rt:lang/array.ts#filter<Failure, Failure>"(array<ptr>, closure<(ptr, f64, array<ptr>) -> i1>) -> array<ptr>
-declare @"rt:lang/array.ts#filter<{ cause?: Error; code?: string; readonly level: 2; message: string; name: string; readonly stack: string; toString: () => string; }, { cause?: Error; code?: string; readonly level: 2; message: string; name: string; readonly stack: string; toString: () => string; }>"(array<ptr>, closure<(ptr, f64, array<ptr>) -> i1>) -> array<ptr>
+declare @"rt:lang/array.ts#filter<{ cause?: Error; code?: string; readonly level: 2; message: string; name: string; readonly stack?: string; toString: () => string; }, { cause?: Error; code?: string; readonly level: 2; message: string; name: string; readonly stack?: string; toString: () => string; }>"(array<ptr>, closure<(ptr, f64, array<ptr>) -> i1>) -> array<ptr>
 declare @"rt:errors.ts#Error.@constructor"(struct<0>, union<1>, union<0>) -> void
 declare @"rt:errors.ts#TypeError.@constructor"(struct<5>, union<1>, union<0>) -> void
 declare @"rt:lang/array.ts#map<Error, string>"(array<ptr>, closure<(ptr, f64, array<ptr>) -> str>) -> array<str>
@@ -823,7 +823,7 @@ block1:
     v6 = alloc_beside struct<2>, v4
     store_field.barrier v6, 0, v5
     v7 = make_closure @main.ts#@adapter.0, v6
-    v8 = call @"rt:lang/array.ts#filter<{ cause?: Error; code?: string; readonly level: 2; message: string; name: string; readonly stack: string; toString: () => string; }, { cause?: Error; code?: string; readonly level: 2; message: string; name: string; readonly stack: string; toString: () => string; }>"(v3, v7)
+    v8 = call @"rt:lang/array.ts#filter<{ cause?: Error; code?: string; readonly level: 2; message: string; name: string; readonly stack?: string; toString: () => string; }, { cause?: Error; code?: string; readonly level: 2; message: string; name: string; readonly stack?: string; toString: () => string; }>"(v3, v7)
     v9 = array_len v8 span(8:18)
     v10 = sitof.f64 v9
     v11 = cast.struct<1> v0 span(8:33)

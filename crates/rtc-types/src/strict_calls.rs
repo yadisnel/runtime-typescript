@@ -85,7 +85,7 @@ pub(crate) fn expr_rules(rules: &mut Rules<'_>, expr: &Expr) {
             }
         }
         Expr::Update(update) => crate::tuple_rules::write_rule(rules, &update.arg),
-        Expr::Object(object) => object_rules(rules, object),
+        Expr::Object(object) => object_rules(rules, expr, object),
         Expr::Tpl(_) | Expr::Bin(_) => coercion_rules(rules, expr),
         Expr::TsAs(cast) => cast_rule(rules, expr, &cast.expr, cast.span),
         Expr::TsTypeAssertion(cast) => cast_rule(rules, expr, &cast.expr, cast.span),
@@ -512,9 +512,14 @@ fn generic_rules(rules: &mut Rules<'_>, span: Span) {
     }
 }
 
-fn object_rules(rules: &mut Rules<'_>, object: &rtc_swc::ast::ObjectLit) {
+/// The rules of an object literal, which is the expression `expr`.
+fn object_rules(rules: &mut Rules<'_>, expr: &Expr, object: &rtc_swc::ast::ObjectLit) {
     spread_rules(rules, object);
     crate::module_values::shorthand_rule(rules, object);
+    if let Some(ty) = rules.type_of(expr) {
+        crate::generic_members::check(rules, object, ty);
+        annex_b::literal_rule(rules, object, ty);
+    }
 }
 
 /// A spread of a value whose type is a type parameter or `unknown` (`strict::object-spread`).

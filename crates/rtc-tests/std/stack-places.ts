@@ -1,5 +1,5 @@
 // The column of each form of call in a stack, which is the one that Node gives.
-const f = (): string => /main.ts:(\d+:\d+)/.exec(new Error("x").stack.split("\n")[2] ?? "")?.[1] ?? "none";
+const f = (): string => /main.ts:(\d+:\d+)/.exec(new Error("x").stack?.split("\n")[2] ?? "")?.[1] ?? "none";
 
 class Parent {
   m(): string {

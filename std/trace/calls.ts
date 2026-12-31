@@ -108,7 +108,7 @@ export function configureReports(to: Destination): void {
 export function report({ error, request, kind, island = "", ip }: Failure): void {
   const call = new Call(telemetryModule(), REPORT)
     .number(timeNow())
-    .text(error.stack)
+    .text(error.stack ?? "")
     .text(kind)
     .text(island)
     .text(request.method)

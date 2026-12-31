@@ -173,6 +173,7 @@ pub const STRICT: &[&str] = &[
     "strict::function-constant",
     "strict::function-constructor",
     "strict::generic-depth",
+    crate::generic_members::GENERIC_MEMBER,
     "strict::global-object",
     "strict::global-write",
     "strict::index-signature",

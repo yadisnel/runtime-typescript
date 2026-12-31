@@ -17,7 +17,7 @@ function stackAt(n: number): string {
   try {
     return `${new Job().go(n)}`;
   } catch (error) {
-    return error instanceof Error ? error.stack : "not an error";
+    return error instanceof Error ? (error.stack ?? "") : "not an error";
   }
 }
 

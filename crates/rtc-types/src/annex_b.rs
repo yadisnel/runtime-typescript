@@ -2,10 +2,11 @@
 //! pages, and the ones of `Object` that read or change the shape of an object at run time. Each has what to write
 //! instead.
 
-use rtc_swc::ast::{Expr, Lit, MemberExpr, MemberProp};
+use rtc_swc::ast::{Expr, Lit, MemberExpr, MemberProp, ObjectLit};
 use rtc_swc::common::{Span, Spanned};
 
-use crate::intern::Type;
+use crate::inherited_members::written;
+use crate::intern::{Type, TypeId};
 use crate::strict_rules::Rules;
 
 /// The code of a member of Annex B.
@@ -111,6 +112,17 @@ pub(crate) fn member_rule(rules: &mut Rules<'_>, member: &MemberExpr) {
     });
     if is_owner {
         rules.emit_at(ANNEX_B, at, message(&name), instead.to_owned());
+    }
+}
+
+/// A literal given as a `RegExp`: the interface asks for `compile`, which is of Annex B.
+pub(crate) fn literal_rule(rules: &mut Rules<'_>, object: &ObjectLit, ty: TypeId) {
+    if rules.type_name(ty) != "RegExp" {
+        return;
+    }
+    let compile = object.props.iter().filter_map(written).find(|(name, _)| name == "compile");
+    if let Some((name, at)) = compile {
+        rules.emit_at(ANNEX_B, at, message(&name), "make a 'RegExp' from a pattern".to_owned());
     }
 }
 

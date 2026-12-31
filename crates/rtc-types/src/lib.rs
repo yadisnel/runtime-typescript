@@ -89,6 +89,7 @@ mod function_members;
 mod function_objects;
 mod function_properties;
 mod functions;
+mod generic_members;
 mod generic_values;
 mod generics;
 mod given_parameters;

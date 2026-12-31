@@ -97,6 +97,7 @@ program per accepted row and one rejected program per code.
 | Mixins and class factories (a function returning a class) | `strict::class-factory` | Composition or generics |
 | A static member read of a value that may hold several classes (`shape.sides` with `shape: typeof Shape`, when another class extends `Shape`). The name of the class, `this`, and a name whose type is a class of a module that no other extends say which one it is | `strict::class-value` | The name of the class, or an object with the values |
 | A spread of a class, and the rest of a pattern that takes one apart (`const { unit, ...others } = Shape`) | `strict::object-spread` | `{ unit: Shape.unit }` |
+| An object literal with a generic method, `{ first<T>(items: T[]): T { … } }`, also as an interface that has one: `const mock: Crypto = { … }`. One whose type parameters are only the types of whole parameters, `has<S>(value: S): boolean`, is accepted | `strict::generic-member` | A class with the method, which `implements` the interface |
 | `experimentalDecorators`, legacy decorators, decorator metadata emit | `strict::legacy-decorator` | Standard decorators |
 | Symbols other than the well-known ones and `unique symbol` constants | `strict::symbol` | A string literal key or a class field |
 | Writes to `globalThis` | `strict::global-write` | A module-level binding |

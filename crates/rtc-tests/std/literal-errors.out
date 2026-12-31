@@ -1,0 +1,9 @@
+Plain:a literal:true:false
+Traced:with a stack:false:false
+TypeError:made:false:true
+a literal
+[object Object]
+[object Object]
+{"name":"Plain","message":"a literal"}
+not an Error
+true

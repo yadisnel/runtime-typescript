@@ -575,12 +575,14 @@ impl Checker {
             ClassMember::AutoAccessor(accessor) => self.field_member(id, &accessor_field(accessor), out),
             ClassMember::Method(method) => {
                 let Some(name) = self.class_key_name(&method.key) else { return };
+                // The library declares it `stack?: string`, so a literal without one is an `Error` too.
+                let is_stack = name == "stack" && method.kind == MethodKind::Getter && self.is_library_class(id);
                 let shape = MethodShape {
                     kind: method.kind,
                     access: access(method.accessibility, id),
                     is_static: method.is_static,
                     is_abstract: method.is_abstract,
-                    is_optional: method.is_optional,
+                    is_optional: method.is_optional || is_stack,
                     key: self.property_key(&method.key),
                 };
                 if method.is_abstract && method.kind != MethodKind::Method {

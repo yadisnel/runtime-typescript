@@ -293,6 +293,29 @@ export class RegExp {
     }
     return all;
   }
+
+  [Symbol.match](text: string): RegExpMatchArray | null {
+    return this.matched(text);
+  }
+
+  [Symbol.matchAll](text: string): Iterator<RegExpExecArray> {
+    return this.allMatches(text);
+  }
+
+  [Symbol.replace](
+    text: string,
+    by: string | ((match: string, ...rest: unknown[]) => string),
+  ): string {
+    return typeof by === "string" ? this.replaced(text, by) : this.replacedBy(text, by);
+  }
+
+  [Symbol.search](text: string): number {
+    return this.place(text);
+  }
+
+  [Symbol.split](text: string, limit?: number): string[] {
+    return this.pieces(text, limit === undefined ? ALL : limit >>> 0);
+  }
 }
 
 /** The ends of a match and of its groups, as `indices` has them. */

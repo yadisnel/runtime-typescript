@@ -288,7 +288,9 @@ impl ModuleCx<'_> {
     /// The signature of the calls of a function: an optional parameter also takes `undefined`.
     pub fn signature(&mut self, signature: &Signature, span: Span) -> Lower<rtc_ir::Signature> {
         if !signature.type_params.is_empty() {
-            return self.fail(span, "a generic function as a value");
+            let value = self.shared.types.borrow_mut().as_value(signature);
+            let Some(value) = value else { return self.fail(span, "a generic function as a value") };
+            return self.signature(&value, span);
         }
         let taken = self.taken(&signature.params);
         let mut params = Vec::new();

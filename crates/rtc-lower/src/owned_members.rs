@@ -11,7 +11,8 @@ use rtc_types::intern::{Access, Property, Type as Checked, TypeId};
 use crate::context::{FunctionCx, Lower, ModuleCx};
 
 impl ModuleCx<'_> {
-    /// The member `name` of one of the types `receivers`, when it is of a class of `std/` whose interface lacks it.
+    /// The member `name` of one of the types `receivers`, when it is of a class of `std/` whose interface lacks it. An
+    /// object may be without a public one that is optional, as the `stack` of a `DOMException`: it reads as `undefined`.
     fn owned_member(&self, receivers: &[TypeId], name: &str) -> Option<Property> {
         let types = self.shared.types.borrow();
         let members = receivers.iter().flat_map(|ty| types.members(*ty)).flat_map(|ty| types.conjuncts(ty));
@@ -19,7 +20,8 @@ impl ModuleCx<'_> {
             let Checked::Object { properties, .. } = types.get(ty) else { return None };
             let own = properties.iter().find(|property| property.name == name)?;
             let asked = types.asked_by_interface(ty)?;
-            (!asked.iter().any(|property| property.name == name)).then(|| own.clone())
+            let may_miss = own.optional && own.access == Access::Public;
+            (!may_miss && !asked.iter().any(|property| property.name == name)).then(|| own.clone())
         })
     }
 

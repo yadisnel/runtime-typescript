@@ -170,7 +170,7 @@ fn generic_functions_given_as_values_keep_their_type_arguments() {
         "function same<T>(value: T): T { return value; }\n",
         "function second<A, B>(first: A, other: B): B { return other; }\n",
         "function mapped<T, U>(values: readonly T[], change: (value: T) => U): U[] { return values.map(change); }\n",
-        "const tools = { same };\n",
+        "class Tools { same = same; } const tools = new Tools();\n",
         "export const all = [[1].map(same), [\"a\"].map(second), mapped([true], tools.same)];\n",
         "export const kept: (value: 1) => number = same;\nexport const each = [1, 2].reduce(second);\n",
     ));

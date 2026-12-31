@@ -1,5 +1,6 @@
 //! A literal given as an interface of the library whose place a class of `std/` takes has only members of the interface.
-//! The interfaces come from the table that links them with their classes, so a new one is covered by being there.
+//! The interfaces come from the table that links them with their classes, so a new one is covered by being there. One
+//! that no literal can be has a rule of the strict subset that says so.
 
 use rtc_analysis::analyze;
 use rtc_analysis::parallel::Here;
@@ -10,6 +11,28 @@ use rtc_types::{File, check, library_interfaces};
 
 /// The most type parameters that an interface of the library has.
 const MOST_ARGUMENTS: usize = 3;
+
+/// The interfaces that no literal can be, with the rule: those with a method that needs its type arguments, and the one
+/// that asks for a member of Annex B.
+const REFUSED: [(&str, &str); 16] = [
+    ("Set", GENERIC),
+    ("RegExp", "strict::annex-b"),
+    ("IteratorObject", GENERIC),
+    ("ArrayIterator", GENERIC),
+    ("MapIterator", GENERIC),
+    ("SetIterator", GENERIC),
+    ("StringIterator", GENERIC),
+    ("RegExpStringIterator", GENERIC),
+    ("Generator", GENERIC),
+    ("Intl$SegmentIterator", GENERIC),
+    ("URLSearchParamsIterator", GENERIC),
+    ("HeadersIterator", GENERIC),
+    ("FormDataIterator", GENERIC),
+    ("ReadableStream", GENERIC),
+    ("ReadableStreamBYOBReader", GENERIC),
+    ("Crypto", GENERIC),
+];
+const GENERIC: &str = "strict::generic-member";
 
 /// How many threads make the programs.
 const WORKERS: usize = 4;
@@ -51,19 +74,26 @@ fn interface(name: &str) -> (String, Vec<Member>) {
     found.unwrap_or_else(|| panic!("no program can name {name}"))
 }
 
-/// The program that makes a literal of the interface `written`, whose methods are written as `method` says.
-fn lowered(written: &str, members: &[Member], method: &str) -> Lowered {
+/// The program that makes a literal of the interface `written`, whose methods are written as `method` says; the rules
+/// that refuse it when no literal can be one.
+fn lowered(written: &str, members: &[Member], method: &str) -> Result<Lowered, Vec<&'static str>> {
     let asked = members.iter().filter(|member| !member.is_optional);
-    let values = asked.map(|m| format!("{}: {},\n", m.name, if m.is_method { method } else { "none()" }));
+    let values =
+        asked.map(|m| if m.is_method { format!("{}{method},\n", m.name) } else { format!("{}: none(),\n", m.name) });
     let text = format!(
         "{VALUES}export function f(): string {{\nconst made: {written} = {{\n{}}};\nreturn typeof made;\n}}\n",
         values.collect::<String>()
     );
     let files = [File { name: "main.ts", text: &text }];
     let checked = check(&files).link();
-    assert!(checked.diagnostics.is_empty(), "{text}\n{:#?}", checked.diagnostics);
+    if !checked.diagnostics.is_empty() {
+        let mut rules: Vec<&str> = checked.diagnostics.iter().map(|found| found.code).collect();
+        rules.dedup();
+        assert!(rules.iter().all(|rule| rule.starts_with("strict::")), "{text}\n{:#?}", checked.diagnostics);
+        return Err(rules);
+    }
     let options = rtc_analysis::Options { handlers: vec![(0, "f".to_owned())], ..Default::default() };
-    lower(analyze(&checked.program, &options, &Here), &files, Options::default())
+    Ok(lower(analyze(&checked.program, &options, &Here), &files, Options::default()))
 }
 
 /// The fields of the object that `f` makes.
@@ -80,28 +110,34 @@ fn fields(written: &str, lowered: &Lowered) -> Vec<String> {
     module.shapes[shape].fields.iter().map(|field| field.name.clone()).collect()
 }
 
-/// The members of its class that a literal of the interface `name` has; none when the literal has no rule, which is an
-/// error of the build, so it never runs.
-fn hidden(name: &str) -> Option<Vec<String>> {
+/// What is wrong with the literals of the interface `name`: the members of its class that they have, what has no rule in
+/// their program, or another rule than the one of [`REFUSED`].
+fn wrong(name: &str) -> Vec<String> {
     let (written, members) = interface(name);
-    let mut programs = ["none()", "fail"].into_iter().map(|method| lowered(&written, &members, method));
-    let program = programs.find(|program| program.unsupported.is_empty())?;
+    let refused: Vec<&str> = REFUSED.iter().filter(|(own, _)| *own == name).map(|(_, rule)| *rule).collect();
     let is_own = |field: &String| members.iter().any(|member| member.name == *field);
-    Some(fields(&written, &program).into_iter().filter(|field| !is_own(field)).collect())
+    let of = |method: &str| match lowered(&written, &members, method) {
+        Err(rules) if rules == refused => Vec::new(),
+        Err(rules) => rules.into_iter().map(str::to_owned).collect(),
+        Ok(_) if !refused.is_empty() => vec!["no rule refuses it".to_owned()],
+        Ok(program) if !program.unsupported.is_empty() => {
+            program.unsupported.iter().map(|found| found.what.clone()).collect()
+        }
+        Ok(program) => fields(&written, &program).into_iter().filter(|field| !is_own(field)).collect(),
+    };
+    [": fail", "(): never { throw new Error(); }"].into_iter().flat_map(of).collect()
 }
 
 #[test]
 fn a_literal_of_an_interface_of_the_library_has_no_member_of_its_class() {
     let names: Vec<&str> = library_interfaces().collect();
-    let found: Vec<(&str, Option<Vec<String>>)> = std::thread::scope(|scope| {
+    let found: Vec<(&str, Vec<String>)> = std::thread::scope(|scope| {
         let some = names.chunks(names.len().div_ceil(WORKERS));
-        let workers: Vec<_> = some
-            .map(|some| scope.spawn(|| some.iter().map(|name| (*name, hidden(name))).collect::<Vec<_>>()))
-            .collect();
+        let workers: Vec<_> =
+            some.map(|some| scope.spawn(|| some.iter().map(|name| (*name, wrong(name))).collect::<Vec<_>>())).collect();
         workers.into_iter().flat_map(|worker| worker.join().expect("the programs of a worker")).collect()
     });
-    let made = found.iter().filter(|(_, hidden)| hidden.is_some()).count();
-    let wrong: Vec<_> = found.iter().filter(|(_, hidden)| hidden.as_ref().is_some_and(|h| !h.is_empty())).collect();
+    assert_eq!(found.len(), names.len());
+    let wrong: Vec<_> = found.iter().filter(|(_, wrong)| !wrong.is_empty()).collect();
     assert!(wrong.is_empty(), "{wrong:#?}");
-    assert!(made > names.len() / 2, "only {made} literals have a rule");
 }

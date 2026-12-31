@@ -150,12 +150,12 @@ block0:
 }
 module "main.ts"
 file "main.ts"
-shape 0 "@error.Error" vtable 0 { name: str, message: str, cause: union<0>, code: union<1>, "@trace": ptr }
-shape 1 "@error.TypeError" extends 0 vtable 1 { name: str, message: str, cause: union<0>, code: union<1>, "@trace": ptr }
-shape 2 "@error.RangeError" extends 0 vtable 2 { name: str, message: str, cause: union<0>, code: union<1>, "@trace": ptr }
-shape 3 "@object.3" extends 0 vtable 3 { name: str, message: str, cause: union<0>, code: union<1>, "@trace": ptr, key: str }
-union 0 = ptr | undefined
-union 1 = str | undefined
+shape 0 "@error.Error" vtable 0 { name: str, message: str, cause: union<1>, code: union<0>, "@trace": ptr }
+shape 1 "@error.TypeError" extends 0 vtable 1 { name: str, message: str, cause: union<1>, code: union<0>, "@trace": ptr }
+shape 2 "@error.RangeError" extends 0 vtable 2 { name: str, message: str, cause: union<1>, code: union<0>, "@trace": ptr }
+shape 3 "@object.3" extends 0 vtable 3 { name: str, message: str, cause: union<1>, code: union<0>, "@trace": ptr, key: str }
+union 0 = str | undefined
+union 1 = ptr | undefined
 vtable 0 { "@get.stack"(struct<0>) -> str = @"rt:errors.ts#Error.@get.stack", toString(struct<0>) -> str = @"rt:errors.ts#Error.toString" }
 vtable 1 extends 0 { "@get.stack"(struct<0>) -> str = @"rt:errors.ts#Error.@get.stack", toString(struct<0>) -> str = @"rt:errors.ts#Error.toString" }
 vtable 2 extends 0 { "@get.stack"(struct<0>) -> str = @"rt:errors.ts#Error.@get.stack", toString(struct<0>) -> str = @"rt:errors.ts#Error.toString" }
@@ -164,9 +164,9 @@ declare @"rt:errors.ts#Error.@get.stack"(struct<0>) -> str
 declare @"rt:errors.ts#Error.toString"(struct<0>) -> str
 declare @"rt:errors.ts#Error.@static.@get.stackTraceLimit"() -> f64
 declare @"rt:errors.ts#Error.@static.@set.stackTraceLimit"(f64) -> void
-declare @"rt:errors.ts#Error.@constructor"(struct<0>, union<1>, union<0>) -> void
-declare @"rt:errors.ts#TypeError.@constructor"(struct<1>, union<1>, union<0>) -> void
-declare @"rt:errors.ts#RangeError.@constructor"(struct<2>, union<1>, union<0>) -> void
+declare @"rt:errors.ts#Error.@constructor"(struct<0>, union<0>, union<1>) -> void
+declare @"rt:errors.ts#TypeError.@constructor"(struct<1>, union<0>, union<1>) -> void
+declare @"rt:errors.ts#RangeError.@constructor"(struct<2>, union<0>, union<1>) -> void
 runtime rt_string_concat(str, str, i8) -> str safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 
@@ -175,14 +175,19 @@ fn @main.ts#stackOf(v0: ptr) -> str span(main.ts:9:1) {
 block0:
     v1 = cast.struct<0> v0 span(10:16)
     v2 = call @"rt:errors.ts#Error.@get.stack"(v1)
-    v3 = iconst.i1 0 span(10:10)
-    branch v3, block1, block2
+    v3 = make_union 0, 0, v2
+    v4 = union_tag v3 span(10:10)
+    v5 = iconst.i32 1
+    v6 = icmp.eq v4, v5
+    branch v6, block1, block2
 block1:
-    unreachable span(10:25)
+    v7 = strconst "none" span(10:25)
+    jump block3(v7) span(10:10)
 block2:
-    jump block3(v2) span(10:10)
-block3(v4: str):
-    return v4 span(10:3)
+    v8 = union_payload v3, 0
+    jump block3(v8)
+block3(v9: str):
+    return v9 span(10:3)
 }
 
 fn @main.ts#run() -> str span(main.ts:13:8) {
@@ -199,43 +204,43 @@ block0:
     call @"rt:errors.ts#Error.@static.@set.stackTraceLimit"(v1) span(15:3)
     v2 = alloc_stack struct<0> span(16:25)
     v3 = undefined
-    v4 = make_union 0, 1, v3
+    v4 = make_union 1, 1, v3
     store_field v2, 2, v4
     v5 = undefined
-    v6 = make_union 1, 1, v5
+    v6 = make_union 0, 1, v5
     store_field v2, 3, v6
     v7 = strconst "plain" span(16:35)
     v8 = undefined span(16:25)
-    v9 = make_union 1, 0, v7
-    v10 = make_union 0, 1, v8
+    v9 = make_union 0, 0, v7
+    v10 = make_union 1, 1, v8
     call @"rt:errors.ts#Error.@constructor"(v2, v9, v10)
     v11 = cast.ptr v2
     v12 = call @main.ts#stackOf(v11) span(16:17)
     v13 = alloc_stack struct<1> span(17:25)
     v14 = undefined
-    v15 = make_union 0, 1, v14
+    v15 = make_union 1, 1, v14
     store_field v13, 2, v15
     v16 = undefined
-    v17 = make_union 1, 1, v16
+    v17 = make_union 0, 1, v16
     store_field v13, 3, v17
     v18 = strconst "typed" span(17:39)
     v19 = undefined span(17:25)
-    v20 = make_union 1, 0, v18
-    v21 = make_union 0, 1, v19
+    v20 = make_union 0, 0, v18
+    v21 = make_union 1, 1, v19
     call @"rt:errors.ts#TypeError.@constructor"(v13, v20, v21)
     v22 = cast.ptr v13
     v23 = call @main.ts#stackOf(v22) span(17:17)
     v24 = alloc_stack struct<2> span(18:25)
     v25 = undefined
-    v26 = make_union 0, 1, v25
+    v26 = make_union 1, 1, v25
     store_field v24, 2, v26
     v27 = undefined
-    v28 = make_union 1, 1, v27
+    v28 = make_union 0, 1, v27
     store_field v24, 3, v28
     v29 = undefined
     v30 = undefined
-    v31 = make_union 1, 1, v29
-    v32 = make_union 0, 1, v30
+    v31 = make_union 0, 1, v29
+    v32 = make_union 1, 1, v30
     call @"rt:errors.ts#RangeError.@constructor"(v24, v31, v32)
     v33 = cast.ptr v24
     v34 = call @main.ts#stackOf(v33) span(18:17)
@@ -248,10 +253,10 @@ block0:
     call @"rt:errors.ts#Error.@static.@set.stackTraceLimit"(v0) span(22:3)
     v40 = alloc_stack struct<3> span(23:19)
     v41 = undefined
-    v42 = make_union 0, 1, v41
+    v42 = make_union 1, 1, v41
     store_field v40, 2, v42
     v43 = undefined
-    v44 = make_union 1, 1, v43
+    v44 = make_union 0, 1, v43
     store_field v40, 3, v44
     v45 = strconst "id" span(23:31)
     call @main.ts#Missing.@constructor(v40, v45) span(23:19)
@@ -315,8 +320,8 @@ block0:
     v3 = iconst.i8 1
     v4 = call_runtime rt_string_concat(v2, v1, v3)
     v5 = undefined span(4:5)
-    v6 = make_union 1, 0, v4
-    v7 = make_union 0, 1, v5
+    v6 = make_union 0, 0, v4
+    v7 = make_union 1, 1, v5
     v8 = cast.struct<0> v0
     call @"rt:errors.ts#Error.@constructor"(v8, v6, v7)
     store_field.barrier v0, 5, v1

@@ -1,0 +1,9 @@
+error[strict::generic-member]: the generic method 'first' of an object literal has one code for all its types
+ --> src/main.ts:2:3
+  |
+2 |   first<T>(items: T[]): T | undefined {
+  |   ^^^^^ 'first' takes type parameters
+  |
+  = help: Write a class with the method, which can implement the interface, and make an object of it.
+
+1 error

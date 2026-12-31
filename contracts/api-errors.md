@@ -5,7 +5,7 @@ Available as globals. Every subclass accepts `(message?: string, options?: { cau
 ### `Error`
 
 ```ts
-declare class Error { constructor(message?: string, options?: { cause?: Error }); name: string; message: string; readonly stack: string; cause?: Error; code?: string; static stackTraceLimit: i32; }
+declare class Error { constructor(message?: string, options?: { cause?: Error }); name: string; message: string; readonly stack?: string; cause?: Error; code?: string; static stackTraceLimit: i32; }
 ```
 
 Base class. `stack` is computed on first read.

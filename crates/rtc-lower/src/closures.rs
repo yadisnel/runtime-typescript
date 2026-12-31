@@ -2,6 +2,7 @@
 //! capture nothing.
 
 use rtc_analysis::escape::ops::AllocationKind;
+use rtc_analysis::model::Node;
 use rtc_ir::{Block, Field, Function, Inst, Op, Param, Signature, Type, Value};
 use rtc_swc::ast::{Expr, FnExpr};
 use rtc_swc::common::{Span, Spanned};
@@ -35,6 +36,11 @@ impl FunctionCx<'_, '_> {
         ty: TypeId,
         (this, scope): (Option<Value>, Option<Scope>),
     ) -> Lower<Value> {
+        let model = self.cx.shared.model;
+        let id = model.function_at(Node::new(self.cx.file, source.span));
+        if id.is_some_and(|id| !model.functions[id].type_params.is_empty()) {
+            return self.fail(source.span, "a generic function as a value");
+        }
         let signature = self.cx.signature_of(ty, source.span)?;
         let captured = self.cx.captures.of(source.span).to_vec();
         let name = self.cx.unique_name(name.to_owned());
