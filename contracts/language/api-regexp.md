@@ -117,7 +117,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `RegExp.prototype.lastIndex`
 
 ```ts
-lastIndex: i64;
+lastIndex: number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.

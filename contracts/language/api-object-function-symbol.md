@@ -106,7 +106,7 @@ a function literal, a class or a method. The build refuses the `name` of any oth
 ### `Function.prototype.length`
 
 ```ts
-readonly length: i32;
+readonly length: number;
 ```
 
 Compile-time constant, with the same limit as `name`: the parameters before the first with a default value and the rest

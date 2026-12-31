@@ -11,7 +11,7 @@ or is now too short for it, throws a `TypeError` `ERR_DETACHED` from its methods
 ### `ArrayBuffer`
 
 ```ts
-constructor(length: i64, options?: { maxByteLength?: i64 });
+constructor(length: number, options?: { maxByteLength?: number });
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -27,7 +27,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `ArrayBuffer.prototype.byteLength`
 
 ```ts
-readonly byteLength: i64;
+readonly byteLength: number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -35,7 +35,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `ArrayBuffer.prototype.maxByteLength`
 
 ```ts
-readonly maxByteLength: i64;
+readonly maxByteLength: number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -59,7 +59,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `ArrayBuffer.prototype.slice`
 
 ```ts
-slice(start?: i64, end?: i64): ArrayBuffer;
+slice(start?: number, end?: number): ArrayBuffer;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -67,7 +67,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `ArrayBuffer.prototype.resize`
 
 ```ts
-resize(length: i64): void;
+resize(length: number): void;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -75,7 +75,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `ArrayBuffer.prototype.transfer`
 
 ```ts
-transfer(length?: i64): ArrayBuffer;
+transfer(length?: number): ArrayBuffer;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -83,7 +83,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `ArrayBuffer.prototype.transferToFixedLength`
 
 ```ts
-transferToFixedLength(length?: i64): ArrayBuffer;
+transferToFixedLength(length?: number): ArrayBuffer;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -91,7 +91,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Int8Array`
 
 ```ts
-constructor(lengthOrSource?: i64 | ArrayBuffer | ArrayLike<number> | Iterable<number>, byteOffset?: i64, length?: i64);
+constructor(lengthOrSource?: number | ArrayBuffer | ArrayLike<number> | Iterable<number>, byteOffset?: number, length?: number);
 ```
 
 Elements stored unboxed with their native width.
@@ -99,7 +99,7 @@ Elements stored unboxed with their native width.
 ### `Uint8Array`
 
 ```ts
-constructor(lengthOrSource?: i64 | ArrayBuffer | ArrayLike<number> | Iterable<number>, byteOffset?: i64, length?: i64);
+constructor(lengthOrSource?: number | ArrayBuffer | ArrayLike<number> | Iterable<number>, byteOffset?: number, length?: number);
 ```
 
 Elements stored unboxed with their native width.
@@ -107,7 +107,7 @@ Elements stored unboxed with their native width.
 ### `Uint8ClampedArray`
 
 ```ts
-constructor(lengthOrSource?: i64 | ArrayBuffer | ArrayLike<number> | Iterable<number>, byteOffset?: i64, length?: i64);
+constructor(lengthOrSource?: number | ArrayBuffer | ArrayLike<number> | Iterable<number>, byteOffset?: number, length?: number);
 ```
 
 Elements stored unboxed with their native width.
@@ -115,7 +115,7 @@ Elements stored unboxed with their native width.
 ### `Int16Array`
 
 ```ts
-constructor(lengthOrSource?: i64 | ArrayBuffer | ArrayLike<number> | Iterable<number>, byteOffset?: i64, length?: i64);
+constructor(lengthOrSource?: number | ArrayBuffer | ArrayLike<number> | Iterable<number>, byteOffset?: number, length?: number);
 ```
 
 Elements stored unboxed with their native width.
@@ -123,7 +123,7 @@ Elements stored unboxed with their native width.
 ### `Uint16Array`
 
 ```ts
-constructor(lengthOrSource?: i64 | ArrayBuffer | ArrayLike<number> | Iterable<number>, byteOffset?: i64, length?: i64);
+constructor(lengthOrSource?: number | ArrayBuffer | ArrayLike<number> | Iterable<number>, byteOffset?: number, length?: number);
 ```
 
 Elements stored unboxed with their native width.
@@ -131,7 +131,7 @@ Elements stored unboxed with their native width.
 ### `Int32Array`
 
 ```ts
-constructor(lengthOrSource?: i64 | ArrayBuffer | ArrayLike<number> | Iterable<number>, byteOffset?: i64, length?: i64);
+constructor(lengthOrSource?: number | ArrayBuffer | ArrayLike<number> | Iterable<number>, byteOffset?: number, length?: number);
 ```
 
 Elements stored unboxed with their native width.
@@ -139,7 +139,7 @@ Elements stored unboxed with their native width.
 ### `Uint32Array`
 
 ```ts
-constructor(lengthOrSource?: i64 | ArrayBuffer | ArrayLike<number> | Iterable<number>, byteOffset?: i64, length?: i64);
+constructor(lengthOrSource?: number | ArrayBuffer | ArrayLike<number> | Iterable<number>, byteOffset?: number, length?: number);
 ```
 
 Elements stored unboxed with their native width.
@@ -147,7 +147,7 @@ Elements stored unboxed with their native width.
 ### `Float16Array`
 
 ```ts
-constructor(lengthOrSource?: i64 | ArrayBuffer | ArrayLike<number> | Iterable<number>, byteOffset?: i64, length?: i64);
+constructor(lengthOrSource?: number | ArrayBuffer | ArrayLike<number> | Iterable<number>, byteOffset?: number, length?: number);
 ```
 
 Elements stored unboxed with their native width.
@@ -155,7 +155,7 @@ Elements stored unboxed with their native width.
 ### `Float32Array`
 
 ```ts
-constructor(lengthOrSource?: i64 | ArrayBuffer | ArrayLike<number> | Iterable<number>, byteOffset?: i64, length?: i64);
+constructor(lengthOrSource?: number | ArrayBuffer | ArrayLike<number> | Iterable<number>, byteOffset?: number, length?: number);
 ```
 
 Elements stored unboxed with their native width.
@@ -163,7 +163,7 @@ Elements stored unboxed with their native width.
 ### `Float64Array`
 
 ```ts
-constructor(lengthOrSource?: i64 | ArrayBuffer | ArrayLike<number> | Iterable<number>, byteOffset?: i64, length?: i64);
+constructor(lengthOrSource?: number | ArrayBuffer | ArrayLike<number> | Iterable<number>, byteOffset?: number, length?: number);
 ```
 
 Elements stored unboxed with their native width.
@@ -171,7 +171,7 @@ Elements stored unboxed with their native width.
 ### `BigInt64Array`
 
 ```ts
-constructor(lengthOrSource?: i64 | ArrayBuffer | ArrayLike<bigint> | Iterable<bigint>, byteOffset?: i64, length?: i64);
+constructor(lengthOrSource?: number | ArrayBuffer | ArrayLike<bigint> | Iterable<bigint>, byteOffset?: number, length?: number);
 ```
 
 Elements stored unboxed with their native width.
@@ -179,7 +179,7 @@ Elements stored unboxed with their native width.
 ### `BigUint64Array`
 
 ```ts
-constructor(lengthOrSource?: i64 | ArrayBuffer | ArrayLike<bigint> | Iterable<bigint>, byteOffset?: i64, length?: i64);
+constructor(lengthOrSource?: number | ArrayBuffer | ArrayLike<bigint> | Iterable<bigint>, byteOffset?: number, length?: number);
 ```
 
 Elements stored unboxed with their native width.
@@ -196,7 +196,7 @@ An array of the class it is called on, with those elements. `T` is `bigint` in `
 ### `TypedArray.from`
 
 ```ts
-static from<U = T>(source: Iterable<U> | ArrayLike<U>, map?: (value: U, index: i64) => T): TypedArray;
+static from<U = T>(source: Iterable<U> | ArrayLike<U>, map?: (value: U, index: number) => T): TypedArray;
 ```
 
 An array of the class it is called on. Every value of `source` is read before the first call of `map`.
@@ -204,8 +204,8 @@ An array of the class it is called on. Every value of `source` is read before th
 ### `TypedArray.BYTES_PER_ELEMENT`
 
 ```ts
-static readonly BYTES_PER_ELEMENT: i64;
-readonly BYTES_PER_ELEMENT: i64;
+static readonly BYTES_PER_ELEMENT: number;
+readonly BYTES_PER_ELEMENT: number;
 ```
 
 The bytes of an element, in the class and in its arrays.
@@ -469,7 +469,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `TypedArray.prototype.byteOffset`
 
 ```ts
-readonly byteOffset: i64;
+readonly byteOffset: number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -477,7 +477,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `TypedArray.prototype.byteLength`
 
 ```ts
-readonly byteLength: i64;
+readonly byteLength: number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -485,7 +485,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `TypedArray.prototype.length`
 
 ```ts
-readonly length: i64;
+readonly length: number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -525,7 +525,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Uint8Array.prototype.setFromBase64`
 
 ```ts
-setFromBase64(s: string, options?: { alphabet?: "base64" | "base64url"; lastChunkHandling?: "loose" | "strict" | "stop-before-partial" }): { read: i64; written: i64 };
+setFromBase64(s: string, options?: { alphabet?: "base64" | "base64url"; lastChunkHandling?: "loose" | "strict" | "stop-before-partial" }): { read: number; written: number };
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -533,7 +533,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Uint8Array.prototype.setFromHex`
 
 ```ts
-setFromHex(s: string): { read: i64; written: i64 };
+setFromHex(s: string): { read: number; written: number };
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -541,7 +541,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `DataView`
 
 ```ts
-constructor(buffer: ArrayBuffer, byteOffset?: i64, byteLength?: i64);
+constructor(buffer: ArrayBuffer, byteOffset?: number, byteLength?: number);
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -549,7 +549,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `DataView.prototype.getInt8`
 
 ```ts
-getInt8(offset: i64, littleEndian?: boolean): f64;
+getInt8(offset: number, littleEndian?: boolean): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -557,7 +557,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `DataView.prototype.setInt8`
 
 ```ts
-setInt8(offset: i64, value: f64, littleEndian?: boolean): void;
+setInt8(offset: number, value: number, littleEndian?: boolean): void;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -565,7 +565,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `DataView.prototype.getUint8`
 
 ```ts
-getUint8(offset: i64, littleEndian?: boolean): f64;
+getUint8(offset: number, littleEndian?: boolean): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -573,7 +573,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `DataView.prototype.setUint8`
 
 ```ts
-setUint8(offset: i64, value: f64, littleEndian?: boolean): void;
+setUint8(offset: number, value: number, littleEndian?: boolean): void;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -581,7 +581,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `DataView.prototype.getInt16`
 
 ```ts
-getInt16(offset: i64, littleEndian?: boolean): f64;
+getInt16(offset: number, littleEndian?: boolean): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -589,7 +589,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `DataView.prototype.setInt16`
 
 ```ts
-setInt16(offset: i64, value: f64, littleEndian?: boolean): void;
+setInt16(offset: number, value: number, littleEndian?: boolean): void;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -597,7 +597,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `DataView.prototype.getUint16`
 
 ```ts
-getUint16(offset: i64, littleEndian?: boolean): f64;
+getUint16(offset: number, littleEndian?: boolean): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -605,7 +605,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `DataView.prototype.setUint16`
 
 ```ts
-setUint16(offset: i64, value: f64, littleEndian?: boolean): void;
+setUint16(offset: number, value: number, littleEndian?: boolean): void;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -613,7 +613,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `DataView.prototype.getInt32`
 
 ```ts
-getInt32(offset: i64, littleEndian?: boolean): f64;
+getInt32(offset: number, littleEndian?: boolean): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -621,7 +621,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `DataView.prototype.setInt32`
 
 ```ts
-setInt32(offset: i64, value: f64, littleEndian?: boolean): void;
+setInt32(offset: number, value: number, littleEndian?: boolean): void;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -629,7 +629,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `DataView.prototype.getUint32`
 
 ```ts
-getUint32(offset: i64, littleEndian?: boolean): f64;
+getUint32(offset: number, littleEndian?: boolean): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -637,7 +637,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `DataView.prototype.setUint32`
 
 ```ts
-setUint32(offset: i64, value: f64, littleEndian?: boolean): void;
+setUint32(offset: number, value: number, littleEndian?: boolean): void;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -645,7 +645,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `DataView.prototype.getFloat16`
 
 ```ts
-getFloat16(offset: i64, littleEndian?: boolean): f64;
+getFloat16(offset: number, littleEndian?: boolean): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -653,7 +653,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `DataView.prototype.setFloat16`
 
 ```ts
-setFloat16(offset: i64, value: f64, littleEndian?: boolean): void;
+setFloat16(offset: number, value: number, littleEndian?: boolean): void;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -661,7 +661,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `DataView.prototype.getFloat32`
 
 ```ts
-getFloat32(offset: i64, littleEndian?: boolean): f64;
+getFloat32(offset: number, littleEndian?: boolean): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -669,7 +669,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `DataView.prototype.setFloat32`
 
 ```ts
-setFloat32(offset: i64, value: f64, littleEndian?: boolean): void;
+setFloat32(offset: number, value: number, littleEndian?: boolean): void;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -677,7 +677,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `DataView.prototype.getFloat64`
 
 ```ts
-getFloat64(offset: i64, littleEndian?: boolean): f64;
+getFloat64(offset: number, littleEndian?: boolean): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -685,7 +685,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `DataView.prototype.setFloat64`
 
 ```ts
-setFloat64(offset: i64, value: f64, littleEndian?: boolean): void;
+setFloat64(offset: number, value: number, littleEndian?: boolean): void;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -693,7 +693,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `DataView.prototype.getBigInt64`
 
 ```ts
-getBigInt64(offset: i64, littleEndian?: boolean): bigint;
+getBigInt64(offset: number, littleEndian?: boolean): bigint;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -701,7 +701,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `DataView.prototype.setBigInt64`
 
 ```ts
-setBigInt64(offset: i64, value: bigint, littleEndian?: boolean): void;
+setBigInt64(offset: number, value: bigint, littleEndian?: boolean): void;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -709,7 +709,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `DataView.prototype.getBigUint64`
 
 ```ts
-getBigUint64(offset: i64, littleEndian?: boolean): bigint;
+getBigUint64(offset: number, littleEndian?: boolean): bigint;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -717,7 +717,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `DataView.prototype.setBigUint64`
 
 ```ts
-setBigUint64(offset: i64, value: bigint, littleEndian?: boolean): void;
+setBigUint64(offset: number, value: bigint, littleEndian?: boolean): void;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.

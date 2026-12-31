@@ -55,7 +55,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Map.prototype.size`
 
 ```ts
-readonly size: i64;
+readonly size: number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -95,7 +95,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Map.groupBy`
 
 ```ts
-static groupBy<K, T>(items: Iterable<T>, key: (v: T, i: i64) => K): Map<K, T[]>;
+static groupBy<K, T>(items: Iterable<T>, key: (v: T, i: number) => K): Map<K, T[]>;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -143,7 +143,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Set.prototype.size`
 
 ```ts
-readonly size: i64;
+readonly size: number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.

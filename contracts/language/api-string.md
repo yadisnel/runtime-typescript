@@ -13,7 +13,7 @@ Conversion; objects need a `toString` method.
 ### `String.fromCharCode`
 
 ```ts
-static fromCharCode(...codes: i32[]): string;
+static fromCharCode(...codes: number[]): string;
 ```
 
 Lone surrogates are kept.
@@ -21,7 +21,7 @@ Lone surrogates are kept.
 ### `String.fromCodePoint`
 
 ```ts
-static fromCodePoint(...points: i32[]): string;
+static fromCodePoint(...points: number[]): string;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -37,7 +37,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `String.prototype.length`
 
 ```ts
-readonly length: i64;
+readonly length: number;
 ```
 
 UTF-16 code units, O(1).
@@ -45,7 +45,7 @@ UTF-16 code units, O(1).
 ### `String.prototype.at`
 
 ```ts
-at(index: i64): string | undefined;
+at(index: number): string | undefined;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -53,7 +53,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `String.prototype.charAt`
 
 ```ts
-charAt(index: i64): string;
+charAt(index: number): string;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -61,7 +61,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `String.prototype.charCodeAt`
 
 ```ts
-charCodeAt(index: i64): f64;
+charCodeAt(index: number): number;
 ```
 
 `NaN` out of range.
@@ -69,7 +69,7 @@ charCodeAt(index: i64): f64;
 ### `String.prototype.codePointAt`
 
 ```ts
-codePointAt(index: i64): i32 | undefined;
+codePointAt(index: number): number | undefined;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -85,7 +85,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `String.prototype.endsWith`
 
 ```ts
-endsWith(search: string, end?: i64): boolean;
+endsWith(search: string, end?: number): boolean;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -93,7 +93,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `String.prototype.includes`
 
 ```ts
-includes(search: string, from?: i64): boolean;
+includes(search: string, from?: number): boolean;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -101,7 +101,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `String.prototype.indexOf`
 
 ```ts
-indexOf(search: string, from?: i64): i64;
+indexOf(search: string, from?: number): number;
 ```
 
 Two-way search on the bytes, result in UTF-16 units.
@@ -117,7 +117,7 @@ False when the string has lone surrogates.
 ### `String.prototype.lastIndexOf`
 
 ```ts
-lastIndexOf(search: string, from?: i64): i64;
+lastIndexOf(search: string, from?: number): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -125,7 +125,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `String.prototype.localeCompare`
 
 ```ts
-localeCompare(other: string, locales?: string | string[], options?: Intl.CollatorOptions): i32;
+localeCompare(other: string, locales?: string | string[], options?: Intl.CollatorOptions): number;
 ```
 
 UCA collation of `rt-collation` with the tailorings of the embedded locales; without locales, the root collation.
@@ -157,7 +157,7 @@ Normalization with the Unicode data of `rt-cldr`.
 ### `String.prototype.padEnd`
 
 ```ts
-padEnd(length: i64, fill?: string): string;
+padEnd(length: number, fill?: string): string;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -165,7 +165,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `String.prototype.padStart`
 
 ```ts
-padStart(length: i64, fill?: string): string;
+padStart(length: number, fill?: string): string;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -173,7 +173,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `String.prototype.repeat`
 
 ```ts
-repeat(count: i64): string;
+repeat(count: number): string;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -197,7 +197,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `String.prototype.search`
 
 ```ts
-search(re: RegExp | string): i64;
+search(re: RegExp | string): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -205,7 +205,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `String.prototype.slice`
 
 ```ts
-slice(start?: i64, end?: i64): string;
+slice(start?: number, end?: number): string;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -213,7 +213,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `String.prototype.split`
 
 ```ts
-split(separator: string | RegExp, limit?: i64): string[];
+split(separator: string | RegExp, limit?: number): string[];
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -221,7 +221,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `String.prototype.startsWith`
 
 ```ts
-startsWith(search: string, position?: i64): boolean;
+startsWith(search: string, position?: number): boolean;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -229,7 +229,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `String.prototype.substring`
 
 ```ts
-substring(start: i64, end?: i64): string;
+substring(start: number, end?: number): string;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.

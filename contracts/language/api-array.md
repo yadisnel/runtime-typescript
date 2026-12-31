@@ -1,6 +1,6 @@
 # Contract: `Array`
 
-Arrays of rt have no holes; indexes and lengths are `i64`.
+Arrays of rt have no holes; indexes and lengths are of type `number`.
 
 ### `Array.isArray`
 
@@ -13,7 +13,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Array.from`
 
 ```ts
-static from<T, U = T>(items: Iterable<T> | ArrayLike<T>, map?: (v: T, i: i64) => U): U[];
+static from<T, U = T>(items: Iterable<T> | ArrayLike<T>, map?: (v: T, i: number) => U): U[];
 ```
 
 Builds an array; `ArrayLike` is accepted for `{ length: n }` with a mapping function (the replacement for `new Array(n)`).
@@ -37,7 +37,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Array.prototype.length`
 
 ```ts
-length: i64;
+length: number;
 ```
 
 UTF-free element count; writing a larger value throws `ERR_INDEX_GAP`; a smaller value truncates.
@@ -45,7 +45,7 @@ UTF-free element count; writing a larger value throws `ERR_INDEX_GAP`; a smaller
 ### `Array.prototype.at`
 
 ```ts
-at(index: i64): T | undefined;
+at(index: number): T | undefined;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -62,7 +62,7 @@ array of other elements is refused even where it is itself a `T` (`strict::conca
 ### `Array.prototype.copyWithin`
 
 ```ts
-copyWithin(target: i64, start: i64, end?: i64): this;
+copyWithin(target: number, start: number, end?: number): this;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -70,7 +70,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Array.prototype.entries`
 
 ```ts
-entries(): ArrayIterator<[i64, T]>;
+entries(): ArrayIterator<[number, T]>;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -78,7 +78,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Array.prototype.every`
 
 ```ts
-every(pred: (v: T, i: i64, a: T[]) => boolean): boolean;
+every(pred: (v: T, i: number, a: T[]) => boolean): boolean;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -86,7 +86,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Array.prototype.fill`
 
 ```ts
-fill(value: T, start?: i64, end?: i64): this;
+fill(value: T, start?: number, end?: number): this;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -94,7 +94,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Array.prototype.filter`
 
 ```ts
-filter(pred: (v: T, i: i64, a: T[]) => boolean): T[];
+filter(pred: (v: T, i: number, a: T[]) => boolean): T[];
 ```
 
 Inlined with its callback when the callback is a literal.
@@ -102,7 +102,7 @@ Inlined with its callback when the callback is a literal.
 ### `Array.prototype.find`
 
 ```ts
-find(pred: (v: T, i: i64, a: T[]) => boolean): T | undefined;
+find(pred: (v: T, i: number, a: T[]) => boolean): T | undefined;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -110,7 +110,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Array.prototype.findIndex`
 
 ```ts
-findIndex(pred: (v: T, i: i64, a: T[]) => boolean): i64;
+findIndex(pred: (v: T, i: number, a: T[]) => boolean): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -118,7 +118,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Array.prototype.findLast`
 
 ```ts
-findLast(pred: (v: T, i: i64, a: T[]) => boolean): T | undefined;
+findLast(pred: (v: T, i: number, a: T[]) => boolean): T | undefined;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -126,7 +126,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Array.prototype.findLastIndex`
 
 ```ts
-findLastIndex(pred: (v: T, i: i64, a: T[]) => boolean): i64;
+findLastIndex(pred: (v: T, i: number, a: T[]) => boolean): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -134,7 +134,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Array.prototype.flat`
 
 ```ts
-flat<D extends i32 = 1>(depth?: D): FlatArray<T[], D>[];
+flat<D extends number = 1>(depth?: D): FlatArray<T[], D>[];
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -142,7 +142,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Array.prototype.flatMap`
 
 ```ts
-flatMap<U>(f: (v: T, i: i64, a: T[]) => U | readonly U[]): U[];
+flatMap<U>(f: (v: T, i: number, a: T[]) => U | readonly U[]): U[];
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -150,7 +150,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Array.prototype.forEach`
 
 ```ts
-forEach(f: (v: T, i: i64, a: T[]) => void): void;
+forEach(f: (v: T, i: number, a: T[]) => void): void;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -158,7 +158,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Array.prototype.includes`
 
 ```ts
-includes(value: T, from?: i64): boolean;
+includes(value: T, from?: number): boolean;
 ```
 
 SameValueZero comparison.
@@ -166,7 +166,7 @@ SameValueZero comparison.
 ### `Array.prototype.indexOf`
 
 ```ts
-indexOf(value: T, from?: i64): i64;
+indexOf(value: T, from?: number): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -182,7 +182,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Array.prototype.keys`
 
 ```ts
-keys(): ArrayIterator<i64>;
+keys(): ArrayIterator<number>;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -190,7 +190,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Array.prototype.lastIndexOf`
 
 ```ts
-lastIndexOf(value: T, from?: i64): i64;
+lastIndexOf(value: T, from?: number): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -198,7 +198,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Array.prototype.map`
 
 ```ts
-map<U>(f: (v: T, i: i64, a: T[]) => U): U[];
+map<U>(f: (v: T, i: number, a: T[]) => U): U[];
 ```
 
 Inlined with its callback when the callback is a literal.
@@ -214,7 +214,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Array.prototype.push`
 
 ```ts
-push(...items: T[]): i64;
+push(...items: T[]): number;
 ```
 
 Amortized O(1).
@@ -222,7 +222,7 @@ Amortized O(1).
 ### `Array.prototype.reduce`
 
 ```ts
-reduce<U>(f: (acc: U, v: T, i: i64, a: T[]) => U, initial: U): U;
+reduce<U>(f: (acc: U, v: T, i: number, a: T[]) => U, initial: U): U;
 ```
 
 The overload without an initial value is accepted with `T` as the accumulator type.
@@ -230,7 +230,7 @@ The overload without an initial value is accepted with `T` as the accumulator ty
 ### `Array.prototype.reduceRight`
 
 ```ts
-reduceRight<U>(f: (acc: U, v: T, i: i64, a: T[]) => U, initial: U): U;
+reduceRight<U>(f: (acc: U, v: T, i: number, a: T[]) => U, initial: U): U;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -254,7 +254,7 @@ O(n), as in engines.
 ### `Array.prototype.slice`
 
 ```ts
-slice(start?: i64, end?: i64): T[];
+slice(start?: number, end?: number): T[];
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -262,7 +262,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Array.prototype.some`
 
 ```ts
-some(pred: (v: T, i: i64, a: T[]) => boolean): boolean;
+some(pred: (v: T, i: number, a: T[]) => boolean): boolean;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -270,7 +270,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Array.prototype.sort`
 
 ```ts
-sort(compare?: (a: T, b: T) => f64): this;
+sort(compare?: (a: T, b: T) => number): this;
 ```
 
 Stable; without a comparator, UTF-16 order of the string conversions.
@@ -278,7 +278,7 @@ Stable; without a comparator, UTF-16 order of the string conversions.
 ### `Array.prototype.splice`
 
 ```ts
-splice(start: i64, deleteCount?: i64, ...items: T[]): T[];
+splice(start: number, deleteCount?: number, ...items: T[]): T[];
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -302,7 +302,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Array.prototype.toSorted`
 
 ```ts
-toSorted(compare?: (a: T, b: T) => f64): T[];
+toSorted(compare?: (a: T, b: T) => number): T[];
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -310,7 +310,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Array.prototype.toSpliced`
 
 ```ts
-toSpliced(start: i64, deleteCount?: i64, ...items: T[]): T[];
+toSpliced(start: number, deleteCount?: number, ...items: T[]): T[];
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -326,7 +326,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Array.prototype.unshift`
 
 ```ts
-unshift(...items: T[]): i64;
+unshift(...items: T[]): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -342,7 +342,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Array.prototype.with`
 
 ```ts
-with(index: i64, value: T): T[];
+with(index: number, value: T): T[];
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.

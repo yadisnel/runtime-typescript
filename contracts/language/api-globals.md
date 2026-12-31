@@ -13,7 +13,7 @@ Readable; writes are rejected (`strict::global-write`).
 ### `parseInt`
 
 ```ts
-function parseInt(s: string, radix?: i32): f64;
+function parseInt(s: string, radix?: number): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -21,7 +21,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `parseFloat`
 
 ```ts
-function parseFloat(s: string): f64;
+function parseFloat(s: string): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -29,7 +29,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `isNaN`
 
 ```ts
-function isNaN(n: f64): boolean;
+function isNaN(n: number): boolean;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -37,7 +37,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `isFinite`
 
 ```ts
-function isFinite(n: f64): boolean;
+function isFinite(n: number): boolean;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -53,7 +53,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `encodeURIComponent`
 
 ```ts
-function encodeURIComponent(s: string | f64 | boolean): string;
+function encodeURIComponent(s: string | number | boolean): string;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.

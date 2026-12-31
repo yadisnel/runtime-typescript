@@ -5,7 +5,7 @@ Numeric semantics.
 ### `Number`
 
 ```ts
-function Number(value: unknown): f64;
+function Number(value: unknown): number;
 ```
 
 ECMAScript `ToNumber` for primitives.
@@ -45,7 +45,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Number.parseFloat`
 
 ```ts
-static parseFloat(s: string): f64;
+static parseFloat(s: string): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -53,7 +53,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Number.parseInt`
 
 ```ts
-static parseInt(s: string, radix?: i32): f64;
+static parseInt(s: string, radix?: number): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -61,7 +61,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Number.EPSILON`
 
 ```ts
-static readonly EPSILON: f64;
+static readonly EPSILON: number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -69,7 +69,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Number.MAX_SAFE_INTEGER`
 
 ```ts
-static readonly MAX_SAFE_INTEGER: f64;
+static readonly MAX_SAFE_INTEGER: number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -77,7 +77,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Number.MIN_SAFE_INTEGER`
 
 ```ts
-static readonly MIN_SAFE_INTEGER: f64;
+static readonly MIN_SAFE_INTEGER: number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -85,7 +85,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Number.MAX_VALUE`
 
 ```ts
-static readonly MAX_VALUE: f64;
+static readonly MAX_VALUE: number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -93,7 +93,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Number.MIN_VALUE`
 
 ```ts
-static readonly MIN_VALUE: f64;
+static readonly MIN_VALUE: number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -101,7 +101,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Number.NaN`
 
 ```ts
-static readonly NaN: f64;
+static readonly NaN: number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -109,7 +109,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Number.POSITIVE_INFINITY`
 
 ```ts
-static readonly POSITIVE_INFINITY: f64;
+static readonly POSITIVE_INFINITY: number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -117,7 +117,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Number.NEGATIVE_INFINITY`
 
 ```ts
-static readonly NEGATIVE_INFINITY: f64;
+static readonly NEGATIVE_INFINITY: number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -125,7 +125,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Number.prototype.toString`
 
 ```ts
-toString(radix?: i32): string;
+toString(radix?: number): string;
 ```
 
 The digits of the number in that base, from 2 to 36.
@@ -133,7 +133,7 @@ The digits of the number in that base, from 2 to 36.
 ### `Number.prototype.toFixed`
 
 ```ts
-toFixed(digits?: i32): string;
+toFixed(digits?: number): string;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -141,7 +141,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Number.prototype.toExponential`
 
 ```ts
-toExponential(digits?: i32): string;
+toExponential(digits?: number): string;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -149,7 +149,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Number.prototype.toPrecision`
 
 ```ts
-toPrecision(digits?: i32): string;
+toPrecision(digits?: number): string;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -165,7 +165,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Number.prototype.valueOf`
 
 ```ts
-valueOf(): f64;
+valueOf(): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -173,7 +173,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Math.abs`
 
 ```ts
-abs(x: f64): f64;
+abs(x: number): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -181,7 +181,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Math.acos`
 
 ```ts
-acos(x: f64): f64;
+acos(x: number): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -189,7 +189,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Math.acosh`
 
 ```ts
-acosh(x: f64): f64;
+acosh(x: number): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -197,7 +197,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Math.asin`
 
 ```ts
-asin(x: f64): f64;
+asin(x: number): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -205,7 +205,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Math.asinh`
 
 ```ts
-asinh(x: f64): f64;
+asinh(x: number): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -213,7 +213,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Math.atan`
 
 ```ts
-atan(x: f64): f64;
+atan(x: number): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -221,7 +221,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Math.atanh`
 
 ```ts
-atanh(x: f64): f64;
+atanh(x: number): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -229,7 +229,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Math.cbrt`
 
 ```ts
-cbrt(x: f64): f64;
+cbrt(x: number): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -237,7 +237,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Math.ceil`
 
 ```ts
-ceil(x: f64): f64;
+ceil(x: number): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -245,7 +245,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Math.clz32`
 
 ```ts
-clz32(x: f64): f64;
+clz32(x: number): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -253,7 +253,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Math.cos`
 
 ```ts
-cos(x: f64): f64;
+cos(x: number): number;
 ```
 
 Correctly rounded where ECMAScript requires it; otherwise the results of the reference engine within 1 ulp.
@@ -261,7 +261,7 @@ Correctly rounded where ECMAScript requires it; otherwise the results of the ref
 ### `Math.cosh`
 
 ```ts
-cosh(x: f64): f64;
+cosh(x: number): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -269,7 +269,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Math.exp`
 
 ```ts
-exp(x: f64): f64;
+exp(x: number): number;
 ```
 
 Correctly rounded where ECMAScript requires it; otherwise the results of the reference engine within 1 ulp.
@@ -277,7 +277,7 @@ Correctly rounded where ECMAScript requires it; otherwise the results of the ref
 ### `Math.expm1`
 
 ```ts
-expm1(x: f64): f64;
+expm1(x: number): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -285,7 +285,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Math.floor`
 
 ```ts
-floor(x: f64): f64;
+floor(x: number): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -293,7 +293,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Math.fround`
 
 ```ts
-fround(x: f64): f64;
+fround(x: number): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -301,7 +301,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Math.f16round`
 
 ```ts
-f16round(x: f64): f64;
+f16round(x: number): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -309,7 +309,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Math.log`
 
 ```ts
-log(x: f64): f64;
+log(x: number): number;
 ```
 
 Correctly rounded where ECMAScript requires it; otherwise the results of the reference engine within 1 ulp.
@@ -317,7 +317,7 @@ Correctly rounded where ECMAScript requires it; otherwise the results of the ref
 ### `Math.log10`
 
 ```ts
-log10(x: f64): f64;
+log10(x: number): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -325,7 +325,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Math.log1p`
 
 ```ts
-log1p(x: f64): f64;
+log1p(x: number): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -333,7 +333,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Math.log2`
 
 ```ts
-log2(x: f64): f64;
+log2(x: number): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -341,7 +341,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Math.round`
 
 ```ts
-round(x: f64): f64;
+round(x: number): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -349,7 +349,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Math.sign`
 
 ```ts
-sign(x: f64): f64;
+sign(x: number): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -357,7 +357,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Math.sin`
 
 ```ts
-sin(x: f64): f64;
+sin(x: number): number;
 ```
 
 Correctly rounded where ECMAScript requires it; otherwise the results of the reference engine within 1 ulp.
@@ -365,7 +365,7 @@ Correctly rounded where ECMAScript requires it; otherwise the results of the ref
 ### `Math.sinh`
 
 ```ts
-sinh(x: f64): f64;
+sinh(x: number): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -373,7 +373,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Math.sqrt`
 
 ```ts
-sqrt(x: f64): f64;
+sqrt(x: number): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -381,7 +381,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Math.tan`
 
 ```ts
-tan(x: f64): f64;
+tan(x: number): number;
 ```
 
 Correctly rounded where ECMAScript requires it; otherwise the results of the reference engine within 1 ulp.
@@ -389,7 +389,7 @@ Correctly rounded where ECMAScript requires it; otherwise the results of the ref
 ### `Math.tanh`
 
 ```ts
-tanh(x: f64): f64;
+tanh(x: number): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -397,7 +397,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Math.trunc`
 
 ```ts
-trunc(x: f64): f64;
+trunc(x: number): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -405,7 +405,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Math.atan2`
 
 ```ts
-atan2(y: f64, x: f64): f64;
+atan2(y: number, x: number): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -413,7 +413,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Math.hypot`
 
 ```ts
-hypot(...values: f64[]): f64;
+hypot(...values: number[]): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -421,7 +421,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Math.imul`
 
 ```ts
-imul(a: f64, b: f64): i32;
+imul(a: number, b: number): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -429,7 +429,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Math.max`
 
 ```ts
-max(...values: f64[]): f64;
+max(...values: number[]): number;
 ```
 
 Integer types keep their type when every argument has it.
@@ -437,7 +437,7 @@ Integer types keep their type when every argument has it.
 ### `Math.min`
 
 ```ts
-min(...values: f64[]): f64;
+min(...values: number[]): number;
 ```
 
 Integer types keep their type when every argument has it.
@@ -445,7 +445,7 @@ Integer types keep their type when every argument has it.
 ### `Math.pow`
 
 ```ts
-pow(x: f64, y: f64): f64;
+pow(x: number, y: number): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -453,7 +453,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Math.random`
 
 ```ts
-random(): f64;
+random(): number;
 ```
 
 xoshiro256** per core, seeded from the OS; deterministic under `rt test --seed` (JD-013).
@@ -461,7 +461,7 @@ xoshiro256** per core, seeded from the OS; deterministic under `rt test --seed` 
 ### `Math.E`
 
 ```ts
-readonly E: f64;
+readonly E: number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -469,7 +469,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Math.LN10`
 
 ```ts
-readonly LN10: f64;
+readonly LN10: number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -477,7 +477,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Math.LN2`
 
 ```ts
-readonly LN2: f64;
+readonly LN2: number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -485,7 +485,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Math.LOG10E`
 
 ```ts
-readonly LOG10E: f64;
+readonly LOG10E: number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -493,7 +493,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Math.LOG2E`
 
 ```ts
-readonly LOG2E: f64;
+readonly LOG2E: number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -501,7 +501,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Math.PI`
 
 ```ts
-readonly PI: f64;
+readonly PI: number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -509,7 +509,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Math.SQRT1_2`
 
 ```ts
-readonly SQRT1_2: f64;
+readonly SQRT1_2: number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -517,7 +517,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Math.SQRT2`
 
 ```ts
-readonly SQRT2: f64;
+readonly SQRT2: number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -549,7 +549,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `BigInt`
 
 ```ts
-function BigInt(value: string | f64 | bigint | boolean): bigint;
+function BigInt(value: string | number | bigint | boolean): bigint;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -559,7 +559,7 @@ A number with decimals, a `NaN` or an infinity throws `RangeError` `ERR_NOT_INTE
 ### `BigInt.asIntN`
 
 ```ts
-static asIntN(bits: i32, value: bigint): bigint;
+static asIntN(bits: number, value: bigint): bigint;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -568,7 +568,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `BigInt.asUintN`
 
 ```ts
-static asUintN(bits: i32, value: bigint): bigint;
+static asUintN(bits: number, value: bigint): bigint;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -577,7 +577,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `BigInt.prototype.toString`
 
 ```ts
-toString(radix?: i32): string;
+toString(radix?: number): string;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.

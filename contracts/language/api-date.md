@@ -5,7 +5,7 @@ ECMAScript `Date`; `rt:time` is the richer API.
 ### `Date`
 
 ```ts
-constructor(value?: f64 | string | Date); constructor(year: i32, month: i32, day?: i32, hours?: i32, minutes?: i32, seconds?: i32, ms?: i32);
+constructor(value?: number | string | Date); constructor(year: number, month: number, day?: number, hours?: number, minutes?: number, seconds?: number, ms?: number);
 ```
 
 Time zone from `TZ` read once at startup, UTC by default (JD-012) and for a name that the IANA database does not have;
@@ -16,7 +16,7 @@ value of the standard.
 ### `Date.now`
 
 ```ts
-static now(): f64;
+static now(): number;
 ```
 
 The core's cached clock, refreshed every reactor iteration, with millisecond resolution: it stays the same while
@@ -25,7 +25,7 @@ synchronous code runs.
 ### `Date.parse`
 
 ```ts
-static parse(s: string): f64;
+static parse(s: string): number;
 ```
 
 The date-time format of ECMAScript, a subset of ISO 8601, with any number of digits in the fraction of a second, and the
@@ -34,7 +34,7 @@ formats of `toString` and `toUTCString`; other texts return `NaN` (JD-040).
 ### `Date.UTC`
 
 ```ts
-static UTC(year: i32, month?: i32, day?: i32, hours?: i32, minutes?: i32, seconds?: i32, ms?: i32): f64;
+static UTC(year: number, month?: number, day?: number, hours?: number, minutes?: number, seconds?: number, ms?: number): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -42,7 +42,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Date.prototype.getDate`
 
 ```ts
-getDate(): f64;
+getDate(): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -50,7 +50,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Date.prototype.getUTCDate`
 
 ```ts
-getUTCDate(): f64;
+getUTCDate(): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -58,7 +58,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Date.prototype.getDay`
 
 ```ts
-getDay(): f64;
+getDay(): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -66,7 +66,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Date.prototype.getUTCDay`
 
 ```ts
-getUTCDay(): f64;
+getUTCDay(): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -74,7 +74,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Date.prototype.getFullYear`
 
 ```ts
-getFullYear(): f64;
+getFullYear(): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -82,7 +82,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Date.prototype.getUTCFullYear`
 
 ```ts
-getUTCFullYear(): f64;
+getUTCFullYear(): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -90,7 +90,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Date.prototype.getHours`
 
 ```ts
-getHours(): f64;
+getHours(): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -98,7 +98,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Date.prototype.getUTCHours`
 
 ```ts
-getUTCHours(): f64;
+getUTCHours(): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -106,7 +106,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Date.prototype.getMilliseconds`
 
 ```ts
-getMilliseconds(): f64;
+getMilliseconds(): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -114,7 +114,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Date.prototype.getUTCMilliseconds`
 
 ```ts
-getUTCMilliseconds(): f64;
+getUTCMilliseconds(): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -122,7 +122,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Date.prototype.getMinutes`
 
 ```ts
-getMinutes(): f64;
+getMinutes(): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -130,7 +130,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Date.prototype.getUTCMinutes`
 
 ```ts
-getUTCMinutes(): f64;
+getUTCMinutes(): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -138,7 +138,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Date.prototype.getMonth`
 
 ```ts
-getMonth(): f64;
+getMonth(): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -146,7 +146,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Date.prototype.getUTCMonth`
 
 ```ts
-getUTCMonth(): f64;
+getUTCMonth(): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -154,7 +154,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Date.prototype.getSeconds`
 
 ```ts
-getSeconds(): f64;
+getSeconds(): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -162,7 +162,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Date.prototype.getUTCSeconds`
 
 ```ts
-getUTCSeconds(): f64;
+getUTCSeconds(): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -170,7 +170,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Date.prototype.getTime`
 
 ```ts
-getTime(): f64;
+getTime(): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -178,7 +178,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Date.prototype.getTimezoneOffset`
 
 ```ts
-getTimezoneOffset(): f64;
+getTimezoneOffset(): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests (JD-042).
@@ -186,7 +186,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests (JD-042).
 ### `Date.prototype.setDate`
 
 ```ts
-setDate(...values: f64[]): f64;
+setDate(...values: number[]): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -194,7 +194,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Date.prototype.setUTCDate`
 
 ```ts
-setUTCDate(...values: f64[]): f64;
+setUTCDate(...values: number[]): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -202,7 +202,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Date.prototype.setFullYear`
 
 ```ts
-setFullYear(...values: f64[]): f64;
+setFullYear(...values: number[]): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -210,7 +210,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Date.prototype.setUTCFullYear`
 
 ```ts
-setUTCFullYear(...values: f64[]): f64;
+setUTCFullYear(...values: number[]): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -218,7 +218,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Date.prototype.setHours`
 
 ```ts
-setHours(...values: f64[]): f64;
+setHours(...values: number[]): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -226,7 +226,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Date.prototype.setUTCHours`
 
 ```ts
-setUTCHours(...values: f64[]): f64;
+setUTCHours(...values: number[]): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -234,7 +234,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Date.prototype.setMilliseconds`
 
 ```ts
-setMilliseconds(...values: f64[]): f64;
+setMilliseconds(...values: number[]): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -242,7 +242,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Date.prototype.setUTCMilliseconds`
 
 ```ts
-setUTCMilliseconds(...values: f64[]): f64;
+setUTCMilliseconds(...values: number[]): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -250,7 +250,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Date.prototype.setMinutes`
 
 ```ts
-setMinutes(...values: f64[]): f64;
+setMinutes(...values: number[]): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -258,7 +258,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Date.prototype.setUTCMinutes`
 
 ```ts
-setUTCMinutes(...values: f64[]): f64;
+setUTCMinutes(...values: number[]): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -266,7 +266,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Date.prototype.setMonth`
 
 ```ts
-setMonth(...values: f64[]): f64;
+setMonth(...values: number[]): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -274,7 +274,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Date.prototype.setUTCMonth`
 
 ```ts
-setUTCMonth(...values: f64[]): f64;
+setUTCMonth(...values: number[]): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -282,7 +282,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Date.prototype.setSeconds`
 
 ```ts
-setSeconds(...values: f64[]): f64;
+setSeconds(...values: number[]): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -290,7 +290,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Date.prototype.setUTCSeconds`
 
 ```ts
-setUTCSeconds(...values: f64[]): f64;
+setUTCSeconds(...values: number[]): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -298,7 +298,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Date.prototype.setTime`
 
 ```ts
-setTime(time: f64): f64;
+setTime(time: number): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -380,7 +380,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `Date.prototype.valueOf`
 
 ```ts
-valueOf(): f64;
+valueOf(): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
