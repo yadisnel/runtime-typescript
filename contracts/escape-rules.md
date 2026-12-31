@@ -5,7 +5,7 @@
 | Local variable, argument to a function whose summary says "does not capture" | none |
 | Returned from a function | the caller's classification of the call result applies |
 | Stored into a field of an object O | S takes the classification of O |
-| Stored into a module binding, `rt:core` local storage, `rt:cache` | heap |
+| Stored into a module binding that some code reads, `rt:core` local storage, `rt:cache` | heap |
 | Captured by a closure C | S takes the classification of C |
 | Passed to `setTimeout`, `setInterval`, a server `task`, `submitTo` | heap (copied for `submitTo`) |
 | Resolved into a promise awaited only within the request | arena |
@@ -61,6 +61,11 @@ class are of that type, since it has a private or protected member, and the prog
 `JSON.stringify` only reads its value, and calls every `toJSON` and accessor that an object inside may have.
 
 What a function throws is told apart from what it returns, also in a function that its caller gives.
+
+A variable of a module that some code assigns and no code that runs reads keeps nothing, and the executable does not store
+what is assigned to it. An exported variable counts as read, and so does one whose new value comes from the old one
+(`x += 1`, `x ??= y`). The value of the assignment is still that of its right side. In a development build, where a debugger
+shows the variables of the modules, the ones of the program count as read, and only those of the library do not.
 
 A function value is resolved where it is called. The summary of a function says which functions it returns, throws or
 stores in what its callers have, and what each of those captures counts as a part of its value, so the caller that gets

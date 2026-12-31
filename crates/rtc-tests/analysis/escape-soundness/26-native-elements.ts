@@ -7,5 +7,5 @@ export function fetch(): number {
   const words = textSegments("c d", 1);
   kept = [words[0]!];
   const text = read[0]!;
-  return text.length;
+  return text.length + kept.length;
 }

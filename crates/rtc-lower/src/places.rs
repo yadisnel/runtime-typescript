@@ -207,6 +207,9 @@ impl FunctionCx<'_, '_> {
         let value = self.group_as(value, &ty);
         let value = self.convert(value, &ty, span)?;
         if !self.is_local(symbol) {
+            if self.cx.shared.analysis.escape.unread.contains(&symbol) {
+                return Ok(());
+            }
             let global = self.cx.globals_of(symbol, span)?.value;
             self.body.effect(Op::StoreGlobal { global, value });
             return Ok(());

@@ -2,9 +2,10 @@
 //! `crates/rtc-tests/analysis/escape-soundness` breaks into its allocations, one line `<line> <what> <region>` each
 //! in its `.expected` file, with one program per row of `contracts/escape-rules.md` at least.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+use rtc_analysis::Options;
 use rtc_analysis::escape::graph::Reason;
 use rtc_analysis::escape::{Escape, Region, Runs, Versions, analyze};
 use rtc_analysis::model::Model;
@@ -22,8 +23,8 @@ use threads::Threads;
 fn escape<'p>(program: &'p Program, handlers: &[(usize, String)], nocapture: &[&str]) -> (Model<'p>, Escape) {
     let model = Model::new(program);
     let found = reach(&model, handlers, Receivers::Types);
-    let nocapture: BTreeSet<String> = nocapture.iter().map(|n| (*n).to_owned()).collect();
-    let escape = analyze(&model, &found, handlers, nocapture, &Here);
+    let nocapture = nocapture.iter().map(|n| (*n).to_owned()).collect();
+    let escape = analyze(&model, &found, handlers, &Options { nocapture, ..Options::default() }, &Here);
     (model, escape)
 }
 
@@ -399,9 +400,9 @@ fn a_large_program_is_analysed_in_any_number_of_threads_alike() {
     let program = check(&files).link().program;
     let model = Model::new(&program);
     let found = reach(&model, &[], Receivers::Types);
-    let one = analyze(&model, &found, &[], BTreeSet::new(), &Here);
+    let one = analyze(&model, &found, &[], &Options::default(), &Here);
     assert!(one.functions.len() > 200, "{}", one.functions.len());
-    assert_eq!(one, analyze(&model, &found, &[], BTreeSet::new(), &Threads(7)));
+    assert_eq!(one, analyze(&model, &found, &[], &Options::default(), &Threads(7)));
 }
 
 #[test]

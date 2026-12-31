@@ -242,7 +242,7 @@ fn checked(
     }
     analysis.checked = analysis.checked.link();
     if let Some(place) = invocation.value("--explain") {
-        return (after(&output, explain(place, &analysis)), None);
+        return (after(&output, explain(place, &analysis, asked.settings.code.mode)), None);
     }
     let mut kept = None;
     let made = made(invocation, project, &analysis, asked).map(|(output, done)| {
@@ -324,7 +324,7 @@ fn shown(path: &Path, project: &Project) -> String {
 }
 
 /// The decisions of the compiler at `<file>` or `<file>:<line>`.
-fn explain(place: &str, analysis: &Analysis) -> Output {
+fn explain(place: &str, analysis: &Analysis, mode: BuildMode) -> Output {
     let (file, line) = match place.rsplit_once(':').map(|(file, line)| (file, line.parse())) {
         Some((file, Ok(line))) => (file, Some(line)),
         _ => (place, None),
@@ -333,7 +333,8 @@ fn explain(place: &str, analysis: &Analysis) -> Output {
     let Some(index) = names.iter().position(|name| name == file) else {
         return Output::error(&format!("`{file}` is no module of the program"), exit::USAGE);
     };
-    let facts = rtc_analysis::analyze(&analysis.checked.program, &rtc_analysis::Options::default(), &Here);
+    let options = rtc_analysis::Options { debugger: mode == BuildMode::Development, ..Default::default() };
+    let facts = rtc_analysis::analyze(&analysis.checked.program, &options, &Here);
     let text = &analysis.sources[analysis.typed[index]].text;
     Output::text(rtc_analysis::explain::explain(&facts, index, file, text, line))
 }

@@ -1,0 +1,166 @@
+module "main.ts"
+file "main.ts"
+shape 0 "@object.0" { n: f64 }
+shape 1 "@tuple.ptr" { 0: ptr }
+union 0 = ptr | null
+global 0 @main.ts#calls: f64
+global 1 @main.ts#count: f64
+global 2 @main.ts#count.@ready: i1
+global 3 @main.ts#unread: union<0>
+global 4 @main.ts#late: union<0>
+global 5 @main.ts#first: ptr
+global 6 @main.ts#asked: union<0>
+global 7 @main.ts#asked.@ready: i1
+runtime rt_tdz_fail(str) -> void safepoint
+runtime rt_number_to_string(f64, i32, i8) -> str safepoint
+runtime rt_string_concat(str, str, i8) -> str safepoint
+
+fn @main.ts#made(v0: f64) -> ptr span(main.ts:14:1) {
+    local n v0
+block0:
+    v1 = load_global 0 span(15:3)
+    v2 = fconst.f64 1.0 span(15:12)
+    v3 = fadd v1, v2 span(15:3)
+    store_global 0, v3
+    v4 = alloc_heap struct<0> span(16:10)
+    store_field v4, 0, v0
+    v5 = cast.ptr v4
+    return v5 span(16:3)
+}
+
+fn @main.ts#next() -> f64 span(main.ts:19:1) {
+block0:
+    v0 = load_global 2 span(20:10)
+    branch v0, block2, block1
+block1:
+    v1 = strconst "count"
+    call_runtime rt_tdz_fail(v1)
+    unreachable
+block2:
+    v2 = load_global 1
+    v3 = fconst.f64 1.0
+    v4 = fadd v2, v3
+    v5 = load_global 2
+    branch v5, block4, block3
+block3:
+    v6 = strconst "count"
+    call_runtime rt_tdz_fail(v6)
+    unreachable
+block4:
+    store_global 1, v4
+    return v2 span(20:3)
+}
+
+fn @main.ts#run() -> str span(main.ts:23:8) {
+    local given v1
+block0:
+    v0 = fconst.f64 3.0 span(24:32)
+    v1 = call @main.ts#made(v0) span(24:27)
+    v2 = make_union 0, 0, v1 span(24:18)
+    v3 = alloc_stack struct<1> span(25:12)
+    v4 = fconst.f64 4.0 span(25:18)
+    v5 = call @main.ts#made(v4) span(25:13)
+    store_field v3, 0, v5 span(25:12)
+    v6 = load_field v3, 0 span(25:3)
+    v7 = make_union 0, 0, v6
+    v8 = fconst.f64 5.0 span(26:16)
+    v9 = call @main.ts#made(v8) span(26:11)
+    v10 = fconst.f64 6.0 span(27:16)
+    v11 = call @main.ts#made(v10) span(27:11)
+    v12 = load_global 7 span(27:3)
+    branch v12, block2, block1
+block1:
+    v13 = strconst "asked"
+    call_runtime rt_tdz_fail(v13)
+    unreachable
+block2:
+    v14 = make_union 0, 0, v11
+    store_global 6, v14
+    v15 = cast.struct<0> v1 span(28:19)
+    v16 = load_field v15, 0
+    v17 = iconst.i32 10 span(28:10)
+    v18 = iconst.i8 1
+    v19 = call_runtime rt_number_to_string(v16, v17, v18)
+    v20 = strconst " "
+    v21 = iconst.i8 1
+    v22 = call_runtime rt_string_concat(v19, v20, v21)
+    v23 = load_global 0 span(28:24)
+    v24 = iconst.i32 10 span(28:10)
+    v25 = iconst.i8 1
+    v26 = call_runtime rt_number_to_string(v23, v24, v25)
+    v27 = iconst.i8 1
+    v28 = call_runtime rt_string_concat(v22, v26, v27)
+    v29 = strconst " "
+    v30 = iconst.i8 1
+    v31 = call_runtime rt_string_concat(v28, v29, v30)
+    v32 = call @main.ts#next() span(28:33)
+    v33 = iconst.i32 10 span(28:10)
+    v34 = iconst.i8 1
+    v35 = call_runtime rt_number_to_string(v32, v33, v34)
+    v36 = iconst.i8 1
+    v37 = call_runtime rt_string_concat(v31, v35, v36)
+    v38 = strconst " "
+    v39 = iconst.i8 1
+    v40 = call_runtime rt_string_concat(v37, v38, v39)
+    v41 = call @main.ts#next() span(28:43)
+    v42 = iconst.i32 10 span(28:10)
+    v43 = iconst.i8 1
+    v44 = call_runtime rt_number_to_string(v41, v42, v43)
+    v45 = iconst.i8 1
+    v46 = call_runtime rt_string_concat(v40, v44, v45)
+    v47 = strconst " "
+    v48 = iconst.i8 1
+    v49 = call_runtime rt_string_concat(v46, v47, v48)
+    v50 = call @main.ts#next() span(28:53)
+    v51 = iconst.i32 10 span(28:10)
+    v52 = iconst.i8 1
+    v53 = call_runtime rt_number_to_string(v50, v51, v52)
+    v54 = iconst.i8 1
+    v55 = call_runtime rt_string_concat(v49, v53, v54)
+    v56 = strconst " "
+    v57 = iconst.i8 1
+    v58 = call_runtime rt_string_concat(v55, v56, v57)
+    v59 = load_global 7 span(28:70)
+    branch v59, block4, block3
+block3:
+    v60 = strconst "asked"
+    call_runtime rt_tdz_fail(v60)
+    unreachable
+block4:
+    v61 = load_global 6
+    v62 = union_tag v61 span(28:63)
+    switch v62, block6 [0: block5]
+block5:
+    v63 = union_payload v61, 0
+    v64 = strconst "object"
+    jump block7(v64)
+block6:
+    v65 = strconst "object"
+    jump block7(v65)
+block7(v66: str):
+    v67 = iconst.i8 1 span(28:10)
+    v68 = call_runtime rt_string_concat(v58, v66, v67)
+    return v68 span(28:3)
+}
+
+fn @main.ts#@init() -> void span(main.ts:3:1) {
+block0:
+    v0 = fconst.f64 0.0 span(7:13)
+    store_global 0, v0 span(7:1)
+    v1 = null span(8:26)
+    v2 = make_union 0, 1, v1 span(8:1)
+    v3 = null span(9:24)
+    v4 = make_union 0, 1, v3 span(9:1)
+    v5 = fconst.f64 1.0 span(10:18)
+    v6 = call @main.ts#made(v5) span(10:13)
+    v7 = null span(11:25)
+    v8 = make_union 0, 1, v7 span(11:1)
+    store_global 6, v8
+    v9 = iconst.i1 1
+    store_global 7, v9
+    v10 = fconst.f64 0.0 span(12:13)
+    store_global 1, v10 span(12:1)
+    v11 = iconst.i1 1
+    store_global 2, v11
+    return span(3:1)
+}

@@ -17,5 +17,5 @@ export function fetch(request: Request): number {
   kept = text;
   const lost = request.url + "?";
   const read: Sized = lost;
-  return read.length;
+  return read.length + kept.length + first.length;
 }

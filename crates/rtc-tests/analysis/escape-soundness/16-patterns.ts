@@ -15,5 +15,5 @@ export function fetch(): number {
   let target = { n: 5 };
   [target] = [{ n: 6 }];
   kept = target;
-  return left.n + rest.right.n + (first === undefined ? 0 : first.n) + copy.left.n;
+  return left.n + rest.right.n + (first === undefined ? 0 : first.n) + copy.left.n + kept.n;
 }

@@ -39,6 +39,7 @@ mod stale_walk;
 pub mod subst;
 pub mod templates;
 pub mod text_forms;
+pub mod unread;
 pub mod unset_fields;
 pub mod uses;
 pub mod validated;
@@ -64,6 +65,9 @@ pub struct Options {
     pub started: Vec<(usize, String)>,
     /// The native functions whose declarations have the `nocapture` annotation.
     pub nocapture: BTreeSet<String>,
+    /// Whether a person may look at the variables of the program with a debugger: the ones that nothing reads have their
+    /// values too.
+    pub debugger: bool,
 }
 
 /// The tables of a program (`data-model.md`).
@@ -121,7 +125,7 @@ pub fn analyze<'p>(program: &'p Program, options: &Options, workers: &dyn Worker
     let exports: BTreeSet<FunctionId> =
         roots.iter().filter_map(|(file, name)| model.function_of(model.export(*file, name)?)).collect();
     let inlining = inline::decide(&model, &live_reach, &targets, &exports);
-    let escape = escape::analyze(&model, &live_reach, handlers, options.nocapture.clone(), workers);
+    let escape = escape::analyze(&model, &live_reach, handlers, options, workers);
     let (purity, writers) = purity::purity_and_writers(&model, &live_reach, &targets);
     let stale =
         stale::Stale::of(&model, &live_reach, &stale::Calls { targets: &targets, purity: &purity, writers: &writers });

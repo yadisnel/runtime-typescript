@@ -152,8 +152,12 @@ impl<'p> Lower<'_, 'p> {
         ty.is_none_or(|ty| !types.members(ty).iter().all(is_nothing) && holds(&Repr::of(types, ty)))
     }
 
-    /// The node of a binding: a variable of this function or of one around it, or the one of the module bindings.
+    /// The node of a binding: a variable of this function or of one around it, or the one of the module bindings. What
+    /// goes to one that nothing reads is kept by nobody.
     pub fn symbol(&mut self, symbol: SymbolId) -> Var {
+        if self.facts.unread.contains(&symbol) {
+            return self.var();
+        }
         if self.model.is_global(symbol) {
             return self.global;
         }

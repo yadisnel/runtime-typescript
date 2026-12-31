@@ -7,11 +7,13 @@ use rtc_swc::ast::{Expr, Prop, PropName, PropOrSpread};
 use rtc_types::intern::{Property, Type, TypeId};
 use rtc_types::ir::SymbolId;
 
+use crate::Options;
 use crate::compat::{admits, has_no_literal, is_function, may_be_library};
 use crate::model::{ClassId, FunctionId, FunctionKind, Model, key_name, member_name};
 use crate::reach::Reach;
 use crate::served::{self, Served};
 use crate::shapes::rest_type;
+use crate::unread;
 use crate::uses::{MemberUseKind, Uses};
 
 /// The function of `Object` that copies the properties of objects to another.
@@ -42,6 +44,8 @@ pub struct Facts {
     instantiated: BTreeMap<ClassId, Vec<Property>>,
     /// The classes with instances that have a method or an accessor of each name, their own or of an ancestor.
     members: BTreeMap<String, BTreeSet<ClassId>>,
+    /// The bindings of the modules that nothing reads.
+    pub unread: BTreeSet<SymbolId>,
     /// The `fetch` functions that only the server calls.
     pub served: Vec<Served>,
     /// The native functions declared not to keep their arguments.
@@ -51,14 +55,15 @@ pub struct Facts {
 impl Facts {
     /// The facts of the program of `model`, of which `reach` runs.
     #[must_use]
-    pub fn new(model: &Model<'_>, reach: &Reach, nocapture: BTreeSet<String>) -> Self {
+    pub fn new(model: &Model<'_>, reach: &Reach, options: &Options) -> Self {
         let mut facts = Facts {
             captures: vec![BTreeSet::new(); model.functions.len()],
             captures_this: arrows_with_this(model),
             captures_object: accessors_with_this(model),
             instantiated: reach.instantiated.iter().map(|class| (*class, properties_of(model, *class))).collect(),
             served: served::find(model),
-            nocapture,
+            unread: unread::find(model, reach, options.debugger),
+            nocapture: options.nocapture.clone(),
             ..Facts::default()
         };
         // A function that captures one that captures something captures too, so this grows until it is stable.

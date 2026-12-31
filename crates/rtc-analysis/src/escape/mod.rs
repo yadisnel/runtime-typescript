@@ -18,6 +18,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use rtc_types::ir::SymbolId;
 
+use crate::Options;
 use crate::escape::build::{Built, build};
 use crate::escape::facts::Facts;
 use crate::escape::graph::{Label, Level, Place, Reason, Var, higher};
@@ -97,6 +98,8 @@ pub struct Escape {
     pub kept_rests: BTreeSet<Node>,
     /// Where each function runs.
     pub functions: BTreeMap<FunctionId, Runs>,
+    /// The variables of the modules that nothing reads: an assignment to one stores nothing.
+    pub unread: BTreeSet<SymbolId>,
 }
 
 /// What the callers ask of a function.
@@ -108,17 +111,16 @@ struct Context {
 }
 
 /// Analyses the functions `reach` found. `handlers` are the exports the server calls with a request, each a file and
-/// a name; `nocapture` the native functions that keep none of
-/// their arguments; `workers` reads the functions.
+/// a name; `options` what else the build knows; `workers` reads the functions.
 #[must_use]
 pub fn analyze(
     model: &Model<'_>,
     reach: &Reach,
     handlers: &[(usize, String)],
-    nocapture: BTreeSet<String>,
+    options: &Options,
     workers: &dyn Workers,
 ) -> Escape {
-    let facts = Facts::new(model, reach, nocapture);
+    let facts = Facts::new(model, reach, options);
     let flows = in_parallel(workers, model.functions.len(), |id| {
         if reach.functions.contains(&id) { lower::lower(model, &facts, id) } else { Flow::default() }
     });
@@ -145,7 +147,7 @@ pub fn analyze(
     let contexts = std::mem::take(&mut down.contexts);
     let decided = Decided { known, demands: &down.demands };
     let contexts: Vec<(FunctionId, Context)> = contexts.into_iter().collect();
-    let mut escape = Escape::default();
+    let mut escape = Escape { unread: facts.unread.clone(), ..Escape::default() };
     for part in in_parallel(workers, contexts.len(), |at| decided.function(contexts[at].0, &contexts[at].1)) {
         escape.join(part);
     }

@@ -200,6 +200,8 @@ pub struct Model<'p> {
     pub(crate) owners: HashMap<SymbolId, FunctionId>,
     /// The bindings something assigns to after their declaration.
     pub(crate) assigned: HashSet<SymbolId>,
+    /// Those of them whose new value comes from the old one, as in `x += 1`.
+    pub(crate) updated: HashSet<SymbolId>,
 }
 
 impl<'p> Model<'p> {

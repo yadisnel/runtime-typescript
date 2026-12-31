@@ -181,9 +181,10 @@ impl Driver<'_> {
     ) -> Result<Lowered, BuildError> {
         let workers = Threads(self.options.workers);
         let mut timings = Timings::default();
-        let options = rtc_analysis::Options { handlers, started: started(program, pages), ..Default::default() };
-        let analysis = timings.stage(Stage::Analysis, || analyze(program, &options, &workers));
         let release = self.options.mode == BuildMode::Release;
+        let started = started(program, pages);
+        let options = rtc_analysis::Options { handlers, started, debugger: !release, ..Default::default() };
+        let analysis = timings.stage(Stage::Analysis, || analyze(program, &options, &workers));
         let sites = find(&analysis.model);
         let calls: Vec<ComptimeCall> =
             sites.iter().map(|site| ComptimeCall { node: site.node, constant: site.constant }).collect();

@@ -4,11 +4,11 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use rtc_swc::ast::{
-    ArrowExpr, ArrowFunctionBody, AssignPat, AssignTarget, AssignTargetPat, BinaryOp, BindingIdent, Class, ClassMember,
-    Decl, DefaultDecl, Expr, ForHead, Function, Ident, JSXElement, JSXElementName, JSXObject, MemberExpr, MetaPropKind,
-    MethodKind, ModuleDecl, ModuleItem, ObjectLit, ObjectPat, ObjectPatProp, OptChainBase, ParamOrTsParamProp, Pat,
-    Prop, PropName, PropOrSpread, SimpleAssignTarget, Stmt, TsParamPropParam, TsType, VarDecl, VarDeclOrExpr,
-    VarDeclarator,
+    ArrowExpr, ArrowFunctionBody, AssignOp, AssignPat, AssignTarget, AssignTargetPat, BinaryOp, BindingIdent, Class,
+    ClassMember, Decl, DefaultDecl, Expr, ForHead, Function, Ident, JSXElement, JSXElementName, JSXObject, MemberExpr,
+    MetaPropKind, MethodKind, ModuleDecl, ModuleItem, ObjectLit, ObjectPat, ObjectPatProp, OptChainBase,
+    ParamOrTsParamProp, Pat, Prop, PropName, PropOrSpread, SimpleAssignTarget, Stmt, TsParamPropParam, TsType, VarDecl,
+    VarDeclOrExpr, VarDeclarator,
 };
 use rtc_swc::common::{Span, Spanned};
 use rtc_types::intern::{Type, TypeId};
@@ -73,6 +73,7 @@ pub(crate) fn collect(program: &Program) -> Model<'_> {
         by_decl,
         owners: HashMap::new(),
         assigned: HashSet::new(),
+        updated: HashSet::new(),
     };
     let mut collector = Collector {
         model,
@@ -682,6 +683,15 @@ impl<'p> Collector<'p> {
         }
     }
 
+    /// Runs `write`, which notes an assignment that reads the old value of the binding.
+    fn updating(&mut self, write: impl FnOnce(&mut Self)) {
+        let before = self.uses().names.len();
+        write(self);
+        let names = self.uses().names[before..].iter().filter(|(_, how)| *how == NameUse::Written);
+        let updated: Vec<SymbolId> = names.map(|(symbol, _)| *symbol).collect();
+        self.model.updated.extend(updated);
+    }
+
     /// An expression written to: a name or a member.
     fn written(&mut self, expr: &'p Expr) {
         match peel(expr) {
@@ -804,11 +814,15 @@ impl<'p> Visit<'p> for Collector<'p> {
                 OptChainBase::Member(member) => self.member(member, MemberUseKind::Read),
                 OptChainBase::Call(call) => self.call(chain.span, CallForm::Optional(call)),
             },
+            Expr::Assign(assign) if assign.op != AssignOp::Assign => {
+                self.updating(|this| this.assignment(&assign.left));
+                self.expr(&assign.right);
+            }
             Expr::Assign(assign) => {
                 self.assignment(&assign.left);
                 self.expr(&assign.right);
             }
-            Expr::Update(update) => self.written(&update.arg),
+            Expr::Update(update) => self.updating(|this| this.written(&update.arg)),
             Expr::Bin(binary) if binary.op == BinaryOp::InstanceOf => {
                 self.expr(&binary.left);
                 match peel(&binary.right) {
