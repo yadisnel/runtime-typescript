@@ -58,6 +58,8 @@ enum Code {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Kind {
     Nothing,
+    /// Only `null`, where a value of the type is something else.
+    Null,
     Boolean,
     Number,
     Text,
@@ -68,8 +70,11 @@ enum Kind {
 struct Codec<'p> {
     program: &'p Program,
     types: &'p mut Interner,
-    /// The name of the function of each object type that is open or done, and whether something calls it by that name.
+    /// The name of the function of each type with parts that is open or has a name, and whether something calls it by that
+    /// name.
     known: HashMap<TypeId, (String, bool)>,
+    /// How many types with parts have been opened: each one has a name of its own.
+    opened: usize,
     /// The functions that need a name, since a type that names itself calls them.
     named: Vec<(String, Expr)>,
 }
@@ -83,7 +88,7 @@ type Coded = Result<Code, NotSerializable>;
 
 impl<'p> Codec<'p> {
     fn new(program: &'p Program, types: &'p mut Interner) -> Self {
-        Self { program, types, known: HashMap::new(), named: Vec::new() }
+        Self { program, types, known: HashMap::new(), opened: 0, named: Vec::new() }
     }
 
     fn function(mut self, ty: TypeId) -> Option<Expr> {
@@ -127,19 +132,64 @@ impl<'p> Codec<'p> {
             | Type::Never
             | Type::EnumMember { .. }
             | Type::Native(_) => Ok(Code::Same),
-            Type::Array { element, .. } => {
-                let of = self.code(element, &format!("{path}[]"))?;
-                Ok(self.each(element, of))
+            Type::Array { .. } | Type::Tuple { .. } | Type::Union(_) | Type::Object { .. } => {
+                self.compound(ty, opened, path)
             }
-            Type::Tuple { elements, .. } => self.tuple(&elements, path),
-            Type::Union(members) => self.union(ty, &members, path),
             Type::Intersection(parts) => match self.types.without_brands(&parts) {
                 Some(base) => self.code(base, path),
                 None => refused(),
             },
-            Type::Object { properties, calls } if calls.is_empty() => self.object(ty, opened, &properties, path),
             _ => refused(),
         }
+    }
+
+    /// The code of a type with parts, which may name itself in them.
+    fn compound(&mut self, ty: TypeId, opened: TypeId, path: &str) -> Coded {
+        if let Some((name, is_called)) = self.known.get_mut(&opened) {
+            *is_called = true;
+            return Ok(Code::By(tree::name(name)));
+        }
+        let name = format!("@of{}", self.opened);
+        self.opened += 1;
+        self.known.insert(opened, (name.clone(), false));
+        let code = match self.types.get(opened).clone() {
+            Type::Array { element, .. } => self.list(element, path)?,
+            Type::Tuple { elements, shape, .. } => match self.tuple(&elements, path)? {
+                // Which element is at each place is not known here.
+                Code::By(_) if !shape.is_fixed() => return Err(NotSerializable { path: path.to_owned(), ty }),
+                code => code,
+            },
+            Type::Union(members) => self.union(ty, &members, path)?,
+            Type::Object { properties, calls } if calls.is_empty() => self.object(ty, &properties, path)?,
+            _ => return Err(NotSerializable { path: path.to_owned(), ty }),
+        };
+        if self.known.get(&opened).is_some_and(|(_, is_called)| *is_called) {
+            let function = match code {
+                Code::Same => tree::giving(&[VALUE], tree::name(VALUE)),
+                Code::By(function) => function,
+            };
+            self.named.push((name.clone(), function));
+            return Ok(Code::By(tree::name(&name)));
+        }
+        self.known.remove(&opened);
+        Ok(code)
+    }
+
+    /// The code of an element of a list, where JSON has `null` for `undefined`.
+    fn part(&mut self, ty: TypeId, path: &str) -> Coded {
+        let code = self.code(ty, path)?;
+        if !self.has(ty, Kind::Nothing) || self.has_null(ty) {
+            return Ok(code);
+        }
+        let (value, gone) = (tree::name(VALUE), tree::name("undefined"));
+        let made = match code {
+            Code::Same => tree::binary(BinaryOp::NullishCoalescing, value, gone),
+            by @ Code::By(_) => {
+                let is_gone = tree::binary(BinaryOp::EqEqEq, value.clone(), tree::null());
+                tree::choice(is_gone, gone, applied(by, value))
+            }
+        };
+        Ok(Code::By(tree::giving(&[VALUE], made)))
     }
 
     fn is_decimal(&self, opened: TypeId) -> bool {
@@ -171,7 +221,7 @@ impl<'p> Codec<'p> {
             self.tuple(arguments, path)?
         } else {
             let element = arguments.first().copied().unwrap_or(rtc_types::intern::well_known::UNKNOWN);
-            self.code(element, &format!("{path}[]"))?
+            self.part(element, &format!("{path}[]"))?
         };
         let value = tree::name(VALUE);
         let all = match inside {
@@ -181,29 +231,18 @@ impl<'p> Codec<'p> {
         Ok(Code::By(tree::giving(&[VALUE], tree::made(class, vec![all]))))
     }
 
-    /// The code of a list whose values change by `of`.
-    fn each(&mut self, element: TypeId, of: Code) -> Code {
-        // JSON has no `undefined` in a list.
-        let of = if self.has(element, Kind::Nothing) && !self.has_null(element) {
-            let value = tree::binary(BinaryOp::NullishCoalescing, tree::name(VALUE), tree::name("undefined"));
-            match of {
-                Code::Same => Code::By(tree::giving(&[VALUE], value)),
-                by @ Code::By(_) => by,
-            }
-        } else {
-            of
-        };
-        match of {
+    fn list(&mut self, element: TypeId, path: &str) -> Coded {
+        Ok(match self.part(element, &format!("{path}[]"))? {
             Code::Same => Code::Same,
             Code::By(function) => {
                 let mapped = tree::call(tree::member(tree::name(VALUE), "map"), vec![once(function)]);
                 Code::By(tree::giving(&[VALUE], mapped))
             }
-        }
+        })
     }
 
     fn tuple(&mut self, elements: &[TypeId], path: &str) -> Coded {
-        let codes = elements.iter().enumerate().map(|(at, ty)| self.code(*ty, &format!("{path}[{at}]")));
+        let codes = elements.iter().enumerate().map(|(at, ty)| self.part(*ty, &format!("{path}[{at}]")));
         let codes: Vec<Code> = codes.collect::<Result<_, _>>()?;
         if codes.iter().all(|code| *code == Code::Same) {
             return Ok(Code::Same);
@@ -216,17 +255,11 @@ impl<'p> Codec<'p> {
         Ok(Code::By(tree::giving(&[VALUE], tree::list(values.collect()))))
     }
 
-    fn object(&mut self, ty: TypeId, opened: TypeId, properties: &[Property], path: &str) -> Coded {
-        if let Some((name, is_called)) = self.known.get_mut(&opened) {
-            *is_called = true;
-            return Ok(Code::By(tree::name(name)));
-        }
+    fn object(&mut self, ty: TypeId, properties: &[Property], path: &str) -> Coded {
         // The browser may not have the class of an object with methods.
         if properties.iter().any(|property| property.place != Place::Own) {
             return Err(NotSerializable { path: path.to_owned(), ty });
         }
-        let name = format!("@of{}", self.known.len());
-        self.known.insert(opened, (name.clone(), false));
         let mut changed = Vec::new();
         for property in properties {
             let path = format!("{path}.{}", property.name);
@@ -238,8 +271,7 @@ impl<'p> Codec<'p> {
                 changed.push((property, function));
             }
         }
-        let is_called = self.known.remove(&opened).is_some_and(|(_, is_called)| is_called);
-        if changed.is_empty() && !is_called {
+        if changed.is_empty() {
             return Ok(Code::Same);
         }
         let mut props = vec![tree::spread(tree::name(VALUE))];
@@ -254,19 +286,19 @@ impl<'p> Codec<'p> {
             };
             props.push(tree::property(&property.name, value));
         }
-        let function = tree::giving(&[VALUE], tree::object(props));
-        if !is_called {
-            return Ok(Code::By(function));
-        }
-        self.named.push((name.clone(), function));
-        Ok(Code::By(tree::name(&name)))
+        Ok(Code::By(tree::giving(&[VALUE], tree::object(props))))
     }
 
     fn union(&mut self, ty: TypeId, members: &[TypeId], path: &str) -> Coded {
         let mut changed: Vec<(Vec<Kind>, Expr)> = Vec::new();
         let mut same: Vec<Kind> = Vec::new();
+        let has_null = self.has_null(ty);
         for member in members {
-            let kinds = self.kinds(*member);
+            let mut kinds = self.kinds(*member);
+            // A date that is not valid is `null` in JSON.
+            if !has_null && self.library(*member).is_some_and(|(name, _)| name == "Date") {
+                kinds.push(Kind::Null);
+            }
             match self.code(*member, path)? {
                 Code::Same => same.extend(kinds),
                 Code::By(function) => {
@@ -390,6 +422,7 @@ fn test(kind: Kind) -> Expr {
     let is = |name: &str| tree::binary(BinaryOp::EqEqEq, tree::unary(UnaryOp::TypeOf, value()), tree::text(name));
     match kind {
         Kind::Nothing => tree::binary(BinaryOp::EqEq, value(), tree::null()),
+        Kind::Null => tree::binary(BinaryOp::EqEqEq, value(), tree::null()),
         Kind::Boolean => is("boolean"),
         Kind::Text => is("string"),
         // A number that is not finite is an object in the JSON.

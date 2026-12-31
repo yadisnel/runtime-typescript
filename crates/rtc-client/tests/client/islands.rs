@@ -109,6 +109,8 @@ fn a_prop_that_cannot_travel_has_its_path() {
     assert_eq!(refused("{ a: () => void }").as_deref(), Some("a"));
     assert_eq!(refused("{ a: { b: Promise<number>[] } }").as_deref(), Some("a.b[]"));
     assert_eq!(refused("{ a: Date | URL }").as_deref(), Some("a"), "both are texts");
+    assert_eq!(refused("{ a: [string, ...i32[]] }"), None);
+    assert_eq!(refused("{ a: [string, ...Date[]] }").as_deref(), Some("a"), "the place of each one is not known");
 }
 
 #[test]
