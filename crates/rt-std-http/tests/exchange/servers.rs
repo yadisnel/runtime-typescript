@@ -193,7 +193,10 @@ fn serve(mut stream: TcpStream, config: Arc<ServerConfig>) -> std::io::Result<()
             for incoming in http.feed(&read, 0) {
                 after.extend(answer(incoming, http, version));
             }
-            tls.write(&[http.take_output(), after].concat()).map_err(std::io::Error::other)?;
+            let pieces = std::iter::from_fn(|| Some(http.take_output()).filter(|piece| !piece.is_empty()));
+            for piece in pieces.chain([after]) {
+                tls.write(&piece).map_err(std::io::Error::other)?;
+            }
         }
         stream.write_all(&tls.take_output())?;
         fed.map_err(std::io::Error::other)?;

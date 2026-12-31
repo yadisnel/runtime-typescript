@@ -467,6 +467,6 @@ fn a_connection_of_http2_waits_for_a_client_that_does_not_read() {
     let headers = vec![("x".to_owned(), "~".repeat(limits::MAX_OUTPUT))];
     c.respond(1, Response { status: 200, headers, body: Vec::new() });
     assert!(!c.wants_read());
-    c.take_output();
+    while !c.take_output().is_empty() {}
     assert!(c.wants_read());
 }
