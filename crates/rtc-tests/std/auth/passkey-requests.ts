@@ -137,8 +137,8 @@ async function refusals(): Promise<void> {
   const site = "https://example.org/";
   const device = new Authenticator("example.org", "https://example.org");
   const browser = new Browser(site);
-  const creation = await browser.ask((ctx) => passkey.registrationOptions(ctx, user));
-  const credential = await browser.ask((ctx) => passkey.verifyRegistration(ctx, device.register(creation.challenge)));
+  const again = await browser.ask((ctx) => passkey.registrationOptions(ctx, user));
+  const credential = await browser.ask((ctx) => passkey.verifyRegistration(ctx, device.register(again.challenge)));
   const tried = async (from: Browser, challenge: string): Promise<string> =>
     await outcome(async () =>
       `count ${(await from.ask((ctx) => passkey.verifyAuthentication(ctx, device.signIn(challenge), credential))).newSignCount}`);
@@ -163,6 +163,11 @@ async function refusals(): Promise<void> {
     show(`an id of ${id.length} bytes`, await outcome(async () =>
       (await browser.ask((ctx) => passkey.registrationOptions(ctx, { ...user, id }))).user.id));
   }
+  // The server renders the islands that have a client, and only a browser runs its ceremonies.
+  const client = passkey.client();
+  const onServer = await browser.ask((ctx) => passkey.registrationOptions(ctx, user));
+  show("a passkey made on the server", await outcome(async () => (await client.register(onServer)).id));
+  show("one used there", await outcome(async () => (await client.authenticate(waiting)).id));
 }
 
 export async function run(): Promise<string> {

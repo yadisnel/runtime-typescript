@@ -21,7 +21,8 @@ type PasskeyErrorCode =
   | "ERR_PASSKEY_RESPONSE"
   | "ERR_PASSKEY_CEREMONY"
   | "ERR_PASSKEY_SIGNATURE"
-  | "ERR_PASSKEY_COUNTER";
+  | "ERR_PASSKEY_COUNTER"
+  | "ERR_PASSKEY_BROWSER";
 
 /**
  * The error of an answer that does not register nor sign anybody in.

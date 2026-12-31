@@ -9,6 +9,7 @@ mod facts;
 pub mod islands;
 mod jsx;
 mod link;
+mod members;
 mod names;
 mod numbers;
 mod parens;

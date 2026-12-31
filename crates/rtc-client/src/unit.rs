@@ -24,6 +24,8 @@ pub(crate) const RUNTIME: &str = "ui/client/";
 const EMITTED: &str = "ui/client/emitted.ts";
 /// What the program gets from `rt:ui`.
 const UI: &str = "ui/client/mod.ts";
+/// The modules of `std/` that the browser has in another way, by how their names start.
+const IN_BROWSER: [(&str, &str); 2] = [("rt:ui", UI), ("rt:auth/passkey.ts", "ui/client/passkey.ts")];
 /// The calls of the server functions.
 const SERVER_FUNCTIONS: &str = "ui/client/fn.ts";
 /// The name, in what the emitter makes, of a variable whose number is known.
@@ -188,10 +190,11 @@ impl<'p> Loader<'p> {
         }
     }
 
-    /// The module of the browser of `file`: the one of the runtime for `rt:ui`.
+    /// The module of the browser of `file`: one of the runtime for those of [`IN_BROWSER`].
     fn key_of(&self, file: usize) -> Key {
-        let is_ui = self.program.module(file).is_some_and(|module| module.name.starts_with("rt:ui"));
-        if is_ui { Key::Runtime(UI.to_owned()) } else { Key::Program(file) }
+        let name = self.program.module(file).map_or("", |module| module.name.as_str());
+        let own = IN_BROWSER.iter().find(|(start, _)| name.starts_with(start));
+        own.map_or(Key::Program(file), |(_, path)| Key::Runtime((*path).to_owned()))
     }
 
     fn unit(&mut self, key: Key, mut ast: Module, outside: Outside) -> Unit {
@@ -228,16 +231,11 @@ impl<'p> Loader<'p> {
         });
         let mut exports: HashMap<String, Source> = own.collect();
         exports.extend(outside.others);
-        let mut places = HashMap::new();
-        for item in &ast.body {
-            let ModuleItem::Stmt(Stmt::Decl(decl)) = item else { continue };
-            let mut declared = Vec::new();
-            names::of_decl(decl, &mut declared);
-            places.extend(declared.iter().map(|name| (name.span, binding(name))));
-        }
-        let mut outer = Outer { numbering: &mut self.numbering, imports: &mut imports, made: HashMap::new() };
+        let places = places_of(&ast);
+        let mut outer = Outer::new(&mut self.numbering, &mut imports);
         change_module(&mut ast, &mut outer);
         outer.calls(&mut ast);
+        import_places.extend(outer.places);
         let mut items: Vec<Item> = Vec::new();
         for (file, local, number, symbol) in stubs {
             items.extend(self.stub(file, &local, number, symbol, &mut imports));
@@ -316,16 +314,27 @@ impl<'p> Loader<'p> {
                 ident.ctxt = ctxt;
             }
         });
-        Outer { numbering: &mut self.numbering, imports, made: HashMap::new() }.calls(&mut ast);
+        Outer::new(&mut self.numbering, imports).calls(&mut ast);
         let stmt = ast.body.pop().and_then(stmt_of).unwrap_or(Stmt::Empty(EmptyStmt { span: DUMMY_SP }));
         Item::new(stmt)
     }
 
+    /// Reports what `unit` takes of the library by `name` at `span`, which has code only for the server.
+    pub fn only_on_server(&mut self, unit: &Unit, name: &str, span: Span) {
+        let Key::Program(file) = &unit.key else { return };
+        let message = format!("An island cannot use `{name}`, which has no code for the browser.");
+        self.problems.push(Problem { file: *file, span, code: emit::NOT_IN_BROWSER, message });
+    }
+
     /// Reports the import `number` of `unit` when the browser has nothing for it.
     pub fn not_there(&mut self, unit: &Unit, number: u32, source: &Source) {
+        let span = unit.import_places.get(&number).copied().unwrap_or(DUMMY_SP);
+        if let Source::Export(Key::Runtime(_), name) = source {
+            self.only_on_server(unit, name, span);
+            return;
+        }
         let (Key::Program(file), Source::Declared(of, _)) = (&unit.key, source) else { return };
         let name = self.program.module(*of).map_or("", |module| module.name.as_str());
-        let span = unit.import_places.get(&number).copied().unwrap_or(DUMMY_SP);
         let message = format!("An island cannot use this value of {name}, which has no code for the browser.");
         self.problems.push(Problem { file: *file, span, code: emit::NOT_IN_BROWSER, message });
     }
@@ -496,9 +505,15 @@ struct Outer<'u> {
     numbering: &'u mut Numbering,
     imports: &'u mut HashMap<u32, Source>,
     made: HashMap<(Option<u32>, String), SyntaxContext>,
+    /// Where the program first reads each member of a namespace.
+    places: HashMap<u32, Span>,
 }
 
-impl Outer<'_> {
+impl<'u> Outer<'u> {
+    fn new(numbering: &'u mut Numbering, imports: &'u mut HashMap<u32, Source>) -> Self {
+        Self { numbering, imports, made: HashMap::new(), places: HashMap::new() }
+    }
+
     fn number(&mut self, of: Option<u32>, name: &str, source: Source) -> SyntaxContext {
         let (numbering, imports) = (&mut *self.numbering, &mut *self.imports);
         *self.made.entry((of, name.to_owned())).or_insert_with(|| {
@@ -529,6 +544,7 @@ impl Change for Outer<'_> {
         let space = binding(space);
         let Some(Source::Whole(key)) = self.imports.get(&space).cloned() else { return };
         let ctxt = self.number(Some(space), &name.sym, Source::Export(key, name.sym.to_string()));
+        self.places.entry(ctxt.binding()).or_insert(member.span);
         *expr = Expr::Ident(Ident { ctxt, ..tree::ident(&name.sym) });
     }
 }
@@ -612,4 +628,16 @@ fn stmt_of(item: ModuleItem) -> Option<Stmt> {
         ModuleItem::Stmt(stmt) if !emit::is_only_type(&stmt) => Some(stmt),
         _ => None,
     }
+}
+
+/// Where the names that the module declares are, with their numbers.
+fn places_of(ast: &Module) -> HashMap<Span, u32> {
+    let mut places = HashMap::new();
+    for item in &ast.body {
+        let ModuleItem::Stmt(Stmt::Decl(decl)) = item else { continue };
+        let mut declared = Vec::new();
+        names::of_decl(decl, &mut declared);
+        places.extend(declared.iter().map(|name| (name.span, binding(name))));
+    }
+    places
 }

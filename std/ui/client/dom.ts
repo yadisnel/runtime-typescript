@@ -94,6 +94,29 @@ export interface Source {
   close(): void;
 }
 
+/** A passkey, as the browser gives it. */
+export interface DomCredential {
+  readonly id: string;
+  readonly rawId: ArrayBuffer;
+  readonly type: string;
+  readonly response: {
+    readonly clientDataJSON: ArrayBuffer;
+    /** Of one that is new. */
+    readonly attestationObject?: ArrayBuffer;
+    readonly authenticatorData?: ArrayBuffer;
+    readonly signature?: ArrayBuffer;
+    readonly userHandle?: ArrayBuffer | null;
+    getTransports?(): string[];
+  };
+}
+
+export interface DomCredentials {
+  create(options: { publicKey: object; signal: AbortSignal }): Promise<DomCredential | null>;
+  get(options: { publicKey: object; signal: AbortSignal; mediation?: "conditional" }): Promise<
+    DomCredential | null
+  >;
+}
+
 export declare const document: DomDocument;
 export declare const location: {
   readonly href: string;
@@ -110,6 +133,8 @@ export declare const history: {
 };
 export declare const navigator: {
   readonly connection?: { readonly saveData?: boolean; readonly effectiveType?: string };
+  /** None in a page that is not of HTTPS. */
+  readonly credentials?: DomCredentials;
 };
 /** What lasts as long as the tab. */
 export declare const sessionStorage: {

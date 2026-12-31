@@ -28,3 +28,5 @@ which is only preferred: count 7
 in a field: conditional 3600000 0
 an id of 0 bytes: RangeError: The id of a user has from 1 to 64 bytes
 an id of 65 bytes: RangeError: The id of a user has from 1 to 64 bytes
+a passkey made on the server: ERR_PASSKEY_BROWSER
+one used there: ERR_PASSKEY_BROWSER

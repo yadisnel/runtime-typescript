@@ -54,6 +54,12 @@ export interface AuthenticationOptions {
   userVerification?: Requirement;
 }
 
+/** What an island makes and uses the passkeys of a person with. */
+export interface PasskeyClient {
+  register(options: PublicKeyCredentialCreationOptionsJSON): Promise<RegistrationResponseJSON>;
+  authenticate(options: PublicKeyCredentialRequestOptionsJSON): Promise<AuthenticationResponseJSON>;
+}
+
 interface CredentialDescriptorJSON {
   type: "public-key";
   id: string;
@@ -152,6 +158,30 @@ function expectedOf(ctx: PasskeyContext, kind: Kind): Expected {
     origin: originOf(ctx.url),
     isVerificationRequired: asked.isVerificationRequired,
   };
+}
+
+function onlyInBrowser(): PasskeyError {
+  return new PasskeyError("only a browser has the passkeys", "ERR_PASSKEY_BROWSER");
+}
+
+/** The client while the server renders the island. */
+class ServerClient implements PasskeyClient {
+  async register(_options: PublicKeyCredentialCreationOptionsJSON): Promise<
+    RegistrationResponseJSON
+  > {
+    throw onlyInBrowser();
+  }
+
+  async authenticate(_options: PublicKeyCredentialRequestOptionsJSON): Promise<
+    AuthenticationResponseJSON
+  > {
+    throw onlyInBrowser();
+  }
+}
+
+/** What makes and uses the passkeys in the browser: `std/ui/client/passkey.ts` has the one that works there. */
+export function client(): PasskeyClient {
+  return new ServerClient();
 }
 
 /**

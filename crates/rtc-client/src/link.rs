@@ -8,7 +8,7 @@ use rtc_swc::common::Span;
 
 use crate::names::{self, binding};
 use crate::unit::{Item, Key, Loader, Source, Unit};
-use crate::{Wanted, tree};
+use crate::{Wanted, members, tree};
 
 /// A module of the browser: one of the program, those that import each other in a circle, or the runtime.
 #[derive(Debug, Default)]
@@ -217,6 +217,7 @@ impl<'p, 'r> Linker<'p, 'r> {
             return;
         }
         for used in self.units[unit].items[item].uses.clone() {
+            self.check_members(unit, item, used);
             if let Some(source) = self.units[unit].imports.get(&used).cloned()
                 && !self.same.contains_key(&used)
             {
@@ -227,6 +228,18 @@ impl<'p, 'r> Linker<'p, 'r> {
                 }
             }
             self.pending.push(used);
+        }
+    }
+
+    /// Reports what a statement reads of the namespace `number` and the browser does not have.
+    fn check_members(&mut self, unit: usize, item: usize, number: u32) {
+        let Some(Source::Whole(key @ Key::Runtime(_))) = self.units[unit].imports.get(&number).cloned() else {
+            return;
+        };
+        for (name, span) in members::read(&self.units[unit].items[item].stmt, number) {
+            if self.export(&key, &name).is_none() {
+                self.loader.only_on_server(&self.units[unit], &name, span);
+            }
         }
     }
 

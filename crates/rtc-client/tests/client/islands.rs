@@ -1,10 +1,10 @@
 //! The islands that a program has, the values that go to them and the server functions that they
 //! call.
 
-use crate::support::{checked, text};
+use crate::support::{checked, client, text};
 use rtc_client::islands::{found, mark, place};
 use rtc_client::props::{NotSerializable, check};
-use rtc_client::{SERVER_IN_CLIENT, Settings, Stub, Stubs, Wanted, write};
+use rtc_client::{NOT_IN_BROWSER, SERVER_IN_CLIENT, Settings, Stub, Stubs, Wanted, write};
 use rtc_swc::ast::{CallExpr, Decl, Expr, Lit, Module, ModuleDecl, ModuleItem};
 use rtc_syntax::parse::{FileKind, parse_file};
 use rtc_types::Checked;
@@ -125,6 +125,29 @@ impl Stubs for Likes {
             input: number,
             output: number,
         })
+    }
+}
+
+#[test]
+fn an_island_has_the_client_of_the_passkeys_and_no_more_of_them() {
+    let made = |code: &str| {
+        let code = format!("import {{ passkey }} from \"rt:auth\";\nexport {code}\n");
+        client(&[("a.ts", &code)], &["f"], false)
+    };
+    let good = made("function f(): unknown { return passkey.client(); }");
+    assert_eq!(good.problems, []);
+    assert!(text(&good, "rt.js").contains("credentials.create"), "{}", text(&good, "rt.js"));
+    assert!(good.modules.iter().all(|module| !module.text.contains("__Host-passkey")));
+    // What no island reaches stays on the server.
+    let both = "function f(): number { return 1; }\nexport const g = passkey.registrationOptions;";
+    assert_eq!(made(both).problems, []);
+    for code in [
+        "function f(): unknown { return passkey.registrationOptions; }",
+        "function f(): unknown { const { registrationOptions } = passkey; return registrationOptions; }",
+    ] {
+        let problems: Vec<_> = made(code).problems.into_iter().map(|problem| (problem.code, problem.message)).collect();
+        let message = "An island cannot use `registrationOptions`, which has no code for the browser.";
+        assert_eq!(problems, [(NOT_IN_BROWSER, message.to_owned())], "{code}");
     }
 }
 

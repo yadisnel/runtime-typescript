@@ -304,6 +304,13 @@ function client(): { register(options: PublicKeyCredentialCreationOptionsJSON): 
 
 Island helpers around `navigator.credentials` with base64url encoding.
 
+An island calls them when the person asks for it, with the options that a server function gave, and sends the answer to
+another one. A second ceremony ends the first with `AbortError`, so a button works while a field offers the passkeys. What
+the browser says comes as it is: `NotAllowedError` when the person says no or the time ends, and `InvalidStateError` for a
+device that has a passkey of that person. The `code` is `ERR_PASSKEY_BROWSER` in a browser without passkeys, in a page that
+is not of HTTPS nor of `localhost`, and on the server, which renders the island and has none. The other functions of
+`passkey` run on the server: an island that uses one is `ui::not-in-browser`.
+
 ### `magicLink.send`
 
 ```ts
