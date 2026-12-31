@@ -118,13 +118,22 @@ impl FunctionCx<'_, '_> {
     }
 
     fn object_pattern(&mut self, pat: &ObjectPat, value: Value, types: &[TypeId], mode: Mode) -> Lower<()> {
+        let mut taken = Vec::new();
         for prop in &pat.props {
             match prop {
                 ObjectPatProp::KeyValue(pair) => {
                     let named = self.names_of(&pair.key)?;
+                    match &named {
+                        Named::One(name) => taken.push(name.clone()),
+                        Named::OneOf(..) if pat.props.iter().any(|prop| matches!(prop, ObjectPatProp::Rest(_))) => {
+                            return self.fail(pair.key.span(), "a key of several names beside the rest of an object");
+                        }
+                        Named::OneOf(..) => {}
+                    }
                     self.part(&pair.value, mode, |f| f.named_part(value, types, &named, pat.span))?;
                 }
                 ObjectPatProp::Assign(assign) => {
+                    taken.push(assign.key.id.sym.to_string());
                     let (mut piece, _) = self.property_part(value, types, &assign.key.id.sym, assign.span)?;
                     self.only_as_read(piece, assign.key.id.span)?;
                     if let Some(default) = &assign.value {
@@ -136,7 +145,7 @@ impl FunctionCx<'_, '_> {
                     return self.fail(pat.span, "the rest of a value that may be no object");
                 }
                 ObjectPatProp::Rest(rest) => {
-                    let object = self.object_rest(value, types, rest)?;
+                    let object = self.object_rest(value, types, (rest, std::mem::take(&mut taken)))?;
                     self.bind(&rest.arg, object, &[], mode)?;
                 }
             }

@@ -37,6 +37,11 @@ fn a_construct_without_a_rule_is_named() {
             "a write of str where a f64 is kept",
         ),
         ("a: { b?: number }", "({ get b() { return 1; }, ...a });", "a spread that may replace an accessor"),
+        (
+            "a: { b: number; c: number }, k: \"b\" | \"c\"",
+            "const { [k]: one, ...rest } = a; one; rest;",
+            "a key of several names beside the rest of an object",
+        ),
         ("a: { n: number }[]", "for (using o of a) { o.n; }", "a `using` of a value without `[Symbol.dispose]`"),
         ("a: symbol, b: object", "a in b;", "a symbol that only runs tell on the left of `in`"),
         ("g: (...a: [number] | [string, string]) => void", "g(1);", "this type of a rest parameter"),

@@ -13,9 +13,12 @@ use crate::building::Building;
 use crate::context::{FunctionCx, Lower};
 use crate::integers::is_number;
 
-/// The names that what follows a spread in its literal writes.
+/// The names that a copy leaves out, or that what follows a spread in its literal writes.
 #[derive(Debug, Default)]
 struct Later {
+    /// Those that the pattern of a rest names. Its object may have a place for one of them, since a function that takes
+    /// it may read an optional property with that name.
+    named: Vec<String>,
     /// Those of the properties written one by one, which replace whatever a spread copied.
     written: Vec<String>,
     /// Those that the type of a later spread always has.
@@ -31,7 +34,7 @@ impl FunctionCx<'_, '_> {
         receivers: &[TypeId],
         span: Span,
     ) -> Lower<()> {
-        for (name, ..) in &building.fields {
+        for (name, ..) in building.fields.iter().filter(|(name, _)| !later.named.contains(name)) {
             let properties = self.cx.properties(receivers, name);
             let is_written = later.written.contains(name);
             if !properties.is_empty() && properties.iter().all(|p| p.place == Place::SetOnly) {
@@ -144,10 +147,16 @@ impl FunctionCx<'_, '_> {
         self.convert(value, &kept, span).map(Some)
     }
 
-    /// What the rest of an object pattern gives: a new object with the fields the pattern does not name.
-    pub fn object_rest(&mut self, source: Value, receivers: &[TypeId], rest: &RestPat) -> Lower<Value> {
+    /// What the rest of an object pattern gives: a new object with the fields that the pattern, which has `named`, does
+    /// not name.
+    pub fn object_rest(
+        &mut self,
+        source: Value,
+        receivers: &[TypeId],
+        (rest, named): (&RestPat, Vec<String>),
+    ) -> Lower<Value> {
         let building = self.build(self.made_by_rest(rest), (AllocationKind::Object, rest.span))?;
-        self.copy((&building, &Later::default()), source, receivers, rest.span)?;
+        self.copy((&building, &Later { named, ..Later::default() }), source, receivers, rest.span)?;
         Ok(self.cast(building.object, &Type::Ptr))
     }
 
