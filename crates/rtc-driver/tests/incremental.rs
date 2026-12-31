@@ -9,6 +9,8 @@ use rtc_cache::{Kind, Store};
 use rtc_codegen_common::backend::{Backend as _, BuildMode, CodegenOptions, Target};
 use rtc_codegen_cranelift::Cranelift;
 use rtc_driver::{BuildError, Built, Driver, Shared, Stage};
+use rtc_ir::Program;
+use rtc_ir::parser::parse;
 use rtc_types::{File, check};
 
 // A function that calls itself is never inlined, so its code is only in its module.
@@ -55,6 +57,16 @@ impl Project {
     }
 
     fn build_with(&self, store: Option<&Store>, shared: &[Shared]) -> Result<Built, BuildError> {
+        self.build_changed(store, shared, |_| ())
+    }
+
+    /// The same, with the program changed by `change` once it is lowered.
+    fn build_changed(
+        &self,
+        store: Option<&Store>,
+        shared: &[Shared],
+        change: impl FnOnce(&mut Program),
+    ) -> Result<Built, BuildError> {
         let files: Vec<File<'_>> = self.files.iter().map(|(name, text)| File { name, text }).collect();
         let checked = check(&files).link();
         assert!(checked.diagnostics.is_empty(), "{:?}", checked.diagnostics);
@@ -67,7 +79,9 @@ impl Project {
             toolchain: self.toolchain,
             coverage: false,
         };
-        driver.compile(driver.lower(&checked.program, &files, vec![(main, "run".to_owned())])?)
+        let mut lowered = driver.lower(&checked.program, &files, vec![(main, "run".to_owned())])?;
+        change(&mut lowered.program);
+        driver.compile(lowered)
     }
 
     fn store(&self) -> Store {
@@ -177,6 +191,29 @@ fn what_the_rest_of_the_program_decides_is_part_of_the_key() {
     project.change("main.ts", "import { total }", "import { other, total }");
     project.change("main.ts", "+ total(3)", "+ total(3) + other(4)");
     assert_eq!(project.compiled(), ["total.ts", "main.ts"]);
+}
+
+#[test]
+fn a_question_about_a_type_that_no_object_has_is_part_of_the_key() {
+    let project = Project::new();
+    let build = |store: Option<&Store>, answer: &str| {
+        let text = format!(
+            "module \"main.ts\"\nfile \"main.ts\"\nfn @\"main.ts#asks\"(v0: ptr) -> i1 span(main.ts:1:1) {{\nblock0:\n    \
+             v1 = {answer}\n    return v1\n}}\n"
+        );
+        let asks = parse(&text).expect("a module").functions.remove(0);
+        let change = |program: &mut Program| {
+            let main = program.modules.iter_mut().find(|module| module.name == "main.ts").expect("a main.ts");
+            main.functions.push(asks);
+        };
+        project.build_changed(store, &[], change).expect("objects")
+    };
+    build(Some(&project.store()), "iconst.i1 0");
+    for question in ["array_of v0, \"i1\"", "array_of v0, \"i64\""] {
+        let made = build(Some(&project.store()), question);
+        assert_eq!(made.timings.compiled().collect::<Vec<_>>(), ["main.ts", "@program"], "{question}");
+        assert_eq!(made.objects, build(None, question).objects, "{question}");
+    }
 }
 
 #[test]

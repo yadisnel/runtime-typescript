@@ -138,6 +138,8 @@ impl Writer {
             }
             out.list(&constant.addresses, |out, (at, target)| out.numbers([*at, *target]));
         });
+        let asked: Vec<&String> = types.asked.iter().collect();
+        self.list(&asked, |out, key| out.text(key));
     }
 }
 
@@ -222,7 +224,8 @@ impl<'a> Reader<'a> {
                 addresses: from.list(|from| from.numbers().map(|[at, target]| (at, target)))?,
             })
         })?;
-        Some(TypeFragment { types, globals, constants })
+        let asked = self.list(Self::text)?.into_iter().collect();
+        Some(TypeFragment { types, globals, constants, asked })
     }
 }
 
@@ -267,6 +270,7 @@ mod tests {
                     vtables: vec![(8, "A".to_owned())],
                     addresses: vec![(16, 0)],
                 }],
+                asked: ["array<f64>".to_owned()].into(),
             },
         }
     }

@@ -1,13 +1,13 @@
 //! The types of a program (`contracts/program-object.md`): each module gives a fragment, and joining the
 //! fragments numbers the types.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 
 use rt_abi::error::ErrorClass;
 use rt_abi::object::kind::FIRST_PROGRAM;
 use rt_abi::{LIST, UNKNOWN_LIST};
-use rtc_ir::{Module, Op, Type, UNKNOWN_ARRAY};
+use rtc_ir::{Inst, Module, Op, Type, UNKNOWN_ARRAY};
 
 use crate::constants::ConstantEntry;
 use crate::layout::{BuiltInLayout, ShapeLayout, ValueLayout};
@@ -29,7 +29,8 @@ fn is_promise(key: &str) -> bool {
     key.starts_with("promise<") && key.ends_with('>')
 }
 
-/// The types and the module bindings of a module.
+/// What a module gives to the program object: its types, its bindings and what its code asks for there. The cache
+/// keeps the program object by the fragments, so all that it takes from the code of a module is here.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TypeFragment {
     /// The types it names.
@@ -38,6 +39,8 @@ pub struct TypeFragment {
     pub globals: Vec<GlobalEntry>,
     /// The objects that it has made already.
     pub constants: Vec<ConstantEntry>,
+    /// The types of list and of promise that its code asks whether an object is of, by their keys.
+    pub asked: BTreeSet<String>,
 }
 
 /// A type.
@@ -106,8 +109,19 @@ impl TypeFragment {
             pointers: ValueLayout::of(module, &g.ty).pointers(0).collect(),
         });
         let constants = (0..).zip(&module.constants).map(|(id, constant)| ConstantEntry::new(module, id, constant));
-        Ok(Self { types, globals: own.collect(), constants: constants.collect::<Result<_, _>>()? })
+        let constants = constants.collect::<Result<_, _>>()?;
+        Ok(Self { types, globals: own.collect(), constants, asked: asked(module) })
     }
+}
+
+fn asked(module: &Module) -> BTreeSet<String> {
+    let insts = module.functions.iter().flat_map(|f| &f.blocks).flat_map(|b| &b.insts);
+    let key = |inst: &Inst| match &inst.op {
+        Op::ArrayOf { element, .. } => Some(format!("array<{element}>")),
+        Op::PromiseOf { value: Some(value), .. } => Some(format!("promise<{value}>")),
+        _ => None,
+    };
+    insts.filter_map(key).collect()
 }
 
 /// The places of the fields of a shape, as the runtime reads them.
@@ -251,6 +265,16 @@ mod tests {
 
     const TREE: &str = "shape 0 A { x: f64 }\nshape 1 C extends 0 { x: f64 }\nshape 2 B extends 0 { x: f64, y: str }\n\
                         shape 3 D extends 1 { x: f64 }\nglobal 0 @m.ts#a: str\nglobal 1 extern @n.ts#b: str\n";
+
+    #[test]
+    fn another_question_about_a_list_gives_another_fragment() {
+        let with =
+            |code: &str| fragment(&format!("fn @f(v0: ptr) -> void span(m.ts:1:1) {{\nblock0:\n{code}    return\n}}"));
+        let (none, one) = (with(""), with("    v1 = array_of v0, \"f64\"\n"));
+        assert_eq!(none.types, one.types, "it makes no list");
+        assert_ne!(none.encode(), one.encode(), "the cache gives the program object by them");
+        assert_eq!(one.asked.into_iter().collect::<Vec<_>>(), ["array<f64>"]);
+    }
 
     #[test]
     fn a_class_comes_before_its_subclasses() {

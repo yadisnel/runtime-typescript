@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use rtc_ir::{Inst, Op, Program};
+use rtc_ir::Program;
 
 use crate::backend::CodegenError;
 use crate::constants::ConstantEntry;
@@ -67,7 +67,8 @@ pub fn images(table: &TypeTable, program: &Program, fragments: &[&TypeFragment])
     let (first, count) = table.promises();
     out.push(Image::table(format!("rt.type.{ANY_PROMISE}"), type_entry(first, count)));
     // No object has a type that is only asked for: its entry has no ids.
-    let absent = asked(program).into_iter().filter(|key| table.types().all(|ty| ty.entry.key != *key));
+    let asked: BTreeSet<&String> = fragments.iter().flat_map(|fragment| &fragment.asked).collect();
+    let absent = asked.into_iter().filter(|key| table.types().all(|ty| ty.entry.key != **key));
     out.extend(absent.map(|key| Image::table(format!("rt.type.{key}"), type_entry(0, 0))));
     // Nothing in the program object names the table: the runtime does.
     out.push(Image { section: Some(".rt_types"), ..Image::table("rt_program_types", table.encode()) });
@@ -77,17 +78,6 @@ pub fn images(table: &TypeTable, program: &Program, fragments: &[&TypeFragment])
         out.push(constant(table, entry)?);
     }
     Ok(out)
-}
-
-/// The types of list and of promise that the code asks whether an object is of, by their keys.
-fn asked(program: &Program) -> BTreeSet<String> {
-    let blocks = program.modules.iter().flat_map(|module| &module.functions).flat_map(|function| &function.blocks);
-    let key = |inst: &Inst| match &inst.op {
-        Op::ArrayOf { element, .. } => Some(format!("array<{element}>")),
-        Op::PromiseOf { value: Some(value), .. } => Some(format!("promise<{value}>")),
-        _ => None,
-    };
-    blocks.flat_map(|block| &block.insts).filter_map(key).collect()
 }
 
 /// The contents of `rt.type.<key>`.
