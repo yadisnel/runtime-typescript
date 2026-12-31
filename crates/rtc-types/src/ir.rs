@@ -203,6 +203,8 @@ pub(crate) enum LostKind {
     Any,
     /// It is a tuple, or has one, where the other type has an array that can be written.
     Tuple,
+    /// It is a class or a function, or has one, where the other type has an object with properties.
+    Callable,
 }
 
 /// What the checker records while it checks.

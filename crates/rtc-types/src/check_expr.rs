@@ -1401,9 +1401,7 @@ impl Checker {
         args: &[rtc_swc::ast::ExprOrSpread],
         inferring: &[bool],
     ) {
-        if inferring.contains(&true) {
-            self.record_inferred(args);
-        }
+        let inferred = if inferring.contains(&true) { self.inferred_lost() } else { None };
         let mut failed = false;
         for (i, arg) in args.iter().enumerate() {
             let param = signature.params.get(i).or_else(|| signature.params.last());
@@ -1431,6 +1429,9 @@ impl Checker {
             }
             failed = self.diagnostics[before..].iter().any(|d| d.code == codes::NOT_ASSIGNABLE);
             self.pass_declared(&arg.expr, target);
+        }
+        if let Some(lost) = inferred {
+            self.record_inferred(args, lost);
         }
     }
 

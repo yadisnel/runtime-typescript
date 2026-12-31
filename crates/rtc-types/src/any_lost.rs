@@ -2,7 +2,9 @@
 //! `any` that goes alone to another type is asked what it holds when the program runs (`any_use.rs`). What a promise, a
 //! list, a property or the result of a function will hold cannot be asked there, so the program does not compile.
 //!
-//! The same walk finds the tuples given where an array that can be written is (`strict::tuple-as-array`).
+//! The same walk finds the tuples given where an array that can be written is (`strict::tuple-as-array`), and the
+//! classes and the functions given where an object with properties is (`strict::class-value`,
+//! `strict::function-constant`): a compiled function is code, and has no place for them.
 
 use std::collections::HashMap;
 
@@ -11,7 +13,8 @@ use rtc_swc::common::{Span, Spanned};
 
 use crate::binder::Checker;
 use crate::flow::unparenthesized;
-use crate::intern::{NUMBER_INDEX_KEY, STRING_INDEX_KEY, Signature, Type, TypeId, well_known};
+use crate::intern::well_known;
+use crate::intern::{NUMBER_INDEX_KEY, Property, STRING_INDEX_KEY, Signature, Type, TypeId, is_construct_key};
 use crate::ir::{Lost, LostKind};
 
 /// How many pairs of types one comparison looks at: a type that holds a wider one of itself has no end.
@@ -19,15 +22,17 @@ const MOST_PAIRS: usize = 4096;
 
 /// One walk over two types.
 struct Seen {
-    /// What it looks for.
+    /// What it looks for: with a tuple, also a class or a function.
     kind: LostKind,
+    /// The class or the function that it found.
+    callable: Option<Lost>,
     /// What each pair of types compared gave; the ones being compared count as fine.
     pairs: HashMap<(TypeId, TypeId), bool>,
 }
 
 impl Seen {
     fn of(kind: LostKind) -> Self {
-        Self { kind, pairs: HashMap::new() }
+        Self { kind, callable: None, pairs: HashMap::new() }
     }
 }
 
@@ -51,6 +56,13 @@ fn has_list(object: &ObjectLit) -> bool {
     })
 }
 
+/// Whether an object with `properties` has places for them. An interface of every function or of every object is no
+/// object of its own.
+fn has_places(properties: &[Property]) -> bool {
+    let is_of_all = |property: &Property| ["apply", "propertyIsEnumerable"].contains(&&*property.name);
+    properties.iter().any(|property| !is_construct_key(&property.name)) && !properties.iter().any(is_of_all)
+}
+
 impl Checker {
     /// Records what the value at `at`, of type `ty`, loses where a `target` is asked for.
     pub(crate) fn record_lost(&mut self, at: Span, ty: TypeId, target: TypeId) {
@@ -66,11 +78,19 @@ impl Checker {
         self.tuple_lost_in(ty, target)
     }
 
-    /// The same when `ty` is a tuple, or has one, where `target` has an array that can be written. One that does not fit
-    /// is a type error.
+    /// The same when `ty` is a tuple, a class or a function, or has one, where `target` has an array that can be written
+    /// or an object with properties. One that does not fit is a type error.
     pub(crate) fn tuple_lost_in(&mut self, ty: TypeId, target: TypeId) -> Option<Lost> {
-        let is_lost = self.loses(ty, target, &mut Seen::of(LostKind::Tuple)) && self.would_fit(ty, target);
-        is_lost.then_some(Lost { kind: LostKind::Tuple, from: ty, to: target })
+        let mut seen = Seen::of(LostKind::Tuple);
+        let is_lost = self.loses(ty, target, &mut seen) && self.would_fit(ty, target);
+        let tuple = Lost { kind: LostKind::Tuple, from: ty, to: target };
+        is_lost.then(|| seen.callable.unwrap_or(tuple))
+    }
+
+    /// The same for a class or a function alone.
+    pub(crate) fn callable_lost_in(&mut self, ty: TypeId, target: TypeId) -> Option<Lost> {
+        let mut seen = Seen::of(LostKind::Callable);
+        self.loses(ty, target, &mut seen).then_some(seen.callable).flatten()
     }
 
     /// The same for the tuple `given` that the arguments at `at` make for the parameter of type `rest` that takes them all.
@@ -112,21 +132,27 @@ impl Checker {
         }
     }
 
-    /// Records whether the call with the arguments `args` infers an `any` for a type parameter whose constraint has
-    /// another type: the generic code reads what the constraint says.
-    pub(crate) fn record_inferred(&mut self, args: &[ExprOrSpread]) {
-        let (Some(first), Some(last)) = (args.first(), args.last()) else { return };
+    /// What a call loses when it infers an `any`, a class or a function for a type parameter whose constraint has another
+    /// type: the generic code reads what the constraint says.
+    pub(crate) fn inferred_lost(&mut self) -> Option<Lost> {
         let given = self.declared.last_inferred.clone();
-        let found = given.iter().find_map(|(param, ty)| {
+        given.iter().find_map(|(param, ty)| {
             let constraint = self.types.constraint(*param)?;
             let constraint = self.types.substitute(constraint, &given);
             let constraint = self.settle(constraint);
-            self.loses_any(*ty, constraint).then_some(Lost { kind: LostKind::Any, from: *ty, to: constraint })
-        });
-        if found.is_some() {
-            let at = Span { lo: first.expr.span().lo, hi: last.expr.span().hi };
-            self.ir.lost(self.file, at, found);
-        }
+            if self.loses_any(*ty, constraint) {
+                return Some(Lost { kind: LostKind::Any, from: *ty, to: constraint });
+            }
+            self.callable_lost_in(*ty, constraint)
+        })
+    }
+
+    /// Records what the call with the arguments `args` loses in a type that it infers. An argument alone has the same
+    /// place, so it goes after what the arguments lose.
+    pub(crate) fn record_inferred(&mut self, args: &[ExprOrSpread], lost: Lost) {
+        let (Some(first), Some(end)) = (args.first(), args.last()) else { return };
+        let at = Span { lo: first.expr.span().lo, hi: end.expr.span().hi };
+        self.ir.lost(self.file, at, Some(lost));
     }
 
     /// Whether a value of type `ty` has an `any` where `target` has another type.
@@ -227,8 +253,20 @@ impl Checker {
                 let fitting: Vec<TypeId> = parts.into_iter().filter(|part| self.would_fit(*part, taken)).collect();
                 !fitting.is_empty() && fitting.into_iter().all(|part| self.loses(part, taken, seen))
             }
-            (Type::Param(param), _) if seen.kind == LostKind::Tuple => {
+            (Type::Param(param), _) if seen.kind != LostKind::Any => {
                 self.types.constraint(param).is_some_and(|bound| self.loses(bound, taken, seen))
+            }
+            (Type::Class(_), Type::Object { properties, calls })
+                if seen.kind != LostKind::Any && calls.is_empty() && has_places(&properties) =>
+            {
+                seen.callable = Some(Lost { kind: LostKind::Callable, from: given, to: taken });
+                true
+            }
+            (Type::Object { calls: own, .. }, Type::Object { properties, calls })
+                if seen.kind != LostKind::Any && !own.is_empty() && calls.is_empty() && has_places(&properties) =>
+            {
+                seen.callable = Some(Lost { kind: LostKind::Callable, from: given, to: taken });
+                true
             }
             // A tuple whose length is not fixed is laid out as an array.
             (Type::Tuple { shape, .. }, Type::Array { readonly: false, .. })

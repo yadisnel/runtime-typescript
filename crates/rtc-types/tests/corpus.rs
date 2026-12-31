@@ -14,7 +14,13 @@ use rtc_types::codes::{CODES, STRICT_OFFICIAL};
 use rtc_types::{File, check};
 
 /// Rules of rt over programs that the official compiler takes. The programs of the corpus have them beside its errors.
-const ONLY_OF_RT: [&str; 3] = ["strict::generic-member", "strict::tuple-as-array", "strict::tuple-size"];
+const ONLY_OF_RT: [&str; 5] = [
+    "strict::class-value",
+    "strict::function-constant",
+    "strict::generic-member",
+    "strict::tuple-as-array",
+    "strict::tuple-size",
+];
 
 /// `[file:]line:column TS<number>` lines, as the official compiler reported them; the file is the program's own
 /// when it has one file.

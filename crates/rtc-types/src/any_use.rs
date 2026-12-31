@@ -13,7 +13,7 @@ use rtc_swc::common::Spanned;
 use crate::Diagnostic;
 use crate::any_lost::is_asked;
 use crate::binder::{Checker, offset};
-use crate::intern::{Signature, TypeId, well_known};
+use crate::intern::{Signature, Type, TypeId, well_known};
 use crate::ir::{AnyTaken, Lost, LostKind, Program};
 use crate::links::Links;
 use crate::strict_rules::{Rules, strip};
@@ -57,6 +57,14 @@ fn told(program: &Program, (file, span, Lost { kind, from, to }): (usize, rtc_sw
         let message = "an array that can be written does not take a tuple".to_owned();
         let label = format!("'{}' given as '{}'", shown(from), shown(to));
         return Diagnostic { code: "strict::tuple-as-array", file, start, end, message, label, official };
+    }
+    if kind == LostKind::Callable {
+        let is_class = matches!(program.types.get(from), Type::Class(_));
+        let (code, what) =
+            if is_class { ("strict::class-value", "a class") } else { ("strict::function-constant", "a function") };
+        let message = format!("{what} is code, and no object with these properties");
+        let label = format!("'{}' given as '{}'", shown(from), shown(to));
+        return Diagnostic { code, file, start, end, message, label, official };
     }
     let message = if from == well_known::ERROR {
         format!("a value of type 'any' cannot be checked to be of type '{}'", shown(to))

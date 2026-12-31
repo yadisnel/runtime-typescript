@@ -483,6 +483,8 @@ impl Checker {
         let Some(span) = self.call_type_arg_spans.get(position).copied() else { return };
         if !self.keeps_constraint(given, (Some(param), constraint)) {
             self.report_unsatisfied(given, constraint, span);
+        } else if let Some(lost) = self.callable_lost_in(given, constraint) {
+            self.ir.lost(self.file, span, Some(lost));
         }
     }
 
@@ -527,6 +529,9 @@ impl Checker {
     /// of a list of declarations are built is checked again after them.
     pub(crate) fn check_constraint(&mut self, given: TypeId, constraint: Constraint, at: Span) {
         if self.keeps_constraint(given, constraint) {
+            if let Some(lost) = self.callable_lost_in(given, constraint.1) {
+                self.ir.lost(self.file, at, Some(lost));
+            }
             return;
         }
         match &mut self.declared.unfit_arguments {
