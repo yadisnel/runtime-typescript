@@ -11,6 +11,9 @@ use crate::model::{ClassId, FunctionId, FunctionKind, Model, Named, Node, callee
 use crate::reach::Reach;
 use crate::uses::{CallSite, Uses};
 
+/// How many type parameters may extend one another.
+const HOPS: usize = 16;
+
 /// What a call calls.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Target {
@@ -219,10 +222,17 @@ impl Resolver<'_, '_> {
         self.choose(name, found, held, library)
     }
 
+    /// What the type parameter `ty` extends, or `ty` when it is none.
+    fn bound(&self, ty: TypeId) -> TypeId {
+        let types = &self.model.program.types;
+        let of = |ty: &TypeId| if let Type::Param(param) = types.get(*ty) { types.constraint(*param) } else { None };
+        std::iter::successors(Some(ty), of).take(HOPS).last().unwrap_or(ty)
+    }
+
     /// The decision for the static `name` of a value that is a class: `this` in a static member, or a class a variable
     /// holds. The class is the one of the type or one that extends it; none when `ty` is not a class.
     fn static_member(&self, ty: TypeId, name: &str) -> Option<Decision> {
-        let Type::Class(of) = self.model.program.types.get(ty) else { return None };
+        let Type::Class(of) = self.model.program.types.get(self.bound(ty)) else { return None };
         let extending = self.reach.classes.iter().filter(|c| self.model.ancestry(**c).contains(&(*of as ClassId)));
         let methods = extending.map(|c| (*c, self.model.method(*c, name, FunctionKind::Method, true)));
         let mut held = false;

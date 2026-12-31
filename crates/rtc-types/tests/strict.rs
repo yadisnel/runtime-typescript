@@ -810,6 +810,42 @@ const FORMS: &[(&str, &str, u32, u32)] = &[
         0,
         0,
     ),
+    (
+        "class A {\n  static n = 1;\n}\nclass B extends A {}\nexport const f = <T extends typeof A>(c: T): number => c.n;\n",
+        "strict::class-value",
+        5,
+        56,
+    ),
+    (
+        "class A {\n  static n = 1;\n}\nexport const f = (c: typeof A | null): number => c?.n ?? 0;\n",
+        "strict::class-value",
+        4,
+        50,
+    ),
+    (
+        "class A {\n  static n = 1;\n}\nclass C {\n  static n = 2;\n}\nexport const f = (c: typeof A | typeof C): number => c.n;\n",
+        "strict::class-value",
+        7,
+        54,
+    ),
+    (
+        "class A {\n  static n = 1;\n}\nexport class Held<T extends typeof A> {\n  constructor(readonly of: T) {}\n  n(): number {\n    return this.of.n;\n  }\n}\n",
+        "strict::class-value",
+        7,
+        12,
+    ),
+    (
+        "class A {\n  static n = 1;\n}\nexport const f = <T extends typeof A, K extends T>(c: T | null, k: K): number => c === null ? k.n : c.n;\n",
+        "",
+        0,
+        0,
+    ),
+    (
+        "class A {\n  static n = 1;\n}\nexport const f = <T extends typeof A>(c: T): number => {\n  const { n, ...rest } = c;\n  void rest;\n  return n;\n};\n",
+        "strict::object-spread",
+        5,
+        14,
+    ),
     ("const A = class {\n  static n = 1;\n};\nclass B extends A {}\nexport const n = A.n + B.n;\n", "", 0, 0),
     (
         "export function f(): number {\n  class A {\n    static n = 1;\n  }\n  const c = A;\n  return A.n + c.n;\n}\n",
