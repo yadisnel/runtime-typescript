@@ -35,8 +35,9 @@ pub trait Compiler {
 /// The name of each program's project, which its executable takes.
 const PROJECT_NAME: &str = "strict";
 
-/// The manifest of each program's project (`rt.toml`).
-const PROJECT_MANIFEST: &str = "[package]\nname = \"strict\"\nversion = \"0.0.0\"\n";
+/// The manifest of each program's project (`rt.toml`), with the locales that the programs of the suites use.
+const PROJECT_MANIFEST: &str = "[package]\nname = \"strict\"\nversion = \"0.0.0\"\n\n[i18n]\n\
+     locales = [\"en\", \"en-US\", \"es\", \"es-ES\", \"de-DE\", \"fr-FR\", \"ja-JP\"]\n";
 
 /// Makes in `dir` a project whose `src/main.ts` is `source`, with the files of `rt new` (`rt_project::templates`); for a
 /// row of several modules (`source` is `<row>/main.ts`) every module of the row goes to `src/`.

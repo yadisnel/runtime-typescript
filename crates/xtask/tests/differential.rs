@@ -39,7 +39,7 @@ impl Engine for Script {
         let printed = text.lines().find_map(|line| line.strip_prefix("// js: ")).unwrap_or_default();
         let run = self.0.fetch_add(1, Ordering::Relaxed);
         let end = if text.contains("// changes") { run.to_string() } else { String::new() };
-        Ok(Ran { stdout: format!("{printed}{end}\n"), has_errors: false, code: Some(0) })
+        Ok(Ran { stdout: format!("{printed}{end}\n"), errors: String::new(), code: Some(0) })
     }
 
     fn check(&self, _: &[PathBuf]) -> Result<String, String> {
@@ -125,14 +125,14 @@ fn the_last_place_of_a_number_may_differ_only_where_it_says_so() {
 
 #[test]
 fn the_error_stream_and_the_exit_code_count() {
-    let ran = |has_errors, code| Ran { stdout: "a".to_owned(), has_errors, code };
-    assert_eq!(difference(&ran(true, Some(1)), &ran(true, Some(1)), false), None);
-    let code = difference(&ran(false, Some(0)), &ran(false, None), false);
+    let ran = |errors: &str, code| Ran { stdout: "a".to_owned(), errors: errors.to_owned(), code };
+    assert_eq!(difference(&ran("Error: b\n    at c", Some(1)), &ran("Error: b\n    at c", Some(1)), false), None);
+    let code = difference(&ran("", Some(0)), &ran("", None), false);
     assert_eq!(code.as_deref(), Some("the exit code is None, not Some(0)"));
-    let writes = difference(&ran(false, Some(0)), &ran(true, Some(0)), false);
-    assert_eq!(writes.as_deref(), Some("it writes in the error stream"));
-    let silent = difference(&ran(true, Some(0)), &ran(false, Some(0)), false);
-    assert_eq!(silent.as_deref(), Some("it does not write in the error stream"));
+    let writes = difference(&ran("", Some(0)), &ran("Error: b\n    at c", Some(0)), false);
+    assert_eq!(writes.as_deref(), Some("it writes in the error stream: Error: b"));
+    let silent = difference(&ran("Error: b\n    at c", Some(0)), &ran("", Some(0)), false);
+    assert_eq!(silent.as_deref(), Some("it does not write in the error stream, and the engine does: Error: b"));
 }
 
 #[test]

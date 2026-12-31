@@ -30,8 +30,8 @@ pub struct Program {
 pub struct Ran {
     /// What it printed.
     pub stdout: String,
-    /// Whether it wrote something in the error stream.
-    pub has_errors: bool,
+    /// What it wrote in the error stream. Both sides have to write something or nothing, and the text is their own.
+    pub errors: String,
     /// Its exit code; none when a signal ended it.
     pub code: Option<i32>,
 }
@@ -40,7 +40,7 @@ impl From<Output> for Ran {
     fn from(output: Output) -> Self {
         Self {
             stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
-            has_errors: !output.stderr.is_empty(),
+            errors: String::from_utf8_lossy(&output.stderr).into_owned(),
             code: output.status.code(),
         }
     }
@@ -285,8 +285,11 @@ pub fn difference(expected: &Ran, ran: &Ran, is_tolerant: bool) -> Option<String
     if expected.code != ran.code {
         return Some(format!("the exit code is {:?}, not {:?}", ran.code, expected.code));
     }
-    let said = |has: bool| if has { "writes" } else { "does not write" };
-    (expected.has_errors != ran.has_errors).then(|| format!("it {} in the error stream", said(ran.has_errors)))
+    match (expected.errors.lines().next(), ran.errors.lines().next()) {
+        (None, Some(line)) => Some(format!("it writes in the error stream: {line}")),
+        (Some(line), None) => Some(format!("it does not write in the error stream, and the engine does: {line}")),
+        _ => None,
+    }
 }
 
 /// The first line of `ran` that differs from the one of `expected`, with both.

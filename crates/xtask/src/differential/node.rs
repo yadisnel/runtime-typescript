@@ -154,7 +154,7 @@ impl Engine for Node {
         match bounded::output(&mut command) {
             Ok(output) => Ok(output.into()),
             // What it wrote until then changes from run to run, so the reason takes its place.
-            Err(stop @ Stop::Memory(_)) => Ok(Ran { stdout: stop.to_string(), has_errors: true, code: None }),
+            Err(stop @ Stop::Memory(_)) => Ok(Ran { stdout: stop.to_string(), errors: stop.to_string(), code: None }),
             Err(Stop::Io(error)) => Err(at(&self.node)(error)),
         }
     }
