@@ -291,9 +291,13 @@ impl<'p, 'r> Linker<'p, 'r> {
         while let Some(next) = pending.pop() {
             let Some((unit, item)) = self.owners.get(&self.target(next)).copied() else { continue };
             let mut found = vec![(unit, item)];
-            if units.insert(unit) {
-                let all = self.units[unit].items.iter().enumerate();
-                found.extend(all.filter(|(_, item)| item.has_effect).map(|(at, _)| (unit, at)));
+            let mut entered = vec![unit];
+            while let Some(unit) = entered.pop() {
+                if units.insert(unit) {
+                    let all = self.units[unit].items.iter().enumerate();
+                    found.extend(all.filter(|(_, item)| item.has_effect).map(|(at, _)| (unit, at)));
+                    entered.extend(self.run_by(unit));
+                }
             }
             found.extend(self.members_of(unit, item).into_iter().map(|member| (unit, member)));
             for (unit, item) in found {
@@ -326,14 +330,39 @@ impl<'p, 'r> Linker<'p, 'r> {
         live
     }
 
-    /// The units that the live statements of `unit` use, in the order in which they name them.
+    /// The units that `unit` runs without taking anything of them: those that it imports for what they do or, when one of
+    /// them does nothing, those that this one imports.
+    fn run_by(&self, unit: usize) -> Vec<usize> {
+        let mut seen = HashSet::from([unit]);
+        let mut found = Vec::new();
+        let mut pending = vec![unit];
+        while let Some(next) = pending.pop() {
+            for other in self.units[next].bare.iter().filter_map(|key| self.by_key.get(key).copied()) {
+                if !seen.insert(other) {
+                    continue;
+                }
+                if self.has_code(other) {
+                    found.push(other);
+                } else {
+                    pending.push(other);
+                }
+            }
+        }
+        found
+    }
+
+    /// Whether the browser gets a statement of `unit`.
+    fn has_code(&self, unit: usize) -> bool {
+        self.units[unit].is_live && self.units[unit].items.iter().any(|item| item.is_live)
+    }
+
+    /// The units that `unit` runs and those that its live statements use, in the order in which they name them.
     fn dependencies(&self, unit: usize) -> Vec<usize> {
-        let of = &self.units[unit];
-        let bare = of.bare.iter().filter_map(|key| self.by_key.get(key).copied());
-        let live = of.items.iter().filter(|item| item.is_live);
+        let live = self.units[unit].items.iter().filter(|item| item.is_live);
         let used = live.flat_map(|item| &item.uses).filter_map(|used| self.owners.get(&self.target(*used)));
         let mut seen = HashSet::from([unit]);
-        bare.chain(used.map(|(unit, _)| *unit)).filter(|unit| seen.insert(*unit)).collect()
+        let run = self.run_by(unit).into_iter();
+        run.chain(used.map(|(unit, _)| *unit)).filter(|unit| seen.insert(*unit)).collect()
     }
 
     /// The live units, each after the ones that it uses.
@@ -345,7 +374,7 @@ impl<'p, 'r> Linker<'p, 'r> {
             Key::Program(file) => self.loader.program.modules.iter().position(|module| module.file == *file),
             Key::Runtime(_) => None,
         };
-        let mut all: Vec<usize> = (0..self.units.len()).filter(|unit| self.units[*unit].is_live).collect();
+        let mut all: Vec<usize> = (0..self.units.len()).filter(|unit| self.has_code(*unit)).collect();
         all.sort_by_key(place);
         for unit in all {
             if place(&unit).is_some() {
@@ -441,6 +470,10 @@ impl<'p, 'r> Linker<'p, 'r> {
         };
         let mut chunk = Chunk { file, ..Chunk::default() };
         for unit in units {
+            // One that gives no name is imported all the same.
+            for other in self.run_by(*unit).iter().map(|other| of_unit[other]).filter(|other| *other != at) {
+                chunk.imports.entry(other).or_default();
+            }
             if let Key::Program(file) = self.units[*unit].key {
                 chunk.files.push((file, chunk.stmts.len()));
             }

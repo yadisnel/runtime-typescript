@@ -209,8 +209,13 @@ impl<'p> Loader<'p> {
                 unit.exports.entry(name.clone()).or_insert(source);
             }
         }
-        let of_server = module.run_imports.iter().filter(|(_, of)| self.is_of_server(*of));
-        unit.refused = of_server.map(|(place, of)| (*of, *place)).collect();
+        for (place, of) in &module.run_imports {
+            if self.is_of_server(*of) {
+                unit.refused.push((*of, *place));
+            } else {
+                unit.bare.push(self.key_of(*of));
+            }
+        }
         unit
     }
 
@@ -219,6 +224,10 @@ impl<'p> Loader<'p> {
         let mut outside = Outside::default();
         let ast = split(emit::plain(ast, self.is_release), &mut outside, &|import| Imported::At(beside(path, import)));
         self.unit(Key::Runtime(path.to_owned()), ast, outside)
+    }
+
+    fn key_of(&self, file: usize) -> Key {
+        key_of(self.program, file)
     }
 
     /// Where the value of a symbol of the program comes from.
