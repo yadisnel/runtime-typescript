@@ -7,14 +7,15 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::LazyLock;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use rt_e2e::toolchain::Toolchain;
 
 /// The databases by the name of their folder, with their addresses.
 const DATABASES: [(&str, &str); 4] = [
     ("postgres", "postgres://postgres:test@postgres/postgres"),
-    ("mysql", "mysql://root:test@mysql/mysql"),
-    ("mariadb", "mariadb://root:test@mariadb/mysql"),
+    ("mysql", "mysql://root:test@mysql/mysql?ssl-mode=disabled"),
+    ("mariadb", "mariadb://root:test@mariadb/mysql?ssl-mode=disabled"),
     ("sqlite", "sqlite:app.db"),
 ];
 const TABLE: &str =
@@ -31,7 +32,10 @@ struct Project {
 
 impl Project {
     fn new((name, address): (&str, &'static str)) -> Self {
-        let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("checked-sql").join(name);
+        // The tests run at once, each one with folders of its own.
+        static MADE: AtomicUsize = AtomicUsize::new(0);
+        let own = format!("{name}-{}", MADE.fetch_add(1, Ordering::Relaxed));
+        let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("checked-sql").join(own);
         let _ = fs::remove_dir_all(&folder);
         for inside in ["src", "migrations"] {
             fs::create_dir_all(folder.join(inside)).expect("a folder");
