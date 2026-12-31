@@ -2,12 +2,13 @@
 //! editors read in `.rt/types/`. The library writes the type of all it exports, so they come from its text alone, with
 //! the comments that the editors show.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use rtc_swc::ast::{
-    Accessibility, ArrowExpr, Class, ClassMember, Constructor, Decl, ExportSpecifier, Expr, Function, Lit, MethodKind,
-    Module, ModuleDecl, ModuleExportName, ModuleItem, ParamOrTsParamProp, Pat, Prop, PropName, PropOrSpread, Stmt, Str,
-    TsParamProp, TsParamPropParam, TsTypeAnn, VarDecl, VarDeclKind,
+    Accessibility, ArrowExpr, AssignOp, AssignTarget, Class, ClassMember, Constructor, Decl, EsReserved,
+    ExportSpecifier, Expr, Function, IdentName, Lit, MemberProp, MethodKind, Module, ModuleDecl, ModuleExportName,
+    ModuleItem, ParamOrTsParamProp, Pat, Prop, PropName, PropOrSpread, SimpleAssignTarget, Stmt, Str, TsParamProp,
+    TsParamPropParam, TsTypeAnn, UnaryOp, VarDecl, VarDeclKind,
 };
 use rtc_swc::common::{BytePos, Span, Spanned};
 use rtc_syntax::parse::{FileKind, parse_file};
@@ -83,6 +84,49 @@ fn named_apart(module: &Module) -> BTreeSet<String> {
     exported.chain(in_objects).collect()
 }
 
+/// The members that statements of a module give to its functions, by the name of the function: `f.limit = 3;`.
+type Given<'m> = BTreeMap<&'m str, Vec<(&'m IdentName, &'m Expr)>>;
+
+/// The name, the member and the value of `f.limit = 3;`.
+fn member_given(item: &ModuleItem) -> Option<(&str, &IdentName, &Expr)> {
+    let ModuleItem::Stmt(Stmt::Expr(statement)) = item else { return None };
+    let Expr::Assign(assign) = statement.expr.as_ref() else { return None };
+    let AssignTarget::Simple(SimpleAssignTarget::Member(member)) = &assign.left else { return None };
+    match (assign.op, member.obj.as_ref(), &member.prop) {
+        (AssignOp::Assign, Expr::Ident(object), MemberProp::Ident(name)) => Some((&*object.sym, name, &assign.right)),
+        _ => None,
+    }
+}
+
+/// The declaration of `item`, whether the module exports it or not.
+fn declaration(item: &ModuleItem) -> Option<&Decl> {
+    match item {
+        ModuleItem::ModuleDecl(ModuleDecl::ExportDecl(export)) => Some(&export.decl),
+        ModuleItem::Stmt(Stmt::Decl(decl)) => Some(decl),
+        _ => None,
+    }
+}
+
+/// The members of the functions of `module` that its callers see.
+fn members_given<'m>(module: &'m Module, apart: &BTreeSet<String>) -> Given<'m> {
+    let functions = module.body.iter().filter_map(|item| match declaration(item) {
+        Some(Decl::Fn(function))
+            if matches!(item, ModuleItem::ModuleDecl(_)) || apart.contains(&*function.ident.sym) =>
+        {
+            Some(&*function.ident.sym)
+        }
+        _ => None,
+    });
+    let functions: BTreeSet<&str> = functions.collect();
+    let mut given = Given::new();
+    for (function, name, value) in module.body.iter().filter_map(member_given) {
+        if functions.contains(function) {
+            given.entry(function).or_default().push((name, value));
+        }
+    }
+    given
+}
+
 fn place(position: BytePos) -> usize {
     position.0.saturating_sub(FIRST) as usize
 }
@@ -127,10 +171,15 @@ impl<'a> Source<'a> {
 
     fn module(self, module: &Module) -> String {
         let (mut overloads, apart) = (Overloads::default(), named_apart(module));
-        let write = |item: &ModuleItem| self.item(item, &apart, &mut overloads);
+        let mut given = members_given(module, &apart);
+        let write = |item: &ModuleItem| match member_given(item) {
+            // The first statement stands for all those of its function.
+            Some((function, ..)) => given.remove(function).map(|members| self.namespace(function, &members, module)),
+            None => self.item(item, &apart, &mut overloads),
+        };
         let body = self.pieces((0, self.0.len()), &module.body, Spanned::span, write);
         // Without it, a declaration that the module does not export would be of its callers too.
-        format!("{}\n\nexport {{}};\n", body.trim_end())
+        format!("{}\n\nexport {{}};\n", body.trim())
     }
 
     fn item(self, item: &ModuleItem, apart: &BTreeSet<String>, overloads: &mut Overloads) -> Option<String> {
@@ -153,6 +202,43 @@ impl<'a> Source<'a> {
             ModuleItem::Stmt(Stmt::Decl(decl)) => self.decl(decl, overloads),
             ModuleItem::Stmt(_) => None,
         }
+    }
+
+    /// The namespace that gives the function `name` its `members`. One named as a word of the language has another name
+    /// inside it.
+    fn namespace(self, name: &str, members: &[(&IdentName, &Expr)], module: &Module) -> String {
+        let one = |(member, value): &(&IdentName, &Expr)| {
+            let given = self.kind_in(value, module).map_or_else(String::new, |kind| format!(": {kind}"));
+            let member = &*member.sym;
+            if member.is_reserved() {
+                format!("  let {member}_{given};\n  export {{ {member}_ as {member} }};\n")
+            } else {
+                format!("  export let {member}{given};\n")
+            }
+        };
+        let is_function = |decl: &Decl| matches!(decl, Decl::Fn(function) if &*function.ident.sym == name);
+        let is_exported =
+            |item: &ModuleItem| matches!(item, ModuleItem::ModuleDecl(_)) && declaration(item).is_some_and(is_function);
+        let export = word(module.body.iter().any(is_exported), "export ");
+        format!("{export}declare namespace {name} {{\n{}}}", members.iter().map(one).collect::<String>())
+    }
+
+    /// The type of `value`, which may be the name of a constant or of a function of `module`.
+    fn kind_in(self, value: &Expr, module: &Module) -> Option<String> {
+        let Expr::Ident(name) = value else { return self.kind(value) };
+        module.body.iter().filter_map(declaration).find_map(|decl| match decl {
+            Decl::Fn(function) if function.ident.sym == name.sym => {
+                Some(format!("{{ {} }}", self.signature(&function.function)))
+            }
+            Decl::Var(variables) => variables.decls.iter().find_map(|one| match &one.name {
+                Pat::Ident(own) if own.id.sym == name.sym => {
+                    let written = own.type_ann.as_ref().map(|written| self.of(written.type_ann.span()).to_owned());
+                    written.or_else(|| self.kind(one.init.as_deref()?))
+                }
+                _ => None,
+            }),
+            _ => None,
+        })
     }
 
     /// An import or an export without the extension of its path, which a file of declarations has not.
@@ -212,6 +298,7 @@ impl<'a> Source<'a> {
             Expr::Lit(Lit::Num(_)) => Some("number".to_owned()),
             Expr::Lit(Lit::Bool(_)) => Some("boolean".to_owned()),
             Expr::Lit(Lit::BigInt(_)) => Some("bigint".to_owned()),
+            Expr::Unary(minus) if minus.op == UnaryOp::Minus => self.kind(&minus.arg),
             Expr::TsAs(cast) => Some(self.of(cast.type_ann.span()).to_owned()),
             Expr::New(made) if matches!(*made.callee, Expr::Ident(_)) => {
                 let types = made.type_args.as_ref().map_or("", |types| self.of(types.span));
@@ -451,6 +538,20 @@ mod tests {
         assert_gives(
             "export function f(a: string): string;\nexport function f(a: i32): i32;\nexport function f(a: unknown): unknown {\n  return a;\n}",
             "export declare function f(a: string): string;\nexport declare function f(a: i32): i32;",
+        );
+    }
+
+    #[test]
+    fn a_function_has_the_members_that_it_is_given() {
+        assert_gives(
+            "const MIN: i32 = 1;\nconst most = 9;\nfunction help(a: A): B {}\nexport function f(): void {}\nf.MIN = MIN;\nf.least = -9n;\nf.most = most;\nf.help = help;\nf.in = <T>(a: T, b = 1): T => a;\nother.x = 1;\nexport const C = 1;",
+            "export declare function f(): void;\nexport declare namespace f {\n  export let MIN: i32;\n  export let least: bigint;\n  export let most: number;\n  export let help: { (a: A): B };\n  let in_: <T>(a: T, b?: number) => T;\n  export { in_ as in };\n}\nexport declare const C = 1;",
+        );
+        // Those of a function that the module keeps go with it.
+        assert_gives("function own(): void {}\nown.a = 1;\nexport const A = 1;", "export declare const A = 1;");
+        assert_gives(
+            "function own(): void {}\nown.a = 1;\nexport { own as other };",
+            "declare function own(): void;\ndeclare namespace own {\n  export let a: number;\n}\nexport { own as other };",
         );
     }
 

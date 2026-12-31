@@ -55,7 +55,8 @@ fn each_module_of_the_library_has_its_declarations() {
 /// has none.
 fn lacks_its_type(line: &str) -> bool {
     let line = line.trim();
-    let words = ["export declare const ", "export declare let ", "static readonly ", "readonly ", "protected "];
+    let words =
+        ["export declare const ", "export declare let ", "export let ", "static readonly ", "readonly ", "protected "];
     let name = words.iter().find_map(|word| line.strip_prefix(word)).and_then(|rest| rest.strip_suffix(';'));
     name.is_some_and(|name| name.chars().all(|letter| letter.is_alphanumeric() || "_$".contains(letter)))
 }
