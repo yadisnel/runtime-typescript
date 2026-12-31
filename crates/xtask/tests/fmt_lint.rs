@@ -61,6 +61,9 @@ fn the_programs_of_the_repository_are_formatted_and_linted() {
     main("const a = 1;\nexport { a };\n");
     assert_eq!(gate(&gates::fmt(&root).expect("steps")), Ok(()));
     assert_eq!(gate(&gates::lint(&root).expect("steps")), Ok(()));
+    // The library is the one of this tree.
+    main("import { env } from \"rt:config\";\nexport const home = env.get(\"HOME\");\n");
+    assert_eq!(gate(&gates::lint(&root).expect("steps")), Ok(()));
     main("const a=1;\nexport { a };\n");
     assert!(gate(&gates::fmt(&root).expect("steps")).is_err());
     // A warning fails the gate too.

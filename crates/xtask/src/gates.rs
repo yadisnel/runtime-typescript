@@ -142,6 +142,13 @@ fn rt(root: &Path, args: &[&str]) -> Step {
     Step::new("cargo", &[&run, args].concat(), root)
 }
 
+/// The step that puts the library of this tree where the `rt` of [`rt`] looks for it: in the folder above that of the
+/// program.
+fn library() -> Step {
+    let tree = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    Step::new("ln", &["-sfn", "../std", "target/std"], &tree)
+}
+
 /// The files of a folder that `rt` formats or lints.
 fn programs(root: &Path, dir: &str) -> std::io::Result<Vec<PathBuf>> {
     let mut found = files(&root.join(dir))?;
@@ -202,7 +209,11 @@ pub fn lint(root: &Path) -> std::io::Result<Vec<Step>> {
         step.args = scripts;
         steps.push(step);
     }
-    for project in projects(root)? {
+    let projects = projects(root)?;
+    if !projects.is_empty() {
+        steps.push(library());
+    }
+    for project in projects {
         let folder = project.strip_prefix(root).unwrap_or(&project).to_string_lossy().into_owned();
         steps.push(rt(root, &["lint", "--deny-warnings", "-C", &folder]));
     }
