@@ -60,16 +60,21 @@ pub fn copy_folder(from: &Path, to: &Path) {
     }
 }
 
+/// The folder that cargo gives to all the tests, `target/tmp`, which has `folder`; `folder` itself outside of it.
+fn shared(folder: &Path) -> &Path {
+    folder.ancestors().find(|at| at.ends_with("tmp")).unwrap_or(folder)
+}
+
 impl Toolchain {
-    /// Builds the parts of this repository in `folder`, which the tests of a program share, and puts them in their
-    /// places.
+    /// Builds the parts of this repository and puts them in their places in `folder`. All the tests build them in one
+    /// folder, where cargo makes them once.
     ///
     /// # Panics
     ///
     /// When a part does not build.
     #[must_use]
     pub fn install(folder: &Path) -> Self {
-        let toolchain = Self { parts: folder.join("parts"), folder: folder.join("toolchain") };
+        let toolchain = Self { parts: shared(folder).join("parts"), folder: folder.join("toolchain") };
         toolchain.cargo("build", &["--package", "rt-cli"], &[]);
         copy(&toolchain.parts.join("release").join(CLI), &toolchain.folder.join("bin").join(CLI));
         copy_folder(&root().join("std"), &toolchain.folder.join("std"));
@@ -204,5 +209,17 @@ impl Toolchain {
         fs::write(&manifest, own + settings).expect("the manifest");
         done(self.rt().arg("build").args(options).current_dir(&project));
         project.join("dist").join(name)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_parts_are_in_the_folder_of_all_the_tests() {
+        assert_eq!(shared(Path::new("/t/tmp")), Path::new("/t/tmp"));
+        assert_eq!(shared(Path::new("/t/tmp/islands/one")), Path::new("/t/tmp"));
+        assert_eq!(shared(Path::new("/other/place")), Path::new("/other/place"));
     }
 }
