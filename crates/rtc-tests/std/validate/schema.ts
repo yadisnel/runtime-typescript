@@ -11,6 +11,7 @@ import {
   type Trim,
   type Url,
 } from "rt:validate";
+import type { Duration, PlainDate, PlainTime, Timestamp } from "rt:time";
 
 // The JSON Schema 2020-12 of a type.
 
@@ -36,8 +37,18 @@ interface All {
   tree: Tree;
 }
 
+/** The classes whose objects a text of JSON writes. */
+interface Times {
+  born: Date;
+  at: Timestamp;
+  day: PlainDate;
+  hour?: PlainTime;
+  lasts: Duration;
+}
+
 export function run(): string {
   const lines = [JSON.stringify(jsonSchema<All>(), null, 1), JSON.stringify(jsonSchema<Tree>())];
   lines.push(JSON.stringify(jsonSchema<u8 | null>()));
+  lines.push(JSON.stringify(jsonSchema<Times>()));
   return lines.join("\n");
 }

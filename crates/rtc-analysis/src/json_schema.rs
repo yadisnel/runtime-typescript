@@ -9,6 +9,9 @@ use rtc_types::ir::Program;
 
 use crate::validated::{Asked, Classes, DATE, Kind, Refinements, asked_with};
 
+/// Where the classes of `rt:time` are, whose objects a text of JSON writes.
+const TIME: &str = "rt:time/";
+
 /// The word for the kind of value that a type with parts, or without a single value, asks.
 #[must_use]
 pub fn shown(kind: &Kind) -> &'static str {
@@ -96,12 +99,24 @@ impl Source<'_> {
         asked_with(self.program, self.types, ty, Classes::Taken)
     }
 
-    /// What `toJSON` of the objects of a class gives: the text of a date, and anything for the other classes.
+    /// What `toJSON` of the objects of a class gives: the text of a date or of a class of `rt:time`, and anything for the
+    /// other classes.
     fn instance(&self, ty: TypeId) -> Vec<String> {
-        let class = self.types.class_place(ty).map(|class| self.program.classes[class].name.as_str());
+        let class = self.types.class_place(ty).map(|class| &self.program.classes[class]);
+        let is_time =
+            class.and_then(|class| self.program.module(class.file)).is_some_and(|module| module.name.starts_with(TIME));
         // Before the program is linked, a `Date` is an interface.
-        let name = class.or_else(|| self.program.library_interface_in(self.types, ty).map(|(name, _)| name));
-        if name == Some(DATE) { vec![typed("string"), "\"format\":\"date-time\"".to_owned()] } else { Vec::new() }
+        let interface = || self.program.library_interface_in(self.types, ty).map(|(name, _)| name);
+        let format = match class.map(|class| class.name.as_str()).or_else(interface) {
+            Some(DATE) => Some("date-time"),
+            Some("Timestamp") if is_time => Some("date-time"),
+            Some("PlainDate") if is_time => Some("date"),
+            // The formats of RFC 3339 have no hour without its offset, no name of a zone and no part of a second in a duration.
+            _ if is_time => None,
+            _ => return Vec::new(),
+        };
+        let format = format.map(|name| format!("\"format\":\"{name}\""));
+        [typed("string")].into_iter().chain(format).collect()
     }
 
     fn takes_undefined(&mut self, ty: TypeId) -> Result<bool, TypeId> {

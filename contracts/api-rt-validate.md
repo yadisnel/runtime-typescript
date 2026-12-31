@@ -262,3 +262,5 @@ function jsonSchema<T>(): unknown;
 
 The JSON Schema 2020-12 of `T` as `JSON.parse` gives it, from a text made at compile time, for OpenAPI documents.
 The lengths of a string count code points in JSON Schema. `Trim` and `Custom` have no keyword and are left out.
+A `Date` and a `Timestamp` are a string with the format `date-time`, a `PlainDate` one with `date`, and the other classes of
+`rt:time` a string.

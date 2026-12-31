@@ -25,7 +25,8 @@ export interface ConfigField<T> {
   description?: string;
 }
 
-/** The types whose settings have no settings inside: a refinement of one of them is an object type for the checker. */
+/** The types whose settings have no settings inside: a refinement of one of them is an object type for the checker, and a
+ * class whose JSON is a text, as those of `rt:time`, is read from it. */
 type Simple =
   | string
   | number
@@ -38,7 +39,8 @@ type Simple =
   | f64
   | bigint
   | boolean
-  | readonly unknown[];
+  | readonly unknown[]
+  | { toJSON(): string };
 
 /** The specification of a setting; an object of settings has one for each of its fields. */
 type Entry<T> = [T] extends [Simple]

@@ -1,4 +1,4 @@
 --- stderr
-DATABASE_URL: required, set it in the environment or rt.config.toml
 PORT: expected i32, got "abc"
 APP_KEY: expected i32, got ***
+DATABASE_URL: required, set it in the environment or rt.config.toml

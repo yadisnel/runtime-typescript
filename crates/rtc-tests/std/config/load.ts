@@ -2,6 +2,7 @@
 
 import { HashMap } from "rt:collections";
 import { type ConfigDef, defineConfig, loadConfig } from "rt:config";
+import { Duration, PlainDate } from "rt:time";
 import type { Max, Min } from "rt:validate";
 
 interface Database {
@@ -16,6 +17,8 @@ interface Settings {
   ratio?: number;
   debug: boolean;
   database: Database;
+  timeout: Duration;
+  since?: PlainDate;
   mail?: { host: string; user: string };
 }
 
@@ -24,6 +27,7 @@ const def: ConfigDef<Settings> = defineConfig<Settings>({
   mode: { default: "blue" },
   origins: { default: [] },
   debug: { default: false },
+  timeout: { default: Duration.seconds(30) },
   database: { url: { env: "DATABASE_URL", secret: true }, poolSize: { default: 10 } },
 });
 
@@ -45,6 +49,8 @@ export function run(): string {
     read([["APP_DEBUG", "true"], ["APP_RATIO", "0.5"], ["APP_ORIGINS", '["x,y"]']], ["settings.toml", "more.toml"]),
     read([["PORT", "abc"], ["APP_MODE", "red"]]),
     read([url, ["APP_DATABASE_POOL_SIZE", "500"], ["APP_MAIL_HOST", "h"], ["APP_ORIGINS", "[1]"]]),
+    read([url, ["APP_TIMEOUT", "PT1M30S"], ["APP_SINCE", "2026-12-31"]]),
+    read([url, ["APP_TIMEOUT", "a while"], ["APP_SINCE", "2026-13-31"]]),
     read([url], ["none.toml", "wrong.toml"]),
   ].join("\n");
 }

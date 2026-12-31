@@ -1,8 +1,9 @@
 // The settings read from their sources: the defaults, then the files, then the environment.
 
 import type { HashMap } from "rt:collections";
+import { json } from "rt:json";
 import { err, ok, type Result } from "rt:result";
-import { tryValidate, ValidationError, type ValidationIssue } from "rt:validate";
+import { ValidationError, type ValidationIssue } from "rt:validate";
 
 import { environment } from "../cli/process.ts";
 import { processFolder, settingsRead } from "./native.ts";
@@ -209,12 +210,15 @@ export function load<T>(group: Group, sources: ConfigSources, reloads: i64): Res
     given: new Map(),
   };
   const tables = tablesOf(sources.files, reloads, reading.issues);
-  const json = groupJson(group, tables, "", reading) ?? "{}";
-  const read = tryValidate<T>(JSON.parse(json));
+  const written = groupJson(group, tables, "", reading) ?? "{}";
+  // This also makes the objects of a class that JSON writes as a text, such as a `Duration`.
+  const read = json.tryParse<T>(written);
   if (read.isErr()) {
-    reading.issues.push(
-      ...read.error.issues.map((found) => explained(group, found, reading.given)),
-    );
+    const { error } = read;
+    if (error instanceof SyntaxError) {
+      throw error;
+    }
+    reading.issues.push(...error.issues.map((found) => explained(group, found, reading.given)));
   }
   if (read.isErr() || reading.issues.length > 0) {
     return err(new ValidationError(reading.issues));

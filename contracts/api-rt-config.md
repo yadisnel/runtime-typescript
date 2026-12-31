@@ -36,7 +36,8 @@ function loadConfig<T>(def: ConfigDef<T>, sources?: { env?: HashMap<string, stri
 Merge order: defaults, then `rt.config.toml` next to the executable (or the file that `RT_CONFIG` names, which has to
 exist), then environment variables; every problem listed at once. A program of `rt run` or `rt dev` reads the one beside the
 `rt.toml` of its project. The `path` of each issue is the variable of the setting, or the file that cannot be read. A
-variable of a list is a JSON array or texts between commas, and one of an object is its JSON. A name of the file that is no setting is a warning.
+variable of a list is a JSON array or texts between commas, and one of an object is its JSON. A `Duration`, a date or an
+hour of `rt:time` is the string that its `toJSON` writes: `PT1M30S`. A name of the file that is no setting is a warning.
 
 ### `onConfigReload`
 
