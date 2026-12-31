@@ -30,10 +30,7 @@ export declare class WebSocket {
   constructor(url: string | URL, protocols?: string | string[]);
 }
 
-export interface TopicMessage {
-  topic: string;
-  data: string | Bytes;
-}
+export interface TopicMessage { topic: string; data: string | Bytes }
 
 export declare const ws: {
   upgrade<D = undefined>(ctx: Ctx, handlers: { open?: (s: ServerSocket<D>) => void; message?: (s: ServerSocket<D>, data: string | Bytes) => void | Promise<void>; close?: (s: ServerSocket<D>, code: i32, reason: string) => void; error?: (s: ServerSocket<D>, e: Error) => void }, options?: { protocols?: string[]; maxMessage?: i64; maxBuffered?: i64; idleTimeout?: Duration; compress?: boolean; origins?: string[]; data?: D }): Response;

@@ -248,7 +248,7 @@ function uri(secret: Bytes, account: string, issuer: string): string;
 ### `passkey.server`
 
 ```ts
-function server(options: { origin: string; session: SessionManager<S>; rpId?: string; name?: string; store?: RedisBackend | Database }): Passkeys;
+function server(options: PasskeyServerOptions): Passkeys;
 ```
 
 The passkeys of a site. A program makes it in a constant of a module, so what is wrong in the options stops the program when it
@@ -257,6 +257,9 @@ starts:
 ```ts
 export const passkeys = passkey.server({ origin: env.require("ORIGIN"), session: sessions, store: database() });
 ```
+
+`PasskeyServerOptions` has `origin` and `session`, the manager of the sessions, and may have `rpId`, `name` and `store`, which
+is a `RedisBackend` or a `Database`.
 
 `origin` is where browsers find the program, such as `https://shop.example`, and comes from its settings. The host of a request is
 never used, because who sends the request writes it. `rpId` is the domain that the passkeys belong to: the host of `origin`, or a

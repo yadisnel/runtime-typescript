@@ -63,8 +63,13 @@ export declare const totp: {
   uri(secret: Bytes, account: string, issuer: string): string;
 };
 
+/** The `SessionManager` of any data. */
+export interface SessionIdentity { read(ctx: Ctx): Promise<unknown> }
+
+export interface PasskeyServerOptions { origin: string; session: SessionIdentity; rpId?: string; name?: string; store?: RedisBackend | Database }
+
 export declare const passkey: {
-  server<S>(options: { origin: string; session: SessionManager<S>; rpId?: string; name?: string; store?: RedisBackend | Database }): Passkeys;
+  server(options: PasskeyServerOptions): Passkeys;
   client(): { register(options: PublicKeyCredentialCreationOptionsJSON): Promise<RegistrationResponseJSON>; authenticate(options: PublicKeyCredentialRequestOptionsJSON): Promise<AuthenticationResponseJSON> };
 };
 
