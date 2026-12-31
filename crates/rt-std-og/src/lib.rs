@@ -93,7 +93,7 @@ pub struct Options<'a> {
 /// size is zero or larger than [`MOST_PIXELS`].
 pub fn render(root: &Element, options: &Options<'_>) -> Result<Vec<u8>, Error> {
     let pixels = draw(root, options)?;
-    Ok(png::encode(&pixels))
+    Ok(png::encode_soon(&pixels))
 }
 
 /// The most pixels of an image.

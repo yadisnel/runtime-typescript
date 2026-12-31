@@ -40,8 +40,10 @@ fn the_whole_png_suite_gives_its_pixels() {
         let image = found.unwrap_or_else(|error| panic!("{}: {error}", row[0]));
         assert_eq!(told(&image).as_slice(), &row[1..], "{}", row[0]);
         assert_eq!(png::size(&bytes), Ok((image.width(), image.height())), "{}", row[0]);
-        let again = png::decode(&png::encode(&image), MOST).expect("what is written is right");
-        assert_eq!(again, image, "{}", row[0]);
+        for written in [png::encode(&image), png::encode_soon(&image)] {
+            let again = png::decode(&written, MOST).expect("what is written is right");
+            assert_eq!(again, image, "{}", row[0]);
+        }
     }
 }
 
@@ -405,4 +407,28 @@ fn what_is_clear_is_white_in_a_jpeg() {
         read.pixels()[0]
     };
     assert_eq!((first(&clear), first(&half)), (255, 127));
+}
+
+/// The number of the filter of each row of a PNG with three bytes for a pixel.
+fn filters(png: &[u8], width: usize) -> Vec<u8> {
+    let length = u32::from_be_bytes(png[33..37].try_into().expect("four bytes"));
+    let data = &png[41..41 + usize::try_from(length).expect("a length")];
+    let (rows, _) = rt_deflate::zlib::decompress(data).expect("the rows");
+    rows.chunks(width * 3 + 1).map(|row| row[0]).collect()
+}
+
+#[test]
+fn a_png_that_somebody_waits_for_has_filters_only_when_they_make_it_smaller() {
+    let slope = drawing(200, 100, true);
+    assert!(filters(&png::encode_soon(&slope), 200).iter().any(|filter| *filter != 0));
+    // Each row is the one above moved to a side: a filter breaks what repeats.
+    let noise = |at: u32| at.wrapping_mul(0x9E37_79B1).rotate_left(11).to_le_bytes();
+    let moved = (0..100 * 200).flat_map(|at| {
+        let [red, green, blue, _] = noise((at % 200 + at / 200 * 37) % 200);
+        [red, green, blue, 255]
+    });
+    let repeated = Image::new(200, 100, moved.collect()).expect("an image");
+    let soon = png::encode_soon(&repeated);
+    assert_eq!(png::decode(&soon, MOST).as_ref(), Ok(&repeated));
+    assert!(filters(&soon, 200).iter().all(|filter| *filter == 0));
 }

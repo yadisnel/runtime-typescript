@@ -9,6 +9,8 @@ use crate::{CHANNELS, Error, Image, checked_area, index};
 pub const SIGNATURE: [u8; 8] = *b"\x89PNG\r\n\x1a\n";
 /// The level of compression of what is written.
 const LEVEL: u8 = 9;
+/// The level of what somebody waits for.
+const SOON: u8 = 6;
 /// The bytes of a chunk besides its data: the length, the name and the checksum.
 const NAME: usize = 4;
 /// The seven passes of an interlaced image: where each one starts and how far apart its pixels are, across and down.
@@ -287,44 +289,103 @@ fn eight_bits(sample: u16, depth: u8) -> u8 {
 /// The PNG of `image`: without alpha when no pixel needs it, and each row with the filter that leaves the least.
 #[must_use]
 pub fn encode(image: &Image) -> Vec<u8> {
-    let samples = if image.is_opaque() { 3 } else { CHANNELS };
+    let samples = samples(image);
+    file(image, samples, &zlib::compress(&rows(image, samples, true), LEVEL))
+}
+
+/// The PNG of an image that somebody waits for, in about a tenth of the time of [`encode`]. It is the smaller one of that
+/// with filters and that without them, which is often the one of an image with a few colours or a gradient.
+#[must_use]
+pub fn encode_soon(image: &Image) -> Vec<u8> {
+    let samples = samples(image);
+    let [filtered, plain] = [true, false].map(|has_filters| zlib::compress(&rows(image, samples, has_filters), SOON));
+    file(image, samples, if plain.len() < filtered.len() { &plain } else { &filtered })
+}
+
+/// The bytes of a pixel in the file.
+fn samples(image: &Image) -> usize {
+    if image.is_opaque() { 3 } else { CHANNELS }
+}
+
+/// The rows of `image`, each after the number of its filter.
+fn rows(image: &Image, samples: usize, has_filters: bool) -> Vec<u8> {
     let length = index(image.width) * samples;
     let mut data = Vec::with_capacity((length + 1) * index(image.height));
-    let mut above = vec![0; length];
-    for row in image.pixels.chunks_exact(index(image.width) * CHANNELS) {
-        let row: Vec<u8> = row.as_chunks::<CHANNELS>().0.iter().flat_map(|pixel| &pixel[..samples]).copied().collect();
-        data.extend(filtered(&row, &above, samples));
-        above = row;
+    let (mut row, mut above) = (Vec::with_capacity(length), vec![0; length]);
+    let mut tried = [const { Vec::new() }; FILTERS.len()];
+    for pixels in image.pixels.chunks_exact(index(image.width) * CHANNELS) {
+        row.clear();
+        if samples == CHANNELS {
+            row.extend_from_slice(pixels);
+        } else {
+            row.extend(pixels.as_chunks::<CHANNELS>().0.iter().flat_map(|[red, green, blue, _]| [*red, *green, *blue]));
+        }
+        if has_filters {
+            data.extend_from_slice(filtered(&row, &above, samples, &mut tried));
+        } else {
+            data.push(0);
+            data.extend_from_slice(&row);
+        }
+        std::mem::swap(&mut row, &mut above);
     }
+    data
+}
+
+/// The file whose compressed rows are `data`.
+fn file(image: &Image, samples: usize, data: &[u8]) -> Vec<u8> {
     let mut out = SIGNATURE.to_vec();
     let mut header = [image.width.to_be_bytes(), image.height.to_be_bytes()].concat();
     header.extend([8, if samples == 3 { 2 } else { 6 }, 0, 0, 0]);
     write_chunk(&mut out, *b"IHDR", &header);
-    write_chunk(&mut out, *b"IDAT", &zlib::compress(&data, LEVEL));
+    write_chunk(&mut out, *b"IDAT", data);
     write_chunk(&mut out, *b"IEND", &[]);
     out
 }
 
-/// `row` after the filter whose bytes, taken as signed, add up to the least, and before it the number of that filter.
-fn filtered(row: &[u8], above: &[u8], apart: usize) -> Vec<u8> {
-    let with = |filter: u8| {
-        let byte = |place: usize| {
-            let left = place.checked_sub(apart).map_or(0, |before| row[before]);
-            let corner = place.checked_sub(apart).map_or(0, |before| above[before]);
-            let guess = match filter {
-                0 => 0,
-                1 => left,
-                2 => above[place],
-                3 => left.midpoint(above[place]),
-                _ => paeth(left, above[place], corner),
-            };
-            row[place].wrapping_sub(guess)
-        };
-        std::iter::once(filter).chain((0..row.len()).map(byte)).collect::<Vec<u8>>()
-    };
-    let weight =
-        |bytes: &Vec<u8>| bytes[1..].iter().map(|byte| u64::from(byte.cast_signed().unsigned_abs())).sum::<u64>();
-    (1..=4).map(with).fold(with(0), |best, next| if weight(&next) < weight(&best) { next } else { best })
+/// Writes a row, with the one above and the bytes of a pixel, after a filter.
+type Filter = fn(&[u8], &[u8], usize, &mut Vec<u8>);
+
+/// What each filter guesses of a byte from the one at its left, the one above and the one above at its left. The place of
+/// a filter is its number.
+const FILTERS: [Filter; 5] = [
+    |row, above, apart, out| guessed(row, above, apart, out, |_, _, _| 0),
+    |row, above, apart, out| guessed(row, above, apart, out, |left, _, _| left),
+    |row, above, apart, out| guessed(row, above, apart, out, |_, up, _| up),
+    |row, above, apart, out| guessed(row, above, apart, out, |left, up, _| left.midpoint(up)),
+    |row, above, apart, out| guessed(row, above, apart, out, paeth),
+];
+
+/// Writes what `row` has over the guess of each byte, whose pixels are `apart` bytes. Every slice is as long as the others,
+/// so that the compiler takes many bytes at once.
+fn guessed(row: &[u8], above: &[u8], apart: usize, out: &mut Vec<u8>, guess: impl Fn(u8, u8, u8) -> u8) {
+    let (first, rest) = row.split_at(apart);
+    let (first_up, up) = above.split_at(apart);
+    out.extend(first.iter().zip(first_up).map(|(byte, up)| byte.wrapping_sub(guess(0, *up, 0))));
+    let around = row.iter().zip(up).zip(above);
+    out.extend(
+        rest.iter().zip(around).map(|(byte, ((left, up), corner))| byte.wrapping_sub(guess(*left, *up, *corner))),
+    );
+}
+
+/// The bytes of a filtered row, taken as signed, without their signs and added up.
+fn weight(bytes: &[u8]) -> u32 {
+    bytes.iter().map(|byte| u32::from(byte.cast_signed().unsigned_abs())).sum()
+}
+
+/// `row` after the filter whose bytes weigh the least, and before it the number of that filter. `tried` has the room of
+/// each one.
+fn filtered<'t>(row: &[u8], above: &[u8], apart: usize, tried: &'t mut [Vec<u8>; FILTERS.len()]) -> &'t [u8] {
+    let mut best = (0, u32::MAX);
+    for (place, ((filter, out), number)) in FILTERS.iter().zip(&mut *tried).zip(0..).enumerate() {
+        out.clear();
+        out.push(number);
+        filter(row, above, apart, out);
+        let weight = weight(&out[1..]);
+        if weight < best.1 {
+            best = (place, weight);
+        }
+    }
+    &tried[best.0]
 }
 
 fn write_chunk(out: &mut Vec<u8>, name: [u8; NAME], data: &[u8]) {
