@@ -3,7 +3,7 @@
 mod support;
 
 use std::io::{BufRead as _, BufReader, Write as _};
-use std::os::unix::net::UnixListener;
+use std::os::unix::net::{UnixListener, UnixStream};
 use std::thread;
 
 use support::{MANIFEST, Project, Ran};
@@ -52,7 +52,12 @@ fn a_job_without_runs_and_a_wrong_action_say_so() {
 fn process(project: &Project, question: &'static str, answer: &'static str) -> thread::JoinHandle<()> {
     project.write(".rt/jobs/run/.keep", b"");
     // One that ended left this one.
-    drop(UnixListener::bind(project.0.join(".rt/jobs/run/a.sock")).expect("a socket"));
+    let ended = project.0.join(".rt/jobs/run/a.sock");
+    drop(UnixListener::bind(&ended).expect("a socket"));
+    // A program that another test is starting has a copy of the socket until it runs, and takes connections meanwhile.
+    while UnixStream::connect(&ended).is_ok() {
+        thread::yield_now();
+    }
     let listener = UnixListener::bind(project.0.join(".rt/jobs/run/b.sock")).expect("a socket");
     thread::spawn(move || {
         let (stream, _) = listener.accept().expect("a question");
