@@ -3,14 +3,16 @@
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::io;
+use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock, PoisonError};
 
 use rt_abi::calls::{Asked, Module, set_guard};
 use rt_abi::comptime_entry::{Form, set_comptime_read};
 use rt_abi::date_entry::set_clock;
+use rt_abi::log_entry::{self, Destination, Host};
 use rt_abi::math_entry::set_random_seed;
+use rt_abi::smp_entry;
 use rt_abi::time_entry::{Clocks, set_clocks};
 use rtc_codegen_harness::is_of_files;
 
@@ -78,6 +80,8 @@ static READS: Mutex<Reads> = Mutex::new(BTreeMap::new());
 pub(crate) fn enter(world: World) {
     assert!(WORLD.set(world).is_ok(), "the process runs one worker");
     set_clock(clock);
+    log_entry::set_host(LOG);
+    smp_entry::set_host(CORE);
     set_clocks(Clocks { now: nanoseconds, monotonic: nanoseconds });
     set_comptime_read(read);
     set_guard(guard);
@@ -95,6 +99,31 @@ pub(crate) fn reads() -> Vec<Read> {
         .iter()
         .map(|((is_folder, path), hash)| Read { path: path.clone(), is_folder: *is_folder, hash: *hash })
         .collect()
+}
+
+/// The only core, so there is no other one to send anything to.
+const CORE: smp_entry::Host = smp_entry::Host { id: || 0, count: || 1, send: |_, _| {} };
+
+/// The log of a closure goes with what its build says, and nothing of the machine changes it.
+const LOG: Host = Host {
+    write: log,
+    open: |to| match to {
+        Destination::File { .. } => stop(Reason::Denied(Denied::Write)),
+        Destination::Stdout | Destination::Stderr => Ok(()),
+    },
+    end: end_log,
+    setting: |_| None,
+    dropped: || 0,
+};
+
+fn log(line: &str) {
+    // A reader that is gone reads nothing.
+    let _ = io::stderr().lock().write_all(line.as_bytes());
+}
+
+fn end_log(line: &str) {
+    log(line);
+    stop(Reason::Broken(line.trim_end().to_owned()));
 }
 
 fn clock() -> i64 {

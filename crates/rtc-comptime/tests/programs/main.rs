@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use compile::{Compiled, compile};
+use rt_abi::{log_entry, smp_entry};
 use rt_std_lang::intl::service::Data;
 use rtc_analysis::proto::parse;
 use rtc_codegen_common::backend::{Backend as _, BuildMode, CodegenOptions};
@@ -77,6 +78,13 @@ fn use_sections() {
     rt_abi::time_entry::set_zones(rt_tz::pack(&every).expect("the zones of rt").leak());
 }
 
+/// Gives this process one core, and a log without settings which writes nothing.
+fn use_hosts() {
+    let host = log_entry::Host { write: |_| {}, open: |_| Ok(()), end: |_| {}, setting: |_| None, dropped: || 0 };
+    log_entry::set_host(host);
+    smp_entry::set_host(smp_entry::Host { id: || 0, count: || 1, send: |_, _| {} });
+}
+
 /// Runs the program at `path` with `results`, an answer.
 fn with(path: &Path, results: &[u8]) -> String {
     let Compiled { mut whole, trimmed, evaluations, schemas } = compile(path);
@@ -106,6 +114,7 @@ fn with(path: &Path, results: &[u8]) -> String {
     let files: Vec<&[u8]> = objects.iter().map(|object| &*object.bytes).collect();
     let loaded = Loaded::load(&files);
     use_sections();
+    use_hosts();
     rt_abi::stack::use_thread_stack();
     loaded.call("test")
 }
