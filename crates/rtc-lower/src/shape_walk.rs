@@ -137,8 +137,13 @@ impl FunctionCx<'_, '_> {
             f.body.jump(next);
             Ok(())
         })?;
-        // An `unknown` that `typeof` says is an object may be one of no shape: a list, a promise.
-        self.wrong_property("");
+        // An `unknown` that `typeof` says is an object may be one of no shape: a promise has no property to list.
+        if self.ty(object) == Type::Ptr {
+            self.only_of_runtime(object, span)?;
+            self.body.jump(next);
+        } else {
+            self.wrong_property("");
+        }
         self.body.go_to(next);
         Ok(())
     }

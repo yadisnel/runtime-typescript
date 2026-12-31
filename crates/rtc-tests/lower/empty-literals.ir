@@ -457,8 +457,10 @@ shape 4 "@object.4" { name: str }
 shape 5 "@object.5" { value: undefined, done: i1 }
 union 0 = ptr | undefined
 union 1 = str | undefined
+union 2 = bigint | closure<(rawptr) -> void> | f64 | i1 | i64 | ptr | str | symbol | u64 | null | undefined
 vtable 0 { "@get.stack"(struct<0>) -> str = abstract, toString(struct<0>) -> str = @"rt:errors.ts#Error.toString" }
 declare @"rt:errors.ts#Error.toString"(struct<0>) -> str
+runtime rt_object_is_made(ptr) -> i8 nothrow
 runtime rt_property_type_fail(str) -> void safepoint
 
 fn @"rt:lang/object.ts#keys<Options>"(v0: ptr) -> array<str> span("rt:lang/object.ts":55:8) {
@@ -477,66 +479,83 @@ block0:
 block1:
     return v2
 block2:
-    v4 = strconst ""
-    call_runtime rt_property_type_fail(v4)
-    unreachable
+    call @"rt:lang/object.ts#@only_of_runtime"(v0)
+    jump block1
 block3:
-    v5 = cast.struct<0> v0
-    v6 = load_field v5, 3
-    v7 = union_tag v6
-    v8 = iconst.i32 0
-    v9 = icmp.eq v7, v8
-    branch v9, block9, block10
+    v4 = cast.struct<0> v0
+    v5 = load_field v4, 3
+    v6 = union_tag v5
+    v7 = iconst.i32 0
+    v8 = icmp.eq v6, v7
+    branch v8, block9, block10
 block4:
-    v10 = cast.struct<1> v0
-    v11 = load_field v10, 0
-    v12 = union_tag v11
-    v13 = iconst.i32 0
-    v14 = icmp.eq v12, v13
-    branch v14, block11, block12
+    v9 = cast.struct<1> v0
+    v10 = load_field v9, 0
+    v11 = union_tag v10
+    v12 = iconst.i32 0
+    v13 = icmp.eq v11, v12
+    branch v13, block11, block12
 block5:
-    v15 = cast.struct<2> v0
-    v16 = strconst "size"
-    array_push v2, v16
+    v14 = cast.struct<2> v0
+    v15 = strconst "size"
+    array_push v2, v15
     jump block1
 block6:
-    v17 = cast.struct<3> v0
-    v18 = strconst "options"
-    array_push v2, v18
+    v16 = cast.struct<3> v0
+    v17 = strconst "options"
+    array_push v2, v17
     jump block1
 block7:
-    v19 = cast.struct<4> v0
-    v20 = strconst "name"
-    array_push v2, v20
+    v18 = cast.struct<4> v0
+    v19 = strconst "name"
+    array_push v2, v19
     jump block1
 block8:
-    v21 = cast.struct<5> v0
-    v22 = strconst "value"
-    array_push v2, v22
-    v23 = cast.struct<5> v0
-    v24 = strconst "done"
-    array_push v2, v24
+    v20 = cast.struct<5> v0
+    v21 = strconst "value"
+    array_push v2, v21
+    v22 = cast.struct<5> v0
+    v23 = strconst "done"
+    array_push v2, v23
     jump block1
 block9:
-    v25 = strconst "code"
-    array_push v2, v25
+    v24 = strconst "code"
+    array_push v2, v24
     jump block10
 block10:
     jump block1
 block11:
-    v26 = strconst "name"
-    array_push v2, v26
+    v25 = strconst "name"
+    array_push v2, v25
     jump block12
 block12:
-    v27 = cast.struct<1> v0
-    v28 = has_field v27, 1
-    branch v28, block13, block14
+    v26 = cast.struct<1> v0
+    v27 = has_field v26, 1
+    branch v27, block13, block14
 block13:
-    v29 = strconst "size"
-    array_push v2, v29
+    v28 = strconst "size"
+    array_push v2, v28
     jump block14
 block14:
     jump block1
+}
+
+fn @"rt:lang/object.ts#@only_of_runtime"(v0: ptr) -> void span("rt:lang/object.ts":56:10) {
+block0:
+    v1 = call_runtime rt_object_is_made(v0)
+    v2 = iconst.i8 0
+    v3 = icmp.ne v1, v2
+    branch v3, block1, block3
+block1:
+    v4 = cast.promise<union<2>> v0
+    v5 = promise_of v4
+    branch v5, block3, block2
+block2:
+    v6 = strconst ""
+    call_runtime rt_property_type_fail(v6)
+    unreachable
+block3:
+    return
 }
 
 fn @"rt:lang/object.ts#@init"() -> void span("rt:lang/object.ts":3:1) {

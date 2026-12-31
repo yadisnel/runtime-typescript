@@ -475,6 +475,8 @@ file "rt:lang/object.ts"
 shape 0 "@object.2" { Low: f64, 0: str, High: f64, 5: str, Top: f64, 6: str }
 shape 1 "@object.1" { X: f64, 1: str, Y: f64, 2: str }
 shape 2 "@object.3" { A: str, B: str, C: str }
+union 0 = bigint | closure<(rawptr) -> void> | f64 | i1 | i64 | ptr | str | symbol | u64 | null | undefined
+runtime rt_object_is_made(ptr) -> i8 nothrow
 runtime rt_property_type_fail(str) -> void safepoint
 
 fn @"rt:lang/object.ts#keys<{ readonly High: Level.High; readonly Low: Level.Low; readonly Top: Level.Top; }>"(v0: ptr) -> array<str> span("rt:lang/object.ts":55:8) {
@@ -513,9 +515,26 @@ block2:
     array_push v2, v15
     jump block1
 block3:
-    v16 = strconst ""
-    call_runtime rt_property_type_fail(v16)
+    call @"rt:lang/object.ts#@only_of_runtime"(v0)
+    jump block1
+}
+
+fn @"rt:lang/object.ts#@only_of_runtime"(v0: ptr) -> void span("rt:lang/object.ts":56:10) {
+block0:
+    v1 = call_runtime rt_object_is_made(v0)
+    v2 = iconst.i8 0
+    v3 = icmp.ne v1, v2
+    branch v3, block1, block3
+block1:
+    v4 = cast.promise<union<0>> v0
+    v5 = promise_of v4
+    branch v5, block3, block2
+block2:
+    v6 = strconst ""
+    call_runtime rt_property_type_fail(v6)
     unreachable
+block3:
+    return
 }
 
 fn @"rt:lang/object.ts#keys<{ readonly X: Inner.X; readonly Y: Inner.Y; }>"(v0: ptr) -> array<str> span("rt:lang/object.ts":55:8) {
@@ -548,9 +567,8 @@ block2:
     array_push v2, v11
     jump block1
 block3:
-    v12 = strconst ""
-    call_runtime rt_property_type_fail(v12)
-    unreachable
+    call @"rt:lang/object.ts#@only_of_runtime"(v0)
+    jump block1
 }
 
 fn @"rt:lang/object.ts#values<{ readonly A: Word.A; readonly B: Word.B; readonly C: Word.C; }, Word>"(v0: ptr) -> array<str> span("rt:lang/object.ts":59:8) {
@@ -580,9 +598,8 @@ block2:
     array_push v2, v9
     jump block1
 block3:
-    v10 = strconst ""
-    call_runtime rt_property_type_fail(v10)
-    unreachable
+    call @"rt:lang/object.ts#@only_of_runtime"(v0)
+    jump block1
 }
 
 fn @"rt:lang/object.ts#@init"() -> void span("rt:lang/object.ts":3:1) {
