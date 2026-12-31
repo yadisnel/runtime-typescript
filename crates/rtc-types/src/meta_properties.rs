@@ -1,7 +1,7 @@
 //! `import.meta`, whose members are constants of the build, and `new.target`, the class that a constructor
 //! makes an object of.
 
-use rtc_swc::ast::{MetaPropExpr, MetaPropKind};
+use rtc_swc::ast::{MetaPropExpr, MetaPropKind, Module};
 
 use crate::binder::{Checker, ThisContext};
 use crate::intern::{Property, Type, TypeId, well_known};
@@ -15,7 +15,20 @@ impl Checker {
     pub(crate) fn meta_property(&mut self, meta: &MetaPropExpr) -> TypeId {
         match meta.kind {
             MetaPropKind::ImportMeta => self.lookup_type(IMPORT_META).unwrap_or_else(|| self.import_meta()),
+            MetaPropKind::NewTarget if self.declared.misplaced_targets.contains(&(self.file, meta.span.lo)) => {
+                well_known::ERROR
+            }
             MetaPropKind::NewTarget => self.new_target(),
+        }
+    }
+
+    /// Reports each `new.target` of `module` where no `new` gives it a class.
+    pub(crate) fn check_target_places(&mut self, module: &Module) {
+        for span in crate::target_places::misplaced(module) {
+            self.declared.misplaced_targets.insert((self.file, span.lo));
+            let message = "Meta-property 'new.target' is only allowed in the body of a function declaration, function \
+                           expression, or constructor.";
+            self.report_official(17013, span, message.to_owned());
         }
     }
 

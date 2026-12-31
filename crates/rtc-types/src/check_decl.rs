@@ -375,6 +375,7 @@ impl Checker {
         self.find_sql_module();
         self.check_export_assignment(module);
         self.check_syntax_rules(module);
+        self.check_target_places(module);
         self.type_namespace_imports();
         self.rebuild_called_bases(module);
         let functions: Vec<Option<&rtc_swc::ast::FnDecl>> = module

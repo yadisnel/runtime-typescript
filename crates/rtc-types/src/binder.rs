@@ -220,6 +220,8 @@ pub(crate) struct DeclaredState {
     pub class_interfaces: HashMap<u32, Vec<rtc_swc::ast::TsInterfaceDecl>>,
     /// The errors of the text of the modules: by module, start and official number.
     pub parse_errors: HashSet<(usize, u32, u32)>,
+    /// Each `new.target` in a method, a field or a static block, by its module and where it starts.
+    pub misplaced_targets: HashSet<(usize, BytePos)>,
     /// The imports and listed exports that come back to themselves, by module and where they start.
     pub circular_aliases: HashSet<(usize, BytePos)>,
     /// The constraints of type parameters that need their own parameter, which count as none.

@@ -196,6 +196,7 @@ pub mod summary;
 mod symbol_uses;
 mod syntax_rules;
 mod tagged;
+mod target_places;
 mod template_indexes;
 mod text_templates;
 mod thenables;
