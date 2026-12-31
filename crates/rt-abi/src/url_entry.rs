@@ -11,7 +11,7 @@ use std::ptr::NonNull;
 use rt_gc::object::kind;
 use rt_std_lang::wtf8::code_points;
 use rt_std_web::multipart::{self, Limits};
-use rt_std_web::url::{Part, Url, form_pairs, form_text, places};
+use rt_std_web::url::{Part, Url, form_pairs, form_text, is_written, places};
 use rt_std_web::url_pattern::{Component, Init, Input, compile, texts};
 
 use crate::alloc::{new_array, region};
@@ -47,6 +47,9 @@ pub(crate) unsafe fn text<'a>(string: *mut u8) -> Cow<'a, str> {
 unsafe extern "C" fn parse(s: *mut u8, base: *mut u8, has_base: u8, to: u8) -> *mut u8 {
     // SAFETY: the contract of `rt_url_parse`.
     let (s, base) = unsafe { (text(s), text(base)) };
+    if has_base == 0 && is_written(&s) {
+        return or_throw(new_string(s.as_bytes(), region(to)), string_error);
+    }
     let url = if has_base == 0 {
         Url::parse(&s, None)
     } else {

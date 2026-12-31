@@ -2,7 +2,7 @@
 
 mod support;
 
-use rt_std_web::url::{Host, Part, Url, form_pairs, form_text, places};
+use rt_std_web::url::{Host, Part, Url, form_pairs, form_text, is_written, places};
 use support::{cases, field, json};
 
 /// Checks that the place of each part in what `url` writes has the text of the part.
@@ -148,4 +148,68 @@ fn a_form_is_read_and_written() {
     assert_eq!(pairs(""), own(&[]));
     assert_eq!(form_text([("a b", "c&d"), ("ñ", "*-._~"), ("", "")]), "a+b=c%26d&%C3%B1=*-._%7E&=");
     assert_eq!(form_text([]), "");
+}
+
+/// What `is_written` says of `text`, which is right when the parser gives the same.
+fn is_checked(text: &str) -> bool {
+    let is_own = is_written(text);
+    assert!(!is_own || Url::parse(text, None).is_some_and(|url| url.to_string() == text), "{text}");
+    is_own
+}
+
+#[test]
+fn a_text_that_is_said_to_be_the_one_of_its_url_is() {
+    let tests = json(include_str!("data/wpt/urltestdata.json"));
+    let given = cases(&tests).into_iter().flat_map(|test| [field(test, "input"), field(test, "href")]).flatten();
+    let own = given.filter(|text| is_checked(text)).count();
+    assert!(own > 100, "{own}");
+    // Each character in each part.
+    let forms: [fn(char) -> String; 6] = [
+        |c| format!("https://shop{c}.example/"),
+        |c| format!("https://shop.example{c}/"),
+        |c| format!("ws://shop.example:8{c}/"),
+        |c| format!("http://shop.example/a{c}b/{c}"),
+        |c| format!("https://shop.example/?a{c}"),
+        |c| format!("wss://shop.example/#a{c}"),
+    ];
+    for c in (0..0x100).filter_map(char::from_u32) {
+        for form in forms {
+            is_checked(&form(c));
+        }
+    }
+}
+
+#[test]
+fn the_urls_that_programs_have_most_are_those_of_their_texts() {
+    let own = [
+        "https://shop.example.com/products/shoes/7?color=red&size=42#top",
+        "http://localhost:8080/",
+        "wss://a.example/chat?room=%C3%B1",
+        "https://a.example/caf%C3%A9/a.b//c",
+        "https://a.example/a#b?c#d",
+    ];
+    assert!(own.iter().all(|text| is_checked(text)));
+    let others = [
+        "https://a.example",
+        "https://a.example?a",
+        "https://a.example:443/",
+        "http://a.example:080/",
+        "http://a.example:65536/",
+        "http://a.example:/",
+        "https://A.example/",
+        "https://127.0.0.1/",
+        "https://0x7f.1/",
+        "https://a.example./",
+        "https:///a",
+        "https://user@a.example/",
+        "https://a.example/a/../b",
+        "https://a.example/%2e/b",
+        "https://a.example/ñ",
+        "https://a.example/a b",
+        "https://a.example/ ",
+        "ftp://a.example/",
+        "a",
+        "",
+    ];
+    assert!(!others.iter().any(|text| is_checked(text)));
 }

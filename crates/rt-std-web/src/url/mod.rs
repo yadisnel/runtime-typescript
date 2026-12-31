@@ -4,6 +4,7 @@ pub(crate) mod component;
 pub(crate) mod encode;
 mod host;
 mod parser;
+mod written;
 
 use std::fmt::{self, Write as _};
 use std::ops::Range;
@@ -11,6 +12,7 @@ use std::ops::Range;
 pub use encode::{form_pairs, form_text};
 pub use host::Host;
 use parser::State;
+pub use written::is_written;
 
 /// The path of a URL.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -200,13 +202,16 @@ impl Url {
 /// a query or a fragment without characters, is empty.
 #[must_use]
 pub fn places(href: &str) -> [Range<usize>; 9] {
-    let from = |start: usize, marks: &[char]| href[start..].find(marks).map_or(href.len(), |at| start + at);
-    let scheme = from(0, &[':']) + 1;
-    let hash = from(scheme, &['#']);
-    let search = from(scheme, &['?', '#']);
+    let bytes = href.as_bytes();
+    let from = |start: usize, marks: &[u8]| {
+        bytes[start..].iter().position(|byte| marks.contains(byte)).map_or(href.len(), |at| start + at)
+    };
+    let scheme = from(0, b":") + 1;
+    let hash = from(scheme, b"#");
+    let search = from(scheme, b"?#");
     let has_host = href[scheme..].starts_with("//");
     let start = if has_host { scheme + 2 } else { scheme };
-    let end = if has_host { from(start, &['/', '?', '#']) } else { start };
+    let end = if has_host { from(start, b"/?#") } else { start };
     let (user, password, host) = match href[start..end].find('@').map(|at| start + at) {
         None => (start..start, start..start, start),
         Some(at) => {
