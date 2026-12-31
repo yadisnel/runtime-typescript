@@ -27,18 +27,24 @@ export class Visitor {
     this.#language = language;
   }
 
-  async #ask(path: string, method: string, body: string | null): Promise<Page> {
+  /** Asks for `path`, or sends it the `form` of a page. */
+  async #ask(path: string, form?: { page: string; body: string }): Promise<Page> {
     const headers = new Headers({
       "accept": "text/html",
       "accept-language": this.#language,
       "cookie": [...this.#cookies].map(([name, value]) => `${name}=${value}`).join("; "),
     });
-    if (body !== null) {
+    if (form !== undefined) {
       headers.set("content-type", FORM);
-      headers.set("referer", `http://localhost${path}`);
+      headers.set("referer", `http://localhost${form.page}`);
       headers.set("origin", "http://localhost");
     }
-    const response = await this.#server.fetch(path, { method, headers, body, redirect: "manual" });
+    const response = await this.#server.fetch(path, {
+      method: form === undefined ? "GET" : "POST",
+      headers,
+      body: form?.body ?? null,
+      redirect: "manual",
+    });
     for (const cookie of response.headers.getSetCookie()) {
       const [pair = ""] = cookie.split(";");
       const at = pair.indexOf("=");
@@ -47,14 +53,14 @@ export class Visitor {
     const next = response.headers.get("location");
     if (next !== null) {
       const { pathname } = new URL(next, "http://localhost");
-      return await this.#ask(pathname, "GET", null);
+      return await this.#ask(pathname);
     }
     const text = (await response.text()).replace(MARKS, "");
     return { status: response.status, path, text };
   }
 
   async open(path: string): Promise<Page> {
-    return await this.#ask(path, "GET", null);
+    return await this.#ask(path);
   }
 
   /** Writes `fields` in the form at `at` of the content of `page`, and sends it. */
@@ -69,6 +75,7 @@ export class Visitor {
       body.append(name, value);
     }
     const action = attribute(form.slice(0, form.indexOf(">") + 1), "action");
-    return await this.#ask(action === "" ? page.path : action, "POST", body.toString());
+    const sent = { page: page.path, body: body.toString() };
+    return await this.#ask(action === "" ? page.path : action, sent);
   }
 }
