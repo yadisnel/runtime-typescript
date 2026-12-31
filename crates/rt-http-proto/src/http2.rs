@@ -435,7 +435,11 @@ impl Connection {
     /// Takes from the budget of the client what `f` costs.
     fn count(&mut self, f: &Frame<'_>) {
         self.budget.spend(match f.kind {
-            kind::DATA if f.payload.is_empty() && f.flags & flag::END_STREAM == 0 => Abuse::Others,
+            kind::DATA
+                if f.flags & flag::END_STREAM == 0 && f.unpadded().is_ok_and(<[u8]>::is_empty) =>
+            {
+                Abuse::Others
+            }
             kind::DATA | kind::HEADERS | kind::RST_STREAM | kind::CONTINUATION => return,
             kind::SETTINGS => Abuse::Settings,
             kind::PING => Abuse::Pings,

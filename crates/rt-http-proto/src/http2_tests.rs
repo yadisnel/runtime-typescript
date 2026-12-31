@@ -518,7 +518,7 @@ fn frames_until_calm(c: &mut Client, frame: impl Fn(u32) -> Vec<u8>) -> u32 {
 #[test]
 fn floods_of_frames_end_the_connection() {
     let update = |stream| raw(kind::WINDOW_UPDATE, 0, stream, &1_u32.to_be_bytes());
-    let cases: [(Vec<u8>, u32, Abuse); 7] = [
+    let cases: [(Vec<u8>, u32, Abuse); 8] = [
         (raw(kind::PING, 0, 0, &[0; 8]), 10, Abuse::Pings),
         // The one of the start counts.
         (raw(kind::SETTINGS, 0, 0, &[]), 9, Abuse::Settings),
@@ -527,6 +527,8 @@ fn floods_of_frames_end_the_connection() {
         // PRIORITY_UPDATE (RFC 9218).
         (raw(0x10, 0, 0, &[0, 0, 0, 1]), 100, Abuse::Others),
         (raw(kind::DATA, 0, 1, &[]), 100, Abuse::Others),
+        // Padding and no data.
+        (raw(kind::DATA, flag::PADDED, 1, &[1, 0]), 100, Abuse::Others),
         (raw(kind::GOAWAY, 0, 0, &[0; 8]), 100, Abuse::Others),
     ];
     for (frame, taken, abuse) in cases {
