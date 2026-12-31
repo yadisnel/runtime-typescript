@@ -4,6 +4,8 @@
 //! bytes of the state at once with byte-lane arithmetic in a `u128`, so no memory access depends on
 //! secret data.
 
+use crate::arch::{GROUP, Way};
+
 const LO7: u128 = 0x7f7f_7f7f_7f7f_7f7f_7f7f_7f7f_7f7f_7f7f;
 const ONES: u128 = 0x0101_0101_0101_0101_0101_0101_0101_0101;
 
@@ -48,6 +50,9 @@ fn inv_sub_bytes(x: u128) -> u128 {
 }
 
 fn sub_word(w: u32) -> u32 {
+    if let Some(word) = crate::arch::sub_word(w) {
+        return word;
+    }
     let column = sub_bytes(u128::from(w)).to_le_bytes();
     u32::from_le_bytes([column[0], column[1], column[2], column[3]])
 }
@@ -128,7 +133,8 @@ impl Aes {
         std::hint::black_box(&w);
         let mut imc = [[0u8; 16]; 15];
         for (m, k) in imc.iter_mut().zip(&enc).take(rounds + 1) {
-            *m = inv_mix_columns(u128::from_le_bytes(*k)).to_le_bytes();
+            *m = crate::arch::inverse_mix(k)
+                .unwrap_or_else(|| inv_mix_columns(u128::from_le_bytes(*k)).to_le_bytes());
         }
         Aes { rounds, enc, imc }
     }
@@ -153,6 +159,25 @@ impl Aes {
             s ^= u128::from_le_bytes(self.enc[r]);
         }
         *block = s.to_le_bytes();
+    }
+
+    /// XORs `data` with the key stream from the block `counter` on, whose last 32 bits count and wrap; false, with
+    /// the data as it was, when the CPU has no instructions for it.
+    pub(crate) fn ctr_groups(&self, counter: u128, data: &mut [[u8; GROUP]]) -> bool {
+        crate::arch::ctr(&self.enc, self.rounds, counter, data)
+    }
+
+    /// As [`Self::ctr_groups`], with the GHASH of the encrypted bytes after `hash`. `powers` are those of the key of
+    /// the hash, from the first to the eighth.
+    pub(crate) fn gcm_groups(
+        &self,
+        powers: &[u128; 8],
+        counter: u128,
+        hash: u128,
+        data: &mut [[u8; GROUP]],
+        way: Way,
+    ) -> Option<u128> {
+        crate::arch::gcm((&self.enc, self.rounds), powers, counter, hash, data, way)
     }
 
     /// Decrypts one block in place.

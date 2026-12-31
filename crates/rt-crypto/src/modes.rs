@@ -1,6 +1,7 @@
 //! AES modes: CTR, CBC with PKCS#7 padding, GCM (NIST SP 800-38D) and the wrapping of keys (RFC 3394).
 
 use crate::aes::Aes;
+use crate::arch::{GROUP, Way};
 use crate::ct::ct_eq;
 
 /// Error of an authenticated or padded decryption: the input is not what the key produced.
@@ -11,9 +12,31 @@ pub struct DecryptError;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct InvalidWrap;
 
+/// The last 32 bits of a counter.
+const LOW: u128 = 0xffff_ffff;
+/// The blocks of a group.
+const BLOCKS: u128 = (GROUP / 16) as u128;
+
 /// AES-CTR with a 16-byte initial counter block incremented as a 128-bit big-endian number.
 pub fn ctr_xor(aes: &Aes, iv: &[u8; 16], data: &mut [u8]) {
     let mut counter = u128::from_be_bytes(*iv);
+    let (mut groups, rest) = data.as_chunks_mut::<GROUP>();
+    while !groups.is_empty() {
+        // The groups count with 32 bits: the one where these come back to zero goes block by block.
+        let room = (LOW - (counter & LOW)) / BLOCKS;
+        let now = usize::try_from(room).unwrap_or(usize::MAX).clamp(1, groups.len());
+        let (now, after) = std::mem::take(&mut groups).split_at_mut(now);
+        if room == 0 || !aes.ctr_groups(counter, now) {
+            ctr_blocks(aes, counter, now.as_flattened_mut());
+        }
+        counter = counter.wrapping_add(now.len() as u128 * BLOCKS);
+        groups = after;
+    }
+    ctr_blocks(aes, counter, rest);
+}
+
+fn ctr_blocks(aes: &Aes, first: u128, data: &mut [u8]) {
+    let mut counter = first;
     for chunk in data.chunks_mut(16) {
         let mut ks = counter.to_be_bytes();
         aes.encrypt_block(&mut ks);
@@ -231,6 +254,14 @@ fn ghash_padded(h: u128, mut acc: u128, data: &[u8]) -> u128 {
     acc
 }
 
+/// The least data with which the powers of the key of the hash take less than what the groups save.
+const GROUPED: usize = 2 * GROUP;
+
+/// The counter block `blocks` after `counter`: its low 32 bits count and wrap.
+fn counted(counter: u128, blocks: usize) -> u128 {
+    (counter & !LOW) | ((counter & LOW).wrapping_add(blocks as u128) & LOW)
+}
+
 /// Length of the GCM tag.
 pub const GCM_TAG_LEN: usize = 16;
 
@@ -276,14 +307,16 @@ impl AesGcm {
         gf128_mul(acc ^ ((nonce.len() as u128) * 8), self.h)
     }
 
-    /// GCTR from `inc32(j)`: the low 32 bits count the blocks and wrap, the high 96 stay.
-    fn gctr(&self, j: u128, data: &mut [u8]) {
-        let mut block = j.to_be_bytes();
-        let mut counter = u32::from_be_bytes([block[12], block[13], block[14], block[15]]);
-        for chunk in data.chunks_mut(16) {
-            counter = counter.wrapping_add(1);
-            block[12..].copy_from_slice(&counter.to_be_bytes());
-            let mut ks = block;
+    /// GCTR from the block `counter` on: its low 32 bits count the blocks and wrap, the high 96 stay.
+    fn gctr(&self, counter: u128, data: &mut [u8]) {
+        let (groups, _) = data.as_chunks_mut::<GROUP>();
+        let done = if self.aes.ctr_groups(counter, groups) { groups.len() * GROUP } else { 0 };
+        self.gctr_blocks(counted(counter, done / 16), &mut data[done..]);
+    }
+
+    fn gctr_blocks(&self, counter: u128, data: &mut [u8]) {
+        for (at, chunk) in data.chunks_mut(16).enumerate() {
+            let mut ks = counted(counter, at).to_be_bytes();
             self.aes.encrypt_block(&mut ks);
             for (d, k) in chunk.iter_mut().zip(ks) {
                 *d ^= k;
@@ -291,11 +324,32 @@ impl AesGcm {
         }
     }
 
-    fn tag(&self, j0: u128, aad: &[u8], ciphertext: &[u8]) -> [u8; 16] {
-        let acc = ghash_padded(self.h, 0, aad);
-        let acc = ghash_padded(self.h, acc, ciphertext);
-        let lens = ((aad.len() as u128 * 8) << 64) | (ciphertext.len() as u128 * 8);
-        let s = gf128_mul(acc ^ lens, self.h);
+    /// The hash after `hash` of the groups of `data`, which it encrypts or decrypts, and the bytes that it did.
+    fn groups(&self, counter: u128, hash: u128, data: &mut [u8], way: Way) -> (u128, usize) {
+        if data.len() < GROUPED || !crate::arch::accelerated() {
+            return (hash, 0);
+        }
+        let mut powers = [self.h; 8];
+        for at in 1..powers.len() {
+            powers[at] = gf128_mul(powers[at - 1], self.h);
+        }
+        let (groups, _) = data.as_chunks_mut::<GROUP>();
+        match self.aes.gcm_groups(&powers, counter, hash, groups, way) {
+            Some(after) => (after, groups.len() * GROUP),
+            None => (hash, 0),
+        }
+    }
+
+    /// Encrypts or decrypts `data` in place, and gives the tag of its encrypted bytes.
+    fn run(&self, j0: u128, aad: &[u8], data: &mut [u8], way: Way) -> [u8; 16] {
+        let first = counted(j0, 1);
+        let lens = ((aad.len() as u128 * 8) << 64) | (data.len() as u128 * 8);
+        let (hash, done) = self.groups(first, ghash_padded(self.h, 0, aad), data, way);
+        let rest = &mut data[done..];
+        let hash = if way == Way::Open { ghash_padded(self.h, hash, rest) } else { hash };
+        self.gctr_blocks(counted(first, done / 16), rest);
+        let hash = if way == Way::Seal { ghash_padded(self.h, hash, rest) } else { hash };
+        let s = gf128_mul(hash ^ lens, self.h);
         let mut ek = j0.to_be_bytes();
         self.aes.encrypt_block(&mut ek);
         (s ^ u128::from_be_bytes(ek)).to_be_bytes()
@@ -311,9 +365,7 @@ impl AesGcm {
             sealable(nonce, data.len()),
             "GCM needs a nonce of at least one byte and encrypts at most 2^39 - 256 bits with it"
         );
-        let j0 = self.j0(nonce);
-        self.gctr(j0, data);
-        self.tag(j0, aad, data)
+        self.run(self.j0(nonce), aad, data, Way::Seal)
     }
 
     /// Checks the 16-byte tag and decrypts in place. The data is left untouched when the tag
@@ -334,11 +386,12 @@ impl AesGcm {
         }
         gcm_fits(data.len())?;
         let j0 = self.j0(nonce);
-        let expected = self.tag(j0, aad, data);
+        let expected = self.run(j0, aad, data, Way::Open);
         if !ct_eq(&expected, tag) {
+            // The same key stream again gives back the data as it came.
+            self.gctr(counted(j0, 1), data);
             return Err(DecryptError);
         }
-        self.gctr(j0, data);
         Ok(())
     }
 
