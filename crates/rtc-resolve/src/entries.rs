@@ -8,6 +8,7 @@ use rtc_syntax::parse::FileKind;
 
 use crate::codes::{NOT_FOUND, ROUTE_HOST, ROUTE_RESERVED, ROUTE_SLOT};
 use crate::covers::is_cover;
+use crate::given;
 use crate::intercepts::{self, Intercept};
 use crate::provider::SourceProvider;
 use crate::routes::{Route, folder_pattern, host, order, patterns, problem_of_host, reserved};
@@ -136,15 +137,27 @@ pub fn text_of(path: &str) -> Option<&str> {
     path.strip_suffix(MADE).filter(|text| is_text(text))
 }
 
+/// Whether the module of `entry` has the handler that the library makes for its address, which is of the runtime.
+fn is_given(entry: &Entry, read: &dyn Fn(&str) -> Option<Vec<u8>>) -> bool {
+    let [pattern] = entry.patterns.as_slice() else { return false };
+    let maker = given::maker(pattern).filter(|_| entry.kind == EntryKind::Endpoint);
+    maker.is_some_and(|maker| read(&entry.path).is_some_and(|source| given::is_given(&source, maker)))
+}
+
 /// Adds the routes of `entry` to those of `found`, or to `slotted` when it is of a slot. An intercepting page has its own list.
-fn add_routes(entry: &Entry, found: &mut Entries, slotted: &mut Vec<Route>) {
+/// `is_given` is what [`is_given`] says of it.
+fn add_routes(entry: &Entry, is_given: bool, found: &mut Entries, slotted: &mut Vec<Route>) {
     let Entry { path, kind, patterns } = entry;
     let (EntryKind::Page | EntryKind::Endpoint | EntryKind::SiteFile | EntryKind::SocialImage) = *kind else { return };
     let host = host(path.strip_prefix(ROUTES).unwrap_or_default()).map(str::to_owned);
     let route =
         |pattern: &String| Route { pattern: pattern.clone(), host: host.clone(), file: path.clone(), kind: *kind };
-    if let Some(prefix) = patterns.iter().find_map(|pattern| reserved(pattern)) {
-        let message = format!("the addresses under `{prefix}` are of the runtime; rename the folder");
+    if let Some(prefix) = patterns.iter().find_map(|pattern| reserved(pattern)).filter(|_| !is_given) {
+        let maker = patterns.iter().find_map(|pattern| given::maker(pattern));
+        let message = maker.map_or_else(
+            || format!("the addresses under `{prefix}` are of the runtime; rename the folder"),
+            |maker| format!("each method of this address of the runtime is a `{maker}(…)` of `rt:storage`"),
+        );
         found.diagnostics.push(Diagnostic { code: ROUTE_RESERVED, message, file: path.clone() });
     }
     let pages = patterns.iter().map(route).filter(|_| !is_default(path));
@@ -175,7 +188,8 @@ pub fn entries(provider: &dyn SourceProvider, project: &str) -> Entries {
             if let Some(message) = problem_of_host(own) {
                 found.diagnostics.push(Diagnostic { code: ROUTE_HOST, message, file: path.clone() });
             }
-            add_routes(&entry, &mut found, &mut slotted);
+            let read = |path: &str| provider.read(&format!("{project}/{path}"));
+            add_routes(&entry, is_given(&entry, &read), &mut found, &mut slotted);
             found.entries.push(entry);
         }
     }

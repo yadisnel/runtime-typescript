@@ -9,6 +9,7 @@ pub mod boundaries;
 pub mod codes;
 mod covers;
 pub mod entries;
+mod given;
 pub mod glob;
 pub mod graph;
 pub mod hash;

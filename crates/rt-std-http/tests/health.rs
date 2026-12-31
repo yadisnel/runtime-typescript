@@ -221,3 +221,14 @@ fn who_asks_for_a_profile_reads_why_there_is_none() {
     let whole = profiled(Ok(b"gz".to_vec()));
     assert_eq!((whole.status, whole.body.as_slice()), (200, b"gz".as_slice()));
 }
+
+#[test]
+fn the_images_are_of_the_program_and_off_until_it_has_them() {
+    let row = reserved().into_iter().find(|[path, ..]| *path == "/_rt/img").expect("the row of the images");
+    assert_eq!(row, ["/_rt/img", "off until `imageRoute` is in a route", "public, allow-listed sources"]);
+    // The addresses of the balancer are not asked: the router of the program answers, with a 404 when it has no such route.
+    let near = with("observability.allow", "192.168.0.0/16");
+    for health in [&Health::default(), &near] {
+        assert_eq!(status(health, "GET", "/_rt/img?src=a&w=16", Phase::Ready), None);
+    }
+}

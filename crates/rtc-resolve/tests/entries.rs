@@ -176,6 +176,58 @@ fn the_addresses_of_the_runtime_are_reserved() {
     assert!(found.diagnostics.iter().any(|d| d.message.contains("`/_a/`")));
 }
 
+/// What is wrong with the file of the routes at `path` whose text is `text`.
+fn wrong_with(path: &str, text: &str) -> Vec<String> {
+    let mut provider = MemoryProvider::default();
+    provider.insert_file(&format!("/p/src/routes/{path}"), text.as_bytes().to_vec());
+    let found = entries(&provider, "/p");
+    assert_eq!(found.routes.len(), 1, "{path}");
+    found.diagnostics.into_iter().map(|one| format!("{} {}", one.code, one.message)).collect()
+}
+
+#[test]
+fn a_project_turns_on_the_images_and_the_signed_addresses_with_their_handlers() {
+    const IMAGES: &str = "import { imageRoute } from \"rt:storage\";\n";
+    const FILES: &str = "import { localRoute as serves } from \"rt:storage\";\nconst given = serves(files);\n";
+    let images = format!("{IMAGES}export const GET = imageRoute({{ source }});\n");
+    let files = format!(
+        "{FILES}export const bodyLimit = 5;\nexport const GET = given;\nexport const PUT = given, POST = serves(files);\n"
+    );
+    let none = Vec::<String>::new();
+    assert_eq!(wrong_with("_rt/img.ts", &images), none);
+    assert_eq!(wrong_with("(group)/_rt/img/index.ts", &images), none);
+    assert_eq!(wrong_with("_rt/storage/[...key].ts", &files), none);
+    // Another address of the runtime has no handler that a project may give.
+    let reserved = "route::reserved the addresses under `/_rt/` are of the runtime; rename the folder";
+    for path in ["_rt/image.ts", "_rt/img/[id].ts", "_rt/storage/index.ts", "_rt/health.ts"] {
+        assert_eq!(wrong_with(path, &images), [reserved], "{path}");
+    }
+}
+
+#[test]
+fn another_handler_at_the_address_of_the_images_is_an_error() {
+    let expected = "route::reserved each method of this address of the runtime is a `imageRoute(…)` of `rt:storage`";
+    let imported = "import { imageRoute } from \"rt:storage\";\n";
+    for text in [
+        "",
+        "export const GET = () => new Response(\"\");",
+        "export function GET() { return new Response(\"\"); }",
+        "import { imageRoute } from \"./own.ts\";\nexport const GET = imageRoute({});",
+        &format!("{imported}export const GET = imageRoute({{}});\nexport const POST = () => new Response(\"\");"),
+        &format!("{imported}export const GET = imageRoute({{}});\nexport function PUT() {{}}"),
+        &format!("{imported}const all = imageRoute({{}});\nexport {{ all as GET }};"),
+        &format!("{imported}export const images = imageRoute({{}});"),
+        &format!("{imported}export const GET = ;"),
+    ] {
+        assert_eq!(wrong_with("_rt/img.ts", text), [expected], "{text}");
+    }
+    // The files of a bucket have another one.
+    assert_eq!(
+        wrong_with("_rt/storage/[...key].ts", &format!("{imported}export const GET = imageRoute({{}});")).len(),
+        1
+    );
+}
+
 #[test]
 fn the_routes_of_a_host_go_together() {
     let files = [

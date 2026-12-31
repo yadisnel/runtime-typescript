@@ -1,7 +1,9 @@
 # Contract: reserved `/_rt/` paths
 
 Every path under `/_rt/` belongs to rt (the prefix is a constant of `rt-names`). Applications cannot declare routes
-under it (`route::reserved`). Paths marked "restricted" answer only to the addresses of `observability.allow`.
+under it (`route::reserved`), except the two that a file of theirs turns on: `src/routes/_rt/img.ts`, whose methods are
+`imageRoute(…)`, and `src/routes/_rt/storage/[...key].ts`, whose methods are `localRoute(…)`. Another handler there is
+`route::reserved` as well. Paths marked "restricted" answer only to the addresses of `observability.allow`.
 
 | Path | Default | Access |
 | --- | --- | --- |
@@ -15,7 +17,8 @@ under it (`route::reserved`). Paths marked "restricted" answer only to the addre
 | `/_rt/vitals` | off until `observability.rum` | public, rate-limited |
 | `/_rt/client-errors` | off until `observability.errors` | public, rate-limited |
 | `/_rt/fn/<hash>`, `/_rt/fn` | on | public (functions), restricted (list) |
-| `/_rt/img` | off until configured | public, allow-listed sources |
+| `/_rt/img` | off until `imageRoute` is in a route | public, allow-listed sources |
+| `/_rt/storage/<key>` | off until a route has `localRoute` | public, signed addresses |
 | `/_rt/dev/ws`, `/_rt/dev/client.js` | development builds only | loopback |
 | `/_a/<asset>` | on | public |
 | `/sw.js` | off until the first layout has `serviceWorker` | public |

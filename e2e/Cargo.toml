@@ -185,6 +185,10 @@ name = "passkeys"
 path = "tests/passkeys.rs"
 
 [[test]]
+name = "images"
+path = "tests/images.rs"
+
+[[test]]
 name = "islands"
 path = "tests/islands.rs"
 

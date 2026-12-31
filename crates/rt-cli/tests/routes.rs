@@ -165,6 +165,15 @@ fn a_default_export_that_is_no_middleware_is_an_error() {
     }
 }
 
+#[test]
+fn a_project_turns_on_the_images_of_the_runtime() {
+    let route = "import { imageRoute, storage } from \"rt:storage\";\n\n\
+                 export const GET = imageRoute({ source: storage.local(\"images\"), widths: [64] });\n";
+    assert_eq!(found(&[("src/routes/_rt/img.ts", route)]), Vec::<String>::new());
+    let own = [("src/routes/_rt/img.ts", OUTSIDE)];
+    assert_eq!(codes(&own), ["route::reserved src/routes/_rt/img.ts:1:1"]);
+}
+
 /// A page that shows a book, whose props are `props`.
 fn page(loader: &str, props: &str) -> String {
     format!(
