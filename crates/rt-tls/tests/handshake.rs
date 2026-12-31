@@ -244,6 +244,25 @@ fn tickets_resume_the_session() {
 }
 
 #[test]
+fn a_ticket_of_a_client_that_did_not_check_the_name_is_not_offered_by_one_that_does() {
+    let p = pki(5);
+    let mut sc = ServerConfig::new(identity(&p, ec(50), "other.example"));
+    sc.ticket_key = Some(rt_tls::keyschedule::Secret(vec![8; 32]));
+    let checked = client_config(&p);
+    let mut unchecked = checked.clone();
+    unchecked.trust.is_unchecked = true;
+    let (mut c, _, r) = connect(unchecked.clone(), sc.clone(), HOST, None);
+    assert_eq!(r, (Ok(()), Ok(())));
+    let ticket = c.take_tickets().remove(0);
+    let (c, _, r) = connect(unchecked, sc.clone(), HOST, Some(ticket.clone()));
+    assert_eq!(r, (Ok(()), Ok(())));
+    assert!(c.is_resumed());
+    let (c, _, r) = connect(checked, sc, HOST, Some(ticket));
+    assert!(matches!(r.0, Err(Error::Certificate(_))), "{r:?}");
+    assert!(!c.is_resumed());
+}
+
+#[test]
 fn alpn_key_update_and_close() {
     let p = pki(6);
     let mut sc = server_config(&p);

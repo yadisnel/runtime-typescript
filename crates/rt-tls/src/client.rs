@@ -10,7 +10,7 @@ use crate::conn::{Connection, ENTROPY_LEN, MAX_TICKETS, Role, State, Ticket};
 use crate::keyschedule::{self, KeySchedule};
 use crate::kx::{self, Ephemeral, KEY_RANDOM_LEN};
 use crate::msgs::{self, ClientHello, Extensions, OfferedPsks, ServerHello, ext, hs};
-use crate::peer::{needs_staple, verify_path};
+use crate::peer::{has_name, needs_staple, verify_path};
 use crate::suites::{CipherSuite, NamedGroup, SignatureScheme};
 use crate::tls12;
 use crate::{Alert, Error};
@@ -75,6 +75,7 @@ impl Connection {
                 && config.suites.iter().any(|s| s.hash() == t.suite.hash())
                 && verify_path(&config.trust, &t.server_chain, rt_x509::Purpose::ServerAuth, now_ms)
                     .is_ok()
+                && has_name(&config.trust, &t.server_chain, server_name).is_ok()
                 && (!needs_staple(config.ocsp, &t.server_chain)
                     || t.good_until.is_some_and(|until| now_ms.div_euclid(1000) <= until))
         });

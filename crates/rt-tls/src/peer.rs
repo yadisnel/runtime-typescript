@@ -51,6 +51,24 @@ pub(crate) fn verify_path(
     Ok(path.into_iter().cloned().collect())
 }
 
+/// Checks that the certificate of the server, the first of `certs`, is for `name`, unless `trust` checks nothing.
+///
+/// # Errors
+///
+/// [`Error::Certificate`] when it is for other names.
+pub(crate) fn has_name(
+    trust: &Trust,
+    certs: &[Certificate],
+    name: Option<&str>,
+) -> Result<(), Error> {
+    match (name, certs.first()) {
+        (Some(name), Some(leaf)) if !trust.is_unchecked => {
+            rt_x509::verify_hostname(leaf, name).map_err(Error::Certificate)
+        }
+        _ => Ok(()),
+    }
+}
+
 /// Whether the server of `chain`, leaf first, must have stapled a response that says good.
 pub(crate) fn needs_staple(policy: OcspPolicy, chain: &[Certificate]) -> bool {
     match policy {
@@ -80,11 +98,8 @@ impl Connection {
             .collect::<Result<_, _>>()
             .map_err(|_| Error::Local(Alert::BadCertificate))?;
         let path = verify_path(self.trust(), &certs, purpose, self.now_ms)?;
-        if let (Role::Client(client), Some(name), Some(leaf)) =
-            (&self.role, &self.server_name, certs.first())
-            && !client.trust.is_unchecked
-        {
-            rt_x509::verify_hostname(leaf, name).map_err(Error::Certificate)?;
+        if let Role::Client(client) = &self.role {
+            has_name(&client.trust, &certs, self.server_name.as_deref())?;
         }
         self.peer_chain = path;
         Ok(())
