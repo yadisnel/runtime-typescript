@@ -86,22 +86,38 @@ fn problems(table: &str, sources: &[(PathBuf, String)]) -> Vec<String> {
     found
 }
 
-#[test]
-fn every_code_that_is_thrown_is_in_the_registry() {
-    let table = std::fs::read_to_string(root().join(REGISTRY)).expect("the registry");
-    assert!(registry(&table).len() > 50);
+/// The sources of the standard library and of the runtime.
+fn sources_that_run() -> Vec<(PathBuf, String)> {
     let mut all = Vec::new();
     sources(&root().join("std"), &mut all);
     let crates = std::fs::read_dir(root().join("crates")).expect("crates").flatten();
-    let run = ["rt-abi", "rt-gc", "rt-runtime", "rtc-lower", "rtc-ir"];
+    let run = ["rt-abi", "rt-gc", "rt-native", "rt-runtime", "rtc-lower", "rtc-ir"];
     for folder in crates {
         let name = folder.file_name().to_string_lossy().into_owned();
         if name.starts_with("rt-std-") || run.contains(&name.as_str()) {
             sources(&folder.path().join("src"), &mut all);
         }
     }
+    all
+}
+
+#[test]
+fn every_code_that_is_thrown_is_in_the_registry() {
+    let table = std::fs::read_to_string(root().join(REGISTRY)).expect("the registry");
+    assert!(registry(&table).len() > 50);
+    let all = sources_that_run();
     assert!(all.iter().map(|(_, text)| thrown(text).len()).sum::<usize>() > 10, "the runtime throws errors");
     assert_eq!(problems(&table, &all), Vec::<String>::new());
+}
+
+#[test]
+fn every_code_of_the_registry_is_thrown() {
+    let table = std::fs::read_to_string(root().join(REGISTRY)).expect("the registry");
+    let all = sources_that_run();
+    let unused = registry(&table).into_iter().map(|(code, _)| code);
+    // A code may also be written inside another text, as those that the compiler puts in the program.
+    let unused: Vec<String> = unused.filter(|code| !all.iter().any(|(_, text)| text.contains(code.as_str()))).collect();
+    assert_eq!(unused, Vec::<String>::new());
 }
 
 #[test]

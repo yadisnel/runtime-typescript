@@ -20,7 +20,6 @@ every code of `std/`, `rt-std-*`, the runtime and compiled code is in this table
 | `ERR_BAD_CAST` | `TypeError` | Checked downcast failed |
 | `ERR_TDZ` | `ReferenceError` | Binding or field read before it has a value |
 | `ERR_STACK_OVERFLOW` | `RangeError` | Recursion exhausted the core's stack |
-| `ERR_UNHANDLED_REJECTION` | `Error` | Wraps a non-error rejection reason in logs |
 | `ERR_BIGINT_RANGE` | `RangeError` | `bigint` result over 2^20 bits, a negative exponent, or a count of bits for `asIntN` or `asUintN` that is no index |
 | `ERR_BIGINT_SYNTAX` | `SyntaxError` | `BigInt` of a text that is not an integer |
 | `ERR_NOT_INTEGER` | `RangeError` | `BigInt` of a number with decimals, a `NaN` or an infinity |
