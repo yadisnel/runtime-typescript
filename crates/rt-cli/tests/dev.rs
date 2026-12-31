@@ -113,7 +113,7 @@ fn it_ends_when_the_project_is_gone() {
 
 #[test]
 fn the_changes_of_an_application_are_told_with_their_paths() {
-    let project = Project::new(&[("src/a.ts", "1"), ("rt.toml", MANIFEST), ("notes.md", "1")]);
+    let project = Project::new(&[("src/a.ts", "1"), ("rt.toml", MANIFEST), ("notes.txt", "1")]);
     let mut changes = Changes::new(vec![project.0.clone()]);
     let mut next = || {
         let start = Instant::now();
@@ -126,8 +126,8 @@ fn the_changes_of_an_application_are_told_with_their_paths() {
             }
         }
     };
-    for path in ["src/a.ts", "assets/deep/logo.svg", "src/page.css", "migrations/0001_a.up.sql", "rt.toml"] {
-        project.write("notes.md", b"another text");
+    for path in ["src/a.ts", "assets/deep/logo.svg", "src/page.css", "notes/one.md", "rt.toml"] {
+        project.write("notes.txt", b"another text");
         project.write(path, b"another text");
         assert_eq!(next(), [path]);
     }
