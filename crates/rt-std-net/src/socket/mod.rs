@@ -27,6 +27,19 @@ pub(crate) fn split_zone(text: &str) -> Option<(&str, &str)> {
     text.split_once('%').filter(|(address, zone)| address.parse::<Ipv6Addr>().is_ok() && !zone.is_empty())
 }
 
+/// The longest path of a socket with its last zero, `sun_path` of the system.
+const LONGEST_PATH: usize = if cfg!(target_os = "linux") { 108 } else { 104 };
+
+/// Refuses a path that the name of a socket cannot have: the engine would cut a long one, and Linux makes a name for an
+/// empty one.
+fn check_path(path: &Path) -> io::Result<()> {
+    let bytes = path.as_os_str().as_encoded_bytes();
+    if bytes.is_empty() || bytes.contains(&0) {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    if bytes.len() < LONGEST_PATH { Ok(()) } else { Err(io::ErrorKind::InvalidFilename.into()) }
+}
+
 /// Where a side of a connection is.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Place {
@@ -87,6 +100,7 @@ impl Stream {
     }
 
     pub(crate) async fn connect_unix(path: &Path) -> io::Result<Self> {
+        check_path(path)?;
         #[cfg(target_os = "linux")]
         if engine_is_ready() {
             return core::Stream::connect_unix(path).await.map(Self::Core);
@@ -209,6 +223,7 @@ impl Listener {
     }
 
     pub(crate) fn listen_unix(path: &Path) -> io::Result<Self> {
+        check_path(path)?;
         #[cfg(target_os = "linux")]
         if engine_is_ready() {
             return core::Listener::listen_unix(path).map(Self::Core);

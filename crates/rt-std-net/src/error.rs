@@ -28,6 +28,10 @@ impl NetError {
             (None, io::ErrorKind::TimedOut) => "ETIMEDOUT",
             (None, io::ErrorKind::AddrNotAvailable) => "EADDRNOTAVAIL",
             (None, io::ErrorKind::Unsupported) => "EOPNOTSUPP",
+            (None, io::ErrorKind::InvalidInput) => "EINVAL",
+            (None, io::ErrorKind::InvalidFilename) => "ENAMETOOLONG",
+            // It was closed while the operation waited.
+            (None, io::ErrorKind::NotConnected) => "EBADF",
             (None, _) => "EIO",
         };
         let space = if place.is_empty() { "" } else { " " };

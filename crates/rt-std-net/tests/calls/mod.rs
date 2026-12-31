@@ -120,6 +120,11 @@ pub async fn check_unix(folder: &Path) {
     now(Operation::CloseListener, &[listener.numbers[0]], &[]).expect("closed");
     assert!(!file.exists(), "a closed listener has no file");
     assert_eq!(failure(waited(Operation::ConnectUnix, &[], &[path]).await), error("ENOENT", "connect"));
+    let long = folder.join("a".repeat(120));
+    for (path, code) in [(long.to_str().expect("a text"), "ENAMETOOLONG"), ("", "EINVAL"), ("a\0b", "EINVAL")] {
+        assert_eq!(failure(now(Operation::ListenUnix, &[], &[path])), error(code, "listen"));
+        assert_eq!(failure(waited(Operation::ConnectUnix, &[], &[path]).await), error(code, "connect"));
+    }
 }
 
 /// Datagrams.
