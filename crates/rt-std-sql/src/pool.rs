@@ -159,16 +159,6 @@ impl<T> Pool<T> {
         Some(ticket)
     }
 
-    /// Takes a place for a connection that nobody asked for, when there are fewer than `min`. The caller opens it and
-    /// gives it to [`Pool::release`].
-    pub fn reserve(&mut self) -> bool {
-        let is_short = !self.is_closed && self.used + self.idle.len() < self.options.min.min(self.options.max);
-        if is_short {
-            self.used += 1;
-        }
-        is_short
-    }
-
     /// The connections to close because nobody used them for too long.
     pub fn expire(&mut self, now: Duration) -> Vec<T> {
         let mut out = Vec::new();

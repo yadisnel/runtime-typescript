@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
+use std::rc::Rc;
 use std::time::Duration;
 
 use crate::failure::{Failure, code};
@@ -65,6 +66,25 @@ impl Held {
             Self::Server(remaining) => act(remaining).await,
         };
         (Some(self), result)
+    }
+
+    /// The connection, or another one to the same server when that one closed it while nobody used it.
+    pub(crate) async fn awake(mut self) -> Result<Self, Failure> {
+        let Self::Server(Remaining { server: Some(server), .. }) = &mut self else { return Ok(self) };
+        if server.is_awake().await {
+            return Ok(self);
+        }
+        let remote = Rc::clone(&server.transport().remote);
+        Box::pin(remote.connect()).await.map(Self::from)
+    }
+
+    /// Leaves the connection as [`Self::awake`] wants it, when it does nothing now.
+    pub(crate) async fn rest(&mut self) {
+        if let Self::Server(Remaining { server: Some(server), .. }) = self
+            && server.is_idle()
+        {
+            server.is_awake().await;
+        }
     }
 
     pub(crate) async fn query(self, question: Question) -> After<Outcome> {

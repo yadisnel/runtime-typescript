@@ -109,6 +109,10 @@ async fn check_unasked() {
     server.write_all(b"two").expect("a client that reads");
     rt_std_net::link::sleep(WAIT).await;
     assert!(link.has_unasked().await, "nobody asked for it");
+    assert_eq!(link.glance().await, None, "it does not wait");
+    server.write_all(b"three").expect("a client that reads");
+    rt_std_net::link::sleep(WAIT).await;
+    assert_eq!(link.glance().await, Some(Ok(b"three".to_vec())));
     drop(server);
     rt_std_net::link::sleep(WAIT).await;
     assert!(!link.has_unasked().await, "the end is for the next read");

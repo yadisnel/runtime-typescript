@@ -28,11 +28,17 @@ struct Script {
     answers: VecDeque<Vec<u8>>,
     written: Written,
     has_tls: bool,
+    /// What the server says while nobody asks it for anything.
+    said: VecDeque<Vec<u8>>,
 }
 
 impl Transport for Script {
     fn read(&mut self) -> impl Future<Output = io::Result<Vec<u8>>> {
         ready(Ok(self.answers.pop_front().unwrap_or_default()))
+    }
+
+    fn glance(&mut self) -> impl Future<Output = Option<io::Result<Vec<u8>>>> {
+        ready(self.said.pop_front().map(Ok))
     }
 
     fn write(&mut self, bytes: Vec<u8>) -> impl Future<Output = io::Result<()>> {
@@ -56,7 +62,12 @@ fn now<T>(future: impl Future<Output = T>) -> T {
 fn postgres_with(tls: Tls, answers: Vec<Vec<u8>>) -> (Result<Server<Script>, Failure>, Written) {
     let written = Written::default();
     let session = pg::session::Session::new(postgres::config(tls), "nonce");
-    let script = Script { answers: answers.into(), written: Arc::clone(&written), has_tls: tls == Tls::Prefer };
+    let script = Script {
+        answers: answers.into(),
+        written: Arc::clone(&written),
+        has_tls: tls == Tls::Prefer,
+        said: VecDeque::new(),
+    };
     (now(Server::open(Session::Postgres(Box::new(session)), script)), written)
 }
 
@@ -243,7 +254,7 @@ fn mysql_goes_the_same_way() {
         mysql::packets(1, &mysql::prepared(2, 0, 0)),
         mysql::packets(1, &[mysql::ok(3, 9)]),
     ];
-    let script = Script { answers: answers.into(), written: Written::default(), has_tls: false };
+    let script = Script { answers: answers.into(), written: Written::default(), has_tls: false, said: VecDeque::new() };
     let mut server = now(Server::open(session, script)).unwrap_or_else(|failure| panic!("{failure:?}"));
     let outcome = now(server.query(question("select id from t", "i32 id"))).expect("the rows");
     assert_eq!(found(&outcome), [Value::Int(7), Value::Int(8)]);
@@ -252,4 +263,27 @@ fn mysql_goes_the_same_way() {
     let outcome = now(server.query(question("insert", ""))).expect("an insert");
     assert_eq!((outcome.affected, outcome.last_id), (3, Some(9)));
     assert_eq!(now(server.copy_in("t", "id")).expect_err("no COPY").code, "ERR_SQL_QUERY");
+}
+
+/// A connection to a server that says `said` while it rests, and whether it is still of use.
+fn rested(said: &[Vec<u8>]) -> (Server<Script>, bool) {
+    let session = pg::session::Session::new(postgres::config(Tls::Off), "nonce");
+    let answers = VecDeque::from([welcome()]);
+    let script = Script { answers, written: Written::default(), has_tls: false, said: said.to_vec().into() };
+    let mut server = now(Server::open(Session::Postgres(Box::new(session)), script)).unwrap_or_else(|_| panic!("open"));
+    let is_awake = now(server.is_awake());
+    (server, is_awake)
+}
+
+#[test]
+fn a_connection_that_rests_sees_its_server_leave() {
+    assert!(rested(&[]).1, "nothing came");
+    let notified = postgres::message(b'A', b"\0\0\0\x07orders\0one\0");
+    let (mut server, is_awake) = rested(&[postgres::message(b'S', b"TimeZone\0UTC\0"), notified]);
+    assert!(is_awake, "a server may speak first");
+    assert_eq!(now(server.notified()).expect("what came"), ("orders".to_owned(), "one".to_owned()));
+    for said in [Vec::new(), postgres::error("57P01", &[]), b"no protocol at all".to_vec()] {
+        let (server, is_awake) = rested(&[said]);
+        assert!(!is_awake && !server.is_idle(), "nobody else gets it");
+    }
 }

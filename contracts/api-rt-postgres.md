@@ -19,6 +19,9 @@ interface PgOptions {
 
 `max` is 10 per core, `min` is 0, `idleTimeout` is five minutes and `connectTimeout` is ten seconds when they are not given. `statementTimeout` is the `statement_timeout` of the session, and there is none by default.
 
+A free connection closes when nobody has used it for `idleTimeout`, except the `min` that were used last. When the
+server closes a free connection, as it does when it starts again, the next query opens another in its place.
+
 The address is `postgres://user:password@host:port/database?name=value`, with `%` sequences for the characters that would end a part. The port is 5432 and the host `localhost` when it has none, and it always has a user. `sslmode` and `connect_timeout` have the names of libpq, and any other parameter goes to the server as one of the session, such as `search_path`. An option wins over the address. An address that cannot be read is `ERR_SQL_DATABASE`, whose text never has the password.
 
 Without `tls` nor `sslmode`, a connection has TLS when the server has it. `tls: true`, the options of `tls.connect`, and the modes from `require` on refuse a server without it, and `tls: false` and `disable` never ask for it. The certificate is checked in every mode that uses TLS, also in `require` and `prefer`, where libpq does not check it.

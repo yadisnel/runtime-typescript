@@ -226,8 +226,15 @@ pub async fn serve(asked: Asked) -> Ended {
         connect(subject).await
     } else {
         match databases::take(subject) {
-            Ok(held) => {
-                let (held, result) = work(held, operation, given).await;
+            Ok((held, was_free)) => {
+                let held = if was_free { held.awake().await } else { Ok(held) };
+                let (mut held, result) = match held {
+                    Ok(held) => work(held, operation, given).await,
+                    Err(failure) => (None, Err(failure)),
+                };
+                if let Some(held) = &mut held {
+                    held.rest().await;
+                }
                 databases::put_back(subject, held);
                 result
             }

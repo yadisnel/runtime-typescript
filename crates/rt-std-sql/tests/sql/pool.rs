@@ -68,25 +68,13 @@ fn a_connection_that_nobody_uses_closes() {
 }
 
 #[test]
-fn the_pool_keeps_some_connections_ready() {
-    let mut pool = pool(2, 5);
-    assert!(pool.reserve() && pool.reserve() && !pool.reserve());
-    assert_eq!(pool.release(1, at(0)), Released::Kept);
-    assert_eq!(pool.discard(), None, "the other one did not open");
-    assert!(pool.reserve() && !pool.reserve());
-    assert_eq!(pool.stats(), Stats { open: 2, idle: 1, waiting: 0, acquired: 0 });
-    let mut small = Pool::<u32>::new(Options { min: 5, max: 1, idle_timeout: at(1) });
-    assert!(small.reserve() && !small.reserve(), "never more than the most");
-}
-
-#[test]
 fn a_closed_pool_gives_nothing() {
     let mut pool = pool(1, 2);
     assert_eq!((pool.acquire(), pool.acquire()), (Acquired::Open, Acquired::Open));
     let ticket = wait(&mut pool);
     assert_eq!(pool.close(), (vec![], vec![ticket]));
     assert_eq!(pool.release(1, at(0)), Released::Close(1));
-    assert_eq!((pool.acquire(), pool.discard(), pool.reserve()), (Acquired::Closed, None, false));
+    assert_eq!((pool.acquire(), pool.discard()), (Acquired::Closed, None));
     let mut pool = super::pool::pool(0, 1);
     pool.acquire();
     pool.release(1, at(0));

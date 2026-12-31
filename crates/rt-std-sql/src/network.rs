@@ -29,7 +29,7 @@ pub struct Remote {
 /// The connection of a session.
 pub(crate) struct Line {
     link: Link,
-    remote: Rc<Remote>,
+    pub(crate) remote: Rc<Remote>,
     is_secured: bool,
 }
 
@@ -40,6 +40,10 @@ fn of_net(error: NetError) -> io::Error {
 impl Transport for Line {
     async fn read(&mut self) -> io::Result<Vec<u8>> {
         self.link.read().await.map_err(of_net)
+    }
+
+    async fn glance(&mut self) -> Option<io::Result<Vec<u8>>> {
+        self.link.glance().await.map(|read| read.map_err(of_net))
     }
 
     async fn write(&mut self, bytes: Vec<u8>) -> io::Result<()> {

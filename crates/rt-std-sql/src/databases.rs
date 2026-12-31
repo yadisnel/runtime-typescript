@@ -5,7 +5,9 @@
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
-use std::time::Instant;
+use std::time::{Duration, Instant};
+
+use rt_std_net::link::Every;
 
 use crate::failure::Failure;
 use crate::held::Held;
@@ -23,14 +25,24 @@ pub(crate) enum Target {
 struct Database {
     target: Target,
     pool: Pool<i64>,
+    idle_timeout: Duration,
+    /// Closes the connections that nobody uses, while there are some.
+    sweeper: Option<Every>,
+}
+
+/// A connection that is open.
+struct Place {
+    /// Nothing while it works.
+    held: Option<Held>,
+    /// Whether it was free until now: its server may have closed it.
+    was_free: bool,
 }
 
 #[derive(Default)]
 struct Databases {
     last: i64,
     known: BTreeMap<i64, Database>,
-    /// The connections; one that works now has nothing here.
-    connections: BTreeMap<i64, Option<Held>>,
+    connections: BTreeMap<i64, Place>,
     start: Option<Instant>,
 }
 
@@ -71,7 +83,10 @@ fn with<T>(database: i64, act: impl FnOnce(&mut Databases, &mut Database) -> T) 
 pub(crate) fn add(target: Target, options: Options) -> i64 {
     OPEN.with_borrow_mut(|open| {
         open.last += 1;
-        open.known.insert(open.last, Database { target, pool: Pool::new(options) });
+        open.known.insert(
+            open.last,
+            Database { target, pool: Pool::new(options), idle_timeout: options.idle_timeout, sweeper: None },
+        );
         open.last
     })
 }
@@ -80,7 +95,12 @@ pub(crate) fn acquire(database: i64) -> Result<Got, Failure> {
     let got = with(database, |open, one| {
         open.expire(one);
         match one.pool.acquire() {
-            Acquired::Connection(id) => Some(Got::Connection(id)),
+            Acquired::Connection(id) => {
+                if let Some(place) = open.connections.get_mut(&id) {
+                    place.was_free = true;
+                }
+                Some(Got::Connection(id))
+            }
             Acquired::Open => Some(Got::Open),
             Acquired::Wait(ticket) => Some(Got::Wait(ticket.number())),
             Acquired::Closed => None,
@@ -101,28 +121,31 @@ pub(crate) fn is_file(database: i64) -> bool {
 
 /// Whether a connection that does nothing now is to a file.
 pub(crate) fn has_file(connection: i64) -> bool {
-    OPEN.with_borrow(|open| matches!(open.connections.get(&connection), Some(Some(Held::File(_)))))
+    OPEN.with_borrow(|open| matches!(open.connections.get(&connection), Some(Place { held: Some(Held::File(_)), .. })))
 }
 
 /// Keeps a connection that is open and in use, and gives its number.
 pub(crate) fn keep(held: Held) -> i64 {
     OPEN.with_borrow_mut(|open| {
         open.last += 1;
-        open.connections.insert(open.last, Some(held));
+        open.connections.insert(open.last, Place { held: Some(held), was_free: false });
         open.last
     })
 }
 
-/// Takes a connection to work with it, until [`put_back`].
-pub(crate) fn take(connection: i64) -> Result<Held, Failure> {
-    let held = OPEN.with_borrow_mut(|open| open.connections.get_mut(&connection).and_then(Option::take));
-    held.ok_or_else(Failure::closed)
+/// Takes a connection to work with it, until [`put_back`], and says whether it was free until now.
+pub(crate) fn take(connection: i64) -> Result<(Held, bool), Failure> {
+    let taken = OPEN.with_borrow_mut(|open| {
+        let place = open.connections.get_mut(&connection)?;
+        Some((place.held.take()?, std::mem::take(&mut place.was_free)))
+    });
+    taken.ok_or_else(Failure::closed)
 }
 
 /// Puts back what [`take`] gave, or forgets the connection when it broke or it is left.
 pub(crate) fn put_back(connection: i64, held: Option<Held>) {
     OPEN.with_borrow_mut(|open| match (open.connections.get_mut(&connection), held) {
-        (Some(place), Some(held)) => *place = Some(held),
+        (Some(place), Some(held)) => place.held = Some(held),
         (Some(_), None) => drop(open.connections.remove(&connection)),
         (None, _) => {}
     });
@@ -133,7 +156,7 @@ pub(crate) fn put_back(connection: i64, held: Option<Held>) {
 pub(crate) fn release(database: i64, connection: i64) -> Result<Next, Failure> {
     with(database, |open, one| {
         let held = open.connections.get_mut(&connection);
-        let is_whole = held.and_then(Option::as_mut).is_some_and(Held::is_free);
+        let is_whole = held.and_then(|place| place.held.as_mut()).is_some_and(Held::is_free);
         if !is_whole {
             open.connections.remove(&connection);
             return one.pool.discard().map_or(Next::Nobody, |ticket| Next::Open(ticket.number()));
@@ -147,8 +170,24 @@ pub(crate) fn release(database: i64, connection: i64) -> Result<Next, Failure> {
             }
         };
         open.expire(one);
+        if one.sweeper.is_none() && one.pool.next_expiry().is_some() {
+            one.sweeper = Some(Every::new(one.idle_timeout, move || sweep(database)));
+        }
         next
     })
+}
+
+/// Closes the connections of a database that nobody used for too long, and says whether there will be more.
+fn sweep(database: i64) -> bool {
+    let goes_on = with(database, |open, one| {
+        open.expire(one);
+        let goes_on = one.pool.next_expiry().is_some();
+        if !goes_on {
+            one.sweeper = None;
+        }
+        goes_on
+    });
+    goes_on.unwrap_or_default()
 }
 
 /// Gives back the place of a connection that did not open.
@@ -164,6 +203,7 @@ pub(crate) fn cancel(database: i64, ticket: i64) -> Result<bool, Failure> {
 /// Closes a database and gives the tickets of those who wait. Its connections in use close when they come back.
 pub(crate) fn close(database: i64) -> Result<Vec<i64>, Failure> {
     with(database, |open, one| {
+        one.sweeper = None;
         let (idle, waiting) = one.pool.close();
         for connection in idle {
             open.connections.remove(&connection);
@@ -183,7 +223,7 @@ pub(crate) fn stop() {
 
 impl Databases {
     /// The time since the first use of a database.
-    fn now(&mut self) -> std::time::Duration {
+    fn now(&mut self) -> Duration {
         self.start.get_or_insert_with(Instant::now).elapsed()
     }
 

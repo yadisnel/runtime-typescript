@@ -16,6 +16,8 @@ use crate::value::{Mismatch, Value};
 pub trait Transport {
     /// The next bytes, which are none when the server closed the connection.
     fn read(&mut self) -> impl Future<Output = io::Result<Vec<u8>>>;
+    /// The bytes that came until now, or nothing when [`Transport::read`] would wait.
+    fn glance(&mut self) -> impl Future<Output = Option<io::Result<Vec<u8>>>>;
     /// Writes all the bytes.
     fn write(&mut self, bytes: Vec<u8>) -> impl Future<Output = io::Result<()>>;
     /// Starts TLS and gives the digest of the certificate of the server for `tls-server-end-point`, when it has one.
@@ -95,6 +97,31 @@ impl<T: Transport> Server<T> {
     #[must_use]
     pub fn is_idle(&self) -> bool {
         !self.is_lost && self.session.is_idle()
+    }
+
+    /// Whether the connection is still of use, with what the server said while nobody asked it for anything. In a core this
+    /// also begins the read that sees the server close a connection that rests.
+    pub async fn is_awake(&mut self) -> bool {
+        while !self.is_lost
+            && let Some(read) = self.transport.glance().await
+        {
+            self.is_lost = match read {
+                Ok(bytes) if !bytes.is_empty() => {
+                    self.session.feed(&bytes);
+                    self.take_all().await.is_err()
+                }
+                _ => true,
+            };
+        }
+        !self.is_lost
+    }
+
+    /// Takes what the bytes that came say.
+    async fn take_all(&mut self) -> Result<(), Failure> {
+        while let Some(happened) = self.session.next()? {
+            self.take(happened).await?;
+        }
+        Ok(())
     }
 
     /// How to stop what the connection runs from another one, when it runs something.

@@ -1,8 +1,10 @@
-//! A connection that closes while its query runs: the server is told to stop it, with another connection.
+//! A connection that closes while its query runs, whose server is told to stop it with another connection, and one whose
+//! server closes it while nobody uses it.
 
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::pin::pin;
+use std::sync::mpsc::channel;
 use std::task::{Context, Poll, Waker};
 use std::thread;
 
@@ -13,9 +15,12 @@ use super::mysql::server as mysql;
 use super::postgres::server as postgres;
 
 const OPEN_FILE: i64 = 0;
+const ACQUIRE: i64 = 1;
+const RELEASE: i64 = 2;
 const OPEN_SERVER: i64 = 7;
 const CONNECT: i64 = 20;
 const QUERY: i64 = 21;
+const SCRIPT: i64 = 22;
 const START: i64 = 23;
 const END: i64 = 25;
 const LEAVE: i64 = 33;
@@ -120,4 +125,34 @@ fn a_file_is_never_left_in_the_middle() {
     assert_eq!([at_end(CONNECT, server), at_end(QUERY, 0), at_end(WAIT, 0)], [AtEnd::Follows; 3]);
     let waits = pin!(serve(asked(WAIT, &[], &[])));
     assert!(waits.poll(&mut Context::from_waker(Waker::noop())).is_pending());
+}
+
+#[test]
+fn another_connection_takes_the_place_of_one_that_its_server_closed() {
+    let listener = TcpListener::bind("127.0.0.1:0").expect("a port");
+    let address = format!("postgres://ana:pencil@{}/shop", listener.local_addr().expect("an address"));
+    let (order, is_to_close) = channel();
+    let (notice, is_closed) = channel();
+    let server = thread::spawn(move || {
+        let done = [postgres::message(b'C', b"SET\0"), postgres::ready(b'I')].concat();
+        for _ in 0..2 {
+            let (mut stream, _) = listener.accept().expect("a client");
+            talk(&mut stream, &[[postgres::auth(0, b""), postgres::ready(b'I')].concat(), done.clone()]);
+            is_to_close.recv().expect("the test");
+            drop(stream);
+            notice.send(()).expect("the test");
+        }
+    });
+    let now = |operation, numbers: &[i64]| (MODULE.now)(asked(operation, numbers, &[])).expect("an answer").numbers;
+    let database = open(0, &address);
+    assert_eq!(now(ACQUIRE, &[database]), [1], "there is none yet");
+    let connection = run(CONNECT, &[database], &[])[0];
+    run(SCRIPT, &[connection], &["set a = 1"]);
+    assert_eq!(now(RELEASE, &[database, connection]), [0]);
+    order.send(()).expect("the server");
+    is_closed.recv().expect("the server");
+    assert_eq!(now(ACQUIRE, &[database]), [0, connection]);
+    run(SCRIPT, &[connection], &["set a = 2"]);
+    order.send(()).expect("the server");
+    server.join().expect("both connections");
 }

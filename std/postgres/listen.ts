@@ -83,18 +83,22 @@ export async function* listen(
 ): AsyncGenerator<Notification, void, void> {
   const pool = poolOf(options.database ?? database());
   const name = quoted(channel);
-  let connection = await listening(pool, name);
+  let connection: i64 | undefined = await listening(pool, name);
   try {
     while (true) {
       const notification = await next(connection);
       if (notification === undefined) {
-        await leave(connection);
+        const broken = connection;
+        connection = undefined;
+        await leave(broken);
         connection = await again(pool, name);
       } else {
         yield notification;
       }
     }
   } finally {
-    await leave(connection);
+    if (connection !== undefined) {
+      await leave(connection);
+    }
   }
 }
