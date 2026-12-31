@@ -1,62 +1,25 @@
-// The network of `fetch`: a client with its default options. The operations are those of
-// `crates/rt-std-http`, whose `client/calls.rs` has the same numbers and says what each one takes.
-import { Call } from "../lang/calls.ts";
+// The network of `fetch`: a client with its default options.
+import type { Call } from "../lang/calls.ts";
 import type { Uint8Array } from "../lang/typed_arrays.ts";
 import type { AbortSignal } from "./abort.ts";
 import { streamOf } from "./arriving.ts";
 import { bytesFrom, done, withBytes } from "./call_bytes.ts";
-import { failure, type Incoming, type Outgoing, type Transport } from "./fetch.ts";
+import type { Incoming, Outgoing, Transport } from "./fetch.ts";
 import { Headers } from "./headers.ts";
-import { httpClientModule, numberOf, wholeOf } from "./native.ts";
+import { numberOf, wholeOf } from "./native.ts";
+import { answered, clientCall, LEAVE, NEW, NONE, READ, SEND } from "./network_call.ts";
 import { allowedBlocks, deniedBlocks } from "./outbound.ts";
+import { Upload } from "./upload.ts";
 import type { URL } from "./url.ts";
 
-const SEND: i64 = 0;
-const READ: i64 = 1;
-const NEW: i64 = 2;
-const LEAVE: i64 = 3;
-/** What the operations take for a number that was not given. */
-const NONE: i64 = -1;
 const CONNECT_NANOS: i64 = 10_000_000_000;
 const HTTPS = "https:";
 const HTTPS_PORT: i64 = 443;
 const HTTP_PORT: i64 = 80;
-/** The places of the texts of a failed answer. */
-const MESSAGE: i64 = 0;
-const CODE: i64 = 1;
 /** The place of the first header of an answer, after its reason. */
 const HEADERS = 1;
 /** The statuses whose answers have no body. */
 const WITHOUT_BODY = [204, 205, 304];
-
-function clientCall(operation: i64): Call {
-  return new Call(httpClientModule(), operation);
-}
-
-/** The error of a call that failed, which ends it. */
-function errorOf(call: Call): TypeError {
-  const cause = new Error(call.textAt(MESSAGE));
-  cause.code = call.textAt(CODE);
-  call.end();
-  return failure(cause.message, cause);
-}
-
-/** Runs a call that `signal` stops. Whoever asks for it ends the call. */
-async function answered(call: Call, signal: AbortSignal): Promise<Call> {
-  if (signal.aborted) {
-    call.end();
-    signal.throwIfAborted();
-  }
-  const forget = signal.onAbort$(() => call.cancel());
-  await call.start();
-  forget();
-  if (!call.hasFailed) {
-    return call;
-  }
-  const error = errorOf(call);
-  signal.throwIfAborted();
-  throw error;
-}
 
 /** Makes a client, as `newClient` of `rt:http` does without other options. */
 function newClient(allowsPrivate: boolean): i64 {
@@ -93,7 +56,7 @@ function portOf(url: URL): i64 {
 }
 
 /** The request as `SEND` takes it, with its `body` when it has one. */
-function sending(client: i64, request: Outgoing, body: Uint8Array | null): Call {
+function sending(client: i64, request: Outgoing, body: Uint8Array | null, upload: i64): Call {
   const { url } = request;
   const headers = [...request.headers];
   const call = clientCall(SEND)
@@ -105,7 +68,8 @@ function sending(client: i64, request: Outgoing, body: Uint8Array | null): Call 
     .flag(url.protocol === HTTPS)
     .number(portOf(url))
     .number(NONE)
-    .number(wholeOf(headers.length));
+    .number(wholeOf(headers.length))
+    .number(upload);
   for (const [name, value] of headers) {
     call.text(name).text(value);
   }
@@ -140,28 +104,58 @@ export class Network implements Transport {
   }
 
   async send(request: Outgoing): Promise<Incoming> {
-    const { body, signal, method } = request;
-    const bytes = body.isPresent ? await body.bytes() : null;
     if (this.#client === NONE) {
       this.#client = newClient(this.#allowsPrivate);
     }
-    const call = await answered(sending(this.#client, request, bytes), signal);
-    const id = call.numberAt(0);
-    const status = numberOf(call.numberAt(1));
-    const statusText = call.textAt(0);
-    const headers = headersOf(call);
-    call.end();
-    if (method === "HEAD" || WITHOUT_BODY.includes(status)) {
-      // Its end leaves the connection for another request.
-      await partOf(id, signal);
-      return { status, statusText, headers, body: null };
+    const { body, signal } = request;
+    if (!body.isStream) {
+      const bytes = body.isPresent ? await body.bytes() : null;
+      return received(request, sending(this.#client, request, bytes, NONE), signal, () => {});
     }
-    const arrival = {
-      part: () => partOf(id, signal),
-      leave: () => void done(clientCall(LEAVE).number(id)),
-    };
-    return { status, statusText, headers, body: streamOf(arrival, signal) };
+    const upload = new Upload(body, signal);
+    try {
+      const call = sending(this.#client, request, null, upload.id);
+      return await received(request, call, upload.signal, () => upload.stop());
+    } catch (error) {
+      upload.stop();
+      throw error;
+    }
   }
+}
+
+/** The answer to `call`, which sends `request`. `finish` runs when nobody reads more of it. */
+async function received(
+  { method }: Outgoing,
+  sent: Call,
+  signal: AbortSignal,
+  finish: () => void,
+): Promise<Incoming> {
+  const call = await answered(sent, signal);
+  const id = call.numberAt(0);
+  const status = numberOf(call.numberAt(1));
+  const statusText = call.textAt(0);
+  const headers = headersOf(call);
+  call.end();
+  if (method === "HEAD" || WITHOUT_BODY.includes(status)) {
+    // Its end leaves the connection for another request.
+    await partOf(id, signal);
+    finish();
+    return { status, statusText, headers, body: null };
+  }
+  const arrival = {
+    part: async () => {
+      const part = await partOf(id, signal);
+      if (part.length === 0) {
+        finish();
+      }
+      return part;
+    },
+    leave: () => {
+      done(clientCall(LEAVE).number(id));
+      finish();
+    },
+  };
+  return { status, statusText, headers, body: streamOf(arrival, signal) };
 }
 
 export const network: Transport = new Network(false);

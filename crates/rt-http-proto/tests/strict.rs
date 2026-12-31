@@ -2,7 +2,7 @@
 //! is a way to make two readers of the same bytes see different messages, or to add a field to an answer.
 
 use rt_http_proto::hpack::{Decoder, Encoder, Field, HpackError};
-use rt_http_proto::http1::{HttpError, Limits, Request, ResponseReader};
+use rt_http_proto::http1::{HttpError, Limits, Request, ResponseReader, chunk};
 use rt_http_proto::http2::{Connection, Event, PREFACE, Settings, code, flag, kind};
 use rt_http_proto::limits::{HEADER_TIMEOUT_MS, IDLE_TIMEOUT_MS, MAX_PIPELINED};
 use rt_http_proto::server::{Conn, Incoming, Response, Settings as ConnSettings};
@@ -152,6 +152,27 @@ fn a_request_is_written_with_the_length_of_its_body_only() {
     }
     let empty = String::from_utf8(base().encode().expect("a request")).expect("text");
     assert!(empty.contains("\r\nContent-Length: 0\r\n"), "RFC 9110, section 8.6: {empty}");
+}
+
+#[test]
+fn a_request_whose_body_comes_later_says_how_it_goes() {
+    let base = || Request::new("POST", "/").header("Host", "a");
+    let (chunked, length) = base().encode_streamed().expect("a request");
+    let expected = "POST / HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: chunked\r\n\r\n";
+    assert_eq!((String::from_utf8(chunked).expect("text").as_str(), length), (expected, None));
+    let (sized, length) =
+        base().header("Content-Length", "3").encode_streamed().expect("a request");
+    let expected = "POST / HTTP/1.1\r\nHost: a\r\nContent-Length: 3\r\n\r\n";
+    assert_eq!((String::from_utf8(sized).expect("text").as_str(), length), (expected, Some(3)));
+    for (name, value) in [("Content-Length", "x"), ("Transfer-Encoding", "chunked"), ("X", "a\nb")]
+    {
+        let refused = base().header(name, value).encode_streamed();
+        assert!(matches!(refused, Err(HttpError::BadRequest(_))), "{name}: {value}");
+    }
+    assert_eq!(
+        (chunk(b"0123456789"), chunk(b"")),
+        (b"a\r\n0123456789\r\n".to_vec(), b"0\r\n\r\n".to_vec())
+    );
 }
 
 /// The answers of a connection of HTTP/1.1 to `requests`, given by `answer`.

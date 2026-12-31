@@ -8,7 +8,7 @@ use rt_std_net::link::sleep;
 use rt_std_web::url::{Part, Url};
 
 use crate::client::policy::Policy;
-use crate::client::{self, Client, Head, Options};
+use crate::client::{self, Client, Content, Head, Options};
 
 /// How long an answer may take, with its connection.
 const TIMEOUT: Duration = Duration::from_secs(30);
@@ -82,7 +82,7 @@ fn request(method: &str, url: &str, content_type: Option<&str>, body: Vec<u8>) -
         port: url.port()?,
         path: url.part(Part::Pathname) + &url.part(Part::Search),
         headers,
-        body,
+        body: Content::Whole(body),
         redirected_from: None,
     })
 }

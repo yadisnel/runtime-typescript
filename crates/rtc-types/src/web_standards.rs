@@ -30,7 +30,7 @@ const WRITABLE: &str = "rt:web/writable.ts";
 const ITERATORS: &str = "rt:lang/iterator.ts";
 
 /// The name and the text of each module. A program gets those of the names that it writes, and what they import.
-pub(crate) const MODULES: [(&str, &str); 73] = [
+pub(crate) const MODULES: [(&str, &str); 75] = [
     ("rt:web/abort.ts", include_str!("../../../std/web/abort.ts")),
     ("rt:web/arriving.ts", include_str!("../../../std/web/arriving.ts")),
     ("rt:web/base64.ts", include_str!("../../../std/web/base64.ts")),
@@ -59,6 +59,7 @@ pub(crate) const MODULES: [(&str, &str); 73] = [
     ("rt:web/left.ts", include_str!("../../../std/web/left.ts")),
     ("rt:web/native.ts", include_str!("../../../std/web/native.ts")),
     ("rt:web/network.ts", include_str!("../../../std/web/network.ts")),
+    ("rt:web/network_call.ts", include_str!("../../../std/web/network_call.ts")),
     ("rt:web/no_request.ts", include_str!("../../../std/web/no_request.ts")),
     ("rt:web/outbound.ts", include_str!("../../../std/web/outbound.ts")),
     ("rt:web/performance.ts", include_str!("../../../std/web/performance.ts")),
@@ -82,6 +83,7 @@ pub(crate) const MODULES: [(&str, &str); 73] = [
     ("rt:web/tee.ts", include_str!("../../../std/web/tee.ts")),
     ("rt:web/transform.ts", include_str!("../../../std/web/transform.ts")),
     ("rt:web/unattended.ts", include_str!("../../../std/web/unattended.ts")),
+    ("rt:web/upload.ts", include_str!("../../../std/web/upload.ts")),
     ("rt:web/url.ts", include_str!("../../../std/web/url.ts")),
     ("rt:web/url_pattern.ts", include_str!("../../../std/web/url_pattern.ts")),
     ("rt:web/writable.ts", include_str!("../../../std/web/writable.ts")),

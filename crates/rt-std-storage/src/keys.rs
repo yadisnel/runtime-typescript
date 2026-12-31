@@ -5,7 +5,7 @@ use std::net::IpAddr;
 use std::time::Duration;
 
 use rt_json_core::parse;
-use rt_std_http::client::{Client, Request};
+use rt_std_http::client::{Client, Content, Request};
 use rt_std_net::wait::Gate;
 
 use crate::answer::iso_date;
@@ -188,7 +188,7 @@ impl Keys {
             port: url.port,
             path: path.to_owned(),
             headers,
-            body: Vec::new(),
+            body: Content::Whole(Vec::new()),
             redirected_from: None,
         };
         let lost = |error: rt_std_net::NetError| missing(format!("nobody gives the keys: {}", error.message));

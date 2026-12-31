@@ -25,8 +25,18 @@ struct Request {
     body: String,
 }
 
-/// The next request of a connection; nothing at its end.
-fn read(from: &mut BufReader<TcpStream>) -> Option<Request> {
+/// The next chunk of a body, empty at its end; nothing when the client left.
+fn chunk(from: &mut BufReader<TcpStream>) -> Option<Vec<u8>> {
+    let mut size = String::new();
+    from.read_line(&mut size).ok()?;
+    let mut data = vec![0; usize::from_str_radix(size.trim_end(), 16).ok()? + 2];
+    from.read_exact(&mut data).ok()?;
+    data.truncate(data.len() - 2);
+    Some(data)
+}
+
+/// The next request of a connection with a body that may still come; nothing at its end.
+fn head(from: &mut BufReader<TcpStream>) -> Option<Request> {
     let mut lines = Vec::new();
     loop {
         let mut line = String::new();
@@ -42,12 +52,54 @@ fn read(from: &mut BufReader<TcpStream>) -> Option<Request> {
             None => line.trim_end_matches(" HTTP/1.1").to_owned(),
         });
     }
-    let length = lines.iter().find_map(|line| line.strip_prefix("content-length: "));
-    let mut body = vec![0; length.map_or(0, |length| length.parse().expect("a length"))];
-    from.read_exact(&mut body).ok()?;
     let line = lines.remove(0);
     lines.retain(|line| !line.starts_with("host: "));
-    Some(Request { line, fields: lines, body: String::from_utf8(body).expect("a text") })
+    Some(Request { line, fields: lines, body: String::new() })
+}
+
+/// The same request with all of its body.
+fn whole(request: Request, from: &mut BufReader<TcpStream>) -> Option<Request> {
+    let length = request.fields.iter().find_map(|line| line.strip_prefix("content-length: "));
+    let mut body = vec![0; length.map_or(0, |length| length.parse().expect("a length"))];
+    from.read_exact(&mut body).ok()?;
+    if request.fields.iter().any(|field| field == "transfer-encoding: chunked") {
+        loop {
+            let data = chunk(from)?;
+            if data.is_empty() {
+                break;
+            }
+            body.extend(data);
+        }
+    }
+    Some(Request { body: String::from_utf8(body).expect("a text"), ..request })
+}
+
+/// Gives each chunk of the body back when it comes.
+fn echo_chunks(from: &mut BufReader<TcpStream>) -> Option<()> {
+    from.get_mut().write_all(b"HTTP/1.1 200 Said\r\nTransfer-Encoding: chunked\r\n\r\n").ok()?;
+    loop {
+        let data = chunk(from)?;
+        let answer = [format!("{:x}\r\n", data.len()).as_bytes(), &data, b"\r\n"].concat();
+        from.get_mut().write_all(&answer).ok()?;
+        if data.is_empty() {
+            return Some(());
+        }
+    }
+}
+
+/// Says how many bytes the body has.
+fn count(from: &mut BufReader<TcpStream>) -> Option<()> {
+    let mut length = 0;
+    loop {
+        let data = chunk(from)?;
+        if data.is_empty() {
+            break;
+        }
+        length += data.len();
+    }
+    let length = length.to_string();
+    let answer = format!("HTTP/1.1 200 Said\r\nContent-Length: {}\r\n\r\n{length}", length.len());
+    from.get_mut().write_all(answer.as_bytes()).ok()
 }
 
 /// A stream of events that ends, for a client that connects again: the first one, the one after the event `1`, whose id
@@ -149,7 +201,24 @@ fn in_parts(stream: &mut TcpStream) -> std::io::Result<()> {
 
 fn serve(stream: TcpStream) {
     let mut from = BufReader::new(stream);
-    while let Some(request) = read(&mut from) {
+    while let Some(request) = head(&mut from) {
+        let taken = match &*request.line {
+            "POST /echo" => Some(echo_chunks(&mut from)),
+            "POST /count" => Some(count(&mut from)),
+            _ => None,
+        };
+        match taken {
+            Some(Some(())) => continue,
+            Some(None) => return,
+            None => {}
+        }
+        if request.line == "POST /early" {
+            let _ = from.get_mut().write_all(b"HTTP/1.1 413 Said\r\nContent-Length: 8\r\n\r\ntoo much");
+            // A connection that closes with bytes that nobody read loses the answer.
+            let _ = std::io::copy(&mut from, &mut std::io::sink());
+            return;
+        }
+        let Some(request) = whole(request, &mut from) else { return };
         if request.line == "GET /socket" {
             // The connection ends with the WebSocket.
             let _ = echo(&mut from, &request);

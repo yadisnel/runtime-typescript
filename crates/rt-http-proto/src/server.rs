@@ -17,7 +17,7 @@ use std::borrow::Cow;
 use std::collections::{BTreeMap, VecDeque};
 
 use crate::fields::Answer;
-use crate::http1::{Limits, Request};
+use crate::http1::{Limits, Request, chunk};
 use crate::http2::{self, Event as H2Event, Protocol};
 use crate::limits::{self, Timeouts};
 use crate::server1::{Asked, RequestReader, SERVER_LIMITS, encode_head, reason_phrase};
@@ -173,9 +173,7 @@ impl Slot {
     fn stream(&mut self, bytes: &[u8]) {
         match self.progress {
             Progress::Chunks => {
-                self.bytes.extend_from_slice(format!("{:x}\r\n", bytes.len()).as_bytes());
-                self.bytes.extend_from_slice(bytes);
-                self.bytes.extend_from_slice(b"\r\n");
+                self.bytes.extend(chunk(bytes));
             }
             Progress::UntilClose => self.bytes.extend_from_slice(bytes),
             Progress::Waiting | Progress::NoBody | Progress::Apart(_) | Progress::Done => {}
@@ -185,7 +183,7 @@ impl Slot {
     /// Ends the body.
     fn end(&mut self) {
         if self.progress == Progress::Chunks {
-            self.bytes.extend_from_slice(b"0\r\n\r\n");
+            self.bytes.extend(chunk(&[]));
         }
         if !matches!(self.progress, Progress::Waiting | Progress::Apart(_)) {
             self.progress = Progress::Done;

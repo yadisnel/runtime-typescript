@@ -9,6 +9,7 @@ pub mod policy;
 mod pool;
 pub mod proxy;
 pub mod socket;
+pub mod upload;
 
 use std::rc::Rc;
 use std::time::Duration;
@@ -19,6 +20,7 @@ use rt_std_net::{ClientOptions, NetError};
 use policy::Policy;
 use pool::{Place, Pool};
 use proxy::{Proxies, Proxy};
+use upload::{Side, Upload};
 
 const HTTP2: &str = "h2";
 const HTTP1: &str = "http/1.1";
@@ -61,6 +63,25 @@ impl Default for Options {
     }
 }
 
+/// The body of a request.
+#[derive(Clone, Debug)]
+pub enum Content {
+    /// All of it, empty for none.
+    Whole(Vec<u8>),
+    /// What the program gives a part at a time, which goes once.
+    Parts(Rc<Upload>),
+}
+
+impl Content {
+    /// Whether the request may go on another connection: the server had no part of the body.
+    fn goes_again(&self) -> bool {
+        match self {
+            Self::Whole(_) => true,
+            Self::Parts(upload) => upload.goes_again(),
+        }
+    }
+}
+
 /// A request, whose fields have been checked.
 #[derive(Clone, Debug)]
 pub struct Request {
@@ -77,7 +98,7 @@ pub struct Request {
     /// The fields, without those of the connection nor the length of the body, which the client adds.
     pub headers: Vec<(String, String)>,
     /// The body.
-    pub body: Vec<u8>,
+    pub body: Content,
     /// The host whose redirect asks for the request, if any.
     pub redirected_from: Option<String>,
 }
@@ -106,9 +127,10 @@ pub struct Head {
     pub headers: Vec<(String, String)>,
 }
 
-/// The body of an answer. Dropping it before its end stops the answer.
+/// The body of an answer. Dropping it before its end stops the answer, and also a body of the request that still goes.
 #[derive(Debug)]
 pub struct Body {
+    _upload: Option<Side>,
     kind: Kind,
     limit: Limit,
 }
@@ -215,8 +237,13 @@ impl Client {
         let from = request.redirected_from.as_deref();
         self.options.policy.check_target(request.is_tls, &request.host, from).map_err(blocked)?;
         let limit = Limit::after(limit);
+        // Whatever ends the request stops its body.
+        let upload = match &request.body {
+            Content::Whole(_) => None,
+            Content::Parts(upload) => Some(Side::of(upload)),
+        };
         let (head, kind) = limit.on("request", self.attempt(request)).await?;
-        Ok((head, Body { kind, limit }))
+        Ok((head, Body { _upload: upload, kind, limit }))
     }
 
     /// Sends a request, again when the connection that it used had ended before.
@@ -231,8 +258,11 @@ impl Client {
             };
             match sent {
                 Ok(answer) => return Ok(answer),
-                Err(Failure { again: Again::Always, .. }) if refusals < MAX_REFUSALS => refusals += 1,
-                Err(Failure { again: Again::Idempotent, .. }) if was_used && request.is_idempotent() => {}
+                Err(Failure { again: Again::Always, .. }) if refusals < MAX_REFUSALS && request.body.goes_again() => {
+                    refusals += 1;
+                }
+                Err(Failure { again: Again::Idempotent, .. })
+                    if was_used && request.is_idempotent() && request.body.goes_again() => {}
                 Err(failure) => return Err(failure.error),
             }
         }

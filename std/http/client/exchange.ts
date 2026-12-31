@@ -37,6 +37,8 @@ const HTTPS = "https:";
 const HTTPS_PORT: i64 = 443;
 const HTTP_PORT: i64 = 80;
 
+/** The number of a body that goes in parts, for one that goes whole. */
+const WHOLE: i64 = -1;
 /** The place of the first header after the reason. */
 const HEADERS = 1;
 
@@ -151,7 +153,8 @@ export async function open(id: i64, request: Outgoing, signal: AbortSignal | und
     .flag(url.protocol === HTTPS)
     .number(portOf(url))
     .number(request.limit)
-    .number(wholeOf(headers.length));
+    .number(wholeOf(headers.length))
+    .number(WHOLE);
   for (const [name, value] of headers) {
     call.text(name).text(value);
   }

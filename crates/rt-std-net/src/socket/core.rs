@@ -140,6 +140,11 @@ impl Stream {
         }
     }
 
+    /// Makes the writes in progress fail, as those that wait for a client that reads nothing.
+    pub(crate) fn stop_writes(&self) {
+        self.socket.borrow_mut().shutdown_output();
+    }
+
     /// Closes the connection when the writes in progress end.
     pub(crate) async fn close(self: &Rc<Self>) -> io::Result<()> {
         if self.is_closed.replace(true) {

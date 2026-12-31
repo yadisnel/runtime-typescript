@@ -24,7 +24,7 @@ thread_local! {
 
 /// Does `operation` without keeping the thread while the other side says nothing or nobody connects: it waits, and
 /// whoever polls it does so again.
-pub(crate) async fn patiently<T>(operation: impl Future<Output = T>) -> T {
+pub async fn patiently<T>(operation: impl Future<Output = T>) -> T {
     with_patience(true, operation).await
 }
 

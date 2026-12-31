@@ -17,7 +17,8 @@ use std::time::Duration;
 #[cfg(target_os = "linux")]
 use rt_engine::engine::core::reactor::engine_is_ready;
 
-pub(crate) use direct::{at_once, patiently};
+pub(crate) use direct::at_once;
+pub use direct::patiently;
 pub(crate) use secured::Stream as Secured;
 pub(crate) use udp::{Datagrams, interface_number};
 
@@ -124,6 +125,16 @@ impl Stream {
                 Ok(())
             }
             Self::Secured(stream) => stream.shutdown(how),
+        }
+    }
+
+    /// Makes the writes in progress fail, and those that come. Without the engine a write ends when it is asked for.
+    pub(crate) fn stop_writes(&self) {
+        match self {
+            Self::Direct(_) => {}
+            #[cfg(target_os = "linux")]
+            Self::Core(stream) => stream.stop_writes(),
+            Self::Secured(stream) => stream.under().stop_writes(),
         }
     }
 

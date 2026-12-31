@@ -16,7 +16,8 @@ use rt_engine::engine::core::reactor::engine_is_ready;
 use rt_x509::SignatureAlgorithm;
 
 use crate::error::NetError;
-use crate::socket::{Secured, Stream, at_once, patiently};
+pub use crate::socket::patiently;
+use crate::socket::{Secured, Stream, at_once};
 use crate::streams::{Target, limited};
 pub use crate::streams::{pause, sleep};
 use crate::tls::options::{Client, ClientOptions};
@@ -233,6 +234,11 @@ impl Link {
     /// The [`NetError`] of the connection.
     pub async fn write(&self, data: Vec<u8>) -> Result<(), NetError> {
         self.stream.write(data).await.map_err(NetError::of("write", ""))
+    }
+
+    /// Makes what it is writing fail: the other side may read no more, and [`Self::close`] waits for it.
+    pub fn stop_writes(&self) {
+        self.stream.stop_writes();
     }
 
     /// Closes the connection after what it is writing. A read that waits ends.

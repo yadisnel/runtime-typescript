@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use rt_std_http::client::policy::Policy;
 use rt_std_http::client::proxy::Proxies;
-use rt_std_http::client::{Body, Client, Head, Options, Request as Sent};
+use rt_std_http::client::{Body, Client, Content, Head, Options, Request as Sent};
 use rt_std_net::NetError;
 use rt_std_net::link::{has_core, sleep};
 
@@ -116,7 +116,7 @@ impl Remote {
             port: url.port,
             path: request.target(),
             headers: request.headers,
-            body: request.body,
+            body: Content::Whole(request.body),
             redirected_from: None,
         };
         self.client.send(&sent, limit).await

@@ -12,7 +12,8 @@ use super::events::Events;
 use super::policy::Policy;
 use super::proxy::{Proxies, Proxy};
 use super::socket::{End, Message, Socket, Target};
-use super::{Body, Client, Options, Request};
+use super::upload::{Side, Upload};
+use super::{Body, Client, Content, Options, Request};
 use crate::ws::MAX_MESSAGE;
 
 /// The module that `rt_http_client_module` gives.
@@ -23,8 +24,9 @@ pub static MODULE: Module = Module { start, now, stop, at_end: AtEnd::stops };
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Operation {
     /// Takes a client; the method, the host, the path and the host that redirects; whether it is HTTPS, the port, the
-    /// nanoseconds to wait and how many fields there are; the name and the value of each field; and the body. Gives the
-    /// number of the body of the answer and the status; and the reason and the name and the value of each field.
+    /// nanoseconds to wait, how many fields there are and the number of a body that goes in parts; the name and the value
+    /// of each field; and the body that goes whole. Gives the number of the body of the answer and the status; and the
+    /// reason and the name and the value of each field.
     Send,
     /// Takes a body and gives its next bytes, none at the end, after which its number is of nothing.
     Read,
@@ -63,10 +65,19 @@ pub enum Operation {
     /// Takes some events and gives whether the stream has given an id and the milliseconds before another connection that
     /// it asked for, and the last id. It never waits.
     LastEvent,
+    /// Gives the number of the body of a request, for [`Self::Send`]. It never waits.
+    OpenUpload,
+    /// Takes the body of a request and its next bytes, and gives whether the server takes more. It waits until they have
+    /// gone, so that a slow server stops the program.
+    SendPart,
+    /// Takes the body of a request that is whole, whose number is of nothing from then on. This operation waits.
+    EndUpload,
+    /// Takes the body of a request that will not be whole, which ends the request. It never waits.
+    LeaveUpload,
 }
 
 impl Operation {
-    const ALL: [Self; 16] = [
+    const ALL: [Self; 20] = [
         Self::Send,
         Self::Read,
         Self::New,
@@ -83,6 +94,10 @@ impl Operation {
         Self::Buffered,
         Self::LeaveSocket,
         Self::LastEvent,
+        Self::OpenUpload,
+        Self::SendPart,
+        Self::EndUpload,
+        Self::LeaveUpload,
     ];
 
     fn of(asked: &Asked) -> Option<Self> {
@@ -97,6 +112,7 @@ struct Open {
     bodies: Table<Body>,
     events: Table<Events>,
     sockets: Table<Rc<Socket>>,
+    uploads: Table<Side>,
 }
 
 thread_local! {
@@ -141,6 +157,8 @@ pub async fn serve(asked: Asked) -> Ended {
         Some(Operation::NextMessage) => next_message(given.number()).await,
         Some(Operation::SendMessage) => send_message(given).await,
         Some(Operation::CloseSocket) => close_socket(given).await,
+        Some(Operation::SendPart) => send_part(given).await,
+        Some(Operation::EndUpload) => end_upload(given.number()).await,
         _ => Err(gone()),
     };
     answer.map_err(|error| failed(&error))
@@ -183,6 +201,15 @@ pub fn now(asked: Asked) -> Ended {
         Some(Operation::LeaveSocket) => {
             let socket = OPEN.with_borrow_mut(|open| open.sockets.take(given.number()));
             drop(socket);
+            Ok(Answer::default())
+        }
+        Some(Operation::OpenUpload) => {
+            let upload = Side::of(&Rc::new(Upload::default()));
+            Ok(Answer::of_numbers(vec![OPEN.with_borrow_mut(|open| open.uploads.add(upload))]))
+        }
+        Some(Operation::LeaveUpload) => {
+            let upload = OPEN.with_borrow_mut(|open| open.uploads.take(given.number()));
+            drop(upload);
             Ok(Answer::default())
         }
         _ => Err(gone()),
@@ -250,15 +277,38 @@ async fn send(mut given: Arguments) -> Given {
     let client = client(given.number())?;
     let (method, host, path, from) = (given.text(), given.text(), given.text(), given.text());
     let (is_tls, port, limit) = (given.flag(), given.given().unwrap_or_default(), time(&mut given));
-    let headers = (0..given.number()).map(|_| (given.text(), given.text())).collect();
+    let (fields, upload) = (given.number(), given.given::<u32>());
+    let headers = (0..fields).map(|_| (given.text(), given.text())).collect();
+    let body = match upload {
+        Some(id) => {
+            let upload = OPEN.with_borrow(|open| open.uploads.get(id.into()).map(Side::upload));
+            Content::Parts(upload.ok_or_else(gone)?)
+        }
+        None => Content::Whole(given.data()),
+    };
     let redirected_from = Some(from).filter(|from| !from.is_empty());
-    let request = Request { method, is_tls, host, port, path, headers, body: given.data(), redirected_from };
+    let request = Request { method, is_tls, host, port, path, headers, body, redirected_from };
     let (head, body) = client.send(&request, limit).await?;
     let id = OPEN.with_borrow_mut(|open| open.bodies.add(body));
     let mut answer = Answer::of_numbers(vec![id, head.status.into()]);
     answer.texts.push(head.reason);
     answer.texts.extend(head.headers.into_iter().flat_map(|(name, value)| [name, value]));
     Ok(answer)
+}
+
+/// The program has no body while a part of it goes: a part that is cancelled ends the request.
+async fn send_part(mut given: Arguments) -> Given {
+    let id = given.number();
+    let side = OPEN.with_borrow_mut(|open| open.uploads.take(id)).ok_or_else(gone)?;
+    let takes_more = side.upload().send(given.data()).await?;
+    OPEN.with_borrow_mut(|open| open.uploads.put_back(id, side));
+    Ok(Answer::of_numbers(vec![takes_more.into()]))
+}
+
+async fn end_upload(id: i64) -> Given {
+    let side = OPEN.with_borrow_mut(|open| open.uploads.take(id)).ok_or_else(gone)?;
+    side.upload().finish().await?;
+    Ok(Answer::default())
 }
 
 /// Gives a body back to the program when a read ends, or lets it go when the read is cancelled.
@@ -371,6 +421,18 @@ mod tests {
 
     fn code(ended: Ended) -> String {
         ended.expect_err("a failure").texts[1].clone()
+    }
+
+    #[test]
+    fn a_body_that_the_program_leaves_is_of_nothing() {
+        let id = now(asked(Operation::OpenUpload, Vec::new(), &[])).expect("a body").numbers[0];
+        now(asked(Operation::LeaveUpload, vec![id], &[])).expect("it had one");
+        for operation in [Operation::SendPart, Operation::EndUpload] {
+            let mut ended = std::pin::pin!(serve(asked(operation, vec![id], &[])));
+            let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+            let std::task::Poll::Ready(ended) = ended.as_mut().poll(&mut context) else { panic!("it waits") };
+            assert_eq!(code(ended), "EBADF");
+        }
     }
 
     #[test]

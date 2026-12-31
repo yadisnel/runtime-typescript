@@ -14,7 +14,8 @@ use rt_std_net::NetError;
 use rt_std_net::link::{Link, detach};
 use rt_std_net::wait::Waiters;
 
-use super::{Again, Failure, Head, Kind, Request, broken};
+use super::upload::{Place, length_of};
+use super::{Again, Content, Failure, Head, Kind, Request, broken};
 
 /// The server did nothing with the request (RFC 9113, section 7).
 const REFUSED_STREAM: u32 = 7;
@@ -59,6 +60,13 @@ impl Drop for Reading<'_> {
 enum Step<'a> {
     Has(Event),
     Ended(NetError),
+    Reads(Reading<'a>),
+}
+
+/// What a part of a body does next.
+enum Sent<'a> {
+    /// It has gone, or it never will; whether the server takes more.
+    Gone(bool),
     Reads(Reading<'a>),
 }
 
@@ -164,6 +172,44 @@ impl Shared {
         (!self.is_reading.replace(true)).then(|| Step::Reads(Reading(self)))
     }
 
+    /// Sends bytes of the body of a request, the last ones when `is_last`, and waits until they have gone. Whether the
+    /// server takes more.
+    pub(super) async fn send_part(&self, stream: u32, part: &[u8], is_last: bool) -> bool {
+        if !self.client.borrow().takes(stream) {
+            return false;
+        }
+        self.client.borrow_mut().send(stream, part, is_last);
+        if self.flush().await.is_err() {
+            return false;
+        }
+        loop {
+            match self.changes.until(|| self.step_of_part(stream)).await {
+                Sent::Gone(takes_more) => return takes_more,
+                Sent::Reads(_reading) => {
+                    // The window of the server comes with what it says. The next step finds the end of the connection.
+                    let _ = self.read().await;
+                }
+            }
+        }
+    }
+
+    fn step_of_part(&self, stream: u32) -> Option<Sent<'_>> {
+        let client = self.client.borrow();
+        if self.ended.borrow().is_some() || client.pending(stream) == 0 {
+            return Some(Sent::Gone(self.ended.borrow().is_none() && client.takes(stream)));
+        }
+        (!self.is_reading.replace(true)).then(|| Sent::Reads(Reading(self)))
+    }
+
+    /// Ends a request whose body will not be whole.
+    pub(super) fn stop(self: &Rc<Self>, stream: u32) {
+        self.client.borrow_mut().cancel(stream);
+        self.changes.wake();
+        let shared = Rc::clone(self);
+        // The connection keeps its error for whoever uses it.
+        detach(async move { drop(shared.flush().await) });
+    }
+
     /// What came for a request, or why nothing will.
     async fn next(&self, stream: u32) -> Result<Event, NetError> {
         loop {
@@ -220,18 +266,30 @@ fn reset(code: u32) -> Failure {
 pub(super) async fn send(shared: &Rc<Shared>, request: &Request) -> Result<(Head, Kind), Failure> {
     let authority = request.authority();
     let place = (&*request.method, if request.is_tls { "https" } else { "http" }, &*authority, &*request.path);
-    let is_empty = request.body.is_empty();
     let mut headers = request.headers.clone();
-    if !is_empty || matches!(&*request.method, "POST" | "PUT" | "PATCH") {
-        headers.push(("content-length".to_owned(), request.body.len().to_string()));
-    }
+    let given = length_of(&headers)?;
+    let is_empty = match &request.body {
+        Content::Whole(body) => {
+            let has_length = !body.is_empty() || matches!(&*request.method, "POST" | "PUT" | "PATCH");
+            if given.is_some_and(|given| given != body.len()) {
+                return Err(broken("the length of the request is not that of its body").into());
+            }
+            if has_length && given.is_none() {
+                headers.push(("content-length".to_owned(), body.len().to_string()));
+            }
+            body.is_empty()
+        }
+        Content::Parts(_) => false,
+    };
     // The room may have gone between the wait for it and this.
     let gone = || Failure { error: broken("the connection takes no more requests"), again: Again::Always };
     let stream = shared.client.borrow_mut().request(place, &headers, is_empty).ok_or_else(gone)?;
     shared.waiting.borrow_mut().insert(stream, Waiting::default());
     let mut body = Body { shared: Rc::clone(shared), stream, has_ended: false };
-    if !is_empty {
-        shared.client.borrow_mut().send(stream, &request.body, true);
+    match &request.body {
+        Content::Whole(body) if !is_empty => shared.client.borrow_mut().send(stream, body, true),
+        Content::Whole(_) => {}
+        Content::Parts(upload) => upload.goes_to(Place::Http2(Rc::clone(shared), stream), given),
     }
     let sent = shared.flush().await;
     sent.map_err(|error| Failure { error, again: Again::Idempotent })?;

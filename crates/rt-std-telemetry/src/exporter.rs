@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 
 use rt_std_http::client::policy::Policy;
 use rt_std_http::client::proxy::Proxies;
-use rt_std_http::client::{Client, Options as ClientOptions, Request};
+use rt_std_http::client::{Client, Content, Options as ClientOptions, Request};
 
 use crate::otlp::Encoding;
 use crate::spans::{Attributes, Buffer, MOST, Span};
@@ -255,7 +255,7 @@ fn deliver<T: Item>(shared: &Shared<T>, client: &Client, options: &Options<T::En
             .into_iter()
             .chain(options.headers.iter().cloned())
             .collect(),
-        body,
+        body: Content::Whole(body),
         redirected_from: None,
     };
     let mut wait = FIRST_WAIT;

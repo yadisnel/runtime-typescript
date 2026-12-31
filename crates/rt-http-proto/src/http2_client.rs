@@ -277,6 +277,12 @@ impl Client {
         self.streams.get(&stream).map_or(0, |s| s.pending.len())
     }
 
+    /// Whether the server still takes bytes of the body of the request of `stream`.
+    #[must_use]
+    pub fn takes(&self, stream: u32) -> bool {
+        self.streams.get(&stream).is_some_and(|s| !s.end_after)
+    }
+
     /// Whoever reads the answer took `count` bytes of it: the server may send as many.
     pub fn taken(&mut self, stream: u32, count: usize) {
         let count = u32::try_from(count).unwrap_or(u32::MAX).min(LAST_STREAM);

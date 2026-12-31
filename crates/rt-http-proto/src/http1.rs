@@ -106,6 +106,31 @@ impl Request {
     ///
     /// [`HttpError::BadRequest`] for a method, target or field that cannot be written.
     pub fn encode(&self) -> Result<Vec<u8>, HttpError> {
+        let given = self.check()?;
+        if given.is_some_and(|length| length != self.body.len()) {
+            return Err(HttpError::BadRequest("a length other than that of the body"));
+        }
+        let sized = !self.body.is_empty() || matches!(&*self.method, "POST" | "PUT" | "PATCH");
+        let length = (sized && given.is_none()).then(|| self.body.len().to_string());
+        let mut bytes = self.encode_head(length.map(|length| ("Content-Length", length)))?;
+        bytes.extend_from_slice(&self.body);
+        Ok(bytes)
+    }
+
+    /// The bytes of the request up to its body, which goes afterwards, and the length of the body when a field gives it.
+    /// Without one, the body goes in chunks: each one is what [`chunk`] gives, and an empty one ends it.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Self::encode`].
+    pub fn encode_streamed(&self) -> Result<(Vec<u8>, Option<usize>), HttpError> {
+        let given = self.check()?;
+        let coding = given.is_none().then(|| ("Transfer-Encoding", CHUNKED.to_owned()));
+        Ok((self.encode_head(coding)?, given))
+    }
+
+    /// Checks what goes before the body, and gives its length when a field has it.
+    fn check(&self) -> Result<Option<usize>, HttpError> {
         if !is_token(&self.method) {
             return Err(HttpError::BadRequest("method"));
         }
@@ -125,10 +150,14 @@ impl Request {
         }
         let mut lengths = values(&self.headers, CONTENT_LENGTH);
         let given = lengths.next();
-        let length_ok = given.is_none_or(|v| fields::decimal(v) == Some(self.body.len()));
-        if !length_ok || lengths.next().is_some() {
+        let length = given.and_then(fields::decimal);
+        if length.is_some() != given.is_some() || lengths.next().is_some() {
             return Err(HttpError::BadRequest("a length other than that of the body"));
         }
+        Ok(length)
+    }
+
+    fn encode_head(&self, framing: Option<(&str, String)>) -> Result<Vec<u8>, HttpError> {
         let mut out = format!("{} {} {VERSION}\r\n", self.method, self.target);
         for (name, value) in &self.headers {
             if !is_token(name) || !is_field_value(value) {
@@ -136,15 +165,18 @@ impl Request {
             }
             let _ = write!(out, "{name}: {value}\r\n");
         }
-        let sized = !self.body.is_empty() || matches!(&*self.method, "POST" | "PUT" | "PATCH");
-        if sized && given.is_none() {
-            let _ = write!(out, "Content-Length: {}\r\n", self.body.len());
+        if let Some((name, value)) = framing {
+            let _ = write!(out, "{name}: {value}\r\n");
         }
         out.push_str("\r\n");
-        let mut bytes = out.into_bytes();
-        bytes.extend_from_slice(&self.body);
-        Ok(bytes)
+        Ok(out.into_bytes())
     }
+}
+
+/// A chunk of a body (RFC 9112, section 7.1). An empty one is the end of the body.
+#[must_use]
+pub fn chunk(data: &[u8]) -> Vec<u8> {
+    [format!("{:x}\r\n", data.len()).as_bytes(), data, CRLF].concat()
 }
 
 /// A response.

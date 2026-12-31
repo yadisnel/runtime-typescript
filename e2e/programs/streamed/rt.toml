@@ -4,6 +4,11 @@ version = "0.1.0"
 
 [server]
 port = 3000
+# Less than the bodies that it sends and gets.
+memory_per_core = "128MiB"
+
+[http.client]
+allow = ["127.0.0.0/8"]
 
 [limits]
 request_timeout = "10m"

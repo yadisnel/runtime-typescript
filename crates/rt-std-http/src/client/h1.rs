@@ -1,12 +1,15 @@
 //! The requests of HTTP/1.1 (RFC 9112), one after the other on a connection.
 
+use std::rc::Rc;
+
 use rt_http_proto::http1::{self, HttpError, Limits, ResponseReader};
 use rt_std_net::NetError;
 use rt_std_net::link::Link;
 
 use super::pool::Lease;
 use super::proxy::Proxy;
-use super::{Again, Failure, Head, Kind, MAX_CONNECT, Request, broken};
+use super::upload::{Place, Upload};
+use super::{Again, Content, Failure, Head, Kind, MAX_CONNECT, Request, broken};
 
 /// The body of an answer.
 #[derive(Debug)]
@@ -15,9 +18,12 @@ pub(super) struct Body {
     ready: Vec<u8>,
     /// The connection and what reads it, until the end of the answer.
     rest: Option<(Lease, ResponseReader)>,
+    /// The body of the request, when it goes in parts: the answer may end before.
+    upload: Option<Rc<Upload>>,
 }
 
-fn encode(request: &Request, proxy: Option<&Proxy>) -> Result<Vec<u8>, NetError> {
+/// The bytes of a request, without those of a body that goes in parts, whose length may be known.
+fn encode(request: &Request, proxy: Option<&Proxy>) -> Result<(Vec<u8>, Option<usize>), NetError> {
     let authority = request.authority();
     let target = if proxy.is_some() { format!("http://{authority}{}", request.path) } else { request.path.clone() };
     let mut out = http1::Request::new(&request.method, &target).header("Host", &authority);
@@ -25,19 +31,32 @@ fn encode(request: &Request, proxy: Option<&Proxy>) -> Result<Vec<u8>, NetError>
         out = out.header("Proxy-Authorization", authorization);
     }
     out.headers.extend(request.headers.iter().cloned());
-    out.body.clone_from(&request.body);
-    out.encode().map_err(broken)
+    match &request.body {
+        Content::Whole(body) => {
+            out.body.clone_from(body);
+            out.encode().map(|bytes| (bytes, None))
+        }
+        Content::Parts(_) => out.encode_streamed(),
+    }
+    .map_err(broken)
 }
 
 /// Sends a request and reads the head of its answer.
 pub(super) async fn send(lease: Lease, request: &Request, proxy: Option<&Proxy>) -> Result<(Head, Kind), Failure> {
-    let bytes = encode(request, proxy)?;
+    let (bytes, length) = encode(request, proxy)?;
     // The whole body may be as large as the program wants, as it takes it by parts.
     let limits = Limits { max_body: usize::MAX, ..Limits::default() };
     let mut reader = ResponseReader::for_method(&request.method, limits);
     let link = lease.link()?.clone();
     // A server may answer and close before it reads the whole request, so its answer goes before this error.
     let written = link.write(bytes).await;
+    let upload = match &request.body {
+        Content::Whole(_) => None,
+        Content::Parts(upload) => Some(Rc::clone(upload)),
+    };
+    if let Some(upload) = &upload {
+        upload.goes_to(Place::Http1(link.clone()), length);
+    }
     let mut has_answered = false;
     let (whole, is_whole) = loop {
         let data = match link.read().await {
@@ -57,7 +76,7 @@ pub(super) async fn send(lease: Lease, request: &Request, proxy: Option<&Proxy>)
             break (http1::Response { body, ..partial.clone() }, false);
         }
     };
-    let mut body = Body { ready: whole.body, rest: Some((lease, reader)) };
+    let mut body = Body { ready: whole.body, rest: Some((lease, reader)), upload };
     if is_whole {
         body.end();
     }
@@ -70,6 +89,7 @@ impl Body {
     fn end(&mut self) {
         if let Some((lease, reader)) = self.rest.take()
             && reader.keeps_alive()
+            && self.upload.as_ref().is_none_or(|upload| upload.is_whole())
         {
             lease.give_back();
         }

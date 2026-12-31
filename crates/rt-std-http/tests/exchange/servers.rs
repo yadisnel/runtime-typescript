@@ -44,7 +44,9 @@ fn read_request(stream: &mut TcpStream) -> Option<String> {
         let text = String::from_utf8_lossy(&read).into_owned();
         if let Some((head, body)) = text.split_once("\r\n\r\n") {
             let length = head.lines().find_map(|line| line.strip_prefix("Content-Length: "));
-            if body.len() >= length.map_or(0, |length| length.parse().expect("a length")) {
+            let is_chunked = head.contains("\r\nTransfer-Encoding: chunked");
+            let is_whole = !is_chunked || body.ends_with("0\r\n\r\n");
+            if is_whole && body.len() >= length.map_or(0, |length| length.parse().expect("a length")) {
                 return Some(text);
             }
         }
@@ -76,6 +78,23 @@ pub fn scripted(scripts: Vec<Vec<&'static str>>) -> Server {
         }
     });
     Server { port, seen, ended }
+}
+
+/// A server that answers `answer` to the head of a request, waits until the client leaves and says it.
+pub fn early(answer: &'static str) -> Server {
+    let listener = TcpListener::bind("127.0.0.1:0").expect("a listener");
+    let port = listener.local_addr().expect("an address").port();
+    let (says, ended) = channel();
+    std::thread::spawn(move || {
+        while let Ok((mut stream, _)) = listener.accept() {
+            let mut block = [0; 4096];
+            let _ = stream.read(&mut block);
+            let _ = stream.write_all(answer.as_bytes());
+            while stream.read(&mut block).is_ok_and(|count| count > 0) {}
+            let _ = says.send(());
+        }
+    });
+    Server { port, seen: Arc::default(), ended }
 }
 
 /// An authority with a certificate for this machine.
