@@ -28,6 +28,11 @@ const TO_STRING_TAG: &str = "[Symbol.toStringTag]";
 /// The name every shape of a tuple starts with.
 pub(crate) const TUPLE: &str = "@tuple.";
 
+/// Whether a value of type `ty` is an object or a function.
+pub(crate) fn is_no_primitive(ty: &Type) -> bool {
+    ty.is_object() || matches!(ty, Type::Closure(_))
+}
+
 impl FunctionCx<'_, '_> {
     /// The text of `expr`, the argument of the call of `textOf` at `span`.
     pub fn text_of_expr(&mut self, expr: &Expr, span: Span) -> Lower<Value> {
@@ -252,15 +257,17 @@ impl FunctionCx<'_, '_> {
             object,
             &holders,
             (&Type::Str, span),
-            |f, key| f.invoke(object, (key, member), values, (&Type::Str, span)),
+            |f, key| {
+                let text = f.returned(object, (key, member), values, span)?;
+                f.text_returned(text, (object, types, name), span)
+            },
             |f| {
                 let params = values.iter().map(|value| f.ty(*value)).collect();
                 let closure = Type::closure(params, Type::Str);
                 let declared = f.property_type(types, name, span)?;
                 if let Some(property) = declared.clone().filter(|_| !f.may_inherit(object, types, name)) {
                     let held = f.read_field(object, types, name, (&property, span))?;
-                    let closure = f.convert(held, &closure, span)?;
-                    return Ok(f.call_op(Op::CallIndirect { closure, args: values.to_vec() }, Type::Str));
+                    return f.text_by_function((held, object), (types, name), (&closure, values), span);
                 }
                 // The object may have one that its type does not tell, or none where its type tells one.
                 f.with_field(object, (types, name, span), &Type::Str, |f, held| {
@@ -270,11 +277,57 @@ impl FunctionCx<'_, '_> {
                     let Some(held) = held.filter(|held| is_one(&f.ty(*held))) else {
                         return without(f).map(Some);
                     };
-                    let closure = f.convert(held, &closure, span)?;
-                    Ok(Some(f.call_op(Op::CallIndirect { closure, args: values.to_vec() }, Type::Str)))
+                    f.text_by_function((held, object), (types, name), (&closure, values), span).map(Some)
                 })
             },
         )
+    }
+
+    /// The text that `held`, the method of an object that holds it, gives when it is called with `values`; `closure` is the
+    /// type of one that gives a string.
+    fn text_by_function(
+        &mut self,
+        (held, object): (Value, Value),
+        (types, name): (&[TypeId], &str),
+        (closure, values): (&Type, &[Value]),
+        span: Span,
+    ) -> Lower<Value> {
+        let gives_other = |ty: &Type| matches!(ty, Type::Closure(signature) if signature.ret != Type::Str);
+        let own = Some(self.ty(held)).filter(|ty| gives_other(ty) && (name == TEXT || self.gives_primitive(ty)));
+        let Some(Type::Closure(own)) = own else {
+            let closure = self.convert(held, closure, span)?;
+            return Ok(self.call_op(Op::CallIndirect { closure, args: values.to_vec() }, Type::Str));
+        };
+        let mut args = Vec::new();
+        for (position, ty) in own.params.iter().enumerate() {
+            let value = values.get(position).copied().unwrap_or_else(|| self.undefined());
+            args.push(self.convert(value, ty, span)?);
+        }
+        let value = self.call_op(Op::CallIndirect { closure: held, args }, own.ret);
+        self.text_returned(value, (object, types, name), span)
+    }
+
+    /// Whether what a function of type `ty` returns is never an object.
+    fn gives_primitive(&self, ty: &Type) -> bool {
+        matches!(ty, Type::Closure(signature) if !self.cx.members(&signature.ret).iter().any(is_no_primitive))
+    }
+
+    /// The text of `value`, which the method `name` of `object` returned: `"undefined"` when it returned nothing. Where a
+    /// `toString` returned an object, it is the text of what `valueOf` gives.
+    fn text_returned(
+        &mut self,
+        value: Value,
+        (object, types, name): (Value, &[TypeId], &str),
+        span: Span,
+    ) -> Lower<Value> {
+        let ty = self.ty(value);
+        if !self.cx.members(&ty).iter().any(is_no_primitive) {
+            return self.text_of(value, &[], REGION_HEAP, span);
+        }
+        if name != TEXT {
+            return self.convert(value, &Type::Str, span);
+        }
+        self.text_or_value(value, (object, types), span)
     }
 
     /// `[object Tag]`, with what the `[Symbol.toStringTag]` of `object` gives when it is a string, or `untagged`.
@@ -335,7 +388,7 @@ impl FunctionCx<'_, '_> {
 
     fn flat_member(&mut self, target: Value, value: Value, depth: Value, span: Span) -> Lower<()> {
         let tuple = match self.ty(value) {
-            Type::Array(_) => None,
+            Type::Array(_) | Type::Ptr => None,
             Type::Struct(shape) if self.is_tuple(shape) => Some(shape),
             _ => return self.push_fitting(target, value, span),
         };
@@ -344,6 +397,15 @@ impl FunctionCx<'_, '_> {
         let deeper = self.compare(IntCond::Sgt, depth, zero);
         self.body.branch(deeper, inside, whole);
         self.body.go_to(inside);
+        let list = if self.ty(value) == Type::Ptr {
+            // An `unknown` or an interface may be a list.
+            let (is_list, known) = (self.is_list_object(value), self.body.block());
+            self.body.branch(is_list, known, whole);
+            self.body.go_to(known);
+            self.unknown_list(value)
+        } else {
+            value
+        };
         let one = self.int(Type::I64, 1);
         let less = Op::Int { op: IntOp::Sub, overflow: Overflow::Wrapping, unsigned: false, args: [depth, one] };
         let less = self.body.emit(less, Type::I64);
@@ -353,9 +415,9 @@ impl FunctionCx<'_, '_> {
                 let field = self.load_field(value, index(position), ty);
                 self.flat_into(target, field, less, span)?;
             }
-        } else if let Type::Array(element) = self.ty(value) {
-            self.each_index(value, 0, |f, at, _, _| {
-                let item = f.element(value, at, &element);
+        } else if let Type::Array(element) = self.ty(list) {
+            self.each_index(list, 0, |f, at, _, _| {
+                let item = f.element(list, at, &element);
                 f.flat_into(target, item, less, span)
             })?;
         }

@@ -33,6 +33,15 @@ impl ModuleCx<'_> {
         let any = || members.iter().find(|ty| made == [Type::Undefined] && matches!(ty, Type::Array(_)));
         shown.or_else(any).cloned()
     }
+
+    /// The array type of `target` that an array of type `member` with wider elements is shown as: a list that began empty
+    /// is read with the elements it had there. The read of one of another type throws (JD-147).
+    pub fn narrower_array_in(&self, member: &Type, target: &Type) -> Option<Type> {
+        let Type::Array(made) = member else { return None };
+        let made = self.members(made);
+        let mut members = self.members(target).into_iter();
+        members.find(|ty| matches!(ty, Type::Array(shown) if made.iter().any(|ty| self.fits(ty, shown))))
+    }
 }
 
 impl FunctionCx<'_, '_> {

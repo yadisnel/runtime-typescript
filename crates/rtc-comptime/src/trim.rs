@@ -94,8 +94,12 @@ struct Trim<'p> {
 pub fn trim(program: &Program, functions: &[&str], prepare: &str) -> Trimmed {
     let all = program.modules.iter().enumerate();
     let all = all.flat_map(|(at, module)| module.functions.iter().map(move |f| (&*f.name, (at, f))));
-    let empty =
-        |module: &Module| Module { name: module.name.clone(), files: vec![module.name.clone()], ..Module::default() };
+    let empty = |module: &Module| Module {
+        name: module.name.clone(),
+        files: vec![module.name.clone()],
+        reads_throw: module.reads_throw,
+        ..Module::default()
+    };
     let modules: Vec<Module> = program.modules.iter().map(empty).collect();
     let mut trim = Trim {
         from: program,

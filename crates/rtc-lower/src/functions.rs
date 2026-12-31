@@ -1,6 +1,6 @@
 //! Functions: their parameters, with defaults, and their result.
 
-use rtc_analysis::called::function_arguments;
+use rtc_analysis::called::{function_arguments, held_arguments};
 use rtc_analysis::escape::Region;
 use rtc_analysis::escape::ops::AllocationKind;
 use rtc_analysis::model::Node;
@@ -351,6 +351,12 @@ impl FunctionCx<'_, '_> {
         let names = function.map_or(&[][..], |id| shared.model.functions[id].type_params.as_slice());
         let arguments = |id| {
             let types = &mut *shared.types.borrow_mut();
+            if given.is_empty()
+                && called.is_none()
+                && let Some(held) = held_arguments(shared.model, types, symbol, &Env::new())
+            {
+                return held;
+            }
             function_arguments(shared.model, types, (id, &Env::new()), (given, called))
         };
         let given = function.map(arguments);

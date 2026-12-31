@@ -175,6 +175,7 @@ fn begin<'a>(shared: &'a Shared<'a>, module: &ModuleIr, files: &[File<'a>]) -> M
         out: rtc_ir::Module {
             name: module.name.clone(),
             files: vec![module.name.clone()],
+            reads_throw: program.has_narrow_lists(),
             ..rtc_ir::Module::default()
         },
         unsupported: Vec::new(),

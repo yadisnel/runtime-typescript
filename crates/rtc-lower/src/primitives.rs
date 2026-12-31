@@ -9,6 +9,7 @@ use crate::alloc::REGION_HEAP;
 use crate::classes::Member;
 use crate::context::{FunctionCx, Lower};
 use crate::instances::ClassKey;
+use crate::text::{TEXT, is_no_primitive};
 
 const TO_PRIMITIVE: &str = "[Symbol.toPrimitive]";
 const VALUE_OF: &str = "valueOf";
@@ -118,6 +119,32 @@ impl FunctionCx<'_, '_> {
         })
     }
 
+    /// The text of `value`, which the `toString` of `object` returned; when it is an object, that of what the `valueOf`
+    /// of `object` returns, which throws when it is one too.
+    pub(crate) fn text_or_value(
+        &mut self,
+        value: Value,
+        (object, types): (Value, &[TypeId]),
+        span: Span,
+    ) -> Lower<Value> {
+        let text = |f: &mut FunctionCx<'_, '_>, value| f.text_of(value, &[], REGION_HEAP, span);
+        let none = |f: &mut Self| {
+            f.wrong_property(TEXT);
+            Ok(f.never(Type::Str))
+        };
+        self.unless_object(value, &Type::Str, &text, &|f| {
+            let member = Member::method(VALUE_OF);
+            let holders = f.holders(object, types, member);
+            let of_method = |f: &mut Self, key| {
+                let value = f.returned(object, (key, member), &[], span)?;
+                f.unless_object(value, &Type::Str, &text, &none)
+            };
+            f.by_class(object, &holders, (&Type::Str, span), of_method, |f| {
+                f.by_property(object, (types, VALUE_OF, Hint::Text), (&Type::Str, span), &text, &none)
+            })
+        })
+    }
+
     fn derives_from_date(&self, key: ClassKey) -> bool {
         self.cx.shared.instances.ancestry(key).iter().any(|key| self.is_date(*key))
     }
@@ -132,23 +159,19 @@ impl FunctionCx<'_, '_> {
         other: &dyn Fn(&mut Self) -> Lower<Value>,
     ) -> Lower<Value> {
         let ty = self.ty(value);
-        if ty.is_object() {
+        if is_no_primitive(&ty) {
             return other(self);
         }
-        if !self.cx.members(&ty).iter().any(Type::is_object) {
+        if !self.cx.members(&ty).iter().any(is_no_primitive) {
             return then(self, value);
         }
-        self.per_member(
-            value,
-            result,
-            |f, inner, member| {
-                if member.is_object() { other(f).map(Some) } else { then(f, inner).map(Some) }
-            },
-        )
+        self.per_member(value, result, |f, inner, member| {
+            if is_no_primitive(member) { other(f).map(Some) } else { then(f, inner).map(Some) }
+        })
     }
 
     /// What the method `member` of `object`, of the class `key` or of one that extends it, returns.
-    fn returned(
+    pub(crate) fn returned(
         &mut self,
         object: Value,
         (key, member): (ClassKey, Member<'_>),

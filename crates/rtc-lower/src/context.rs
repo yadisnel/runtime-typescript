@@ -426,7 +426,8 @@ impl<'a> ModuleCx<'a> {
 
 impl<'m, 'a> FunctionCx<'m, 'a> {
     pub fn new(cx: &'m mut ModuleCx<'a>, name: String, ret: Type, span: Span) -> Self {
-        let body = Body::new(cx.span(span));
+        let mut body = Body::new(cx.span(span));
+        body.reads_throw = cx.out.reads_throw;
         Self {
             cx,
             body,

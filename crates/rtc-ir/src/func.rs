@@ -69,6 +69,8 @@ pub struct Module {
     pub runtime: Vec<RuntimeFunction>,
     /// Its functions.
     pub functions: Vec<Function>,
+    /// Whether a read of an array may throw: some list is shown as one of fewer types, and has elements of others.
+    pub reads_throw: bool,
 }
 
 /// What the names of the files of the standard library start with.
@@ -348,6 +350,7 @@ impl Module {
     pub fn can_throw(&self, inst: &Inst) -> bool {
         match &inst.op {
             Op::CallRuntime { function, .. } => !self.runtime_function(function).is_some_and(|r| r.nothrow),
+            Op::LoadElem { .. } => self.reads_throw,
             op => op.may_throw(),
         }
     }

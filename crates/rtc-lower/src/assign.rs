@@ -8,6 +8,7 @@ use rtc_swc::ast::{
 use rtc_swc::common::{Span, Spanned};
 use rtc_types::intern::{STRING_INDEX_KEY, TypeId, well_known};
 use rtc_types::ir::SymbolId;
+use rtc_types::is_number_name;
 
 use crate::class_env::ClassRef;
 use crate::context::{FunctionCx, Lower};
@@ -260,6 +261,11 @@ impl FunctionCx<'_, '_> {
 
     /// The index `member` reads, as a `number`; `named` says what a member that is no index is.
     pub fn position(&mut self, member: &MemberExpr, named: &str) -> Lower<Value> {
+        // The name of a place, as in `list["1"]`, is its number, and `list["NaN"]` is `list.NaN`.
+        let number = written_name(&member.prop).filter(|name| is_number_name(name)).and_then(|name| name.parse().ok());
+        if let Some(number) = number {
+            return Ok(self.number(number));
+        }
         let MemberProp::Computed(computed) = &member.prop else {
             return self.fail(member.span, named);
         };

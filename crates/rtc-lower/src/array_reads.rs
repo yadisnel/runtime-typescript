@@ -461,6 +461,8 @@ fn change_module(module: &mut Module, (names, tuples): (&Names, &Tuples), arrays
     let own = format!("{}#", module.name);
     let others = called.into_iter().filter(|(name, _)| !name.starts_with(&own));
     module.declarations.extend(others.map(|(name, signature)| Declaration { name, signature }));
+    // Those that may throw are calls now.
+    module.reads_throw = false;
 }
 
 /// The arrays that `function` makes, which are what they say.

@@ -104,6 +104,9 @@ impl FunctionCx<'_, '_> {
         if self.cx.is_tuple(&source) && self.cx.members(target).iter().any(|m| matches!(m, Type::Array(_))) {
             return self.fail(span, "a tuple as an array");
         }
+        if let Some(array) = self.cx.narrower_array_in(&source, target) {
+            return self.shown_array(value, &array, span);
+        }
         self.fail(span, format!("a conversion from {source} to {target}"))
     }
 

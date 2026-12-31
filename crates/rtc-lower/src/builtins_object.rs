@@ -109,7 +109,7 @@ impl FunctionCx<'_, '_> {
         };
         let (from, to) = (self.ty(value), self.cx.identity(element));
         let mut name = vec![format!("{}#@{what}.{}.{to}", self.cx.out.name, self.cx.identity(&from))];
-        if name[0].contains("ptr") {
+        if name[0].contains("ptr") || matches!(from, Type::Closure(_)) {
             // The objects of two interfaces have one type here.
             name.extend(self.cx.names_of(&from, types));
         }
@@ -172,7 +172,16 @@ impl FunctionCx<'_, '_> {
                 Ok(())
             }
             Type::Struct(_) | Type::Ptr => self.append_of_object(out, value, part, of),
-            // A function, a number and the rest have no enumerable property.
+            // The properties that the program gave to a function.
+            Type::Closure(_) => {
+                let listed = |f: &mut Self, object| {
+                    f.append_properties(out, object, part, of)?;
+                    Ok(f.undefined())
+                };
+                self.with_properties(value, (&Type::Undefined, span), listed, |f| Ok(f.undefined()))?;
+                Ok(())
+            }
+            // A number and the rest have no enumerable property.
             _ => Ok(()),
         }
     }

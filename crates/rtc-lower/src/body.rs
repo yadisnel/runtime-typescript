@@ -58,6 +58,8 @@ pub(crate) struct Body {
     pub span: Span,
     /// The block that receives the errors of the next instructions; none when they leave the function.
     pub handler: Option<BlockId>,
+    /// Whether a read of an array may throw, as [`rtc_ir::Module::reads_throw`] says.
+    pub reads_throw: bool,
 }
 
 /// An edge without arguments.
@@ -81,6 +83,7 @@ impl Body {
             texts: HashMap::new(),
             span,
             handler: None,
+            reads_throw: false,
         }
     }
 
@@ -187,9 +190,12 @@ impl Body {
         self.push(Item::Inst(Inst { result, op, unwind, span }));
     }
 
-    /// Whether `op` can throw here: a write of an array may, when it is shown as one of another element or is a copy. `array_reads` takes the edge away from those that cannot.
+    /// Whether `op` can throw here: a write of an array may, when it is shown as one of another element or is a copy, and
+    /// so may a read in a program with a list shown as one of fewer types. `array_reads` takes the edge away from those that
+    /// cannot.
     fn can_throw(&self, op: &Op) -> bool {
         match op {
+            Op::LoadElem { array, .. } => self.reads_throw && !self.arrays.contains(array),
             Op::StoreElem { array, .. } | Op::ArrayPush { array, .. } | Op::ArrayTruncate { array, .. } => {
                 !self.arrays.contains(array)
             }

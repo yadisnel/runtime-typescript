@@ -2,7 +2,7 @@
 //! a function expression that a name is declared with. Their code depends on the type arguments of each use, so the
 //! binding keeps what they capture, or `null` when they capture nothing, and each use makes the closure it needs.
 
-use rtc_analysis::called::function_arguments;
+use rtc_analysis::called::{function_arguments, held_arguments};
 use rtc_analysis::model::FunctionId;
 use rtc_analysis::mono::{extended, outer};
 use rtc_ir::{Op, Type, Value};
@@ -95,7 +95,11 @@ impl FunctionCx<'_, '_> {
         let info = &shared.model.functions[id];
         let given = self.cx.given(span);
         let around = outer(shared.model, info.parent, &self.cx.env);
-        let given = function_arguments(shared.model, &mut shared.types.borrow_mut(), (id, &around), (&given, called));
+        let none_told = given.is_empty() && called.is_none();
+        let held = || held_arguments(shared.model, &mut shared.types.borrow_mut(), symbol, &around);
+        let given = none_told.then(held).flatten().unwrap_or_else(|| {
+            function_arguments(shared.model, &mut shared.types.borrow_mut(), (id, &around), (&given, called))
+        });
         let env = extended(around, &info.type_params, &given);
         let Some(name) = shared.instances.name_of(id, &env) else {
             return self.fail(span, "a function the analysis did not find");
