@@ -73,6 +73,8 @@ impl Stream {
             return Err(io::ErrorKind::Unsupported.into());
         }
         match wait {
+            // The system takes no time of zero.
+            Some(Duration::ZERO) => Err(io::ErrorKind::TimedOut.into()),
             Some(wait) => TcpStream::connect_timeout(&to, wait),
             None => TcpStream::connect(to),
         }

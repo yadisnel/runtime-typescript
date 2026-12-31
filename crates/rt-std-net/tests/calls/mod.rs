@@ -99,6 +99,8 @@ pub async fn check_tcp() {
 
     now(Operation::CloseListener, &[id], &[]).expect("closed");
     assert_eq!(failure(waited(Operation::Accept, &[id], &[]).await), error("EBADF", "accept"));
+    let hurried = waited(Operation::Connect, &[port, 0, 1, NONE], &[LOCAL, ""]).await;
+    assert_eq!(failure(hurried), error("ETIMEDOUT", "connect"));
     let refused = waited(Operation::Connect, &[port, NONE, 1, NONE], &[LOCAL, ""]).await;
     assert_eq!(failure(refused), error("ECONNREFUSED", "connect"));
     let unknown = waited(Operation::Connect, &[80, NONE, 1, NONE], &["a name", ""]).await;

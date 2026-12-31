@@ -176,6 +176,8 @@ impl Stream {
         let mut socket = self.socket.borrow_mut();
         socket.set_keepalive(idle.is_some()).map_err(|e| io_error(&e))?;
         let Some(idle) = idle else { return Ok(()) };
+        // The system counts whole seconds, one at least.
+        let idle = Duration::from_secs((idle.as_secs() + u64::from(idle.subsec_nanos() > 0)).max(1));
         let parameters = KeepaliveParams::Tcp(TcpKeepaliveParams { idle, interval: PROBE_INTERVAL, count: PROBES });
         socket.set_keepalive_parameters(&parameters).map_err(|e| io_error(&e))
     }
