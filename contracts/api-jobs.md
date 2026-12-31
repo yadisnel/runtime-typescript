@@ -76,8 +76,8 @@ also when its records cannot be read or written, and the log says so.
 [shutdown] drain = "30s"
 ```
 
-At the end of the process, with its `onStop` hooks, no more runs begin and no attempt is made again. The runs that
-there are have nine tenths of `shutdown.drain` to end. Then their `signal` is aborted, and one that has not ended when
+At the end of the process, with its `onStop` hooks, no more runs begin and no attempt is made again. A run that
+another process does is left to it. The runs that there are have nine tenths of `shutdown.drain` to end. Then their `signal` is aborted, and one that has not ended when
 the time is over counts as a hook that did not end. With a shared backend another process does the run that this one left.
 
 ### `rt jobs`

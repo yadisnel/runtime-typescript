@@ -4,6 +4,7 @@ import { json, type JsonValue } from "../json/mod.ts";
 import { type Logger, logger } from "../log/mod.ts";
 import { Duration } from "../time/duration.ts";
 import { Timestamp } from "../time/timestamp.ts";
+import { pause } from "../timer/pause.ts";
 import { sleep, withTimeout } from "../timer/sleep.ts";
 import type { Cron } from "./cron.ts";
 import type { Leader } from "./leader.ts";
@@ -62,8 +63,8 @@ export class Job {
   #running: i32 = 0;
   /** The run that another process does and this one waits for. */
   #awaited: i64 | undefined = undefined;
-  /** Whether the process ends, so no run begins. */
-  #isClosed = false;
+  /** Aborted when the process ends: no run begins, and none waits for its next attempt or for another process. */
+  readonly #closing = new AbortController();
   /** Aborted when the process waits for the runs no more. */
   readonly #ending = new AbortController();
   /** Called when the last run ends. */
@@ -86,6 +87,10 @@ export class Job {
     this.#records = records;
     this.#leader = leader;
     this.#log = logger("jobs").child({ job: name });
+  }
+
+  get #isClosed(): boolean {
+    return this.#closing.signal.aborted;
   }
 
   /** Runs the job at the times of its schedule, until it has no more. */
@@ -127,7 +132,7 @@ export class Job {
 
   /** Begins no more runs, and waits for the end of those that there are. */
   async close(): Promise<void> {
-    this.#isClosed = true;
+    this.#closing.abort();
     if (this.#running > 0) {
       const { promise, resolve } = Promise.withResolvers<void>();
       this.#onIdle = resolve;
@@ -201,7 +206,7 @@ export class Job {
 
   async #skip(second: i64): Promise<void> {
     const now = Timestamp.now();
-    const turn = await this.#leader?.claim(second);
+    const turn = await this.#leader?.claim(second, this.#closing.signal);
     if (this.#leader === undefined || turn !== undefined) {
       await this.#record(second, now, 0, "skipped", undefined);
       await turn?.end();
@@ -218,7 +223,7 @@ export class Job {
       await this.#tries(second, undefined);
     } else {
       this.#awaited = second;
-      const turn = await this.#leader.claim(second);
+      const turn = await this.#leader.claim(second, this.#closing.signal);
       if (this.#awaited === second) {
         this.#awaited = undefined;
       }
@@ -237,10 +242,13 @@ export class Job {
   async #tries(second: i64, lost: AbortSignal | undefined): Promise<void> {
     let delay = FIRST_DELAY;
     for (let attempt: i32 = 1; !(await this.#attempt(second, attempt, lost)); attempt += 1) {
-      if (attempt > this.#policy.retries || this.#isClosed) {
+      if (attempt > this.#policy.retries) {
         break;
       }
-      await sleep(Duration.seconds(delay));
+      await pause(Duration.seconds(delay), this.#closing.signal);
+      if (this.#isClosed) {
+        break;
+      }
       delay = delay * 2 < MAX_DELAY ? delay * 2 : MAX_DELAY;
     }
   }

@@ -5,6 +5,7 @@ import { json } from "../json/mod.ts";
 import { type Logger, logger } from "../log/mod.ts";
 import { monotonicNanos } from "../time/clock.ts";
 import { Duration } from "../time/duration.ts";
+import { pause } from "../timer/pause.ts";
 import { sleep } from "../timer/sleep.ts";
 import { crypto } from "../web/crypto.ts";
 import { detached } from "./native.ts";
@@ -123,26 +124,45 @@ export class Leader implements RunRecords {
     return state.held.some((one) => one.second === second);
   }
 
-  /** Waits until this process may do the run, or gives nothing when another one has done it. */
-  async claim(second: i64): Promise<Turn | undefined> {
+  /**
+   * Waits until this process may do the run. Gives nothing when another one has done it, and once `closing` is aborted,
+   * when the run is left for the others.
+   */
+  async claim(second: i64, closing: AbortSignal): Promise<Turn | undefined> {
     let seen: Held | undefined = undefined;
     let since: i64 = 0;
-    for (;;) {
+    while (!closing.aborted) {
       const now = monotonicNanos();
       const isOld = now - since >= LEASE.totalNanos;
-      const found = await this.#sure(() => this.#take(second, isOld ? seen : undefined));
+      const found = await this.#sure(
+        async () => closing.aborted ? "ended" : await this.#take(second, isOld ? seen : undefined),
+        closing,
+      );
       if (found === "ended") {
         return undefined;
       }
       if (found === "taken") {
-        return this.#turn(second);
+        if (!closing.aborted) {
+          return this.#turn(second);
+        }
+        await this.#sure(() => this.#leave(second));
+        return undefined;
       }
       if (seen === undefined || seen.holder !== found.holder || seen.beat !== found.beat) {
         seen = found;
         since = now;
       }
-      await sleep(BEAT);
+      await pause(BEAT, closing);
     }
+    return undefined;
+  }
+
+  /** Leaves a run that this process took and has not begun. */
+  async #leave(second: i64): Promise<void> {
+    await this.#change((state) => {
+      const isOwn = state.held.some((one) => one.second === second && one.holder === this.#holder);
+      return isOwn ? { ...state, held: without(state.held, second) } : undefined;
+    });
   }
 
   /** Takes a run that nobody has, or that `dead` has not said a word about. Gives who has it otherwise. */
@@ -249,15 +269,18 @@ export class Leader implements RunRecords {
     }
   }
 
-  /** What `ask` gives, however long the server takes to come back: a run without an answer could be done twice. */
-  async #sure<T>(ask: () => Promise<T>): Promise<T> {
+  /**
+   * What `ask` gives, however long the server takes to come back: a run without an answer could be done twice. It asks
+   * again at once when `soon` is aborted.
+   */
+  async #sure<T>(ask: () => Promise<T>, soon?: AbortSignal): Promise<T> {
     for (;;) {
       try {
         return await ask();
       } catch (error) {
         this.#failed(error);
       }
-      await sleep(BEAT);
+      await (soon === undefined ? sleep(BEAT) : pause(BEAT, soon));
     }
   }
 

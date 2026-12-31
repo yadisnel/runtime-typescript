@@ -39,11 +39,12 @@ export async function run(): Promise<string> {
 
   const [one, other] = [new Leader(board, "job"), new Leader(board, "job")];
   const second = Timestamp.parse("2026-12-22T17:46:00Z").epochSeconds;
-  const turn = await one.claim(second);
+  const { signal } = new AbortController();
+  const turn = await one.claim(second, signal);
   lines.push(`taken: ${turn !== undefined}, held: ${await other.isHeld(second)}`);
   await turn?.end();
   lines.push(
-    `the other: ${await other.claim(second) === undefined}, last: ${await other.open() === second}`,
+    `the other: ${await other.claim(second, signal) === undefined}, last: ${await other.open() === second}`,
   );
   await db.close();
   return lines.join("\n");

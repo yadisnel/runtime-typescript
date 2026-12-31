@@ -1,0 +1,15 @@
+0 s: attempt 1
+0 s: recorded failed
+1 s: attempt 2
+1 s: recorded failed
+3 s: attempt 3
+3 s: recorded failed
+5 s: the one that failed is closed
+5 s: first begins
+17 s: the one that waited is closed
+45 s: first ends
+45 s: recorded done
+48 s: the one without a server is closed{"time":"2026-12-22T17:45:06.123456Z","level":"error","msg":"The job failed","module":"jobs","core":0,"job":"job","attempt":1,"scheduledAt":"2026-12-22T17:45:06Z","error":"Error: it fails"}
+{"time":"2026-12-22T17:45:07.123456Z","level":"error","msg":"The job failed","module":"jobs","core":0,"job":"job","attempt":2,"scheduledAt":"2026-12-22T17:45:06Z","error":"Error: it fails"}
+{"time":"2026-12-22T17:45:09.123456Z","level":"error","msg":"The job failed","module":"jobs","core":0,"job":"job","attempt":3,"scheduledAt":"2026-12-22T17:45:06Z","error":"Error: it fails"}
+{"time":"2026-12-22T17:45:51.123456Z","level":"error","msg":"The server that the jobs share does not answer","module":"jobs","core":0,"job":"job","error":"Error: no server"}
