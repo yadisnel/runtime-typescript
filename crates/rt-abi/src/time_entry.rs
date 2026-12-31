@@ -83,6 +83,11 @@ pub extern "C" fn rt_time_monotonic() -> i64 {
     (CLOCKS.get().expect("the clocks").monotonic)()
 }
 
+/// The nanoseconds of the clock that never goes back, in a process that has its clocks.
+pub(crate) fn monotonic() -> Option<i64> {
+    CLOCKS.get().map(|clocks| (clocks.monotonic)())
+}
+
 /// The text of a string without lone surrogates, or an empty one.
 ///
 /// # Safety

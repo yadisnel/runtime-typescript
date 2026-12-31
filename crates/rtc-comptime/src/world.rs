@@ -82,7 +82,7 @@ pub(crate) fn enter(world: World) {
     set_clock(clock);
     log_entry::set_host(LOG);
     smp_entry::set_host(CORE);
-    set_clocks(Clocks { now: nanoseconds, monotonic: nanoseconds });
+    set_clocks(Clocks { now: nanoseconds, monotonic: stopped });
     set_comptime_read(read);
     set_guard(guard);
 }
@@ -133,6 +133,11 @@ fn clock() -> i64 {
 /// The clock in nanoseconds, as `rt:time` reads it.
 fn nanoseconds() -> i64 {
     clock().saturating_mul(NANOSECONDS)
+}
+
+/// The clock that never goes back, which is no date: it stands still, so no time goes by for a closure in any build.
+fn stopped() -> i64 {
+    0
 }
 
 /// Stops the build at an operation of the library that a worker does not have. One that reads a declared path goes on: it

@@ -11,6 +11,7 @@ use std::time::{Duration, Instant};
 use crate::entry::{EntryPoint, named, object};
 use crate::string::utf8_of;
 use crate::string_object::bytes;
+use crate::time_entry;
 
 /// Writes a text of the core, whole lines, to the standard error when its second argument is true and to the standard
 /// output otherwise.
@@ -65,12 +66,22 @@ pub unsafe extern "C" fn rt_console_write(text: *mut u8, to_error: u8) {
     WRITER.get().unwrap_or(&(write_to_stream as Writer))(&text, to_error != 0);
 }
 
+/// The time since the first call in the process, by the clock of the program that never goes back, or by the one of the
+/// machine in a process that has not been given its clocks.
+fn elapsed() -> Duration {
+    static START: OnceLock<i64> = OnceLock::new();
+    static MACHINE: OnceLock<Instant> = OnceLock::new();
+    if let Some(now) = time_entry::monotonic() {
+        return Duration::from_nanos(now.saturating_sub(*START.get_or_init(|| now)).try_into().unwrap_or_default());
+    }
+    MACHINE.get_or_init(Instant::now).elapsed()
+}
+
 /// The milliseconds, with their fraction, since the first call in the process, by a clock that never goes back.
 #[unsafe(no_mangle)]
 pub extern "C" fn rt_console_time() -> f64 {
-    static START: OnceLock<Instant> = OnceLock::new();
     let skipped = SKIPPED.get().map_or(Duration::ZERO, |skipped| skipped());
-    (START.get_or_init(Instant::now).elapsed() + skipped).as_secs_f64() * MILLISECONDS
+    (elapsed() + skipped).as_secs_f64() * MILLISECONDS
 }
 
 /// The functions of this module.
