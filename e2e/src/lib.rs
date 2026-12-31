@@ -6,6 +6,7 @@
 pub mod browser;
 pub mod client;
 pub mod collector;
+pub mod front;
 pub mod peer;
 pub mod secured;
 pub mod server;

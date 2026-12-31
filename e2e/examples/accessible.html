@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<title>The forms of the application, looked at with axe-core</title>
+<iframe title="The application" width="1200" height="800"></iframe>
+<script src="/own/walk.js"></script>
+<script>
+const SCHEMES = ["light", "dark"];
+const PASSWORD = "correct horse battery";
+const EMAIL = "ada@example.com";
+/** A text that no field of the application takes. */
+const LONG = "a".repeat(600);
+
+/** What axe-core finds in the page of the frame with the colours `scheme`. */
+async function found(scheme) {
+  const view = frame.contentWindow;
+  frame.style.colorScheme = scheme;
+  await until(() => view.matchMedia(`(prefers-color-scheme: ${scheme})`).matches, scheme);
+  const { violations, passes, incomplete } = await view.axe.run(inside());
+  if (!passes.some(({ id }) => id === "label")) {
+    throw new Error("axe-core has seen no label");
+  }
+  // A text whose contrast it cannot measure is not right either.
+  const unknown = incomplete.filter(({ id }) => id === "color-contrast");
+  const broken = [...violations, ...unknown].flatMap(({ id, nodes }) => nodes.map(({ target }) => `${id} ${target}`));
+  return `${scheme} ${broken.join(", ") || "right"}`;
+}
+
+/** Tells what the page of the frame says that is wrong with its form, and what axe-core finds in it. */
+async function check(name) {
+  const page = inside();
+  const script = page.createElement("script");
+  script.src = "/own/axe.js";
+  page.head.append(script);
+  await until(() => frame.contentWindow.axe, "axe-core");
+  const wrong = [...page.querySelectorAll("[aria-invalid=true]")].map((input) => input.name);
+  const isRefused = page.querySelector("main [role=alert]") !== null;
+  const all = [];
+  for (const scheme of SCHEMES) {
+    all.push(await found(scheme));
+  }
+  say(`${name}: wrong ${wrong.join(" ") || "nothing"}, refused ${isRefused}, ${all.join(", ")}`);
+}
+
+/** Writes `values` in the form that has them, and sends it. */
+async function send(values) {
+  const [first] = Object.keys(values);
+  const form = [...inside().querySelectorAll("main form")].find((one) => one.elements.namedItem(first) !== null);
+  for (const [name, value] of Object.entries(values)) {
+    form.elements.namedItem(name).value = value;
+  }
+  await loaded(() => form.querySelector("button").click(), `the answer to ${first}`);
+}
+
+async function account() {
+  await open("/sign-up");
+  await check("sign up");
+  await send({ name: LONG, email: EMAIL, password: "short" });
+  await check("sign up with errors");
+  await send({ name: "Ada", email: EMAIL, password: PASSWORD });
+}
+
+async function tasks() {
+  await check("no tasks");
+  await send({ title: LONG });
+  await check("a task with errors");
+  await send({ title: "Read the notes" });
+  await until(() => inside().querySelector("main input[type=checkbox]"), "the box of the task");
+  await check("a task");
+  const { href } = inside().querySelector("main li a");
+  await open(href);
+  await check("change a task");
+  await send({ title: LONG });
+  await check("change a task with errors");
+}
+
+async function chat() {
+  await open("/chat");
+  await check("chat");
+  await send({ body: LONG });
+  await check("chat with errors");
+  await send({ body: "Good morning" });
+  await check("a message");
+}
+
+async function again() {
+  await loaded(() => inside().querySelector("header form button").click(), "the way out");
+  await open("/sign-up");
+  await send({ name: "Ada", email: EMAIL, password: PASSWORD });
+  await check("sign up again");
+  await open("/sign-in");
+  await check("sign in");
+  await send({ email: EMAIL, password: "another password" });
+  await check("sign in with another password");
+}
+
+walk(async () => {
+  await account();
+  await tasks();
+  await chat();
+  await again();
+});
+</script>
+</html>
