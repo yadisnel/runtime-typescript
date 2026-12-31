@@ -225,7 +225,7 @@ pub(crate) fn built(
     found.extend(of_checks(&mut checked, &typed, &origins, &broken));
     let text_of = |file: usize| Written { name: name(&graph.modules[typed[file]]), text: &sources[typed[file]].text };
     let own = own_files(&graph, &typed);
-    let browser = islands::browser(&mut checked, (&own, &text_of), (context, files), making, project);
+    let browser = islands::browser(&mut checked, (&own, &typed, &text_of), (context, files), making, project);
     found.extend(browser.misfits.into_iter().map(|misfit| of_misfit(misfit, &typed)));
     assets.outputs.extend(browser.outputs);
     let worker = rules.and_then(|rules| islands::worker(rules, &checked.program, (context, files), making, project));

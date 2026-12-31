@@ -73,6 +73,24 @@ fn style_sheets(client: &mut Client) {
     assert!(page.body.rfind("<h1") < page.body.find("<link rel=\"stylesheet\""), "{}", page.body);
 }
 
+/// While the loader of a page waits, the client hears of its sheets and of the modules of its islands.
+fn early_hints(client: &mut Client) {
+    let early = client.get("/early");
+    assert_eq!(early.status, 103, "{early:?}");
+    let links = early.headers.iter().filter(|(name, _)| name == "link").flat_map(|(_, value)| value.split(", "));
+    let links: Vec<(&str, &str)> = links.filter_map(|link| link.strip_prefix('<')?.split_once(">; ")).collect();
+    let kinds: Vec<&str> = links.iter().map(|(_, kind)| *kind).collect();
+    let [sheet, module] = ["rel=preload; as=style", "rel=modulepreload"];
+    assert_eq!(kinds, [sheet, sheet, module, module]);
+    let page = client.answer();
+    assert_eq!(page.status, 200);
+    assert!(page.body.contains(">7</button>"), "{}", page.body);
+    for (path, _) in links {
+        assert!(page.body.contains(&format!("\"{path}")), "the page has no {path}: {}", page.body);
+        assert_eq!(client.get(path).status, 200, "{path}");
+    }
+}
+
 /// The image in each format, the font and the file that a page names, all of them where the page says.
 fn images_and_fonts(client: &mut Client) {
     let page = client.get("/photo");
@@ -120,6 +138,7 @@ fn a_site_answers_with_its_pages_and_its_files() {
     errors_without_a_page(&mut client);
     streams(&mut client);
     style_sheets(&mut client);
+    early_hints(&mut client);
     images_and_fonts(&mut client);
     files_of_the_site(&mut client);
     assert_eq!(server.stop().code, Some(0));

@@ -1,18 +1,20 @@
 //! The style sheets of the page of a route: the rules that what its modules write can match go in the page,
 //! and the sheets are loaded after what it draws. Under `rt dev` the page waits for its sheets. The client may hear
-//! of the sheets and the fonts before the page.
+//! of the sheets, the fonts and the modules of the islands before the page.
 
 use std::cell::RefCell;
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::rc::Rc;
 
 use rtc_assets::css::{Sheet, Used, class_names, critical, parse, print};
 use rtc_assets::module::quoted;
+use rtc_client::islands::{has_island, loads_with_page};
 use rtc_resolve::graph::Graph;
 use rtc_syntax::imports::ImportKind;
 
 use super::written::Written;
 use super::{Assets, SheetFile};
+use crate::early;
 
 /// The sheets of a program, for the pages of its routes.
 pub(crate) struct Styles<'s> {
@@ -22,6 +24,8 @@ pub(crate) struct Styles<'s> {
     fonts: &'s BTreeMap<usize, String>,
     /// The rules of each sheet and the names of its classes.
     sheets: BTreeMap<usize, (Sheet<'s>, BTreeSet<String>)>,
+    /// The modules with islands, and whether any of them loads its code with the page.
+    islands: BTreeMap<usize, bool>,
     /// Whether a page waits for its sheets.
     is_whole: bool,
     /// What each module writes, once it is known.
@@ -37,12 +41,16 @@ impl<'s> Styles<'s> {
             let names = class_names(&sheet);
             Some((*id, (sheet, names)))
         });
-        Self { graph, files, fonts, sheets: parsed.collect(), is_whole, written: RefCell::default() }
+        let own = graph.modules.iter().enumerate().filter_map(|(id, module)| Some((id, module.program.as_ref()?)));
+        let islands = own.filter(|(_, module)| has_island(module)).map(|(id, module)| (id, loads_with_page(module)));
+        let (sheets, islands) = (parsed.collect(), islands.collect());
+        Self { graph, files, fonts, sheets, islands, is_whole, written: RefCell::default() }
     }
 
-    /// The sheets and the fonts of a page of the modules `roots`, as the router writes them; none when it has none.
+    /// The sheets, the fonts and the islands of a page of the modules `roots`, as the router writes them; none when it has
+    /// none.
     pub fn of(&self, roots: &[usize]) -> Option<String> {
-        if self.files.is_empty() && self.fonts.is_empty() {
+        if self.files.is_empty() && self.fonts.is_empty() && self.islands.is_empty() {
             return None;
         }
         let mut modules = Vec::new();
@@ -55,7 +63,8 @@ impl<'s> Styles<'s> {
         let fonts = modules.iter().filter_map(|id| self.fonts.get(id));
         // A browser asks for a font without the cookies, also from the same site.
         let hints = of_sheets.chain(fonts.map(|address| hint(address, "font; crossorigin")));
-        let hints = hints.map(|hint| quoted(&hint)).collect::<Vec<_>>().join(", ");
+        let of_islands = early::mark(&self.islands_of(roots));
+        let hints = hints.map(|hint| quoted(&hint)).chain(of_islands).collect::<Vec<_>>().join(", ");
         if hints.is_empty() {
             return None;
         }
@@ -78,12 +87,35 @@ impl<'s> Styles<'s> {
         if !seen.insert(id) {
             return;
         }
-        for edge in self.graph.modules[id].imports.iter().filter(|edge| edge.kind == ImportKind::Value) {
-            if let Some(target) = edge.target {
-                self.reach(target, seen, modules);
-            }
+        for target in self.imported(id) {
+            self.reach(target, seen, modules);
         }
         modules.push(id);
+    }
+
+    /// The modules that `id` imports for more than their types.
+    fn imported(&self, id: usize) -> impl Iterator<Item = usize> {
+        let edges = self.graph.modules[id].imports.iter();
+        edges.filter(|edge| edge.kind == ImportKind::Value).filter_map(|edge| edge.target)
+    }
+
+    /// The modules with the islands that load with a page of the modules `roots`. What an island imports is a part of it, so
+    /// the islands there have no module of their own in the page.
+    fn islands_of(&self, roots: &[usize]) -> Vec<usize> {
+        let mut found = Vec::new();
+        if self.islands.is_empty() {
+            return found;
+        }
+        let mut seen: HashSet<usize> = roots.iter().copied().collect();
+        let mut waiting: VecDeque<usize> = roots.iter().copied().collect();
+        while let Some(id) = waiting.pop_front() {
+            let island = self.islands.get(&id);
+            found.extend(island.filter(|loads| **loads).map(|_| id));
+            if island.is_none() || roots.contains(&id) {
+                waiting.extend(self.imported(id).filter(|target| seen.insert(*target)));
+            }
+        }
+        found
     }
 
     fn written(&self, id: usize) -> Rc<Written> {

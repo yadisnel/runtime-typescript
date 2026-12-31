@@ -1,6 +1,6 @@
 //! The islands of a project: what is wrong with them, and the modules of the browser that a build serves.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use rtc_assets::manifest::address;
 use rtc_assets::output::{Output, hashed};
@@ -19,6 +19,7 @@ use rtc_types::ir::{Callable, Program, ServerFunction};
 
 use crate::assets::Making;
 use crate::beacons::Beacons;
+use crate::early;
 use crate::messages::{Extracted, TextFile, extracted};
 use crate::project::Project;
 use crate::source_maps::{self, Written};
@@ -53,10 +54,11 @@ pub(crate) struct Browser {
 }
 
 /// Writes the modules of the islands of `checked`, and in their calls where each one is. A program with type errors has
-/// none. `own` are the files of the project, and `written` gives any of the program.
+/// none. `own` are the files of the project, `ids` has the place in the graph of each one of the program, and `written`
+/// gives any of them.
 pub(crate) fn browser<'a>(
     checked: &mut Checked,
-    (own, written): (&[usize], &dyn Fn(usize) -> Written<'a>),
+    (own, ids, written): (&[usize], &[usize], &dyn Fn(usize) -> Written<'a>),
     (context, files): (&Context, &dyn SourceProvider),
     making: Making<'_>,
     project: &Project,
@@ -104,7 +106,7 @@ pub(crate) fn browser<'a>(
     let outputs = if !matches!(making, Making::Types) && misfits.is_empty() {
         tell_server(&mut checked.program, &client, (has_links, base), written);
         let exported = exported.iter().map(|(island, _)| *island);
-        outputs(checked, exported, (client, &messages), (base, is_release))
+        outputs(checked, (exported, ids), (client, &messages), (base, is_release))
     } else {
         Vec::new()
     };
@@ -186,14 +188,16 @@ fn tell_server<'a>(
     });
 }
 
-/// The modules of `client`, once the call of each of the `islands` says where its own is.
+/// The modules of `client`, once the call of each of the `islands` says where its own is, and the pages, by the place in
+/// the graph that `ids` has of each file, those that load with them.
 fn outputs<'i>(
     checked: &mut Checked,
-    islands: impl Iterator<Item = &'i Island>,
+    (islands, ids): (impl Iterator<Item = &'i Island>, &[usize]),
     (client, messages): (Client, &Extracted),
     (base, is_release): (&str, bool),
 ) -> Vec<Output> {
     let mut texts: Vec<Output> = Vec::new();
+    let mut with_page: BTreeMap<usize, Vec<String>> = BTreeMap::new();
     for ((island, at), reached) in islands.zip(&client.wanted).zip(&client.reached) {
         if let Some(text) = at.as_ref().and_then(|at| place_of(&client, at, base)) {
             let name = checked.program.module(island.file).map_or("", |module| module.name.as_str());
@@ -202,6 +206,17 @@ fn outputs<'i>(
             let text = [text].into_iter().chain(files).collect::<Vec<_>>().join(SEPARATOR);
             place(&mut checked.program, island.file, island.span, &text);
         }
+        let module =
+            at.as_ref().filter(|_| island.loads_with_page).and_then(|(module, _)| address_of(&client, *module, base));
+        if let Some((module, id)) = module.zip(ids.get(island.file)) {
+            let known = with_page.entry(*id).or_default();
+            if !known.contains(&module) {
+                known.push(module);
+            }
+        }
+    }
+    if let Some(runtime) = client.runtime.and_then(|at| address_of(&client, at, base)) {
+        early::fill(&mut checked.program, &runtime, &with_page);
     }
     let modules = client.modules.into_iter().map(|module| Output::named(module.name, module.text.into_bytes()));
     modules.chain(texts).collect()
@@ -242,8 +257,13 @@ fn wanted(island: &Island) -> Option<Wanted> {
 
 /// The module of the runtime, the one of an island and its name there.
 fn place_of(client: &Client, (module, name): &(usize, String), base: &str) -> Option<String> {
-    let of = |module: usize| Some(address(&client.modules.get(module)?.name, base));
+    let of = |module: usize| address_of(client, module, base);
     Some([of(client.runtime?)?, of(*module)?, name.clone()].join(SEPARATOR))
+}
+
+/// Where the module `at` of `client` is served.
+fn address_of(client: &Client, at: usize, base: &str) -> Option<String> {
+    Some(address(&client.modules.get(at)?.name, base))
 }
 
 /// Why the browser cannot have `island`.

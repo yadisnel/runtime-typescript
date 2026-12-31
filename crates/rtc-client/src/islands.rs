@@ -4,7 +4,7 @@
 
 use rtc_swc::ast::{
     CallExpr, Callee, Decl, Expr, ExprOrSpread, ImportSpecifier, Lit, Module, ModuleDecl, ModuleExportName, ModuleItem,
-    Pat, Stmt, Str,
+    Pat, Prop, PropName, PropOrSpread, Stmt, Str,
 };
 use rtc_swc::common::{BytePos, Span, SyntaxContext};
 use rtc_types::intern::{Interner, Type, TypeId};
@@ -24,6 +24,9 @@ const ROUTER: &str = "ROUTER";
 /// The module with the source maps of the modules of the browser, and its constant.
 const MAPS: &str = "rt:trace/module_maps.ts";
 const MODULE_MAPS: &str = "MODULE_MAPS";
+/// The option with the strategy of an island, and the one that loads its code with the page, which is the usual one.
+const LOAD: &str = "load";
+const WITH_PAGE: &str = "load";
 /// How many arguments a program gives at most: the component and the options.
 const GIVEN: usize = 2;
 
@@ -38,6 +41,8 @@ pub struct Island {
     pub span: Span,
     /// The type of its props.
     pub props: Option<TypeId>,
+    /// Whether its code loads with the page.
+    pub loads_with_page: bool,
 }
 
 /// Gives each call of `island` in `module` the argument that says where its code is.
@@ -109,10 +114,48 @@ pub fn found(program: &Program, types: &mut Interner) -> Vec<Island> {
         each(&mut ast, &name, &mut |call, export| {
             let props = call.args.first().and_then(|component| program.type_of(module.file, &component.expr));
             let props = props.and_then(|ty| props_of(types, ty));
-            out.push(Island { file: module.file, export: export.map(str::to_owned), span: call.span, props });
+            let (export, loads_with_page) = (export.map(str::to_owned), is_with_page(call));
+            out.push(Island { file: module.file, export, span: call.span, props, loads_with_page });
         });
     }
     out
+}
+
+/// Whether `module` imports what makes islands.
+#[must_use]
+pub fn has_island(module: &Module) -> bool {
+    imported(module).is_some()
+}
+
+/// Whether `module` has an island whose code loads with the page.
+#[must_use]
+pub fn loads_with_page(module: &Module) -> bool {
+    let Some(name) = imported(module) else { return false };
+    let mut is_any = false;
+    each(&mut module.clone(), &name, &mut |call, _| is_any |= is_with_page(call));
+    is_any
+}
+
+/// Whether the options of the island that `call` makes load its code with the page. Those that are not written there may
+/// say anything, so they do not.
+fn is_with_page(call: &CallExpr) -> bool {
+    let options = match call.args.get(1).map(|options| options.expr.as_ref()) {
+        None => return true,
+        Some(Expr::Ident(name)) => return &*name.sym == "undefined",
+        Some(Expr::Object(object)) => &object.props,
+        Some(_) => return false,
+    };
+    options.iter().all(|option| {
+        let PropOrSpread::Prop(option) = option else { return false };
+        match option.as_ref() {
+            Prop::KeyValue(pair) if matches!(&pair.key, PropName::Ident(name) if &*name.sym == LOAD) => {
+                matches!(pair.value.as_ref(), Expr::Lit(Lit::Str(text)) if text.value.to_string_lossy() == WITH_PAGE)
+            }
+            Prop::KeyValue(pair) => matches!(&pair.key, PropName::Ident(_)),
+            Prop::Shorthand(name) => &*name.sym != LOAD,
+            _ => false,
+        }
+    })
 }
 
 /// Writes in the call at `span` of `file` that the code of its island is at `place`.

@@ -184,6 +184,11 @@ The server sends `103 Early Hints` with the critical CSS, fonts and island modul
 They go when the program has to wait for something, as the `loader`, before it answers. A page that is ready at once has its
 links in its own head. A client of HTTP/1.0 gets none (RFC 8297, section 2).
 
+The modules are the one of the runtime and those of the islands with the strategy `load` that the page and its layouts
+import, each with `rel=modulepreload`. An island that is a part of another has no module of its own there. An island whose
+options are not written in its call is not named, nor are the files with the texts of a language, which the server knows
+when it draws the page.
+
 ### `rt font add`
 
 ```ts

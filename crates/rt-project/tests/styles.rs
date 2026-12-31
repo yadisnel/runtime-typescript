@@ -82,7 +82,10 @@ impl<'a> Visit<'a> for Lists {
 
 /// Those of the pages of `files`. What the names of the classes and of the files end with is left out.
 fn lists(files: &[(&str, impl AsRef<[u8]>)], making: Making<'_>) -> Vec<Vec<String>> {
-    let analysis = built(files, making);
+    lists_of(&built(files, making))
+}
+
+fn lists_of(analysis: &Analysis) -> Vec<Vec<String>> {
     let router = analysis.checked.program.modules.iter().find(|module| module.name == APPLICATION).expect("a router");
     let mut lists = Lists::default();
     walk_module(&mut lists, &router.ast);
@@ -108,6 +111,21 @@ fn link(name: &str) -> String {
     format!("<link rel=\"stylesheet\" href=\"/_a/{name}\">")
 }
 
+/// The address of the only module of the browser of `analysis` whose name starts with `stem`.
+fn module_of(analysis: &Analysis, stem: &str) -> String {
+    let mut all = analysis.assets.outputs.iter().filter(|output| output.name.starts_with(stem));
+    let (Some(only), None) = (all.next(), all.next()) else { panic!("one module {stem}") };
+    format!("/_a/{}", only.name)
+}
+
+/// What a client is told of the modules `stems` before each page of `files`, and what the router says.
+fn told_of_modules(files: &[(&str, &str)], stems: &[&str]) -> (String, Vec<Vec<String>>) {
+    let analysis = built(files, FILES);
+    let told: Vec<String> =
+        stems.iter().map(|stem| format!("<{}>; rel=modulepreload", module_of(&analysis, stem))).collect();
+    (told.join(", "), lists_of(&analysis))
+}
+
 /// What a client is told of the sheet `name` before the page.
 fn hint(name: &str) -> String {
     format!("</_a/{name}>; rel=preload; as=style")
@@ -126,6 +144,52 @@ fn a_client_hears_of_the_fonts_of_a_page() {
     ];
     let told = "</_a/inter>; rel=preload; as=font; crossorigin".to_owned();
     assert_eq!(lists(&files, FILES), [[told, String::new(), String::new()]]);
+}
+
+const COUNTER: &str = "import { island, signal } from \"rt:ui\";\nfunction Counter() {\n  const [n, setN] = signal(0);\n  \
+                       return <button type=\"button\" onClick={() => setN(n() + 1)}>{n()}</button>;\n}\n";
+
+#[test]
+fn a_client_hears_of_the_modules_of_the_islands_that_load_with_the_page() {
+    let now = format!("{COUNTER}export const Now = island(Counter);\n");
+    let named = format!("{COUNTER}export const Named = island(Counter, {{ name: \"a\", load: \"load\" }});\n");
+    let later = format!("{COUNTER}export const Later = island(Counter, {{ load: \"visible\" }});\n");
+    let index = "import { Now } from \"../ui/now.tsx\";\nimport { Named } from \"../ui/named.tsx\";\n\
+                 import { Later } from \"../ui/later.tsx\";\n\
+                 export default () => <main><Now /><Named /><Later /></main>;\n";
+    let files = [
+        ("src/routes/index.tsx", index),
+        (
+            "src/routes/later.tsx",
+            "import { Later } from \"../ui/later.tsx\";\nexport default () => <main><Later /></main>;\n",
+        ),
+        ("src/routes/plain.tsx", "export default () => <h2>a</h2>;\n"),
+        ("src/ui/now.tsx", &now),
+        ("src/ui/named.tsx", &named),
+        ("src/ui/later.tsx", &later),
+    ];
+    let (told, lists) = told_of_modules(&files, &["rt.", "now.", "named."]);
+    assert_eq!(lists, [[told, String::new(), String::new()]]);
+}
+
+#[test]
+fn a_client_hears_of_the_sheets_before_the_modules() {
+    let page =
+        format!("{COUNTER}import \"./a.css\";\nexport const Now = island(Counter);\nexport default () => <Now />;\n");
+    let files = [("src/routes/index.tsx", &*page), ("src/routes/a.css", "button { top: 0 }")];
+    let (told, lists) = told_of_modules(&files, &["rt.", "index."]);
+    assert_eq!(lists, [[hint("a"), told, "button{top:0}".to_owned(), String::new(), link("a")]]);
+}
+
+#[test]
+fn a_client_does_not_hear_of_an_island_that_is_a_part_of_another() {
+    let inner = format!("{COUNTER}export const Inner = island(Counter);\n");
+    let outer = "import { island } from \"rt:ui\";\nimport { Inner } from \"./inner.tsx\";\n\
+                 const Box = () => <div><Inner /></div>;\nexport const Outer = island(Box);\n";
+    let page = "import { Outer } from \"../ui/outer.tsx\";\nexport default () => <Outer />;\n";
+    let files = [("src/routes/index.tsx", page), ("src/ui/outer.tsx", outer), ("src/ui/inner.tsx", &inner)];
+    let (told, lists) = told_of_modules(&files, &["rt.", "outer."]);
+    assert_eq!(lists, [[told, String::new(), String::new()]]);
 }
 
 #[test]
