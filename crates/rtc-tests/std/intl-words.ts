@@ -32,7 +32,8 @@ export function run(): string {
   }
 
   out.push(Intl.getCanonicalLocales(["en-us", "ES", "iw"]).join(), String(Intl.getCanonicalLocales().length));
-  out.push(String(Intl.supportedValuesOf("currency").includes("EUR")), String(Intl.supportedValuesOf("unit").length > 10));
+  out.push(...["EUR", "XAD"].map((code) => String(Intl.supportedValuesOf("currency").includes(code))));
+  out.push(String(Intl.supportedValuesOf("unit").length > 10));
   try {
     Intl.getCanonicalLocales("en us");
   } catch (error) {

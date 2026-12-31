@@ -10,6 +10,8 @@ export function run(): string {
   const parts = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZoneName: "short" });
   out.push(parts.formatToParts(date).map((part) => `${part.type}:${part.value}`).join("|"));
   out.push(long.formatRange(date, time + 7200000));
+  const english = new Intl.DateTimeFormat("en", { dateStyle: "long", timeStyle: "short", timeZone: "UTC" });
+  out.push(`${english.formatRange(date, time)} ${english.formatRange(date, time) === english.format(date)}`);
   out.push(parts.formatRangeToParts(time, time + 60000).map((part) => `${part.source}:${part.value}`).join("|"));
   out.push(new Intl.DateTimeFormat("ja-JP-u-ca-japanese", { dateStyle: "long" }).format(date));
   out.push(new Intl.DateTimeFormat("ar-SA", { dateStyle: "long" }).format(date));

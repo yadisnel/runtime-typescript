@@ -17,6 +17,9 @@ use super::relative::RelativeTimeFormat;
 use super::resolve::{self, InvalidOptions, Locales, Names, Options, PluralRules, Purpose};
 use super::tag::Tag;
 
+/// The Arab accounting dinar, which CLDR has among the currencies without a country and names in no language.
+const UNNAMED_CURRENCY: &str = "XAD";
+
 /// Ends each part of an answer.
 const END: char = '\u{1e}';
 /// Between the fields of a part.
@@ -298,13 +301,13 @@ impl<'a> Service<'a> {
         Ok(spaced(values))
     }
 
-    /// The codes of the currencies that some country has or had.
+    /// The codes of the currencies that some country has or had and that have a name.
     fn currencies(&self) -> Vec<&'a str> {
         let data = self.bundles.without_locale("curr");
         let map = data.and_then(|data| data.get("CurrencyMap")?.as_table());
         let countries = map.into_iter().flat_map(Table::iter).filter_map(|(_, of)| of.as_array());
         let entries = countries.flat_map(Array::iter).filter_map(|entry| entry.as_table()?.get("id"));
-        entries.filter_map(Value::as_str).collect()
+        entries.filter_map(Value::as_str).filter(|code| *code != UNNAMED_CURRENCY).collect()
     }
 
     /// The formatter of `kind` with the options that [`Service::resolve`] gave.
@@ -442,13 +445,13 @@ fn dates(format: &DateTimeFormat<'_>, about: char, value: &str) -> Option<String
         return Some(out);
     }
     let (start, end) = ends(value);
-    let parts = format.range_parts(whole(start), whole(end));
+    let (start, end) = (whole(start), whole(end));
     match about {
-        'r' => return Some(parts.into_iter().map(|(_, part)| part.text).collect()),
+        'r' => return Some(format.format_range(start, end)),
         's' => {}
         _ => return None,
     }
-    for (source, part) in parts {
+    for (source, part) in format.range_parts(start, end) {
         put_part(&mut out, &[&part.kind.name(), &part.text, &source.name()]);
     }
     Some(out)

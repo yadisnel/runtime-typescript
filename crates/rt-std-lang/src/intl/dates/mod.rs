@@ -271,6 +271,16 @@ impl<'a> DateTimeFormat<'a> {
         })
     }
 
+    /// The text of the time from `start` to `end`. Two that are shown the same have the text of [`Self::format`].
+    #[must_use]
+    pub fn format_range(&self, start: i64, end: i64) -> String {
+        let parts = self.range_parts(start, end);
+        if parts.iter().all(|(source, _)| *source == Source::Shared) {
+            return self.format(start);
+        }
+        parts.into_iter().map(|(_, part)| part.text).collect()
+    }
+
     /// The parts of the text of the time from `start` to `end`. Two that are shown the same are written once.
     #[must_use]
     pub fn range_parts(&self, start: i64, end: i64) -> Vec<(Source, Part)> {
