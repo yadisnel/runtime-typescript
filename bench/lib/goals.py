@@ -1,0 +1,63 @@
+"""What each scenario has to reach, and whether a result does."""
+
+import dataclasses
+
+
+@dataclasses.dataclass(frozen=True)
+class Goal:
+    """The number that a metric of `program` has to stay under, or to reach. With `other`, a part of what that program
+    has in the metric; with `metric`, a multiple of another metric of the same program."""
+
+    ending: str
+    limit: float
+    program: str = "rt"
+    at_least: bool = False
+    other: str | None = None
+    metric: str | None = None
+
+
+# The same order as axum: a tenth of what it serves at least.
+AS_AXUM = Goal("requests_per_second", 0.1, at_least=True, other="axum")
+GOALS = {
+    "plaintext": AS_AXUM,
+    "json": AS_AXUM,
+    "db": AS_AXUM,
+    "latency": Goal("p99.9_ms", 2, metric="p50_ms"),
+    "startup": Goal("startup_ms", 50),
+    "size": Goal("executable MB", 20, program="fullstack"),
+    "slow-clients": Goal("bytes for each request", 8192),
+    "dev-cycle": Goal("save_to_answer_ms", 300, program="modules-200"),
+    "client": Goal("requests_per_second", 0.9, program="rt client", at_least=True, other="reqwest"),
+}
+
+
+def compared(goal: Goal, name: str, targets: dict) -> tuple[float | None, str]:
+    """The number that the metric `name` has to keep to, and what it is. None when the result does not have it."""
+    if goal.other is not None:
+        found = targets.get(goal.other, {"metrics": {}})["metrics"].get(name)
+        what = f"{goal.limit:g} of {goal.other}"
+    elif goal.metric is not None:
+        found = targets[goal.program]["metrics"].get(name.removesuffix(goal.ending) + goal.metric)
+        what = f"{goal.limit:g} times {goal.metric}"
+    else:
+        return goal.limit, f"{goal.limit:g}"
+    return (None if found is None else found["mean"] * goal.limit), what
+
+
+def lines(result: dict) -> list[str]:
+    """A line for each metric with a goal: what it has to be and whether it is."""
+    goal, targets = GOALS.get(result["scenario"]), result["targets"]
+    if goal is None or goal.program not in targets:
+        return []
+    found = []
+    for name, numbers in targets[goal.program]["metrics"].items():
+        if not name.endswith(goal.ending):
+            continue
+        limit, what = compared(goal, name, targets)
+        asked = f"- {name} of {goal.program}: {'at least' if goal.at_least else 'under'} {what}"
+        if limit is None:
+            found.append(f"{asked}, not compared")
+            continue
+        is_met = numbers["mean"] >= limit if goal.at_least else numbers["mean"] < limit
+        found.append(f"{asked}, {'met' if is_met else 'not met'}")
+    return found

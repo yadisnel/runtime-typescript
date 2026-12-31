@@ -3,6 +3,8 @@
 import json
 import pathlib
 
+import goals
+
 BEGIN = "<!-- results: written by `bench/run.sh --table`, from bench/results -->"
 END = "<!-- end of the results -->"
 NOT_RUN = "not run"
@@ -11,7 +13,8 @@ THOUSAND = 1000
 
 def write(folder: pathlib.Path, day: str, result: dict) -> pathlib.Path:
     folder.mkdir(parents=True, exist_ok=True)
-    file = folder / f"{day}-{result['scenario']}-{result['machine']['arch']}.json"
+    slowed = "-slowed" if "slowed" in result else ""
+    file = folder / f"{day}-{result['scenario']}{slowed}-{result['machine']['arch']}.json"
     file.write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return file
 
@@ -44,11 +47,12 @@ def of_target(target: dict, name: str) -> dict | None:
 
 
 def newest(folder: pathlib.Path) -> list[dict]:
-    """The last result of each scenario on each architecture. The files begin with their day."""
+    """The last result of each scenario on each architecture, without those of a server slowed on purpose. The files
+    begin with their day."""
     last = {}
     for file in sorted(folder.glob("*.json")):
         result = json.loads(file.read_text(encoding="utf-8"))
-        if "targets" in result:
+        if "targets" in result and "slowed" not in result:
             last[(result["scenario"], result["machine"]["arch"])] = result
     return [last[key] for key in sorted(last)]
 
@@ -60,6 +64,8 @@ def table(results: list[dict]) -> str:
         where = f"{machine['cpu']}, {machine['cores']} cores, Linux {machine['kernel']}"
         title = f"### {result['scenario']}, {machine['arch']}"
         parts += [title, "", f"{result['day']}. {where}, commit `{result['commit'][:12]}`.", "", *rows(result), ""]
+        reached = goals.lines(result)
+        parts += [*reached, ""] if reached else []
     return "\n".join(parts)
 
 

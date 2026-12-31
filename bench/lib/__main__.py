@@ -1,4 +1,4 @@
-"""Measures a scenario of 057: `bench/run.sh <scenario>`, which prepares the applications before."""
+"""Measures a scenario: `bench/run.sh <scenario>`, which prepares the applications before."""
 
 import dataclasses
 import datetime
@@ -8,6 +8,7 @@ import pathlib
 import sys
 
 import answers
+import goals
 import loads
 import machine
 import options
@@ -16,6 +17,7 @@ import reference
 import report
 import scenarios
 import servers
+import slowdown
 import special
 import stats
 
@@ -40,8 +42,9 @@ def cool_round(measure) -> dict[str, float]:
     raise TooHot(f"heat slows the cores down in {MOST_REPEATS} rounds in a row")
 
 
-def measured(name: str, target: servers.Target, client, cpus: list[int], made: dict) -> dict[str, float]:
-    """A round of a scenario with one program."""
+def measured(asked, target: servers.Target, client, cpus: list[int], made: dict) -> dict[str, float]:
+    """A round of the scenario that is asked, with one program."""
+    name = asked.scenario
 
     def once() -> dict[str, float]:
         if name == "size":
@@ -57,7 +60,8 @@ def measured(name: str, target: servers.Target, client, cpus: list[int], made: d
         with servers.running(target, cpus, LOG) as (process, startup_ms):
             if name == "slow-clients":
                 return special.slow_clients(process.pid, servers.PORT)
-            return scenarios.round_of(scenarios.ALL[name], client, startup_ms)
+            with slowdown.slowed(process.pid, asked.slowed):
+                return scenarios.round_of(scenarios.ALL[name], client, startup_ms)
 
     return cool_round(once)
 
@@ -116,7 +120,7 @@ def run(given: list[str]) -> int:
         return 2
     targets = [servers.Target(name, tuple(made[name]["command"])) for name in names]
     client = scenarios.Client(others, made["oha"]["command"][0])
-    found = all_rounds(targets, asked.rounds, lambda target: measured(asked.scenario, target, client, own, made))
+    found = all_rounds(targets, asked.rounds, lambda target: measured(asked, target, client, own, made))
     day = datetime.date.today().isoformat()
     result = {
         "scenario": asked.scenario,
@@ -126,8 +130,10 @@ def run(given: list[str]) -> int:
         "versions": {name: tool["version"] for name, tool in made.items()},
         "targets": found,
     }
+    if asked.slowed:
+        result["slowed"] = asked.slowed
     file = report.write(asked.out, day, result)
-    print("\n".join([*report.rows(result), "", f"bench: {file}"]))
+    print("\n".join([*report.rows(result), "", *goals.lines(result), f"bench: {file}"]))
     problems = against_baseline(result) if asked.scenario == "reference" else []
     for problem in problems:
         print(f"bench: {problem}", file=sys.stderr)

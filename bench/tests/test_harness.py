@@ -21,6 +21,7 @@ import options  # noqa: E402
 import report  # noqa: E402
 import scenarios  # noqa: E402
 import servers  # noqa: E402
+import slowdown  # noqa: E402
 import special  # noqa: E402
 
 SPEC = importlib.util.spec_from_file_location("bench_main", LIB / "__main__.py")
@@ -56,7 +57,7 @@ http.server.HTTPServer(("127.0.0.1", int(os.environ["PORT"])), Handler).serve_fo
 """
 STUBS = {
     "taskset": '#!/bin/sh\nshift 2\nexec "$@"\n',
-    "wrk": '#!/bin/sh\necho "$@" >> "$BENCH_CALLS"\necho "Requests/sec: 1000.0"\n',
+    "wrk": '#!/bin/sh\necho "$@" >> "$BENCH_CALLS"\necho "Requests/sec: ${BENCH_RATE:-1000.0}"\n',
     "oha": '#!/bin/sh\necho "$@" >> "$BENCH_CALLS"\ncat "$BENCH_OHA"\n',
 }
 OHA = {
@@ -190,6 +191,52 @@ class Harness(unittest.TestCase):
         file.write_text(json.dumps(baseline), encoding="utf-8")
         self.assertIn("another machine", self.run_bench("reference", "--rounds", "1")[1])
 
+    def with_baseline(self) -> None:
+        """Makes the numbers of the load generators the baseline, with one time to start for every round."""
+        measure = scenarios.round_of
+        start = mock.patch.object(scenarios, "round_of", lambda scenario, client, _: measure(scenario, client, 40.0))
+        start.start()
+        self.addCleanup(start.stop)
+        self.assertEqual(self.run_bench("reference", "--rounds", "1")[0], 1)
+        baseline = self.result()
+        self.baselines.mkdir()
+        file = self.baselines / f"{baseline['machine']['arch']}.json"
+        file.write_text(json.dumps(baseline), encoding="utf-8")
+
+    def test_the_gate_passes_the_same_build_three_times_and_finds_one_that_is_slower(self):
+        self.with_baseline()
+        for rate in ("1000.0", "985.0", "1015.0"):
+            with mock.patch.dict(os.environ, {"BENCH_RATE": rate}):
+                code, out = self.run_bench("reference")
+            self.assertEqual(code, 0, out)
+        with mock.patch.dict(os.environ, {"BENCH_RATE": "850.0"}):
+            code, out = self.run_bench("reference")
+        self.assertEqual(code, 1)
+        for load in ("plaintext", "json"):
+            self.assertIn(f"bench: {load} requests_per_second: 850.000 against 1000.000, 15.0 % worse", out)
+
+    def test_the_gate_finds_a_latency_that_is_worse(self):
+        self.with_baseline()
+        slower = OHA | {"latencyPercentiles": OHA["latencyPercentiles"] | {"p99": 0.0023}}
+        (self.folder / "oha.json").write_text(json.dumps(slower), encoding="utf-8")
+        code, out = self.run_bench("reference")
+        self.assertEqual(code, 1)
+        self.assertIn("bench: json at 50 % p99_ms: 2.300 against 2.000, 15.0 % worse", out)
+
+    def test_the_server_that_is_slowed_is_the_one_measured(self):
+        with mock.patch.object(slowdown, "turns") as turns:
+            self.assertEqual(self.run_bench("reference", "--rounds", "2", "--slowed", "15")[0], 1)
+        self.assertEqual([call.args[1] for call in turns.call_args_list], [0.15, 0.15])
+        (file,) = (self.folder / "results").glob("*-reference-slowed-*.json")
+        self.assertEqual(json.loads(file.read_text(encoding="utf-8"))["slowed"], 15)
+        self.assertEqual(report.newest(self.folder / "results"), [])
+
+    def test_the_reference_takes_less_than_ten_minutes(self):
+        scenario = scenarios.ALL["reference"]
+        loaded = sum(scenarios.WARM_UP_SECONDS + load.seconds for load in scenario.loads.values())
+        rounds = options.read(["reference"]).rounds
+        self.assertLess(rounds * (loaded + len(scenario.rates) * scenario.rate_seconds), 600)
+
     def test_the_gate_fails_when_the_program_does_not_answer(self):
         self.assertEqual(self.run_bench("reference", "--rounds", "1")[0], 1)
         baseline = self.result()
@@ -279,6 +326,32 @@ class Harness(unittest.TestCase):
             bench.cool_round(dict)
 
 
+class Slowdown(unittest.TestCase):
+    def test_the_process_stands_still_its_part_of_each_turn_and_ends_running(self):
+        waits, signals = [], []
+
+        class Over:
+            def wait(self, seconds: float) -> bool:
+                waits.append(seconds)
+                return len(waits) == 5
+
+        with mock.patch.object(os, "kill", lambda process, given: signals.append((process, given.name))):
+            slowdown.turns(7, 0.25, Over())
+        self.assertEqual(signals, [(7, "SIGSTOP"), (7, "SIGCONT")] * 2)
+        running, still = waits[0], waits[1]
+        self.assertAlmostEqual(still / (running + still), 0.25)
+
+    def test_a_process_that_has_ended_ends_the_turns(self):
+        with mock.patch.object(os, "kill", side_effect=ProcessLookupError):
+            with slowdown.slowed(7, 15):
+                pass
+
+    def test_nothing_touches_a_server_that_is_not_slowed(self):
+        with mock.patch.object(slowdown, "turns") as turns, slowdown.slowed(7, 0):
+            pass
+        turns.assert_not_called()
+
+
 class Machine(unittest.TestCase):
     def test_the_cores_are_apart(self):
         self.assertEqual(machine.split([0, 1, 2, 3], None), ([0, 1], [2, 3]))
@@ -315,7 +388,8 @@ class Options(unittest.TestCase):
         self.assertEqual((asked.targets, asked.rounds, asked.cores), (options.TARGETS, 3, None))
 
     def test_wrong_arguments_are_refused(self):
-        for given in ("nothing", "json --targets deno", "json --targets rt,rt", "json --rounds 0"):
+        wrong = ["nothing", "json --targets deno", "json --targets rt,rt", "json --rounds 0"]
+        for given in [*wrong, "json --slowed 15", "reference --slowed 100"]:
             with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
                 options.read(given.split())
 

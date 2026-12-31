@@ -6,6 +6,7 @@ Scenarios, their method and targets.
 
 ```ts
 bench/run.sh <scenario> [--rounds 3] [--cores <n>] [--targets rt,node,bun,axum] [--out bench/results/]
+bench/run.sh reference --slowed <percent>
 bench/run.sh --table
 ```
 
@@ -14,9 +15,14 @@ with the machine and the versions, and prints the table. The server has `--cores
 the load generator has the others. The applications take turns in each round, each with 10 connections to the database for
 each core. One that does not start, that answers something else or whose load has an error has its reason in the table in
 place of its numbers. A round in which heat slowed a core down is measured again.
+After the table comes each number that the scenario has to reach, and whether it does. The same order as axum means at
+least a tenth of its requests per second.
 
 `--table` writes the table of `bench/README.md` from the last result of each scenario on each architecture. The run ends
 with 1 when `reference` finds a problem, and with 2 when an argument is wrong or something that it needs is missing.
+
+`--slowed 15` is for the test of the gate: the server of `reference` stands still 15 % of the time, and the run has to end
+with 1. Its result has another name and no place in the table.
 
 ### `scenario plaintext`
 

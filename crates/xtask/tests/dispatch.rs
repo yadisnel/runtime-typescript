@@ -119,6 +119,8 @@ fn suites_pass_without_a_folder_and_pending_gates_fail() {
     std::fs::create_dir_all(root.join("bench/scenarios/reference")).expect("dir");
     run(&root, &mut shell, &["bench-reference"]).expect("bench");
     assert_eq!(shell.lines, ["bash bench/run.sh reference"]);
+    let mut worse = Recorder { fail_on: Some("bench/run.sh"), ..Recorder::default() };
+    assert!(matches!(run(&root, &mut worse, &["bench-reference"]), Err(Error::Failed(_))));
     assert!(matches!(run(&root, &mut shell, &["fuzz"]), Err(Error::Usage(_))));
     std::fs::remove_dir_all(root).expect("cleanup");
 }

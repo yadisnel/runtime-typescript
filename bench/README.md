@@ -14,6 +14,9 @@ scripts/test-linux.sh -- bench/run.sh --table
 of a machine that was doing something else is of no use: the spread next to each mean, half of the distance between the best
 round and the worst, says how much the rounds vary.
 
+`cargo xtask bench-reference` runs the scenario `reference` against the baseline of the machine, and fails when a number is
+more than 10 % worse. `bench/run.sh reference --slowed 15` shows that it finds a server that is 15 % slower.
+
 ## Results
 
 <!-- results: written by `bench/run.sh --table`, from bench/results -->
