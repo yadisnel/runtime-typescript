@@ -61,7 +61,9 @@ class are of that type, since it has a private or protected member, and the prog
 A call runs a static method only when its class has every member that the type of the receiver asks for.
 `JSON.stringify` only reads its value, and calls every `toJSON` and accessor that an object inside may have.
 
-What a function throws is told apart from what it returns, also in a function that its caller gives.
+What a function throws is told apart from what it returns, also in a function that its caller gives. `String` of a value
+that holds nothing, as a number, throws nothing and keeps nothing, since no `toString` runs. Of a string, it is the same
+string.
 
 A variable of a module that some code assigns and no code that runs reads keeps nothing, and the executable does not store
 what is assigned to it. An exported variable counts as read, and so does one whose new value comes from the old one

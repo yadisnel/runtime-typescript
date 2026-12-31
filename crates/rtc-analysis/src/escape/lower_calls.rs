@@ -6,7 +6,7 @@ use rtc_types::intern::{Predicate, Type, TypeId, is_construct_key, well_known};
 use rtc_types::lang_kinds::PUSH;
 
 use crate::compat::given_by;
-use crate::escape::facts::{is_core_value, may_be_text};
+use crate::escape::facts::{holds_nothing, is_core_value, may_be_text};
 use crate::escape::graph::{Label, Level, Reason, Var};
 use crate::escape::lower::Lower;
 use crate::escape::ops::{AllocationKind, Argument, CallOp, CalleeOp, Join, Member, Op};
@@ -65,17 +65,39 @@ impl<'p> Lower<'_, 'p> {
         let ty = self.model.program.union_signature(self.file, node.span()).or_else(|| self.type_of(callee));
         self.keep_this(this, ty);
         let rest = if self.is_native_call(&callees, callee) { None } else { self.rest(&callees, ty) };
-        let arguments = self.packed(arguments, rest, node);
+        let mut arguments = self.packed(arguments, rest, node);
         let result = self.result(&callees, node);
+        let thrown = self.thrown_by(&callees, &mut arguments, result);
         if is_unused {
             self.push(Op::Unused(result));
         }
-        let (named, thrown, member) = (self.named_environment(callee), self.thrown, Member::Value);
+        let (named, member) = (self.named_environment(callee), Member::Value);
         self.push(Op::Call(CallOp { callees, this, named, arguments, rest, result, thrown, join, member }));
         for given in text.into_iter().chain(of_kinds) {
             self.push(Op::Flow(given, result));
         }
         Some(result)
+    }
+
+    /// Whether a call gives the text of a value that holds nothing, as `String(4)`: no method of the value runs, so
+    /// what `String` throws for the objects of other calls does not come from this one.
+    fn is_text_of_bare(&self, callees: &[CalleeOp], arguments: &[Argument]) -> bool {
+        let [CalleeOp::Functions(ids)] = callees else { return false };
+        let is_bare = |argument: &Argument| !argument.spread && holds_nothing(self.model, argument.ty);
+        ids.len() == 1 && self.facts.gives_text(ids[0]) && arguments.iter().all(is_bare)
+    }
+
+    /// Where what a call throws goes. The text of a value that holds nothing throws nothing of the program, and keeps
+    /// none of the `arguments`: it only may give one as its `result`.
+    fn thrown_by(&mut self, callees: &[CalleeOp], arguments: &mut [Argument], result: Var) -> Var {
+        if !self.is_text_of_bare(callees, arguments) {
+            return self.thrown;
+        }
+        for argument in arguments {
+            self.push(Op::Flow(argument.value, result));
+            argument.value = self.nothing();
+        }
+        self.var()
     }
 
     /// Moves to the heap `this`, the object that a function of type `ty` is called on, when the type says what its `this`
@@ -317,8 +339,8 @@ impl<'p> Lower<'_, 'p> {
         let mut out = Vec::new();
         for arg in args {
             let spread = arg.spread.is_some();
-            let argument = self.argument(&arg.expr, spread);
-            out.push(argument.unwrap_or_else(|| Argument { value: self.nothing(), spread, ty: None }));
+            let (argument, ty) = (self.argument(&arg.expr, spread), self.type_of(&arg.expr));
+            out.push(argument.unwrap_or_else(|| Argument { value: self.nothing(), spread, ty }));
         }
         out
     }

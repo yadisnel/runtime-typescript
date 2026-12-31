@@ -11,7 +11,7 @@ use crate::Options;
 use crate::compat::{admits, gives_promise, has_no_literal, is_function, may_be_library};
 use crate::escape::held;
 use crate::model::{ClassId, ClassInfo, FunctionId, FunctionKind, Model, key_name, member_name};
-use crate::reach::Reach;
+use crate::reach::{Reach, exported};
 use crate::served::{self, Served};
 use crate::shapes::rest_type;
 use crate::unread;
@@ -19,6 +19,9 @@ use crate::uses::{MemberUseKind, Uses};
 
 /// The function of `Object` that copies the properties of objects to another.
 const ASSIGN: &str = "assign";
+
+/// The function that gives the text of any value.
+const STRING: (&str, &str) = ("rt:lang/globals.ts", "String");
 
 /// The facts.
 #[derive(Debug, Default)]
@@ -53,11 +56,18 @@ pub struct Facts {
     pub unread: BTreeSet<SymbolId>,
     /// The `fetch` functions that only the server calls.
     pub served: Vec<Served>,
+    /// The function `String`.
+    text: Option<FunctionId>,
     /// The native functions declared not to keep their arguments.
     pub nocapture: BTreeSet<String>,
 }
 
 impl Facts {
+    /// Whether `function` is `String`.
+    pub fn gives_text(&self, function: FunctionId) -> bool {
+        self.text == Some(function)
+    }
+
     /// The facts of the program of `model`, of which `reach` runs.
     #[must_use]
     pub fn new(model: &Model<'_>, reach: &Reach, options: &Options) -> Self {
@@ -69,6 +79,7 @@ impl Facts {
             promising: promising(model),
             served: served::find(model),
             unread: unread::find(model, reach, options.debugger),
+            text: exported(model, STRING).and_then(|symbol| model.function_of(symbol)),
             nocapture: options.nocapture.clone(),
             ..Facts::default()
         };
