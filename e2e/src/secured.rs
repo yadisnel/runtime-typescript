@@ -1,7 +1,10 @@
 //! A connection with TLS, for [`crate::client::Client`].
 
+use std::fs;
 use std::io::{self, ErrorKind, Read, Write};
 use std::net::TcpStream;
+use std::path::Path;
+use std::process::Command;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -9,9 +12,25 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use rt_tls::{ClientConfig, Connection, ENTROPY_LEN, Trust};
 use rt_x509::Certificate;
 
+use crate::toolchain::done;
+
 const PATIENCE: Duration = Duration::from_secs(10);
 /// The most bytes that one read of the socket gives.
 const PIECE: usize = 1 << 16;
+
+/// Writes a new certificate for `name` and its key in `folder`: `cert.pem` and `key.pem`.
+///
+/// # Panics
+///
+/// When `openssl` does not make them.
+pub fn certify(folder: &Path, name: &str) -> Vec<Certificate> {
+    let mut command = Command::new("openssl");
+    command.args(["req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes", "-days", "30"]);
+    command.args(["-subj", &format!("/CN={name}"), "-addext", &format!("subjectAltName=DNS:{name}")]);
+    done(command.args(["-keyout", "key.pem", "-out", "cert.pem"]).current_dir(folder));
+    let pem = fs::read_to_string(folder.join("cert.pem")).expect("the certificate");
+    Certificate::from_pem_all(&pem).expect("a certificate")
+}
 
 /// The side of the client.
 #[derive(Debug)]

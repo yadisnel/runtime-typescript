@@ -14,8 +14,9 @@ use std::thread;
 use std::time::Duration;
 
 use rt_e2e::peer::{Peer, printed};
+use rt_e2e::secured::certify;
 use rt_e2e::server::{Server, free_port};
-use rt_e2e::toolchain::{Toolchain, done};
+use rt_e2e::toolchain::Toolchain;
 
 const PATIENCE: Duration = Duration::from_secs(10);
 const HERE: SocketAddr = SocketAddr::new(std::net::IpAddr::V4(Ipv4Addr::LOCALHOST), 0);
@@ -122,10 +123,7 @@ none: 200 GET /none HTTP/1.1
 fn secured() -> (Server, String) {
     let program = toolchain().program_set("secured", &folder(), "http_port = 0\n");
     let place = program.parent().expect("a folder");
-    let mut command = Command::new("openssl");
-    command.args(["req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes", "-days", "30"]);
-    command.args(["-subj", "/CN=secure.test", "-addext", "subjectAltName=DNS:secure.test"]);
-    done(command.args(["-keyout", "key.pem", "-out", "cert.pem"]).current_dir(place));
+    certify(place, "secure.test");
     let pem = fs::read_to_string(place.join("cert.pem")).expect("the certificate");
     let address = SocketAddr::from((Ipv4Addr::LOCALHOST, free_port()));
     (Server::run_on(Command::new(&program).current_dir(place), &[("RT_CORES", "2")], address), pem)

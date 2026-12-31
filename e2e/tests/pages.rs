@@ -3,13 +3,14 @@
 
 #![cfg(target_os = "linux")]
 
-use std::net::SocketAddr;
+use std::net::{Ipv4Addr, SocketAddr};
 use std::path::Path;
 use std::process::Command;
 use std::time::{Duration, Instant};
 
 use rt_e2e::client::Client;
-use rt_e2e::server::Server;
+use rt_e2e::secured::certify;
+use rt_e2e::server::{Server, free_port};
 use rt_e2e::toolchain::{Toolchain, done};
 
 const HTML: &str = "text/html; charset=utf-8";
@@ -111,10 +112,19 @@ fn early_hints(client: &mut Client) {
 }
 
 /// A client of HTTP/2 is told the same, in a head of its own before the one of the page.
-fn early_hints_of_http2(address: SocketAddr) {
+#[test]
+fn a_client_of_http2_hears_of_what_a_page_needs_before_it() {
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR"));
+    let settings = "\n[tls]\nhttp_port = 0\nmode = \"files\"\ncert = \"cert.pem\"\nkey = \"key.pem\"\n";
+    let program = Toolchain::install(folder).program_set("pages", &folder.join("pages-http2"), settings);
+    let place = program.parent().expect("a folder");
+    certify(place, "localhost");
+    let address = SocketAddr::from((Ipv4Addr::LOCALHOST, free_port()));
+    let server = Server::run_on(Command::new(&program).current_dir(place), &[("RT_CORES", "1")], address);
     let mut curl = Command::new("curl");
-    curl.args(["--silent", "--show-error", "--max-time", "30", "--http2-prior-knowledge", "--output", "/dev/null"]);
-    let output = done(curl.args(["--dump-header", "-", &format!("http://{address}/early")]));
+    curl.args(["--silent", "--show-error", "--max-time", "30", "--http2", "--cacert", "cert.pem"]);
+    curl.args(["--output", "/dev/null", "--dump-header", "-", &format!("https://localhost:{}/early", address.port())]);
+    let output = done(curl.current_dir(place));
     let heads = String::from_utf8(output.stdout).expect("the heads are a text");
     let heads: Vec<&str> = heads.trim_end().split("\r\n\r\n").collect();
     let [early, page] = heads[..] else { panic!("{heads:?}") };
@@ -122,6 +132,7 @@ fn early_hints_of_http2(address: SocketAddr) {
     for (kind, count) in [("rel=preload; as=style", 2), ("rel=modulepreload", 2)] {
         assert_eq!(early.matches(kind).count(), count, "{kind}: {early}");
     }
+    assert_eq!(server.stop().code, Some(0));
 }
 
 /// The image in each format, the font and the file that a page names, all of them where the page says.
@@ -172,7 +183,6 @@ fn a_site_answers_with_its_pages_and_its_files() {
     streams(&mut client);
     style_sheets(&mut client);
     early_hints(&mut client);
-    early_hints_of_http2(server.address);
     images_and_fonts(&mut client);
     files_of_the_site(&mut client);
     assert_eq!(server.stop().code, Some(0));

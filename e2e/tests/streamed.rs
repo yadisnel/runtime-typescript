@@ -165,7 +165,10 @@ fn each_chunk_reaches_the_client_when_it_is_made() {
 fn the_time_of_a_request_goes_on_while_its_body_comes() {
     let (program, _) = program("streamed-late");
     let server = Server::start(&program, &[]);
-    assert_eq!(Client::connect(server.address).get("/late").body, "200 tick 1 tick 2 ETIMEDOUT 0");
+    // The route asks the server for its other route, so it needs the port in the address of the request.
+    let mut client = Client::connect(server.address);
+    client.send(format!("GET /late HTTP/1.1\r\nhost: {}\r\n\r\n", server.address).as_bytes());
+    assert_eq!(client.answer().body, "200 tick 1 tick 2 ETIMEDOUT 0");
     assert_eq!(server.stop().code, Some(0));
 }
 
