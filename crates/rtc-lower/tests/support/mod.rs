@@ -225,6 +225,11 @@ fn rounded(value: f64, ty: &Type) -> f64 {
     if *ty == Type::F32 { f64::from(value.to_string().parse::<f32>().expect("a number")) } else { value }
 }
 
+/// The value of the float type `ty` nearest to an integer.
+fn nearest(value: i128, ty: &Type) -> f64 {
+    if *ty == Type::F32 { f64::from(value.to_string().parse::<f32>().expect("a number")) } else { float_of(value) }
+}
+
 /// What a binary operator gives for two floats.
 fn of_floats(op: BinaryOp, a: f64, b: f64) -> f64 {
     match op {
@@ -454,8 +459,8 @@ impl Frame<'_, '_> {
             ConvertOp::Uext => Data::Int(wrapped(unsigned(self.int(arg), self.bits(arg)), bits())),
             ConvertOp::Sext => Data::Int(self.int(arg)),
             ConvertOp::Trunc => Data::Int(wrapped(i128::from(self.int(arg)), bits())),
-            ConvertOp::Uitof => Data::Float(rounded(float_of(unsigned(self.int(arg), self.bits(arg))), ty)),
-            ConvertOp::Sitof => Data::Float(rounded(float_of(i128::from(self.int(arg))), ty)),
+            ConvertOp::Uitof => Data::Float(nearest(unsigned(self.int(arg), self.bits(arg)), ty)),
+            ConvertOp::Sitof => Data::Float(nearest(i128::from(self.int(arg)), ty)),
             ConvertOp::Ftosi => Data::Int(saturated(self.float(arg))),
             ConvertOp::Ftoui => {
                 let digits = format!("{:.0}", self.float(arg).trunc());

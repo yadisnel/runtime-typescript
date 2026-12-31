@@ -5,6 +5,7 @@ import { type Result, err, ok } from "rt:result";
 import { notFinite, notNumber, outOfRange } from "./errors.ts";
 import { bigintLow, fitting, greatestOf, leastOf, nearest, wrapped } from "./native.ts";
 import { hasExponent, holdsNumber, integerOf, isInteger, parsed } from "./parse.ts";
+import { single } from "./single.ts";
 import type { IntSource, IntType, NumError, NumSource } from "./types.ts";
 
 const TEN = 10;
@@ -219,7 +220,7 @@ function float(value: NumSource): Plain {
  * ```
  */
 export function f32(value: NumSource): f32 {
-  return nearest<Plain, f32>(float(value));
+  return nearest<Plain, f32>(typeof value === "bigint" ? single(value) : float(value));
 }
 
 /**

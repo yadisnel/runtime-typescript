@@ -124,6 +124,9 @@ impl FunctionCx<'_, '_> {
         match (&ty, to) {
             (ty, to) if ty == to => value,
             (_, Type::F64) => self.as_float(value),
+            // Through a `number` it would be rounded twice.
+            (Type::I64, Type::F32) => self.convert_op(ConvertOp::Sitof, value, Type::F32),
+            (Type::U64, Type::F32) => self.convert_op(ConvertOp::Uitof, value, Type::F32),
             (_, Type::F32) => {
                 let number = self.as_float(value);
                 self.convert_op(ConvertOp::Ftrunc, number, Type::F32)
