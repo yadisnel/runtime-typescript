@@ -26,6 +26,23 @@ fn module(name: &str, manifest: &str, routes: &[&str]) -> Option<String> {
 }
 
 #[test]
+fn a_host_of_the_manifest_has_a_folder_of_routes() {
+    let folder = std::env::temp_dir().join(format!("rt-hosts-{}", std::process::id()));
+    let of_host = folder.join("src/routes/(host=a.example)");
+    fs::create_dir_all(&of_host).expect("the folder");
+    fs::write(of_host.join("index.ts"), "").expect("the file");
+    let place = folder.canonicalize().expect("the folder").join("rt.toml");
+    let codes = |hosts: &str| {
+        let project = Project::of(&place, &format!("{MANIFEST}[routing]\nhosts = [{hosts}]\n")).expect("a project");
+        let found = project.entries(&Disk, &project.context().expect("the packages")).diagnostics;
+        found.iter().map(|one| one.code).collect::<Vec<_>>()
+    };
+    assert_eq!(codes("\"b.example\", \"a.example\""), [""; 0]);
+    assert_eq!(codes("\"b.example\""), ["route::host"]);
+    fs::remove_dir_all(&folder).expect("the folder");
+}
+
+#[test]
 fn each_pattern_has_its_parameters_and_its_addresses() {
     let routes = [
         "index.tsx",
