@@ -3,7 +3,7 @@
 
 use crate::tuples::TupleShape;
 use crate::type_order::{Declared, Orders};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use crate::layers::{LayeredMap, LayeredSet, LayeredVec};
 
@@ -634,15 +634,16 @@ impl Interner {
         if flat.contains(&well_known::TRUE) && flat.contains(&well_known::FALSE) {
             flat.push(well_known::BOOLEAN);
         }
-        let has = |flat: &[TypeId], id| flat.contains(&id);
+        let wide = [well_known::BOOLEAN, well_known::NUMBER, well_known::BIGINT, well_known::STRING];
+        let [has_boolean, has_number, has_bigint, has_string] = wide.map(|id| flat.contains(&id));
         let mut kept: Vec<TypeId> = flat
             .iter()
             .copied()
             .filter(|id| match self.get(*id) {
-                Type::BooleanLiteral(_) => !has(&flat, well_known::BOOLEAN),
-                Type::NumberLiteral(_) => !has(&flat, well_known::NUMBER),
-                Type::BigIntLiteral(_) => !has(&flat, well_known::BIGINT),
-                Type::StringLiteral(_) | Type::Template { .. } => !has(&flat, well_known::STRING),
+                Type::BooleanLiteral(_) => !has_boolean,
+                Type::NumberLiteral(_) => !has_number,
+                Type::BigIntLiteral(_) => !has_bigint,
+                Type::StringLiteral(_) | Type::Template { .. } => !has_string,
                 _ => true,
             })
             .collect();
@@ -685,13 +686,22 @@ impl Interner {
     /// Drops from the members of a union the literals that a template literal type of it has.
     fn drop_texts_of_templates(&mut self, members: &mut Vec<TypeId>) {
         let is_template = |id: &TypeId| matches!(self.get(*id), Type::Template { .. }) && !self.waits(*id);
-        let templates: Vec<TypeId> = members.iter().copied().filter(is_template).collect();
-        members.retain(|id| !templates.iter().any(|template| id != template && self.is_text_of(*id, *template)));
-    }
-
-    /// Whether `id` is a literal with one of the texts of `template`.
-    fn is_text_of(&mut self, id: TypeId, template: TypeId) -> bool {
-        matches!(self.get(id), Type::StringLiteral(_)) && self.text_fits(id, template)
+        // By how each one begins: the addresses of an application are as many as its pages, and so are their templates.
+        let mut templates: BTreeMap<usize, HashMap<String, Vec<TypeId>>> = BTreeMap::new();
+        for id in members.iter().filter(|id| is_template(id)) {
+            let Type::Template { texts, .. } = self.get(*id) else { continue };
+            let start = &texts[0];
+            templates.entry(start.len()).or_default().entry(start.clone()).or_default().push(*id);
+        }
+        if templates.is_empty() {
+            return;
+        }
+        members.retain(|id| {
+            let Type::StringLiteral(text) = self.get(*id) else { return true };
+            let starts = templates.range(..=text.len()).filter_map(|(length, alike)| alike.get(text.get(..*length)?));
+            let near: Vec<TypeId> = starts.flatten().copied().collect();
+            !near.into_iter().any(|template| self.text_fits(*id, template))
+        });
     }
 
     /// Notes that a tuple of `elements` fits an array of `element` that can be written.

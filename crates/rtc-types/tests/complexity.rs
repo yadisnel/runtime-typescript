@@ -55,3 +55,38 @@ fn an_intersection_is_not_compared_with_each_member_of_another_large_union() {
     assert_eq!(numbers(&unions(7)), [2859]);
     assert_eq!(numbers(&unions(6)), []);
 }
+
+/// The addresses of an application, with a question or a hash after each one, and an option that may be absent.
+#[test]
+fn a_link_is_checked_against_the_addresses_of_a_large_application() {
+    let pages: Vec<String> = (0..2_000).map(|page| format!("'/pages/{page}'")).collect();
+    let links: Vec<String> = (0..200).map(|link| format!("link({{ to: '/pages/{link}?a=b' }});")).collect();
+    let program = |last: &str| {
+        format!(
+            "type Page = {};
+type Address = Page | `${{Page}}?${{string}}` | `${{Page}}#${{string}}`;
+function link(options: {{ to: Address; count?: number }}): void {{
+  console.log(options.to ?? '');
+}}
+{}
+link({{ to: {last} }});
+",
+            pages.join(" | "),
+            links.join("\n"),
+        )
+    };
+    assert_eq!(numbers(&program("'/pages/1999#end'")), []);
+    assert_eq!(numbers(&program("'nowhere at all'")), [2322]);
+}
+
+/// A union leaves out the texts that a template of it has, whatever the template begins with.
+#[test]
+fn a_text_of_a_template_is_no_member_beside_it() {
+    let program = "type Mixed = 'a1' | 'b' | 'end-z' | 'é1' | '' | `a${number}` | `${string}-z` | `é${number}`;
+export function kept(value: Mixed): 'b' | '' | `a${number}` | `${string}-z` | `é${number}` {
+  return value;
+}
+export const wrong: 'b' | `a${number}` = '' as Mixed;
+";
+    assert_eq!(numbers(program), [2322]);
+}

@@ -343,10 +343,10 @@ impl Checker {
 
     /// `ty` with each type parameter in it that may be something else than an `implied` one, together with it.
     fn meet_params(&mut self, ty: TypeId, implied: TypeId) -> TypeId {
-        let members: Vec<TypeId> = self
-            .types
-            .members(ty)
-            .into_iter()
+        let members = self.types.members(ty);
+        let met: Vec<TypeId> = members
+            .iter()
+            .copied()
             .map(|member| {
                 let is_open = |m: &TypeId| matches!(self.types.get(*m), Type::Param(_) | Type::Utility { .. });
                 let open = self.types.conjuncts(member).iter().any(is_open);
@@ -357,7 +357,7 @@ impl Checker {
                 }
             })
             .collect();
-        self.types.union(&members)
+        if met == members { ty } else { self.types.union(&met) }
     }
 
     /// A function of which nothing else is known: it takes any arguments and gives a value that is not checked.

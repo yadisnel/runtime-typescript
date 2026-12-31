@@ -116,10 +116,13 @@ impl Checker {
     /// The type of the operand or of the branch `expr`, of type `ty`, beside one of type `other`. The literals that a
     /// conditional gives are taken like one written in its place.
     pub(crate) fn taken_beside(&mut self, expr: &Expr, ty: TypeId, other: TypeId) -> TypeId {
+        let mut given = Vec::new();
+        if !results(expr, &mut given) {
+            return ty;
+        }
         let other = self.non_null(other);
         let Some(native) = self.numeric_operand(other).and_then(Numeric::native) else { return ty };
-        let mut given = Vec::new();
-        if !results(expr, &mut given) || !given.iter().all(|literal| native.takes_literal(*literal).is_ok()) {
+        if !given.iter().all(|literal| native.takes_literal(*literal).is_ok()) {
             return ty;
         }
         let taken = self.types.intern(Type::Native(native));

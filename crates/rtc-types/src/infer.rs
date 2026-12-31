@@ -251,7 +251,8 @@ impl Checker {
         }
         let nullish = [well_known::NULL, well_known::UNDEFINED];
         let mut kept = Vec::new();
-        for member in self.types.members(ty) {
+        let members = self.types.members(ty);
+        for member in members.iter().copied() {
             // A type that waits for a type parameter is what is known of it when that may be nothing.
             let known = self.types.members(self.read_as(member));
             if known.iter().any(|m| nullish.contains(m)) {
@@ -260,7 +261,8 @@ impl Checker {
                 kept.push(member);
             }
         }
-        let kept = self.types.union(&kept);
+        // Most types have neither, and the union of the addresses of a large application has thousands of members.
+        let kept = if kept == members { ty } else { self.types.union(&kept) };
         self.present(kept)
     }
 
