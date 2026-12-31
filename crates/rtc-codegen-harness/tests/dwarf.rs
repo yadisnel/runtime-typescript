@@ -29,6 +29,7 @@ global 0 @src/app.ts#count: i64
 global 1 @src/app.ts#count.@ready: i1
 declare @src/db.ts#save(struct<0>) -> i64
 declare @src/db.ts#total(bigint, null) -> undefined
+declare @src/db.ts#look(ptr) -> i64
 
 fn @_start(v0: struct<0>, v1: struct<2>, v2: bigint, v3: null) -> void span(src/app.ts:1:1) {
 block0:
@@ -43,6 +44,8 @@ block0:
     v9 = call @src/app.ts#sums(v4)
     v10 = call @src/app.ts#local(v6)
     v11 = call @src/app.ts#stops(v4)
+    v12 = strconst "Ada"
+    v13 = call @src/app.ts#greets(v12, v5)
     return
 }
 
@@ -134,6 +137,32 @@ block3:
     v10 = load_field v9, 0
     return v1
 }
+
+fn @src/app.ts#greets(v0: str, v1: i1) -> i64 span(src/app.ts:90:1) {
+    inlined @src/app.ts#greeting span(src/app.ts:95:1) at(src/app.ts:92:5)
+    local first v2
+    local user v4
+    local user v4 in 1
+    local either v7
+block0:
+    v2 = alloc_stack struct<0>
+    store_field v2, 0, v0
+    v3 = alloc_stack struct<0>
+    store_field v3, 0, v0
+    v4 = cast.ptr v3
+    v5 = call @src/db.ts#save(v2) span(96:3 in 1)
+    v6 = call @src/db.ts#save(v3) span(97:3 in 1)
+    branch v1, block1, block2
+block1:
+    jump block3(v4)
+block2:
+    v8 = alloc_stack struct<1>
+    v9 = cast.ptr v8
+    jump block3(v9)
+block3(v7: ptr):
+    v10 = call @src/db.ts#look(v7)
+    return v10
+}
 "#;
 const DATABASE: &str = r#"module "src/db.ts"
 file "src/db.ts"
@@ -143,6 +172,13 @@ union 0 = struct<0> | undefined
 fn @src/db.ts#save(v0: struct<0>) -> i64 span(src/db.ts:100:3) {
 block0:
     v1 = iconst.i64 1 span(src/db.ts:101:7)
+    return v1
+}
+
+fn @src/db.ts#look(v0: ptr) -> i64 span(src/db.ts:130:1) {
+    local seen v0
+block0:
+    v1 = iconst.i64 1
     return v1
 }
 
@@ -200,7 +236,9 @@ fn address_of(file: &ElfFile<'_>, name: &str) -> u64 {
 #[test]
 fn the_lines_and_the_functions_are_those_of_the_back_end() {
     on_both(|objects, file, dwarf, units| {
-        assert_eq!(units.iter().map(Entry::name).collect::<Vec<_>>(), ["src/app.ts", "src/db.ts"]);
+        assert_eq!(units.iter().map(Entry::name).collect::<Vec<_>>(), ["src/app.ts", "src/db.ts", "@program"]);
+        // The unit of the program has the numbers of its types and no code.
+        let units = &units[..2];
         for (object, unit) in objects.iter().zip(units) {
             let mut expected = Vec::new();
             let mut ranges = Vec::new();
@@ -308,6 +346,87 @@ fn the_variables_are_known_where_a_debugger_statement_stops() {
             assert!(at(stop).is_some() && at(stop) == at(after), "{name} at {stop} and {after}: {places:?}");
         }
     });
+}
+
+/// The unit with the numbers of the types, and the number and the name of each one.
+fn numbers(units: &[Entry]) -> Vec<(u64, String)> {
+    let types = units.iter().find(|unit| unit.name() == "@program").expect("the unit of the program").child("rt_types");
+    assert_eq!((types.tag, types.number(dw::DW_AT_byte_size)), (dw::DW_TAG_enumeration_type, 4));
+    types.children.iter().map(|one| (one.number(dw::DW_AT_const_value), one.name().to_owned())).collect()
+}
+
+#[test]
+fn a_variable_of_an_interface_is_described_as_the_object_that_it_has() {
+    on_both(|_, _, dwarf, units| {
+        let unit = &units[0];
+        let greets = unit.child("src/app.ts::greets");
+        let end = greets.number(dw::DW_AT_low_pc) + greets.number(dw::DW_AT_high_pc);
+        let call = greets.children.iter().find(|one| one.tag == dw::DW_TAG_inlined_subroutine).expect("the call");
+        // Two objects of one shape have the same header, and each one has its place.
+        let place = |of: &Entry, name: &str| {
+            let places = dwarf.list(".debug_loclists", of.child(name).number(dw::DW_AT_location));
+            let [(_, to, expression)] = &places[..] else { panic!("{name}: {places:?}") };
+            assert_eq!((*to, expression[0]), (end, dw::DW_OP_fbreg.0), "{name}");
+            expression.clone()
+        };
+        assert_eq!(place(greets, "user"), place(call, "user"));
+        assert_ne!(place(greets, "user"), place(greets, "first"));
+        for of in [greets, call] {
+            assert_eq!(unit.type_of(unit.type_of(of.child("user"))).name(), "src/app.ts::User");
+        }
+        // The code does not say which one of the two it has.
+        assert_eq!(unit.type_of(unit.type_of(greets.child("either"))).name(), "object");
+    });
+}
+
+#[test]
+fn the_number_of_an_object_leads_to_its_type() {
+    on_both(|_, _, _, units| {
+        let numbers = numbers(units);
+        let own: Vec<&(u64, String)> = numbers.iter().filter(|(number, _)| *number >= 256).collect();
+        let named = |unit: &Entry, name: &str| -> Option<(String, Vec<String>)> {
+            let alias = unit.children.iter().find(|one| one.name() == name)?;
+            assert_eq!(alias.tag, dw::DW_TAG_typedef);
+            let object = unit.type_of(unit.type_of(alias));
+            Some((object.name().to_owned(), object.children.iter().map(|one| one.name().to_owned()).collect()))
+        };
+        let known: Vec<_> = own.iter().filter_map(|(_, name)| named(&units[0], name)).collect();
+        let user = ["name", "age", "age?", "next", "tags"].map(str::to_owned).to_vec();
+        assert!(known.contains(&("src/app.ts::User".to_owned(), user)), "{known:?}");
+        assert!(known.contains(&("cell".to_owned(), vec!["value".to_owned()])), "{known:?}");
+        // What the runtime makes has the numbers of `rt_gc::object::kind`.
+        for (kind, object) in [(2, "string"), (3, "string[]")] {
+            let (_, name) = numbers.iter().find(|(number, _)| *number == kind).expect("a kind of the runtime");
+            assert_eq!(named(&units[0], name).expect("its type").0, object);
+        }
+    });
+}
+
+#[test]
+fn a_debugger_goes_on_after_the_code_that_stops() {
+    // `int3` leaves the counter after it. `brk` does not, and `gdb` would stop there for ever: the thread sends itself
+    // the signal instead, `tkill(gettid(), SIGTRAP)`, and the counter is after the call.
+    let expected = [
+        (Target::X64, vec![0xcc]),
+        (
+            Target::Arm64,
+            [0xd280_1648_u32, 0xd400_0001, 0xd280_00a1, 0xd280_1048, 0xd400_0001, 0xd503_201f]
+                .into_iter()
+                .flat_map(u32::to_le_bytes)
+                .collect(),
+        ),
+    ];
+    for (target, code) in expected {
+        let objects = objects(target);
+        let bytes = linked(&objects);
+        let file = ElfFile::parse(&bytes).expect("an executable");
+        let start = address_of(&file, "src/app.ts::stops");
+        let (_, text) = file.sections().section_by_name(b".text").expect("the code");
+        let from = usize::try_from(start - text.sh_addr.get(LE)).expect("64 bits");
+        let function = objects[0].lines.functions.iter().find(|f| f.symbol == "src/app.ts#stops").expect("the lines");
+        let own = &text.data(file.data()).expect("its bytes")[from..][..function.size as usize];
+        assert!(own.windows(code.len()).any(|part| part == code), "{target:?}: {own:x?}");
+    }
 }
 
 #[test]

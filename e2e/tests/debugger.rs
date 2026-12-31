@@ -126,6 +126,35 @@ fn lldb_prints_the_variables_of_a_line_of_typescript() {
 }
 
 #[test]
+fn gdb_reads_the_type_of_an_object_in_its_header() {
+    // The parameter may have an object of any type with the members of the interface.
+    let commands = "set pagination off\nset confirm off\nbreak src/main.ts:25\nrun\nbt 1\np *someone\n\
+                    p $rt(someone).name\np $rt(someone).tags\nkill\nquit\n";
+    let session = session(&[], commands);
+    has_all(
+        &session,
+        &[
+            "src/main.ts::depth (",
+            "id = 4503599627370497, name = \"Ada\", tags = ",
+            "$2 = \"Ada\"\n",
+            "$3 = string[] of length 2 = {\"a\", \"b\"}\n",
+        ],
+    );
+}
+
+#[test]
+fn lldb_reads_the_type_of_an_object_in_its_header() {
+    let commands = "script lldb.debugger.SetAsync(False)\nsettings set target.disable-aslr false\n\
+                    breakpoint set --file src/main.ts --line 25\nrun\nbt 1\nv someone->name\nv *someone\n\
+                    process kill\nquit\n";
+    let session = session(&["--lldb"], commands);
+    has_all(
+        &session,
+        &["src/main.ts::depth", "someone->name = \"Ada\"\n", "id = 4503599627370497\n", "name = \"Ada\"\n"],
+    );
+}
+
+#[test]
 fn gdb_stops_at_a_debugger_statement_and_goes_on() {
     let commands = "set pagination off\nset confirm off\nrun\nbt 1\np total\ncontinue\nquit\n";
     let session = debug(&BUILT.2, free_port(), &[], commands);
@@ -133,11 +162,11 @@ fn gdb_stops_at_a_debugger_statement_and_goes_on() {
 }
 
 #[test]
-fn lldb_stops_at_a_debugger_statement() {
+fn lldb_stops_at_a_debugger_statement_and_goes_on() {
     let commands = "script lldb.debugger.SetAsync(False)\nsettings set target.disable-aslr false\n\
-                    run\nbt 1\nv total\nprocess kill\nquit\n";
+                    run\nbt 1\nv total\ncontinue\nquit\n";
     let session = debug(&BUILT.2, free_port(), &["--lldb"], commands);
-    has_all(&session, &["SIGTRAP", "src/main.ts::sum", "at main.ts:6", "total = 6\n"]);
+    has_all(&session, &["SIGTRAP", "src/main.ts::sum", "at main.ts:6", "total = 6\n", "the sum is 6\n"]);
 }
 
 #[test]
