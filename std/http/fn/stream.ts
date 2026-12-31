@@ -65,7 +65,7 @@ export class Stream<I, O> extends ServerFunction {
     return answerOf(ctx, this.values(ctx, this.wire$.input(textOfUrl(ctx))), {
       first: "",
       pause: PAUSE,
-      write: (value) => eventOf({ data: this.wire$.output(value) ?? "null", id: id?.(value) }),
+      write: (value) => eventOf({ data: this.wire$.output(value) ?? "", id: id?.(value) }),
       end: () => eventOf({ event: "end", data: "" }),
       fail: failure,
     });

@@ -70,8 +70,8 @@ The document of an error is one of RFC 9457 with `type`, `status`, `detail`, `co
 
 ## Streams
 
-The body is `text/event-stream`. Each value is an event without a name, whose data is its JSON, with an `id` when the stream
-gives ids. The event `end` says that there are no more values, and the client does not connect again. The event `fail`
+The body is `text/event-stream`. Each value is an event without a name, whose data is its JSON, or nothing for `undefined`,
+with an `id` when the stream gives ids. The event `end` says that there are no more values, and the client does not connect again. The event `fail`
 has the document of the error that ended the stream. A comment goes every 15 s without a value.
 When the server ends, the last event is `shutdown`, after which the client connects again and another process
 answers.

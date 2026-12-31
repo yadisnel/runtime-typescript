@@ -58,7 +58,8 @@ the request of the page.
 function useStream<I, O>(stream: Stream<I, O>, input: () => I): () => O[];
 ```
 
-Subscribes to a server stream over SSE or WebSocket.
+Subscribes to a server stream, whose values come as server-sent events. When the connection is lost, or the server is away, the
+browser connects again. An answer with an error is thrown where the values are read, for the nearest `ErrorBoundary`.
 
 ### `navigate`
 

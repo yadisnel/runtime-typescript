@@ -30,11 +30,11 @@ of `rt:http` does. A limit that is not above zero throws a `RangeError` when the
 ### `stream`
 
 ```ts
-function stream<I, O>(f: (ctx: Ctx, input: I) => AsyncIterable<O>, options?: { transport?: "sse" | "ws"; id?: (value: O) => string }): Stream<I, O>;
+function stream<I, O>(f: (ctx: Ctx, input: I) => AsyncIterable<O>, options?: { id?: (value: O) => string }): Stream<I, O>;
 ```
 
 With `id`, each value goes with an id. A client that connects again sends the one of the last value that it got in the
-header `Last-Event-ID`, which `f` reads to go on from there. Exposed as `GET /_rt/fn/<hash>` upgraded to SSE (default) or WebSocket; the connection stays on the core that accepted it (section 9.4); each yielded value is serialized by the generated encoder of `O`.
+header `Last-Event-ID`, which `f` reads to go on from there. Exposed as `GET /_rt/fn/<hash>`, whose answer has server-sent events; the connection stays on the core that accepted it; each yielded value is serialized by the generated encoder of `O`.
 
 ### `task`
 

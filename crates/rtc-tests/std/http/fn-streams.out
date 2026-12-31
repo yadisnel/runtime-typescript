@@ -27,7 +27,7 @@ data:
 /_rt/fn/texts?i=%22a%5Cnb%22 200 text/event-stream no-store
 data: "a\nb"
 
-data: null
+data: 
 
 event: end
 data: 

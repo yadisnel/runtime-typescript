@@ -12,6 +12,7 @@ mod mappings;
 mod numbers;
 mod props;
 mod runs;
+mod streams;
 mod support;
 mod web;
 mod worker;

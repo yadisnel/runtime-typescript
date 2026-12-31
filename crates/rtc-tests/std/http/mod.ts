@@ -58,7 +58,7 @@ export declare function query<I, O>(f: (ctx: Ctx, input: I) => O | Promise<O>, o
 
 export declare function action<I, O>(f: (ctx: Ctx, input: I) => O | Promise<O>, options?: { invalidates?: AnyQuery[] | "page"; csrf?: boolean; bodyLimit?: i64; rateLimit?: { limit: i32; window: Duration } }): Action<I, O>;
 
-export declare function stream<I, O>(f: (ctx: Ctx, input: I) => AsyncIterable<O>, options?: { transport?: "sse" | "ws"; id?: (value: O) => string }): Stream<I, O>;
+export declare function stream<I, O>(f: (ctx: Ctx, input: I) => AsyncIterable<O>, options?: { id?: (value: O) => string }): Stream<I, O>;
 
 export declare function task<I extends Sendable>(f: (input: I) => Promise<void>, options?: { retries?: i32; backoff?: Duration; concurrency?: i32; queue?: "core" | RedisBackend | NatsBackend; name?: string }): Task<I>;
 

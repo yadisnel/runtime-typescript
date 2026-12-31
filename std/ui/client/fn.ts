@@ -2,7 +2,7 @@
 // or `stream` in place of the import of each one.
 import { called, type Given, never } from "./called.ts";
 import { token } from "./csrf.ts";
-import { EventSource, location } from "./dom.ts";
+import { EventSource, location, type Source } from "./dom.ts";
 import { leftBy } from "./left.ts";
 import { type Resource, resource } from "./resource.ts";
 import { sending } from "./sending.ts";
@@ -16,6 +16,13 @@ type Change = ((value: unknown) => unknown) | null;
 const LONGEST = 2048;
 const NO_CONTENT = 204;
 const CONFLICT = 409;
+/** What a proxy answers while the server is not there. */
+const AWAY: readonly number[] = [502, 503, 504];
+const STREAM_TYPE = "text/event-stream";
+/** The `readyState` of an `EventSource` that does not connect again. */
+const CLOSED = 2;
+/** The milliseconds until a stream whose server is away connects again. */
+const PAUSE = 3000;
 const JSON_TYPE = "application/json";
 /** What `x-rt-invalidate` has for every query of the page. */
 const PAGE = "page";
@@ -165,6 +172,20 @@ export class FnError extends Error {
   }
 }
 
+/** Throws the error that `response` has. Gives whether the page loads again, for the server has no such function. */
+async function isOld(response: Response): Promise<boolean> {
+  const { headers, status } = response;
+  if (status === CONFLICT && headers.has("x-rt-reload")) {
+    location.reload();
+    return true;
+  }
+  if (!response.ok) {
+    const isKnown = (headers.get("content-type") ?? "").startsWith("application/problem+json");
+    throw new FnError(isKnown ? await response.json() as Document : {}, status);
+  }
+  return false;
+}
+
 async function call<I, O>(of: ServerFunction<I, O>, url: string, options: RequestInit): Promise<
   Given<O>
 > {
@@ -180,13 +201,8 @@ async function call<I, O>(of: ServerFunction<I, O>, url: string, options: Reques
   if (next !== null) {
     return { value: undefined as O, fresh, isGone: true };
   }
-  if (status === CONFLICT && headers.has("x-rt-reload")) {
-    location.reload();
+  if (await isOld(response)) {
     return { value: undefined as O, fresh: never(), isGone: true };
-  }
-  if (!response.ok) {
-    const isKnown = (headers.get("content-type") ?? "").startsWith("application/problem+json");
-    throw new FnError(isKnown ? await response.json() as Document : {}, status);
   }
   const value = status === NO_CONTENT ? undefined as O : of.valueOf$(await response.text());
   return { value, fresh, isGone: false };
@@ -335,22 +351,53 @@ export function useStream<I, O>(of: Stream<I, O>, input: () => I): () => O[] {
   const [values, setValues] = signal<O[]>([]);
   const [failure, setFailure] = signal<Error | null>(null);
   effect(() => {
-    const source = new EventSource(of.urlOf(of.textOf(input())));
+    const url = of.urlOf(of.textOf(input()));
+    const left = new AbortController();
+    let source: Source;
     untrack(() => {
       setValues([]);
       setFailure(null);
     });
-    source.addEventListener("message", (event) => {
-      const value = of.valueOf$(event.data);
-      setValues((before) => [...before, value]);
-    });
-    source.addEventListener("end", () => source.close());
-    source.addEventListener("fail", (event) => {
+    const open = (): void => {
+      if (left.signal.aborted) {
+        return;
+      }
+      source = new EventSource(url);
+      source.addEventListener("message", ({ data }) => {
+        const value = data === "" ? undefined as O : of.valueOf$(data);
+        setValues((before) => [...before, value]);
+      });
+      source.addEventListener("end", () => source.close());
+      source.addEventListener("fail", ({ data }) => {
+        source.close();
+        const known = JSON.parse(data) as Document & { status?: number };
+        setFailure(new FnError(known, known.status ?? 0));
+      });
+      source.addEventListener("error", () => {
+        if (source.readyState === CLOSED) {
+          refused().catch(setFailure);
+        }
+      });
+    };
+    /** `EventSource` does not say what the server answered in place of a stream, so it is asked again. */
+    const refused = async (): Promise<void> => {
+      const { signal } = left;
+      const response = await fetch(url, { headers: [["accept", STREAM_TYPE]], signal }).catch(() =>
+        null);
+      if (signal.aborted) {
+        return;
+      }
+      if (response !== null && !AWAY.includes(response.status) && await isOld(response)) {
+        return;
+      }
+      response?.body?.cancel().catch(() => {});
+      setTimeout(open, PAUSE);
+    };
+    open();
+    return () => {
+      left.abort();
       source.close();
-      const known = JSON.parse(event.data) as Document & { status?: number };
-      setFailure(new FnError(known, known.status ?? 0));
-    });
-    return () => source.close();
+    };
   });
   return () => {
     const error = failure();

@@ -98,6 +98,8 @@ export interface Sent {
 }
 
 export interface Source {
+  /** 2 when it does not connect again. */
+  readonly readyState: number;
   addEventListener(name: string, listener: (event: Sent) => void): void;
   close(): void;
 }
