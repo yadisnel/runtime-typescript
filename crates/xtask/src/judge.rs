@@ -228,23 +228,23 @@ pub fn selection(judged: &[Judged]) -> String {
     out
 }
 
-/// The tests that the text of `divergences.tsv` names, a line `<test>\t<reason>` for each one.
+/// The tests that the text `table` of the file `file` names, a line `<test>\t<reason>` for each one.
 ///
 /// # Errors
 ///
 /// A line without a reason or whose test is not in the text `selection` of `selection.tsv`.
-pub fn diverging<'a>(selection: &str, divergences: &'a str) -> Result<BTreeSet<&'a str>, String> {
+pub fn apart<'a>(selection: &str, file: &str, table: &'a str) -> Result<BTreeSet<&'a str>, String> {
     let mut apart = BTreeSet::new();
-    for line in divergences.lines() {
+    for line in table.lines() {
         let (name, reason) = line.split_once('\t').unwrap_or((line, ""));
         if reason.trim().is_empty() {
-            return Err(format!("{DIVERGENCES}: {name} has no reason"));
+            return Err(format!("{file}: {name} has no reason"));
         }
         apart.insert(name);
     }
     let found: BTreeSet<&str> = selection.lines().filter_map(|line| line.split('\t').next()).collect();
     match apart.iter().find(|name| !found.contains(**name)) {
-        Some(absent) => Err(format!("{DIVERGENCES}: {absent} is not in the selection")),
+        Some(absent) => Err(format!("{file}: {absent} is not in the selection")),
         None => Ok(apart),
     }
 }

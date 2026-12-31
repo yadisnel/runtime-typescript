@@ -9,7 +9,9 @@
 //!
 //! Without it, it builds and runs the tests kept: each one ends with code 0 when it passes. Those of `divergences.tsv`,
 //! a line `<test>\t<reason>` for each one that rt does not pass on purpose, have to fail: one that passes is no
-//! divergence any more.
+//! divergence any more. Those of `failing.tsv`, with the cause, are the defects that are known: they have to fail too, so
+//! that the command says it when one passes. The tests that a strict rule refuses are in `refused.tsv` with their rule,
+//! and each run checks that it still refuses them.
 
 pub(crate) mod rewrite;
 
@@ -20,9 +22,11 @@ use std::process::Command;
 
 pub use rewrite::{rewrite, unlisted};
 
+use crate::bounded;
 use crate::ctx;
-use crate::judge::{Candidate, DIVERGENCES, Source, diverging, each, place, typed, write};
+use crate::judge::{Candidate, DIVERGENCES, Source, apart, each, place, typed, write};
 pub use crate::judge::{Judged, Types, kept, selection};
+use crate::refused::{self, REFUSED, Refused, changed, listed, strict_rule, table};
 use crate::strict_suite::{Compiler, extract_pinned};
 use crate::temp::TempDir;
 
@@ -32,6 +36,8 @@ pub const FOLDER: &str = "crates/rt-std-lang/test262";
 const CONTRACTS: &str = "contracts/language";
 /// The harness with types, in [`FOLDER`].
 const HARNESS: &str = "harness.ts";
+/// The tests kept that fail by a defect of rt, with its cause, in [`FOLDER`].
+const FAILING: &str = "failing.tsv";
 /// The files of the harness of the suite that [`HARNESS`] and the rewrite stand for.
 const HARNESS_FILES: [&str; 14] = [
     "assert.js",
@@ -264,7 +270,7 @@ impl Tools {
     fn passes(&self, path: &Path) -> Result<bool, String> {
         let mut node = Command::new(&self.node);
         node.env(ZONE.0, ZONE.1).arg("--no-warnings").args(["-e", REFERENCE]).arg(path);
-        Ok(ctx(node.output(), self.node.display())?.status.success())
+        bounded::passes(&mut node)
     }
 
     /// Why `test`, with its module at `path`, is left out by what the reference engine does with it.
@@ -292,20 +298,19 @@ impl Tools {
         let mut node = Command::new(&self.node);
         node.env(ZONE.0, ZONE.1).arg("--no-warnings").args(["-e", ORIGINAL]).args(files.map(|file| harness.join(file)));
         node.arg(suite.join("test").join(format!("{}.js", test.name)));
-        Ok(ctx(node.output(), self.node.display())?.status.success())
+        bounded::passes(&mut node)
     }
 }
 
-/// The first strict rule that rt's checker finds broken in `test`, written as [`Run::test`] builds it: the entry of a
-/// program, which may wait at its top level.
-fn strict_rule(test: &Test, types: &Types, harness: &str) -> Option<String> {
-    let module = rewrite(&test.body, "./harness", types);
-    let files = [rtc_types::File { name: "main.ts", text: &module }, rtc_types::File { name: HARNESS, text: harness }];
-    let found = rtc_types::check(&files).diagnostics;
-    found.iter().find(|d| d.file == 0 && d.code.starts_with("strict::")).map(|d| d.code.to_owned())
+/// The text of the test `name` as an entry of a program, whose harness is beside it.
+fn module(suite: &Path, name: &str, types: &Types) -> Result<String, String> {
+    let path = suite.join("test").join(format!("{name}.js"));
+    let bytes = ctx(std::fs::read(&path), path.display())?;
+    let test = parse(name, &String::from_utf8_lossy(&bytes)).ok_or("no front matter")?;
+    Ok(rewrite(&test.body, "./harness", types))
 }
 
-/// Judges `tests`: which are kept, and why the others are not.
+/// Judges `tests`: which are kept, why the others are not, and those of them that a strict rule refuses.
 ///
 /// # Errors
 ///
@@ -317,7 +322,7 @@ pub fn select(
     harness: &str,
     tools: &Tools,
     threads: usize,
-) -> Result<Vec<Judged>, String> {
+) -> Result<(Vec<Judged>, Vec<Refused>), String> {
     let proposals = proposals(suite)?;
     let work = TempDir::new("test262")?;
     let project: &Path = &work;
@@ -333,21 +338,21 @@ pub fn select(
             None => candidates.push(Candidate::new(test, project)?),
         }
     }
-    let (accepted, refused) = typed(candidates, project, &tools.tsc, &TRIED)?;
-    judged.extend(refused);
+    let (accepted, others) = typed(candidates, project, &tools.tsc, &TRIED)?;
+    judged.extend(others);
     let verdicts = each(accepted.len(), threads, |at| {
         let Candidate { test, types, .. } = &accepted[at];
-        if let Some(rule) = strict_rule(test, types, harness) {
+        if let Some(rule) = strict_rule(&rewrite(&test.body, "./harness", types), harness) {
             return Ok(Some(rule));
         }
         tools.left_out(suite, test, &project.join(place(&test.name).0), &proposals)
     });
-    for (candidate, verdict) in accepted.into_iter().zip(verdicts) {
-        let verdict: Result<Option<String>, String> = verdict;
-        judged.push((candidate.test.name.clone(), verdict?.map_or(Ok(candidate.types), Err)));
-    }
+    let whys = verdicts.into_iter().collect::<Result<Vec<Option<String>>, String>>()?;
+    let accepted = accepted.into_iter().zip(whys).map(|(one, why)| (one.test.name.clone(), one.types, why));
+    let (kept, refused) = refused::split(accepted.collect());
+    judged.extend(kept);
     judged.sort();
-    Ok(judged)
+    Ok((judged, refused))
 }
 
 /// What the runs of the tests share.
@@ -361,16 +366,14 @@ struct Run<'a> {
 impl Run<'_> {
     /// Builds and runs a test; the error has the diagnostics if it does not compile, and what it wrote if it fails.
     fn test(&self, name: &str, types: &Types) -> Result<(), String> {
-        let path = self.suite.join("test").join(format!("{name}.js"));
-        let bytes = ctx(std::fs::read(&path), path.display())?;
-        let test = parse(name, &String::from_utf8_lossy(&bytes)).ok_or("no front matter")?;
+        let module = module(self.suite, name, types)?;
         let work = TempDir::new("test262-run")?;
         let row = work.join("row");
         write(&row.join(HARNESS), &self.harness)?;
         let main = row.join("main.ts");
-        write(&main, &rewrite(&test.body, "./harness", types))?;
+        write(&main, &module)?;
         let program = self.compiler.build(&main, &work.join("out"), self.release)?;
-        let output = ctx(Command::new(&program).env(ZONE.0, ZONE.1).output(), program.display())?;
+        let output = ctx(bounded::output(Command::new(&program).env(ZONE.0, ZONE.1)), program.display())?;
         if output.status.success() {
             return Ok(());
         }
@@ -417,7 +420,7 @@ pub fn pinned(root: &Path) -> Result<PathBuf, String> {
     extract_pinned(root, "test262", &[])
 }
 
-/// `test262 --select` in the repository `root`: writes the selection and gives what to print.
+/// `test262 --select` in the repository `root`: writes the selection and the refused tests, and gives what to print.
 ///
 /// # Errors
 ///
@@ -427,18 +430,38 @@ pub fn write_selection(root: &Path, suite: &Path, tools: &Tools, threads: usize)
     let members = members(&root.join(CONTRACTS))?;
     let harness = folder.join(HARNESS);
     let harness = ctx(std::fs::read_to_string(&harness), harness.display())?;
-    let judged = select(suite, &tests(suite, &members)?, &members, &harness, tools, threads)?;
+    let (judged, refused) = select(suite, &tests(suite, &members)?, &members, &harness, tools, threads)?;
     write(&folder.join("selection.tsv"), &selection(&judged))?;
+    write(&folder.join(REFUSED), &table(&refused))?;
     let kept = judged.iter().filter(|(_, verdict)| verdict.is_ok()).count();
-    Ok(format!("test262: {kept} of {} tests kept\n", judged.len()))
+    Ok(format!("test262: {kept} of {} tests kept, {} refused by design\n", judged.len(), refused.len()))
+}
+
+/// What is wrong in the `results` of `tests`, with the names that each table has: a test of none that fails, and one of
+/// a table that passes.
+fn unexpected(
+    tests: &[(String, Types)],
+    results: &[Result<(), String>],
+    tables: &[(&str, BTreeSet<&str>)],
+) -> Vec<String> {
+    let mut problems = Vec::new();
+    for ((name, _), result) in tests.iter().zip(results) {
+        let table = tables.iter().find(|(_, names)| names.contains(name.as_str()));
+        match (result, table) {
+            (Err(why), None) => problems.push(format!("{name} FAILED: {why}")),
+            (Ok(()), Some((file, _))) => problems.push(format!("{name} passes and is in {file}")),
+            _ => {}
+        }
+    }
+    problems
 }
 
 /// `test262` in the repository `root`: builds and runs the tests kept and gives what to print.
 ///
 /// # Errors
 ///
-/// The tests that fail, a divergence that passes, no test with the text of the filter, and a selection or divergences
-/// that do not read.
+/// The tests that fail and are in no table, those of a table that pass, a test that its strict rule no longer refuses, no
+/// test with the text of the filter, and tables that do not read.
 pub fn command(
     root: &Path,
     suite: &Path,
@@ -451,27 +474,38 @@ pub fn command(
         ctx(std::fs::read_to_string(&path), path.display())
     };
     let (selection, harness) = (read("selection.tsv")?, read(HARNESS)?);
-    let divergences = read(DIVERGENCES)?;
-    let apart = diverging(&selection, &divergences)?;
+    let (divergences, failing) = (read(DIVERGENCES)?, read(FAILING)?);
+    let tables = [
+        (DIVERGENCES, apart(&selection, DIVERGENCES, &divergences)?),
+        (FAILING, apart(&selection, FAILING, &failing)?),
+    ];
+    let refused = listed(&read(REFUSED)?, &options.filter)?;
     let tests = kept(&selection, &options.filter);
-    if tests.is_empty() {
+    if tests.is_empty() && refused.is_empty() {
         return Err(format!("test262: no test kept has `{}` in its name", options.filter));
     }
     let run = Run { suite, harness, compiler, release: options.release };
     let results = each(tests.len(), threads, |at| run.test(&tests[at].0, &tests[at].1));
-    let (mut report, mut failed, mut diverge) = (String::new(), 0, 0);
-    for ((name, _), result) in tests.iter().zip(&results) {
-        let is_apart = apart.contains(name.as_str());
-        diverge += usize::from(is_apart);
-        let problem = match result {
-            Err(why) if !is_apart => format!("FAILED: {why}"),
-            Ok(()) if is_apart => format!("passes and is in {DIVERGENCES}"),
-            _ => continue,
-        };
-        failed += 1;
-        let _ = writeln!(report, "test262: {name} {problem}");
+    let mut problems = unexpected(&tests, &results, &tables);
+    let whys = each(refused.len(), threads, |at| {
+        let Refused { name, rule, types } = &refused[at];
+        changed(module(suite, name, types), rule, &run.harness)
+    });
+    let refusals = refused.iter().zip(whys);
+    problems.extend(refusals.filter_map(|(test, why)| why.map(|why| format!("{}: {why}", test.name))));
+    let mut report = String::new();
+    for problem in &problems {
+        let _ = writeln!(report, "test262: {problem}");
     }
     let passed = results.iter().filter(|result| result.is_ok()).count();
-    let _ = writeln!(report, "test262: {passed} passed, {failed} failed; {diverge} divergences");
-    if failed == 0 { Ok(report) } else { Err(report) }
+    let counts = tables.map(|(_, names)| tests.iter().filter(|(name, _)| names.contains(name.as_str())).count());
+    let _ = writeln!(
+        report,
+        "test262: {passed} passed, {} failed; {} divergences, {} known failures, {} refused by design",
+        problems.len(),
+        counts[0],
+        counts[1],
+        refused.len()
+    );
+    if problems.is_empty() { Ok(report) } else { Err(report) }
 }

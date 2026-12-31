@@ -1,0 +1,1679 @@
+built-ins/Array/S15.4.1_A1.1_T3	strict::any
+built-ins/Array/S15.4.1_A1.3_T1	strict::array-holes
+built-ins/Array/S15.4.2.1_A1.1_T3	strict::any
+built-ins/Array/S15.4.2.1_A1.3_T1	strict::array-holes
+built-ins/Array/S15.4.3_A1.1_T3	strict::prototype
+built-ins/Array/S15.4.5.1_A1.2_T2	strict::prototype
+built-ins/Array/S15.4.5.1_A2.2_T1	strict::array-holes
+built-ins/Array/S15.4.5.1_A2.3_T1	strict::array-holes
+built-ins/Array/from/from-array	strict::array-holes
+built-ins/Array/isArray/15.4.3.2-0-2	strict::function-constant
+built-ins/Array/isArray/15.4.3.2-0-5	strict::prototype
+built-ins/Array/isArray/15.4.3.2-0-6	strict::array-holes
+built-ins/Array/isArray/15.4.3.2-1-15	strict::free-this
+built-ins/Array/isArray/proxy	strict::proxy
+built-ins/Array/isArray/proxy-revoked	strict::proxy
+built-ins/Array/of/return-abrupt-from-data-property-using-proxy	strict::proxy
+built-ins/Array/prototype/at/returns-item	strict::prototype
+built-ins/Array/prototype/at/returns-item-relative-index	strict::prototype
+built-ins/Array/prototype/at/returns-undefined-for-holes-in-sparse-arrays	strict::prototype
+built-ins/Array/prototype/concat/Array.prototype.concat_no-prototype	strict::prototype
+built-ins/Array/prototype/concat/S15.4.4.4_A3_T2	strict::prototype
+built-ins/Array/prototype/concat/call-with-boolean	strict::detached-method
+built-ins/Array/prototype/concat/is-concat-spreadable-proxy-revoked	strict::proxy
+built-ins/Array/prototype/copyWithin/fill-holes	strict::array-holes
+built-ins/Array/prototype/copyWithin/return-abrupt-from-has-start	strict::proxy
+built-ins/Array/prototype/copyWithin/return-abrupt-from-this	strict::detached-method
+built-ins/Array/prototype/entries/return-abrupt-from-this	strict::detached-method
+built-ins/Array/prototype/every/15.4.4.16-0-1	strict::detached-method
+built-ins/Array/prototype/every/15.4.4.16-1-7	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/every/15.4.4.16-1-8	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/every/15.4.4.16-2-1	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/every/15.4.4.16-2-14	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/every/15.4.4.16-2-17	strict::arguments	a: number, b: number, idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/every/15.4.4.16-2-2	strict::prototype	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/every/15.4.4.16-2-4	strict::prototype	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/every/15.4.4.16-3-1	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/every/15.4.4.16-3-10	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/every/15.4.4.16-3-11	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/every/15.4.4.16-3-12	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/every/15.4.4.16-3-13	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/every/15.4.4.16-3-14	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/every/15.4.4.16-3-15	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/every/15.4.4.16-3-16	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/every/15.4.4.16-3-17	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/every/15.4.4.16-3-18	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/every/15.4.4.16-3-19	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/every/15.4.4.16-3-2	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/every/15.4.4.16-3-20	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/every/15.4.4.16-3-21	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/every/15.4.4.16-3-22	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/every/15.4.4.16-3-24	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/every/15.4.4.16-3-25	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/every/15.4.4.16-3-29	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/every/15.4.4.16-3-3	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/every/15.4.4.16-3-4	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/every/15.4.4.16-3-5	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/every/15.4.4.16-3-6	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/every/15.4.4.16-3-7	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/every/15.4.4.16-3-8	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/every/15.4.4.16-3-9	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/every/15.4.4.16-7-1	strict::array-holes	Idx: unknown, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/every/15.4.4.16-7-3	strict::delete	Idx: unknown, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/every/15.4.4.16-7-5	strict::array-holes	Idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/every/15.4.4.16-7-6	strict::delete	Idx: unknown, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/every/15.4.4.16-7-8	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/every/15.4.4.16-7-b-1	strict::array-holes	Idx: unknown, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/every/15.4.4.16-7-c-i-1	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/every/15.4.4.16-7-c-i-26	strict::detached-method	a: unknown, b: unknown, idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/every/15.4.4.16-7-c-i-4	strict::prototype	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/every/15.4.4.16-7-c-i-8	strict::prototype	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/every/15.4.4.16-7-c-ii-11	strict::arguments	idx: number, val: number
+built-ins/Array/prototype/every/15.4.4.16-7-c-ii-13	strict::arguments
+built-ins/Array/prototype/every/15.4.4.16-7-c-ii-19	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/every/15.4.4.16-7-c-ii-2	strict::arguments	Idx: unknown, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/every/15.4.4.16-7-c-ii-21	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/every/15.4.4.16-7-c-ii-22	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/every/15.4.4.16-7-c-ii-7	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/every/15.4.4.16-7-c-iii-1	strict::detached-method	idx: number, o: readonly unknown[], val: unknown
+built-ins/Array/prototype/every/15.4.4.16-7-c-iii-2	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/every/15.4.4.16-7-c-iii-25	strict::arguments	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/every/15.4.4.16-7-c-iii-27	strict::free-this	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/every/15.4.4.16-7-c-iii-3	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/every/15.4.4.16-7-c-iii-4	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/every/call-with-boolean	strict::detached-method
+built-ins/Array/prototype/exotic-array	strict::prototype
+built-ins/Array/prototype/fill/fill-values-custom-start-and-end	strict::array-holes
+built-ins/Array/prototype/fill/return-abrupt-from-this	strict::detached-method
+built-ins/Array/prototype/filter/15.4.4.20-1-7	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/filter/15.4.4.20-1-8	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/filter/15.4.4.20-2-1	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/filter/15.4.4.20-2-14	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/filter/15.4.4.20-2-17	strict::detached-method	a: unknown, b: unknown, idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/filter/15.4.4.20-2-18	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/filter/15.4.4.20-2-4	strict::prototype	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/filter/15.4.4.20-3-1	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/filter/15.4.4.20-3-10	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/filter/15.4.4.20-3-11	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/filter/15.4.4.20-3-12	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/filter/15.4.4.20-3-13	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/filter/15.4.4.20-3-14	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/filter/15.4.4.20-3-15	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/filter/15.4.4.20-3-16	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/filter/15.4.4.20-3-17	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/filter/15.4.4.20-3-18	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/filter/15.4.4.20-3-19	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/filter/15.4.4.20-3-2	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/filter/15.4.4.20-3-20	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/filter/15.4.4.20-3-21	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/filter/15.4.4.20-3-22	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/filter/15.4.4.20-3-24	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/filter/15.4.4.20-3-25	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/filter/15.4.4.20-3-3	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/filter/15.4.4.20-3-4	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/filter/15.4.4.20-3-5	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/filter/15.4.4.20-3-6	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/filter/15.4.4.20-3-7	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/filter/15.4.4.20-3-9	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/filter/15.4.4.20-9-1	strict::array-holes	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/filter/15.4.4.20-9-3	strict::delete	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/filter/15.4.4.20-9-5	strict::array-holes	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/filter/15.4.4.20-9-6	strict::delete	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/filter/15.4.4.20-9-8	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/filter/15.4.4.20-9-b-1	strict::array-holes	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/filter/15.4.4.20-9-c-i-1	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/filter/15.4.4.20-9-c-i-26	strict::detached-method	a: unknown, b: unknown, idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/filter/15.4.4.20-9-c-i-4	strict::prototype	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/filter/15.4.4.20-9-c-i-8	strict::prototype	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/filter/15.4.4.20-9-c-ii-11	strict::arguments	idx: number, val: number
+built-ins/Array/prototype/filter/15.4.4.20-9-c-ii-13	strict::arguments
+built-ins/Array/prototype/filter/15.4.4.20-9-c-ii-19	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/filter/15.4.4.20-9-c-ii-2	strict::arguments	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/filter/15.4.4.20-9-c-ii-21	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/filter/15.4.4.20-9-c-ii-22	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/filter/15.4.4.20-9-c-ii-7	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/filter/15.4.4.20-9-c-iii-1-1	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/filter/15.4.4.20-9-c-iii-1-2	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/filter/15.4.4.20-9-c-iii-1-3	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/filter/15.4.4.20-9-c-iii-1-4	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/filter/15.4.4.20-9-c-iii-17	strict::array-holes	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/filter/15.4.4.20-9-c-iii-2	strict::detached-method	idx: number, o: readonly unknown[], val: unknown
+built-ins/Array/prototype/filter/15.4.4.20-9-c-iii-26	strict::arguments	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/filter/15.4.4.20-9-c-iii-28	strict::free-this	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/filter/15.4.4.20-9-c-iii-29	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/filter/15.4.4.20-9-c-iii-3	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/filter/15.4.4.20-9-c-iii-4	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/filter/15.4.4.20-9-c-iii-5	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/filter/call-with-boolean	strict::detached-method
+built-ins/Array/prototype/find/call-with-boolean	strict::detached-method
+built-ins/Array/prototype/find/predicate-called-for-each-array-property	strict::array-holes
+built-ins/Array/prototype/find/return-abrupt-from-this	strict::detached-method
+built-ins/Array/prototype/find/return-found-value-predicate-result-is-true	strict::symbol
+built-ins/Array/prototype/findIndex/call-with-boolean	strict::detached-method
+built-ins/Array/prototype/findIndex/predicate-called-for-each-array-property	strict::array-holes
+built-ins/Array/prototype/findIndex/return-abrupt-from-this	strict::detached-method
+built-ins/Array/prototype/findIndex/return-index-predicate-result-is-true	strict::symbol
+built-ins/Array/prototype/findLast/call-with-boolean	strict::detached-method
+built-ins/Array/prototype/findLast/predicate-called-for-each-array-property	strict::array-holes
+built-ins/Array/prototype/findLast/return-abrupt-from-this	strict::detached-method
+built-ins/Array/prototype/findLast/return-found-value-predicate-result-is-true	strict::symbol
+built-ins/Array/prototype/findLastIndex/call-with-boolean	strict::detached-method
+built-ins/Array/prototype/findLastIndex/predicate-called-for-each-array-property	strict::array-holes
+built-ins/Array/prototype/findLastIndex/return-abrupt-from-this	strict::detached-method
+built-ins/Array/prototype/findLastIndex/return-index-predicate-result-is-true	strict::symbol
+built-ins/Array/prototype/flat/call-with-boolean	strict::detached-method
+built-ins/Array/prototype/flatMap/call-with-boolean	strict::detached-method
+built-ins/Array/prototype/flatMap/this-value-null-undefined-throws	strict::prototype
+built-ins/Array/prototype/forEach/15.4.4.18-1-7	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/forEach/15.4.4.18-1-8	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/forEach/15.4.4.18-2-1	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/forEach/15.4.4.18-2-14	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/forEach/15.4.4.18-2-17	strict::arguments	a: unknown, b: unknown, idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/forEach/15.4.4.18-2-18	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/forEach/15.4.4.18-2-4	strict::prototype	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/forEach/15.4.4.18-3-1	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/forEach/15.4.4.18-3-10	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/forEach/15.4.4.18-3-11	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/forEach/15.4.4.18-3-12	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/forEach/15.4.4.18-3-13	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/forEach/15.4.4.18-3-14	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/forEach/15.4.4.18-3-15	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/forEach/15.4.4.18-3-16	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/forEach/15.4.4.18-3-17	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/forEach/15.4.4.18-3-18	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/forEach/15.4.4.18-3-19	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/forEach/15.4.4.18-3-2	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/forEach/15.4.4.18-3-20	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/forEach/15.4.4.18-3-21	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/forEach/15.4.4.18-3-22	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/forEach/15.4.4.18-3-24	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/forEach/15.4.4.18-3-25	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/forEach/15.4.4.18-3-3	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/forEach/15.4.4.18-3-4	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/forEach/15.4.4.18-3-5	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/forEach/15.4.4.18-3-6	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/forEach/15.4.4.18-3-7	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/forEach/15.4.4.18-3-9	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/forEach/15.4.4.18-7-1	strict::array-holes	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/forEach/15.4.4.18-7-2	strict::delete	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/forEach/15.4.4.18-7-4	strict::array-holes	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/forEach/15.4.4.18-7-5	strict::delete	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/forEach/15.4.4.18-7-8	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/forEach/15.4.4.18-7-b-1	strict::array-holes	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/forEach/15.4.4.18-7-c-i-1	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/forEach/15.4.4.18-7-c-i-26	strict::detached-method	a: unknown, b: unknown, idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/forEach/15.4.4.18-7-c-i-4	strict::prototype	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/forEach/15.4.4.18-7-c-i-8	strict::prototype	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/forEach/15.4.4.18-7-c-ii-11	strict::arguments	idx: number, val: number
+built-ins/Array/prototype/forEach/15.4.4.18-7-c-ii-13	strict::arguments
+built-ins/Array/prototype/forEach/15.4.4.18-7-c-ii-19	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/forEach/15.4.4.18-7-c-ii-2	strict::arguments	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/forEach/15.4.4.18-7-c-ii-21	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/forEach/15.4.4.18-7-c-ii-22	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/forEach/15.4.4.18-7-c-ii-7	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/forEach/S15.4.4.18_A1	strict::detached-method
+built-ins/Array/prototype/forEach/S15.4.4.18_A2	strict::detached-method
+built-ins/Array/prototype/forEach/call-with-boolean	strict::detached-method
+built-ins/Array/prototype/includes/sparse	strict::array-holes
+built-ins/Array/prototype/includes/this-is-not-object	strict::detached-method
+built-ins/Array/prototype/indexOf/15.4.4.14-1-7	strict::detached-method
+built-ins/Array/prototype/indexOf/15.4.4.14-1-8	strict::detached-method
+built-ins/Array/prototype/indexOf/15.4.4.14-2-1	strict::detached-method
+built-ins/Array/prototype/indexOf/15.4.4.14-2-14	strict::detached-method
+built-ins/Array/prototype/indexOf/15.4.4.14-2-17	strict::arguments	a: unknown, b: unknown
+built-ins/Array/prototype/indexOf/15.4.4.14-2-4	strict::prototype
+built-ins/Array/prototype/indexOf/15.4.4.14-3-1	strict::detached-method
+built-ins/Array/prototype/indexOf/15.4.4.14-3-10	strict::detached-method
+built-ins/Array/prototype/indexOf/15.4.4.14-3-11	strict::detached-method
+built-ins/Array/prototype/indexOf/15.4.4.14-3-12	strict::detached-method
+built-ins/Array/prototype/indexOf/15.4.4.14-3-13	strict::detached-method
+built-ins/Array/prototype/indexOf/15.4.4.14-3-14	strict::detached-method
+built-ins/Array/prototype/indexOf/15.4.4.14-3-15	strict::detached-method
+built-ins/Array/prototype/indexOf/15.4.4.14-3-16	strict::detached-method
+built-ins/Array/prototype/indexOf/15.4.4.14-3-17	strict::detached-method
+built-ins/Array/prototype/indexOf/15.4.4.14-3-18	strict::detached-method
+built-ins/Array/prototype/indexOf/15.4.4.14-3-19	strict::detached-method
+built-ins/Array/prototype/indexOf/15.4.4.14-3-2	strict::detached-method
+built-ins/Array/prototype/indexOf/15.4.4.14-3-20	strict::detached-method
+built-ins/Array/prototype/indexOf/15.4.4.14-3-21	strict::detached-method
+built-ins/Array/prototype/indexOf/15.4.4.14-3-24	strict::detached-method
+built-ins/Array/prototype/indexOf/15.4.4.14-3-25	strict::detached-method
+built-ins/Array/prototype/indexOf/15.4.4.14-3-28	strict::detached-method
+built-ins/Array/prototype/indexOf/15.4.4.14-3-29	strict::detached-method
+built-ins/Array/prototype/indexOf/15.4.4.14-3-3	strict::detached-method
+built-ins/Array/prototype/indexOf/15.4.4.14-3-4	strict::detached-method
+built-ins/Array/prototype/indexOf/15.4.4.14-3-5	strict::detached-method
+built-ins/Array/prototype/indexOf/15.4.4.14-3-6	strict::detached-method
+built-ins/Array/prototype/indexOf/15.4.4.14-3-7	strict::detached-method
+built-ins/Array/prototype/indexOf/15.4.4.14-3-8	strict::detached-method
+built-ins/Array/prototype/indexOf/15.4.4.14-3-9	strict::detached-method
+built-ins/Array/prototype/indexOf/15.4.4.14-4-2	strict::detached-method
+built-ins/Array/prototype/indexOf/15.4.4.14-4-3	strict::detached-method
+built-ins/Array/prototype/indexOf/15.4.4.14-4-4	strict::detached-method
+built-ins/Array/prototype/indexOf/15.4.4.14-4-5	strict::detached-method
+built-ins/Array/prototype/indexOf/15.4.4.14-4-6	strict::detached-method
+built-ins/Array/prototype/indexOf/15.4.4.14-4-7	strict::detached-method
+built-ins/Array/prototype/indexOf/15.4.4.14-4-8	strict::detached-method
+built-ins/Array/prototype/indexOf/15.4.4.14-9-b-i-1	strict::detached-method
+built-ins/Array/prototype/indexOf/15.4.4.14-9-b-i-26	strict::detached-method	a: unknown, b: unknown
+built-ins/Array/prototype/indexOf/15.4.4.14-9-b-i-3	strict::prototype
+built-ins/Array/prototype/join/S15.4.4.5_A6.6	strict::prototype
+built-ins/Array/prototype/join/call-with-boolean	strict::detached-method
+built-ins/Array/prototype/keys/return-abrupt-from-this	strict::detached-method
+built-ins/Array/prototype/lastIndexOf/15.4.4.15-1-7	strict::detached-method
+built-ins/Array/prototype/lastIndexOf/15.4.4.15-1-8	strict::detached-method
+built-ins/Array/prototype/lastIndexOf/15.4.4.15-2-1	strict::detached-method
+built-ins/Array/prototype/lastIndexOf/15.4.4.15-2-14	strict::detached-method
+built-ins/Array/prototype/lastIndexOf/15.4.4.15-2-17	strict::arguments	a: unknown, b: unknown
+built-ins/Array/prototype/lastIndexOf/15.4.4.15-2-4	strict::prototype
+built-ins/Array/prototype/lastIndexOf/15.4.4.15-3-1	strict::detached-method
+built-ins/Array/prototype/lastIndexOf/15.4.4.15-3-10	strict::detached-method
+built-ins/Array/prototype/lastIndexOf/15.4.4.15-3-11	strict::detached-method
+built-ins/Array/prototype/lastIndexOf/15.4.4.15-3-12	strict::detached-method
+built-ins/Array/prototype/lastIndexOf/15.4.4.15-3-13	strict::detached-method
+built-ins/Array/prototype/lastIndexOf/15.4.4.15-3-14	strict::detached-method
+built-ins/Array/prototype/lastIndexOf/15.4.4.15-3-15	strict::detached-method
+built-ins/Array/prototype/lastIndexOf/15.4.4.15-3-16	strict::detached-method
+built-ins/Array/prototype/lastIndexOf/15.4.4.15-3-17	strict::detached-method
+built-ins/Array/prototype/lastIndexOf/15.4.4.15-3-18	strict::detached-method
+built-ins/Array/prototype/lastIndexOf/15.4.4.15-3-19	strict::free-this
+built-ins/Array/prototype/lastIndexOf/15.4.4.15-3-2	strict::detached-method
+built-ins/Array/prototype/lastIndexOf/15.4.4.15-3-20	strict::detached-method
+built-ins/Array/prototype/lastIndexOf/15.4.4.15-3-21	strict::free-this
+built-ins/Array/prototype/lastIndexOf/15.4.4.15-3-22	strict::detached-method
+built-ins/Array/prototype/lastIndexOf/15.4.4.15-3-24	strict::detached-method
+built-ins/Array/prototype/lastIndexOf/15.4.4.15-3-25	strict::detached-method
+built-ins/Array/prototype/lastIndexOf/15.4.4.15-3-28	strict::detached-method
+built-ins/Array/prototype/lastIndexOf/15.4.4.15-3-3	strict::detached-method
+built-ins/Array/prototype/lastIndexOf/15.4.4.15-3-4	strict::detached-method
+built-ins/Array/prototype/lastIndexOf/15.4.4.15-3-5	strict::detached-method
+built-ins/Array/prototype/lastIndexOf/15.4.4.15-3-6	strict::detached-method
+built-ins/Array/prototype/lastIndexOf/15.4.4.15-3-7	strict::detached-method
+built-ins/Array/prototype/lastIndexOf/15.4.4.15-3-9	strict::detached-method
+built-ins/Array/prototype/lastIndexOf/15.4.4.15-4-2	strict::detached-method
+built-ins/Array/prototype/lastIndexOf/15.4.4.15-4-3	strict::detached-method
+built-ins/Array/prototype/lastIndexOf/15.4.4.15-4-5	strict::detached-method
+built-ins/Array/prototype/lastIndexOf/15.4.4.15-4-6	strict::detached-method
+built-ins/Array/prototype/lastIndexOf/15.4.4.15-4-8	strict::detached-method
+built-ins/Array/prototype/lastIndexOf/15.4.4.15-8-b-i-1	strict::detached-method
+built-ins/Array/prototype/lastIndexOf/15.4.4.15-8-b-i-26	strict::detached-method	a: unknown, b: unknown
+built-ins/Array/prototype/lastIndexOf/15.4.4.15-8-b-i-3	strict::prototype
+built-ins/Array/prototype/map/15.4.4.19-1-7	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/map/15.4.4.19-1-8	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/map/15.4.4.19-2-1	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/map/15.4.4.19-2-14	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/map/15.4.4.19-2-17	strict::detached-method	a: number, b: number, idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/map/15.4.4.19-2-4	strict::prototype	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/map/15.4.4.19-3-1	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/map/15.4.4.19-3-10	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/map/15.4.4.19-3-11	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/map/15.4.4.19-3-12	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/map/15.4.4.19-3-13	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/map/15.4.4.19-3-14	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/map/15.4.4.19-3-15	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/map/15.4.4.19-3-16	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/map/15.4.4.19-3-17	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/map/15.4.4.19-3-18	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/map/15.4.4.19-3-19	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/map/15.4.4.19-3-2	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/map/15.4.4.19-3-20	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/map/15.4.4.19-3-21	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/map/15.4.4.19-3-22	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/map/15.4.4.19-3-24	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/map/15.4.4.19-3-25	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/map/15.4.4.19-3-28	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/map/15.4.4.19-3-29	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/map/15.4.4.19-3-3	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/map/15.4.4.19-3-4	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/map/15.4.4.19-3-5	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/map/15.4.4.19-3-6	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/map/15.4.4.19-3-7	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/map/15.4.4.19-3-8	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/map/15.4.4.19-3-9	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/map/15.4.4.19-8-1	strict::array-holes	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/map/15.4.4.19-8-3	strict::delete	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/map/15.4.4.19-8-5	strict::array-holes	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/map/15.4.4.19-8-6	strict::delete	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/map/15.4.4.19-8-8	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/map/15.4.4.19-8-b-1	strict::array-holes	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/map/15.4.4.19-8-c-i-1	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/map/15.4.4.19-8-c-i-26	strict::detached-method	a: unknown, b: unknown, idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/map/15.4.4.19-8-c-i-4	strict::prototype	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/map/15.4.4.19-8-c-i-8	strict::prototype	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/map/15.4.4.19-8-c-ii-11	strict::arguments	idx: number, val: number
+built-ins/Array/prototype/map/15.4.4.19-8-c-ii-13	strict::arguments
+built-ins/Array/prototype/map/15.4.4.19-8-c-ii-19	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/map/15.4.4.19-8-c-ii-2	strict::arguments	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/map/15.4.4.19-8-c-ii-21	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/map/15.4.4.19-8-c-ii-22	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/map/15.4.4.19-8-c-ii-7	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/map/15.4.4.19-8-c-iii-2	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/map/15.4.4.19-8-c-iii-4	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/map/15.4.4.19-8-c-iii-5	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/map/15.4.4.19-9-5	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/map/call-with-boolean	strict::detached-method
+built-ins/Array/prototype/map/create-non-array-invalid-len	strict::detached-method
+built-ins/Array/prototype/pop/call-with-boolean	strict::detached-method
+built-ins/Array/prototype/pop/length-near-integer-limit	strict::detached-method
+built-ins/Array/prototype/pop/throws-with-string-receiver	strict::detached-method
+built-ins/Array/prototype/push/call-with-boolean	strict::detached-method
+built-ins/Array/prototype/push/throws-with-string-receiver	strict::detached-method
+built-ins/Array/prototype/reduce/15.4.4.21-2-1	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduce/15.4.4.21-2-14	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduce/15.4.4.21-2-17	strict::arguments	a: unknown, b: unknown, curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduce/15.4.4.21-2-18	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduce/15.4.4.21-2-4	strict::prototype	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduce/15.4.4.21-3-1	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduce/15.4.4.21-3-10	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduce/15.4.4.21-3-11	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduce/15.4.4.21-3-12	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduce/15.4.4.21-3-13	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduce/15.4.4.21-3-14	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduce/15.4.4.21-3-15	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduce/15.4.4.21-3-16	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduce/15.4.4.21-3-17	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduce/15.4.4.21-3-18	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduce/15.4.4.21-3-19	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduce/15.4.4.21-3-2	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduce/15.4.4.21-3-20	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduce/15.4.4.21-3-21	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduce/15.4.4.21-3-22	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduce/15.4.4.21-3-24	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduce/15.4.4.21-3-25	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduce/15.4.4.21-3-3	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduce/15.4.4.21-3-4	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduce/15.4.4.21-3-5	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduce/15.4.4.21-3-6	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduce/15.4.4.21-3-7	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduce/15.4.4.21-3-9	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduce/15.4.4.21-8-c-1	strict::array-holes	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduce/15.4.4.21-8-c-2	strict::array-holes	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduce/15.4.4.21-8-c-4	strict::array-holes
+built-ins/Array/prototype/reduce/15.4.4.21-9-b-1	strict::array-holes	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduce/15.4.4.21-9-c-1	strict::array-holes	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduce/15.4.4.21-9-c-i-1	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduce/15.4.4.21-9-c-i-26	strict::detached-method	a: unknown, b: unknown, c: unknown, curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduce/15.4.4.21-9-c-i-28	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduce/15.4.4.21-9-c-i-4	strict::prototype	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduce/15.4.4.21-9-c-i-8	strict::prototype	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduce/15.4.4.21-9-c-ii-12	strict::arguments	curVal: unknown, idx: number, prevVal: unknown
+built-ins/Array/prototype/reduce/15.4.4.21-9-c-ii-16	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduce/15.4.4.21-9-c-ii-18	strict::arguments	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduce/15.4.4.21-9-c-ii-20	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduce/15.4.4.21-9-c-ii-21	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduce/15.4.4.21-9-c-ii-22	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduce/15.4.4.21-9-c-ii-23	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduce/15.4.4.21-9-c-ii-24	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduce/15.4.4.21-9-c-ii-25	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduce/15.4.4.21-9-c-ii-26	strict::array-holes	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduce/15.4.4.21-9-c-ii-27	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduce/15.4.4.21-9-c-ii-28	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduce/15.4.4.21-9-c-ii-29	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduce/15.4.4.21-9-c-ii-3	strict::arguments	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduce/15.4.4.21-9-c-ii-30	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduce/15.4.4.21-9-c-ii-31	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduce/15.4.4.21-9-c-ii-33	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduce/15.4.4.21-9-c-ii-34	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduce/15.4.4.21-9-c-ii-37	strict::free-this	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduce/15.4.4.21-9-c-ii-7	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduce/call-with-boolean	strict::detached-method
+built-ins/Array/prototype/reduceRight/15.4.4.22-3-1	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduceRight/15.4.4.22-3-10	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduceRight/15.4.4.22-3-11	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduceRight/15.4.4.22-3-12	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduceRight/15.4.4.22-3-13	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduceRight/15.4.4.22-3-14	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduceRight/15.4.4.22-3-15	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduceRight/15.4.4.22-3-16	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduceRight/15.4.4.22-3-17	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduceRight/15.4.4.22-3-18	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduceRight/15.4.4.22-3-19	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduceRight/15.4.4.22-3-2	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], preVal: unknown
+built-ins/Array/prototype/reduceRight/15.4.4.22-3-20	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduceRight/15.4.4.22-3-21	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduceRight/15.4.4.22-3-22	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduceRight/15.4.4.22-3-24	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduceRight/15.4.4.22-3-25	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduceRight/15.4.4.22-3-3	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduceRight/15.4.4.22-3-4	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduceRight/15.4.4.22-3-5	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], preVal: unknown
+built-ins/Array/prototype/reduceRight/15.4.4.22-3-6	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduceRight/15.4.4.22-3-7	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduceRight/15.4.4.22-3-9	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduceRight/15.4.4.22-8-c-1	strict::array-holes	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduceRight/15.4.4.22-8-c-2	strict::array-holes	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduceRight/15.4.4.22-8-c-4	strict::array-holes
+built-ins/Array/prototype/reduceRight/15.4.4.22-9-b-1	strict::array-holes	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduceRight/15.4.4.22-9-c-1	strict::array-holes	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduceRight/15.4.4.22-9-c-i-1	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduceRight/15.4.4.22-9-c-i-26	strict::detached-method	a: unknown, b: unknown, c: unknown, curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduceRight/15.4.4.22-9-c-i-28	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduceRight/15.4.4.22-9-c-i-4	strict::prototype	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduceRight/15.4.4.22-9-c-i-8	strict::prototype	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduceRight/15.4.4.22-9-c-ii-16	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduceRight/15.4.4.22-9-c-ii-20	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduceRight/15.4.4.22-9-c-ii-21	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduceRight/15.4.4.22-9-c-ii-22	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduceRight/15.4.4.22-9-c-ii-23	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduceRight/15.4.4.22-9-c-ii-24	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduceRight/15.4.4.22-9-c-ii-25	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduceRight/15.4.4.22-9-c-ii-27	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduceRight/15.4.4.22-9-c-ii-28	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduceRight/15.4.4.22-9-c-ii-29	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduceRight/15.4.4.22-9-c-ii-3	strict::arguments	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduceRight/15.4.4.22-9-c-ii-30	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduceRight/15.4.4.22-9-c-ii-31	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduceRight/15.4.4.22-9-c-ii-33	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduceRight/15.4.4.22-9-c-ii-34	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduceRight/15.4.4.22-9-c-ii-37	strict::free-this	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduceRight/15.4.4.22-9-c-ii-7	strict::detached-method	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
+built-ins/Array/prototype/reduceRight/call-with-boolean	strict::detached-method
+built-ins/Array/prototype/reverse/call-with-boolean	strict::detached-method
+built-ins/Array/prototype/shift/call-with-boolean	strict::detached-method
+built-ins/Array/prototype/slice/S15.4.4.10_A4_T1	strict::prototype
+built-ins/Array/prototype/slice/call-with-boolean	strict::detached-method
+built-ins/Array/prototype/some/15.4.4.17-1-7	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/some/15.4.4.17-1-8	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/some/15.4.4.17-2-1	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/some/15.4.4.17-2-14	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/some/15.4.4.17-2-17	strict::arguments	a: number, b: number, idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/some/15.4.4.17-2-2	strict::prototype	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/some/15.4.4.17-2-4	strict::prototype	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/some/15.4.4.17-3-1	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/some/15.4.4.17-3-10	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/some/15.4.4.17-3-11	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/some/15.4.4.17-3-12	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/some/15.4.4.17-3-13	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/some/15.4.4.17-3-14	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/some/15.4.4.17-3-15	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/some/15.4.4.17-3-16	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/some/15.4.4.17-3-17	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/some/15.4.4.17-3-18	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/some/15.4.4.17-3-19	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/some/15.4.4.17-3-2	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/some/15.4.4.17-3-20	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/some/15.4.4.17-3-21	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/some/15.4.4.17-3-22	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/some/15.4.4.17-3-24	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/some/15.4.4.17-3-25	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/some/15.4.4.17-3-28	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/some/15.4.4.17-3-29	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/some/15.4.4.17-3-3	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/some/15.4.4.17-3-4	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/some/15.4.4.17-3-5	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/some/15.4.4.17-3-6	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/some/15.4.4.17-3-7	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/some/15.4.4.17-3-8	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/some/15.4.4.17-3-9	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/some/15.4.4.17-7-1	strict::array-holes	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/some/15.4.4.17-7-3	strict::delete	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/some/15.4.4.17-7-5	strict::array-holes	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/some/15.4.4.17-7-6	strict::delete	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/some/15.4.4.17-7-8	strict::detached-method	idx: number, obj: readonly number[], val: number
+built-ins/Array/prototype/some/15.4.4.17-7-b-1	strict::array-holes	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/some/15.4.4.17-7-c-i-1	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/some/15.4.4.17-7-c-i-26	strict::detached-method	a: unknown, b: unknown, idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/some/15.4.4.17-7-c-i-4	strict::prototype	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/some/15.4.4.17-7-c-i-8	strict::prototype	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/some/15.4.4.17-7-c-ii-11	strict::arguments	idx: number, val: number
+built-ins/Array/prototype/some/15.4.4.17-7-c-ii-13	strict::arguments
+built-ins/Array/prototype/some/15.4.4.17-7-c-ii-19	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/some/15.4.4.17-7-c-ii-2	strict::arguments	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/some/15.4.4.17-7-c-ii-21	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/some/15.4.4.17-7-c-ii-22	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/some/15.4.4.17-7-c-ii-7	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/some/15.4.4.17-7-c-iii-1	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/some/15.4.4.17-7-c-iii-16	strict::array-holes	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/some/15.4.4.17-7-c-iii-2	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/some/15.4.4.17-7-c-iii-25	strict::arguments	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/some/15.4.4.17-7-c-iii-26	strict::free-this	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/some/15.4.4.17-7-c-iii-3	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/some/15.4.4.17-7-c-iii-4	strict::detached-method	idx: number, obj: readonly unknown[], val: unknown
+built-ins/Array/prototype/some/call-with-boolean	strict::detached-method
+built-ins/Array/prototype/sort/S15.4.4.11_A1.1_T1	strict::array-holes
+built-ins/Array/prototype/sort/bug_596_2	strict::array-holes
+built-ins/Array/prototype/sort/call-with-primitive	strict::detached-method
+built-ins/Array/prototype/splice/S15.4.4.12_A6.1_T3	strict::detached-method
+built-ins/Array/prototype/splice/length-and-deleteCount-exceeding-integer-limit	strict::detached-method
+built-ins/Array/prototype/toLocaleString/S15.4.4.3_A3_T1	strict::prototype
+built-ins/Array/prototype/toLocaleString/primitive_this_value	strict::prototype
+built-ins/Array/prototype/toReversed/frozen-this-value	strict::detached-method
+built-ins/Array/prototype/toReversed/holes-not-preserved	strict::array-holes
+built-ins/Array/prototype/toReversed/length-casted-to-zero	strict::detached-method
+built-ins/Array/prototype/toReversed/length-exceeding-array-length-limit	strict::detached-method
+built-ins/Array/prototype/toReversed/length-tolength	strict::detached-method
+built-ins/Array/prototype/toReversed/this-value-nullish	strict::detached-method
+built-ins/Array/prototype/toSorted/frozen-this-value	strict::detached-method
+built-ins/Array/prototype/toSorted/holes-not-preserved	strict::array-holes
+built-ins/Array/prototype/toSorted/length-casted-to-zero	strict::detached-method
+built-ins/Array/prototype/toSorted/length-exceeding-array-length-limit	strict::detached-method
+built-ins/Array/prototype/toSorted/length-tolength	strict::detached-method
+built-ins/Array/prototype/toSorted/this-value-nullish	strict::detached-method
+built-ins/Array/prototype/toSpliced/discarded-element-not-read	strict::detached-method
+built-ins/Array/prototype/toSpliced/holes-not-preserved	strict::array-holes
+built-ins/Array/prototype/toSpliced/length-clamped-to-2pow53minus1	strict::detached-method
+built-ins/Array/prototype/toSpliced/length-tolength	strict::detached-method
+built-ins/Array/prototype/toSpliced/this-value-nullish	strict::detached-method
+built-ins/Array/prototype/toString/S15.4.4.2_A3_T1	strict::prototype
+built-ins/Array/prototype/toString/call-with-boolean	strict::detached-method
+built-ins/Array/prototype/unshift/call-with-boolean	strict::detached-method
+built-ins/Array/prototype/unshift/throws-with-string-receiver	strict::detached-method
+built-ins/Array/prototype/values/this-val-non-obj-coercible	strict::detached-method
+built-ins/Array/prototype/with/frozen-this-value	strict::detached-method
+built-ins/Array/prototype/with/holes-not-preserved	strict::array-holes
+built-ins/Array/prototype/with/length-exceeding-array-length-limit	strict::detached-method
+built-ins/Array/prototype/with/this-value-nullish	strict::detached-method
+built-ins/ArrayBuffer/prototype/byteLength/invoked-as-accessor	strict::prototype
+built-ins/ArrayBuffer/prototype/detached/invoked-as-accessor	strict::prototype
+built-ins/ArrayBuffer/prototype/maxByteLength/invoked-as-accessor	strict::prototype
+built-ins/ArrayBuffer/prototype/resizable/invoked-as-accessor	strict::prototype
+built-ins/ArrayBuffer/prototype/resize/this-is-detached	strict::prototype
+built-ins/ArrayBuffer/prototype/resize/this-is-not-arraybuffer-object	strict::prototype
+built-ins/ArrayBuffer/prototype/resize/this-is-not-object	strict::prototype
+built-ins/ArrayBuffer/prototype/resize/this-is-sharedarraybuffer	strict::prototype
+built-ins/ArrayBuffer/prototype/slice/context-is-not-arraybuffer-object	strict::prototype
+built-ins/ArrayBuffer/prototype/slice/context-is-not-object	strict::prototype
+built-ins/ArrayBuffer/prototype/slice/this-is-sharedarraybuffer	strict::prototype
+built-ins/ArrayBuffer/prototype/transfer/this-is-detached	strict::prototype
+built-ins/ArrayBuffer/prototype/transfer/this-is-not-arraybuffer-object	strict::prototype
+built-ins/ArrayBuffer/prototype/transfer/this-is-not-object	strict::prototype
+built-ins/ArrayBuffer/prototype/transfer/this-is-sharedarraybuffer	strict::prototype
+built-ins/ArrayBuffer/prototype/transferToFixedLength/this-is-detached	strict::prototype
+built-ins/ArrayBuffer/prototype/transferToFixedLength/this-is-not-arraybuffer-object	strict::prototype
+built-ins/ArrayBuffer/prototype/transferToFixedLength/this-is-not-object	strict::prototype
+built-ins/ArrayBuffer/prototype/transferToFixedLength/this-is-sharedarraybuffer	strict::prototype
+built-ins/BigInt/prototype/toString/prototype-call	strict::any
+built-ins/Boolean/S15.6.2.1_A2	strict::prototype
+built-ins/Boolean/S15.6.3_A2	strict::prototype
+built-ins/Boolean/S9.2_A1_T1	strict::eval
+built-ins/Boolean/S9.2_A6_T1	strict::function-constructor
+built-ins/Boolean/prototype/S15.6.4_A2	strict::prototype
+built-ins/Boolean/prototype/toString/S15.6.4.2_A1_T1	strict::prototype
+built-ins/Boolean/prototype/valueOf/S15.6.4.3_A1_T1	strict::prototype
+built-ins/Boolean/symbol-coercion	strict::symbol
+built-ins/Date/S15.9.3.1_A2_T1	strict::prototype
+built-ins/Date/S15.9.3.1_A2_T2	strict::prototype
+built-ins/Date/S15.9.3.1_A2_T3	strict::prototype
+built-ins/Date/S15.9.3.1_A2_T4	strict::prototype
+built-ins/Date/S15.9.3.1_A2_T5	strict::prototype
+built-ins/Date/S15.9.3.1_A2_T6	strict::prototype
+built-ins/Date/S15.9.3.1_A3_T1.2	strict::prototype
+built-ins/Date/S15.9.3.1_A3_T2.2	strict::prototype
+built-ins/Date/S15.9.3.1_A3_T3.2	strict::prototype
+built-ins/Date/S15.9.3.1_A3_T4.2	strict::prototype
+built-ins/Date/S15.9.3.1_A3_T5.2	strict::prototype
+built-ins/Date/S15.9.3.1_A3_T6.2	strict::prototype
+built-ins/Date/S15.9.3.2_A2_T1	strict::prototype
+built-ins/Date/S15.9.3.2_A3_T1.2	strict::prototype
+built-ins/Date/S15.9.4_A4	strict::prototype
+built-ins/Date/now/15.9.4.4-0-2	strict::function-constant
+built-ins/Date/prototype/S15.9.5_A01_T1	strict::any
+built-ins/Date/prototype/S15.9.5_A02_T1	strict::any
+built-ins/Date/prototype/S15.9.5_A03_T1	strict::any
+built-ins/Date/prototype/S15.9.5_A04_T1	strict::any
+built-ins/Date/prototype/S15.9.5_A05_T1	strict::any
+built-ins/Date/prototype/S15.9.5_A06_T1	strict::any
+built-ins/Date/prototype/S15.9.5_A07_T1	strict::any
+built-ins/Date/prototype/S15.9.5_A08_T1	strict::any
+built-ins/Date/prototype/S15.9.5_A09_T1	strict::any
+built-ins/Date/prototype/S15.9.5_A10_T1	strict::any
+built-ins/Date/prototype/S15.9.5_A11_T1	strict::any
+built-ins/Date/prototype/S15.9.5_A12_T1	strict::any
+built-ins/Date/prototype/S15.9.5_A13_T1	strict::any
+built-ins/Date/prototype/S15.9.5_A14_T1	strict::any
+built-ins/Date/prototype/S15.9.5_A15_T1	strict::any
+built-ins/Date/prototype/S15.9.5_A16_T1	strict::any
+built-ins/Date/prototype/S15.9.5_A17_T1	strict::any
+built-ins/Date/prototype/S15.9.5_A18_T1	strict::any
+built-ins/Date/prototype/S15.9.5_A19_T1	strict::any
+built-ins/Date/prototype/S15.9.5_A20_T1	strict::any
+built-ins/Date/prototype/S15.9.5_A21_T1	strict::any
+built-ins/Date/prototype/S15.9.5_A22_T1	strict::any
+built-ins/Date/prototype/S15.9.5_A23_T1	strict::any
+built-ins/Date/prototype/S15.9.5_A24_T1	strict::any
+built-ins/Date/prototype/S15.9.5_A25_T1	strict::any
+built-ins/Date/prototype/S15.9.5_A26_T1	strict::any
+built-ins/Date/prototype/S15.9.5_A27_T1	strict::any
+built-ins/Date/prototype/S15.9.5_A28_T1	strict::any
+built-ins/Date/prototype/S15.9.5_A29_T1	strict::any
+built-ins/Date/prototype/S15.9.5_A30_T1	strict::any
+built-ins/Date/prototype/S15.9.5_A31_T1	strict::any
+built-ins/Date/prototype/S15.9.5_A32_T1	strict::any
+built-ins/Date/prototype/S15.9.5_A33_T1	strict::any
+built-ins/Date/prototype/S15.9.5_A34_T1	strict::any
+built-ins/Date/prototype/S15.9.5_A35_T1	strict::any
+built-ins/Date/prototype/S15.9.5_A36_T1	strict::any
+built-ins/Date/prototype/S15.9.5_A37_T1	strict::any
+built-ins/Date/prototype/S15.9.5_A38_T1	strict::any
+built-ins/Date/prototype/S15.9.5_A39_T1	strict::any
+built-ins/Date/prototype/S15.9.5_A40_T1	strict::any
+built-ins/Date/prototype/S15.9.5_A41_T1	strict::any
+built-ins/Date/prototype/S15.9.5_A42_T1	strict::any
+built-ins/Date/prototype/getDate/this-value-non-date	strict::prototype
+built-ins/Date/prototype/getDate/this-value-non-object	strict::prototype
+built-ins/Date/prototype/getDay/this-value-non-date	strict::prototype
+built-ins/Date/prototype/getDay/this-value-non-object	strict::prototype
+built-ins/Date/prototype/getFullYear/this-value-non-date	strict::prototype
+built-ins/Date/prototype/getFullYear/this-value-non-object	strict::prototype
+built-ins/Date/prototype/getHours/this-value-non-date	strict::prototype
+built-ins/Date/prototype/getHours/this-value-non-object	strict::prototype
+built-ins/Date/prototype/getMilliseconds/this-value-non-date	strict::prototype
+built-ins/Date/prototype/getMilliseconds/this-value-non-object	strict::prototype
+built-ins/Date/prototype/getMinutes/this-value-non-date	strict::prototype
+built-ins/Date/prototype/getMinutes/this-value-non-object	strict::prototype
+built-ins/Date/prototype/getMonth/this-value-non-date	strict::prototype
+built-ins/Date/prototype/getMonth/this-value-non-object	strict::prototype
+built-ins/Date/prototype/getSeconds/this-value-non-date	strict::prototype
+built-ins/Date/prototype/getSeconds/this-value-non-object	strict::prototype
+built-ins/Date/prototype/getTime/this-value-non-date	strict::prototype
+built-ins/Date/prototype/getTime/this-value-non-object	strict::prototype
+built-ins/Date/prototype/getTimezoneOffset/this-value-non-date	strict::prototype
+built-ins/Date/prototype/getTimezoneOffset/this-value-non-object	strict::prototype
+built-ins/Date/prototype/getUTCDate/this-value-non-date	strict::prototype
+built-ins/Date/prototype/getUTCDate/this-value-non-object	strict::prototype
+built-ins/Date/prototype/getUTCDay/this-value-non-date	strict::prototype
+built-ins/Date/prototype/getUTCDay/this-value-non-object	strict::prototype
+built-ins/Date/prototype/getUTCFullYear/this-value-non-date	strict::prototype
+built-ins/Date/prototype/getUTCFullYear/this-value-non-object	strict::prototype
+built-ins/Date/prototype/getUTCHours/this-value-non-date	strict::prototype
+built-ins/Date/prototype/getUTCHours/this-value-non-object	strict::prototype
+built-ins/Date/prototype/getUTCMilliseconds/this-value-non-date	strict::prototype
+built-ins/Date/prototype/getUTCMilliseconds/this-value-non-object	strict::prototype
+built-ins/Date/prototype/getUTCMinutes/this-value-non-date	strict::prototype
+built-ins/Date/prototype/getUTCMinutes/this-value-non-object	strict::prototype
+built-ins/Date/prototype/getUTCMonth/this-value-non-date	strict::prototype
+built-ins/Date/prototype/getUTCMonth/this-value-non-object	strict::prototype
+built-ins/Date/prototype/getUTCSeconds/this-value-non-date	strict::prototype
+built-ins/Date/prototype/getUTCSeconds/this-value-non-object	strict::prototype
+built-ins/Date/prototype/no-date-value	strict::prototype
+built-ins/Date/prototype/setFullYear/15.9.5.40_1	strict::prototype
+built-ins/Date/prototype/toISOString/15.9.5.43-0-16	strict::prototype
+built-ins/Date/prototype/toISOString/15.9.5.43-0-2	strict::prototype
+built-ins/Date/prototype/toISOString/15.9.5.43-0-3	strict::prototype
+built-ins/Date/prototype/toISOString/15.9.5.43-0-6	strict::prototype
+built-ins/Date/prototype/toISOString/15.9.5.43-0-7	strict::prototype
+built-ins/Date/prototype/toJSON/invoke-abrupt	strict::prototype
+built-ins/Date/prototype/toJSON/invoke-result	strict::prototype
+built-ins/Date/prototype/toString/non-date-receiver	strict::prototype
+built-ins/FinalizationRegistry/prototype/register/heldValue-same-as-target	strict::symbol
+built-ins/FinalizationRegistry/prototype/register/holdings-any-value-type	strict::symbol
+built-ins/FinalizationRegistry/prototype/unregister/custom-this	strict::detached-method
+built-ins/FinalizationRegistry/prototype/unregister/this-does-not-have-internal-cells-throws	strict::prototype
+built-ins/FinalizationRegistry/prototype/unregister/this-not-object-throws	strict::prototype
+built-ins/Function/15.3.2.1-11-1	strict::function-constructor
+built-ins/Function/15.3.2.1-11-2-s	strict::function-constructor
+built-ins/Function/15.3.2.1-11-3	strict::function-constructor
+built-ins/Function/15.3.2.1-11-4-s	strict::function-constructor
+built-ins/Function/15.3.2.1-11-5	strict::function-constructor
+built-ins/Function/15.3.2.1-11-6-s	strict::function-constructor
+built-ins/Function/15.3.2.1-11-7-s	strict::function-constructor
+built-ins/Function/15.3.2.1-11-8-s	strict::function-constructor
+built-ins/Function/15.3.2.1-11-9-s	strict::function-constructor
+built-ins/Function/15.3.5.4_2-11gs	strict::eval
+built-ins/Function/15.3.5.4_2-13gs	strict::eval
+built-ins/Function/15.3.5.4_2-7gs	strict::function-constructor
+built-ins/Function/15.3.5.4_2-9gs	strict::function-constructor
+built-ins/Function/S15.3.1_A1_T1	strict::function-constructor
+built-ins/Function/S15.3.2.1_A1_T8	strict::function-constructor
+built-ins/Function/S15.3.2.1_A1_T9	strict::function-constructor
+built-ins/Function/S15.3.2.1_A3_T9	strict::function-constructor
+built-ins/Function/S15.3.2_A1	strict::function-constructor
+built-ins/Function/S15.3.3_A2_T1	strict::prototype
+built-ins/Function/S15.3.5_A1_T1	strict::function-constructor
+built-ins/Function/S15.3.5_A1_T2	strict::function-constructor
+built-ins/Function/StrictFunction_reservedwords_with	strict::function-constructor
+built-ins/Function/private-identifiers-not-empty	strict::function-constructor
+built-ins/Function/prototype/S15.3.4_A1	strict::prototype
+built-ins/Function/prototype/S15.3.4_A2_T1	strict::function-constructor
+built-ins/Function/prototype/S15.3.4_A2_T2	strict::function-constructor
+built-ins/Function/prototype/S15.3.4_A2_T3	strict::function-constructor
+built-ins/Function/prototype/S15.3.4_A4	strict::prototype
+built-ins/Function/prototype/Symbol.hasInstance/this-val-prototype-non-obj	strict::dynamic-key
+built-ins/Function/prototype/apply/S15.3.4.3_A12	strict::prototype
+built-ins/Function/prototype/bind/15.3.4.5-0-1	strict::prototype
+built-ins/Function/prototype/bind/15.3.4.5-3-1	strict::arguments	x: string, y: string
+built-ins/Function/prototype/bind/15.3.4.5-9-1	strict::prototype
+built-ins/Function/prototype/bind/15.3.4.5.1-4-1	strict::prototype	x: number, y: number, z: number
+built-ins/Function/prototype/bind/15.3.4.5.1-4-3	strict::prototype	x: unknown, y: unknown, z: unknown
+built-ins/Function/prototype/bind/15.3.4.5.2-4-10	strict::arguments	x: unknown
+built-ins/Function/prototype/bind/15.3.4.5.2-4-11	strict::arguments	x: unknown
+built-ins/Function/prototype/bind/15.3.4.5.2-4-12	strict::arguments	x: unknown
+built-ins/Function/prototype/bind/15.3.4.5.2-4-13	strict::arguments	x: unknown
+built-ins/Function/prototype/bind/15.3.4.5.2-4-14	strict::arguments	x: unknown
+built-ins/Function/prototype/bind/15.3.4.5.2-4-6	strict::arguments
+built-ins/Function/prototype/bind/15.3.4.5.2-4-7	strict::arguments
+built-ins/Function/prototype/bind/15.3.4.5.2-4-8	strict::arguments
+built-ins/Function/prototype/bind/15.3.4.5.2-4-9	strict::arguments	x: unknown
+built-ins/Function/prototype/bind/S15.3.4.5_A3	strict::prototype
+built-ins/Function/prototype/call/S15.3.4.4_A11	strict::prototype
+built-ins/Function/prototype/call/S15.3.4.4_A12	strict::prototype
+built-ins/Function/prototype/call/S15.3.4.4_A2_T1	strict::prototype
+built-ins/Function/prototype/call/S15.3.4.4_A2_T2	strict::function-constructor
+built-ins/Iterator/prototype/drop/callable	strict::prototype
+built-ins/Iterator/prototype/drop/is-function	strict::prototype
+built-ins/Iterator/prototype/drop/this-non-callable-next	strict::prototype
+built-ins/Iterator/prototype/drop/this-plain-iterator	strict::prototype
+built-ins/Iterator/prototype/every/callable	strict::prototype
+built-ins/Iterator/prototype/every/is-function	strict::prototype
+built-ins/Iterator/prototype/every/this-non-callable-next	strict::prototype
+built-ins/Iterator/prototype/every/this-plain-iterator	strict::prototype
+built-ins/Iterator/prototype/filter/callable	strict::prototype
+built-ins/Iterator/prototype/filter/is-function	strict::prototype
+built-ins/Iterator/prototype/filter/this-non-callable-next	strict::prototype
+built-ins/Iterator/prototype/find/callable	strict::prototype
+built-ins/Iterator/prototype/find/is-function	strict::prototype
+built-ins/Iterator/prototype/find/this-non-callable-next	strict::prototype
+built-ins/Iterator/prototype/find/this-plain-iterator	strict::prototype
+built-ins/Iterator/prototype/flatMap/callable	strict::prototype
+built-ins/Iterator/prototype/flatMap/is-function	strict::prototype
+built-ins/Iterator/prototype/flatMap/this-non-callable-next	strict::prototype
+built-ins/Iterator/prototype/forEach/callable	strict::prototype
+built-ins/Iterator/prototype/forEach/is-function	strict::prototype
+built-ins/Iterator/prototype/forEach/this-non-callable-next	strict::prototype
+built-ins/Iterator/prototype/forEach/this-plain-iterator	strict::prototype
+built-ins/Iterator/prototype/map/callable	strict::prototype
+built-ins/Iterator/prototype/map/is-function	strict::prototype
+built-ins/Iterator/prototype/map/this-non-callable-next	strict::prototype
+built-ins/Iterator/prototype/reduce/is-function	strict::prototype
+built-ins/Iterator/prototype/reduce/reducer-memo-can-be-any-type	strict::symbol
+built-ins/Iterator/prototype/reduce/this-non-callable-next	strict::prototype
+built-ins/Iterator/prototype/some/callable	strict::prototype
+built-ins/Iterator/prototype/some/is-function	strict::prototype
+built-ins/Iterator/prototype/some/this-non-callable-next	strict::prototype
+built-ins/Iterator/prototype/some/this-plain-iterator	strict::prototype
+built-ins/Iterator/prototype/take/callable	strict::prototype
+built-ins/Iterator/prototype/take/is-function	strict::prototype
+built-ins/Iterator/prototype/take/this-non-callable-next	strict::prototype
+built-ins/Iterator/prototype/take/this-plain-iterator	strict::prototype
+built-ins/Iterator/prototype/toArray/callable	strict::prototype
+built-ins/Iterator/prototype/toArray/is-function	strict::prototype
+built-ins/Iterator/prototype/toArray/this-non-callable-next	strict::prototype
+built-ins/Iterator/prototype/toArray/this-plain-iterator	strict::prototype
+built-ins/JSON/15.12-0-4	strict::for-in
+built-ins/JSON/parse/duplicate-proto	strict::unknown-use
+built-ins/JSON/parse/revived-proxy-revoked	strict::proxy
+built-ins/JSON/parse/reviver-array-delete-err	strict::proxy
+built-ins/JSON/parse/reviver-array-get-prop-from-prototype	strict::unknown-use
+built-ins/JSON/parse/reviver-object-define-prop-err	strict::proxy
+built-ins/JSON/parse/reviver-object-delete-err	strict::proxy
+built-ins/JSON/parse/reviver-object-own-keys-err	strict::proxy
+built-ins/JSON/stringify/replacer-array-duplicates	strict::shared-mutation
+built-ins/JSON/stringify/replacer-array-proxy	strict::proxy
+built-ins/JSON/stringify/replacer-array-proxy-revoked	strict::proxy
+built-ins/JSON/stringify/value-array-proxy	strict::proxy
+built-ins/JSON/stringify/value-array-proxy-revoked	strict::proxy
+built-ins/JSON/stringify/value-object-proxy	strict::proxy
+built-ins/JSON/stringify/value-object-proxy-revoked	strict::proxy
+built-ins/JSON/stringify/value-tojson-arguments	strict::free-this	key: unknown
+built-ins/Map/groupBy/callback-arg	strict::arguments
+built-ins/Map/groupBy/iterator-next-throws	strict::free-this
+built-ins/Map/prototype/clear/context-is-not-map-object	strict::prototype
+built-ins/Map/prototype/clear/context-is-not-object	strict::prototype
+built-ins/Map/prototype/clear/context-is-set-object-throws	strict::prototype
+built-ins/Map/prototype/clear/context-is-weakmap-object-throws	strict::prototype
+built-ins/Map/prototype/delete/context-is-not-map-object	strict::detached-method
+built-ins/Map/prototype/delete/context-is-not-object	strict::detached-method
+built-ins/Map/prototype/delete/context-is-set-object-throws	strict::detached-method
+built-ins/Map/prototype/delete/context-is-weakmap-object-throws	strict::detached-method
+built-ins/Map/prototype/entries/does-not-have-mapdata-internal-slot	strict::prototype
+built-ins/Map/prototype/entries/does-not-have-mapdata-internal-slot-set	strict::prototype
+built-ins/Map/prototype/entries/does-not-have-mapdata-internal-slot-weakmap	strict::prototype
+built-ins/Map/prototype/entries/this-not-object-throw	strict::prototype
+built-ins/Map/prototype/forEach/does-not-have-mapdata-internal-slot	strict::prototype
+built-ins/Map/prototype/forEach/does-not-have-mapdata-internal-slot-set	strict::prototype
+built-ins/Map/prototype/forEach/does-not-have-mapdata-internal-slot-weakmap	strict::prototype
+built-ins/Map/prototype/forEach/this-not-object-throw	strict::prototype
+built-ins/Map/prototype/get/does-not-have-mapdata-internal-slot	strict::detached-method
+built-ins/Map/prototype/get/does-not-have-mapdata-internal-slot-set	strict::detached-method
+built-ins/Map/prototype/get/does-not-have-mapdata-internal-slot-weakmap	strict::detached-method
+built-ins/Map/prototype/get/this-not-object-throw	strict::detached-method
+built-ins/Map/prototype/has/does-not-have-mapdata-internal-slot	strict::detached-method
+built-ins/Map/prototype/has/does-not-have-mapdata-internal-slot-set	strict::detached-method
+built-ins/Map/prototype/has/does-not-have-mapdata-internal-slot-weakmap	strict::detached-method
+built-ins/Map/prototype/has/return-false-different-key-types	strict::symbol
+built-ins/Map/prototype/has/this-not-object-throw	strict::detached-method
+built-ins/Map/prototype/keys/does-not-have-mapdata-internal-slot	strict::prototype
+built-ins/Map/prototype/keys/does-not-have-mapdata-internal-slot-set	strict::prototype
+built-ins/Map/prototype/keys/does-not-have-mapdata-internal-slot-weakmap	strict::prototype
+built-ins/Map/prototype/keys/this-not-object-throw	strict::prototype
+built-ins/Map/prototype/set/does-not-have-mapdata-internal-slot	strict::prototype
+built-ins/Map/prototype/set/does-not-have-mapdata-internal-slot-set	strict::prototype
+built-ins/Map/prototype/set/does-not-have-mapdata-internal-slot-weakmap	strict::prototype
+built-ins/Map/prototype/set/this-not-object-throw	strict::prototype
+built-ins/Map/prototype/size/returns-count-of-present-values-by-insertion	strict::symbol
+built-ins/Map/prototype/values/does-not-have-mapdata-internal-slot	strict::prototype
+built-ins/Map/prototype/values/does-not-have-mapdata-internal-slot-set	strict::prototype
+built-ins/Map/prototype/values/does-not-have-mapdata-internal-slot-weakmap	strict::prototype
+built-ins/Map/prototype/values/this-not-object-throw	strict::prototype
+built-ins/Math/atan2/S15.8.2.5_A1	strict::any
+built-ins/Math/atan2/S15.8.2.5_A16	strict::any
+built-ins/Math/atan2/S15.8.2.5_A8	strict::any
+built-ins/Math/max/S15.8.2.11_A2	strict::any
+built-ins/Math/max/S15.8.2.11_A4	strict::function-constant
+built-ins/Math/min/S15.8.2.12_A2	strict::any
+built-ins/Math/min/S15.8.2.12_A4	strict::function-constant
+built-ins/Math/pow/applying-the-exp-operator_A10	strict::any
+built-ins/Math/pow/applying-the-exp-operator_A11	strict::any
+built-ins/Math/pow/applying-the-exp-operator_A13	strict::any
+built-ins/Math/pow/applying-the-exp-operator_A14	strict::any
+built-ins/Math/pow/applying-the-exp-operator_A18	strict::any
+built-ins/Math/pow/applying-the-exp-operator_A2	strict::any
+built-ins/Math/pow/applying-the-exp-operator_A21	strict::any
+built-ins/Math/pow/applying-the-exp-operator_A22	strict::any
+built-ins/Math/pow/applying-the-exp-operator_A23	strict::any
+built-ins/Math/pow/applying-the-exp-operator_A3	strict::any
+built-ins/Math/pow/applying-the-exp-operator_A4	strict::any
+built-ins/Math/pow/applying-the-exp-operator_A5	strict::any
+built-ins/Math/pow/applying-the-exp-operator_A7	strict::any
+built-ins/Math/pow/applying-the-exp-operator_A8	strict::any
+built-ins/Number/15.7.3-1	strict::prototype
+built-ins/Number/S15.7.2.1_A2	strict::prototype
+built-ins/Number/S15.7.3_A7	strict::prototype
+built-ins/Number/S15.7.5_A1_T01	strict::prototype
+built-ins/Number/S15.7.5_A1_T02	strict::prototype
+built-ins/Number/S15.7.5_A1_T03	strict::prototype
+built-ins/Number/S15.7.5_A1_T04	strict::prototype
+built-ins/Number/S15.7.5_A1_T05	strict::prototype
+built-ins/Number/S15.7.5_A1_T06	strict::prototype
+built-ins/Number/S15.7.5_A1_T07	strict::prototype
+built-ins/Number/prototype/S15.7.3.1_A2_T2	strict::prototype
+built-ins/Number/prototype/S15.7.3.1_A3	strict::prototype
+built-ins/Number/prototype/S15.7.4_A2	strict::prototype
+built-ins/Number/prototype/S15.7.4_A3.1	strict::any
+built-ins/Number/prototype/S15.7.4_A3.2	strict::any
+built-ins/Number/prototype/S15.7.4_A3.3	strict::any
+built-ins/Number/prototype/S15.7.4_A3.4	strict::any
+built-ins/Number/prototype/S15.7.4_A3.5	strict::any
+built-ins/Number/prototype/S15.7.4_A3.6	strict::any
+built-ins/Number/prototype/S15.7.4_A3.7	strict::any
+built-ins/Number/prototype/toExponential/this-is-0-fractiondigits-is-0	strict::prototype
+built-ins/Number/prototype/toExponential/this-type-not-number-or-number-object	strict::prototype
+built-ins/Number/prototype/toFixed/S15.7.4.5_A2_T01	strict::function-constant
+built-ins/Number/prototype/toPrecision/this-is-0-precision-is-1	strict::prototype
+built-ins/Number/prototype/toPrecision/this-type-not-number-or-number-object	strict::prototype
+built-ins/Number/prototype/toPrecision/undefined-precision-arg	strict::prototype
+built-ins/Number/prototype/toString/S15.7.4.2_A1_T01	strict::prototype
+built-ins/Number/prototype/toString/S15.7.4.2_A1_T02	strict::prototype
+built-ins/Number/prototype/toString/S15.7.4.2_A1_T03	strict::prototype
+built-ins/Number/prototype/toString/S15.7.4.2_A2_T01	strict::prototype
+built-ins/Number/prototype/toString/S15.7.4.2_A2_T02	strict::prototype
+built-ins/Number/prototype/toString/S15.7.4.2_A2_T03	strict::prototype
+built-ins/Number/prototype/toString/S15.7.4.2_A2_T04	strict::prototype
+built-ins/Number/prototype/toString/S15.7.4.2_A2_T05	strict::prototype
+built-ins/Number/prototype/toString/S15.7.4.2_A2_T06	strict::prototype
+built-ins/Number/prototype/toString/S15.7.4.2_A2_T07	strict::prototype
+built-ins/Number/prototype/toString/S15.7.4.2_A2_T08	strict::prototype
+built-ins/Number/prototype/toString/S15.7.4.2_A2_T09	strict::prototype
+built-ins/Number/prototype/toString/S15.7.4.2_A2_T10	strict::prototype
+built-ins/Number/prototype/toString/S15.7.4.2_A2_T11	strict::prototype
+built-ins/Number/prototype/toString/S15.7.4.2_A2_T12	strict::prototype
+built-ins/Number/prototype/toString/S15.7.4.2_A2_T13	strict::prototype
+built-ins/Number/prototype/toString/S15.7.4.2_A2_T14	strict::prototype
+built-ins/Number/prototype/toString/S15.7.4.2_A2_T15	strict::prototype
+built-ins/Number/prototype/toString/S15.7.4.2_A2_T16	strict::prototype
+built-ins/Number/prototype/toString/S15.7.4.2_A2_T17	strict::prototype
+built-ins/Number/prototype/toString/S15.7.4.2_A2_T18	strict::prototype
+built-ins/Number/prototype/toString/S15.7.4.2_A2_T19	strict::prototype
+built-ins/Number/prototype/toString/S15.7.4.2_A2_T20	strict::prototype
+built-ins/Number/prototype/toString/S15.7.4.2_A2_T21	strict::prototype
+built-ins/Number/prototype/toString/S15.7.4.2_A2_T22	strict::prototype
+built-ins/Number/prototype/toString/S15.7.4.2_A2_T23	strict::prototype
+built-ins/Number/prototype/toString/S15.7.4.2_A2_T24	strict::prototype
+built-ins/Number/prototype/toString/S15.7.4.2_A2_T25	strict::prototype
+built-ins/Number/prototype/toString/S15.7.4.2_A2_T26	strict::prototype
+built-ins/Number/prototype/toString/S15.7.4.2_A2_T27	strict::prototype
+built-ins/Number/prototype/toString/S15.7.4.2_A2_T28	strict::prototype
+built-ins/Number/prototype/toString/S15.7.4.2_A2_T29	strict::prototype
+built-ins/Number/prototype/toString/S15.7.4.2_A2_T30	strict::prototype
+built-ins/Number/prototype/toString/S15.7.4.2_A2_T31	strict::prototype
+built-ins/Number/prototype/toString/S15.7.4.2_A2_T32	strict::prototype
+built-ins/Number/prototype/toString/S15.7.4.2_A2_T33	strict::prototype
+built-ins/Number/prototype/toString/S15.7.4.2_A2_T34	strict::prototype
+built-ins/Number/prototype/toString/S15.7.4.2_A3_T01	strict::prototype
+built-ins/Number/prototype/toString/S15.7.4.2_A3_T02	strict::prototype
+built-ins/Number/prototype/toString/S15.7.4.2_A3_T04	strict::prototype
+built-ins/Number/prototype/valueOf/S15.7.4.4_A1_T01	strict::prototype
+built-ins/Number/return-abrupt-tonumber-value-symbol	strict::symbol
+built-ins/Object/S15.2.1.1_A2_T1	strict::any
+built-ins/Object/S15.2.1.1_A2_T10	strict::any
+built-ins/Object/S15.2.1.1_A2_T12	strict::any
+built-ins/Object/S15.2.1.1_A2_T13	strict::any
+built-ins/Object/S15.2.1.1_A2_T14	strict::any
+built-ins/Object/S15.2.1.1_A2_T2	strict::any
+built-ins/Object/S15.2.1.1_A2_T3	strict::any
+built-ins/Object/S15.2.1.1_A2_T4	strict::any
+built-ins/Object/S15.2.1.1_A2_T5	strict::any
+built-ins/Object/S15.2.1.1_A2_T6	strict::any
+built-ins/Object/S15.2.1.1_A2_T7	strict::any
+built-ins/Object/S15.2.1.1_A2_T8	strict::any
+built-ins/Object/S15.2.1.1_A2_T9	strict::any
+built-ins/Object/S15.2.2.1_A1_T1	strict::any
+built-ins/Object/S15.2.2.1_A1_T2	strict::any
+built-ins/Object/S15.2.2.1_A1_T3	strict::any
+built-ins/Object/S15.2.2.1_A1_T4	strict::any
+built-ins/Object/S15.2.2.1_A3_T1	strict::any
+built-ins/Object/S15.2.2.1_A3_T2	strict::any
+built-ins/Object/S15.2.2.1_A3_T3	strict::any
+built-ins/Object/S15.2.2.1_A4_T1	strict::any
+built-ins/Object/S15.2.2.1_A4_T2	strict::any
+built-ins/Object/S15.2.2.1_A4_T3	strict::any
+built-ins/Object/S15.2.2.1_A5_T1	strict::any
+built-ins/Object/S15.2.2.1_A5_T2	strict::any
+built-ins/Object/S15.2.2.1_A5_T3	strict::any
+built-ins/Object/S15.2.2.1_A5_T4	strict::any
+built-ins/Object/S15.2.3_A2	strict::prototype
+built-ins/Object/S9.9_A3	strict::prototype
+built-ins/Object/S9.9_A4	strict::prototype
+built-ins/Object/S9.9_A5	strict::prototype
+built-ins/Object/bigint	strict::any
+built-ins/Object/entries/tamper-with-global-object	strict::function-constructor
+built-ins/Object/freeze/15.2.3.9-0-2	strict::function-constant
+built-ins/Object/freeze/15.2.3.9-2-d-9	strict::arguments
+built-ins/Object/freeze/abrupt-completion	strict::proxy
+built-ins/Object/freeze/throws-when-false	strict::proxy
+built-ins/Object/hasOwn/prototype	strict::prototype
+built-ins/Object/is/not-same-value-x-y-symbol	strict::symbol
+built-ins/Object/is/same-value-x-y-symbol	strict::symbol
+built-ins/Object/is/symbol-object-is-same-value	strict::symbol
+built-ins/Object/isFrozen/15.2.3.12-0-2	strict::function-constant
+built-ins/Object/isFrozen/15.2.3.12-3-1	strict::free-this
+built-ins/Object/isFrozen/15.2.3.12-3-11	strict::prototype
+built-ins/Object/isFrozen/15.2.3.12-3-13	strict::prototype
+built-ins/Object/isFrozen/15.2.3.12-3-16	strict::prototype
+built-ins/Object/isFrozen/15.2.3.12-3-18	strict::prototype
+built-ins/Object/isFrozen/15.2.3.12-3-20	strict::prototype
+built-ins/Object/isFrozen/15.2.3.12-3-3	strict::prototype
+built-ins/Object/isFrozen/15.2.3.12-3-4	strict::function-constructor
+built-ins/Object/isFrozen/15.2.3.12-3-5	strict::prototype
+built-ins/Object/isFrozen/15.2.3.12-3-7	strict::prototype
+built-ins/Object/isFrozen/15.2.3.12-3-9	strict::prototype
+built-ins/Object/keys/15.2.3.14-0-2	strict::function-constant
+built-ins/Object/keys/15.2.3.14-5-b-1	strict::for-in
+built-ins/Object/keys/15.2.3.14-6-1	strict::for-in
+built-ins/Object/keys/15.2.3.14-6-2	strict::array-holes
+built-ins/Object/keys/15.2.3.14-6-3	strict::for-in
+built-ins/Object/keys/15.2.3.14-6-4	strict::arguments	a: unknown, b: unknown, c: unknown
+built-ins/Object/prototype/S15.2.4_A2	strict::prototype
+built-ins/Object/symbol_object-returns-fresh-symbol	strict::symbol
+built-ins/Object/values/tamper-with-global-object	strict::function-constructor
+built-ins/Promise/all/ctx-non-object	strict::symbol
+built-ins/Promise/all/resolve-non-thenable	strict::prototype
+built-ins/Promise/allSettled/ctx-non-object	strict::symbol
+built-ins/Promise/allSettled/resolved-then-catch-finally	strict::throw-non-error
+built-ins/Promise/any/ctx-non-object	strict::symbol
+built-ins/Promise/any/invoke-then-on-promises-every-iteration	strict::free-this
+built-ins/Promise/any/reject-all-mixed	strict::any
+built-ins/Promise/prototype/S25.4.4.2_A1.1_T1	strict::prototype
+built-ins/Promise/prototype/S25.4.5_A3.1_T1	strict::prototype
+built-ins/Promise/prototype/catch/S25.4.5.1_A1.1_T1	strict::detached-method
+built-ins/Promise/prototype/catch/S25.4.5.1_A2.1_T1	strict::detached-method
+built-ins/Promise/prototype/catch/this-value-non-object	strict::detached-method
+built-ins/Promise/prototype/catch/this-value-then-not-callable	strict::symbol
+built-ins/Promise/prototype/catch/this-value-then-throws	strict::detached-method
+built-ins/Promise/prototype/finally/is-a-function	strict::detached-method
+built-ins/Promise/prototype/finally/is-a-method	strict::detached-method
+built-ins/Promise/prototype/finally/species-constructor-throws	strict::detached-method
+built-ins/Promise/prototype/finally/this-value-non-object	strict::prototype
+built-ins/Promise/prototype/finally/this-value-then-throws	strict::detached-method
+built-ins/Promise/prototype/no-promise-state	strict::detached-method
+built-ins/Promise/prototype/then/S25.4.5.3_A1.1_T1	strict::detached-method
+built-ins/Promise/prototype/then/S25.4.5.3_A1.1_T2	strict::detached-method
+built-ins/Promise/prototype/then/S25.4.5.3_A2.1_T1	strict::detached-method
+built-ins/Promise/prototype/then/context-check-on-entry	strict::detached-method
+built-ins/Promise/prototype/then/rxn-handler-rejected-return-abrupt	strict::throw-non-error
+built-ins/Promise/prototype/then/rxn-handler-thrower	strict::any
+built-ins/Promise/race/ctx-non-object	strict::symbol
+built-ins/Promise/reject-via-abrupt	strict::throw-non-error
+built-ins/Promise/reject-via-abrupt-queue	strict::throw-non-error
+built-ins/Promise/reject/ctx-non-ctor	strict::eval
+built-ins/Promise/reject/ctx-non-object	strict::symbol
+built-ins/Promise/resolve/ctx-non-object	strict::symbol
+built-ins/Promise/try/promise	strict::prototype
+built-ins/Promise/withResolvers/ctx-non-ctor	strict::eval
+built-ins/Promise/withResolvers/ctx-non-object	strict::symbol
+built-ins/Promise/withResolvers/promise	strict::prototype
+built-ins/Promise/withResolvers/resolvers	strict::function-constant
+built-ins/RegExp/S15.10.3.1_A3_T1	strict::prototype
+built-ins/RegExp/S15.10.4.1_A5_T3	strict::eval
+built-ins/RegExp/S15.10.5_A2_T1	strict::prototype
+built-ins/RegExp/S15.10.7_A3_T1	strict::prototype
+built-ins/RegExp/named-groups/functional-replace-non-global	strict::any
+built-ins/RegExp/prototype/15.10.6	strict::prototype
+built-ins/RegExp/prototype/S15.10.6.1_A1_T1	strict::prototype
+built-ins/RegExp/prototype/S15.10.6_A1_T1	strict::prototype
+built-ins/RegExp/prototype/exec/S15.10.6.2_A11	strict::prototype
+built-ins/RegExp/prototype/exec/S15.10.6.2_A2_T10	strict::prototype
+built-ins/RegExp/prototype/exec/S15.10.6.2_A2_T3	strict::prototype
+built-ins/RegExp/prototype/exec/S15.10.6.2_A6	strict::prototype
+built-ins/RegExp/prototype/exec/S15.10.6.2_A8	strict::for-in
+built-ins/RegExp/prototype/global/S15.10.7.2_A8	strict::prototype
+built-ins/RegExp/prototype/ignoreCase/S15.10.7.3_A8	strict::prototype
+built-ins/RegExp/prototype/multiline/S15.10.7.4_A8	strict::prototype
+built-ins/RegExp/prototype/no-regexp-matcher	strict::prototype
+built-ins/RegExp/prototype/source/value	strict::eval
+built-ins/RegExp/prototype/source/value-empty	strict::eval
+built-ins/RegExp/prototype/source/value-line-terminator	strict::eval
+built-ins/RegExp/prototype/source/value-slash	strict::eval
+built-ins/RegExp/prototype/source/value-u	strict::eval
+built-ins/RegExp/prototype/test/S15.10.6.3_A11	strict::prototype
+built-ins/RegExp/prototype/test/S15.10.6.3_A2_T10	strict::prototype
+built-ins/RegExp/prototype/test/S15.10.6.3_A2_T3	strict::prototype
+built-ins/RegExp/prototype/test/S15.10.6.3_A6	strict::prototype
+built-ins/RegExp/prototype/test/S15.10.6.3_A8	strict::for-in
+built-ins/RegExp/prototype/toString/S15.10.6.4_A11	strict::prototype
+built-ins/RegExp/prototype/toString/S15.10.6.4_A8	strict::for-in
+built-ins/Set/prototype/add/does-not-have-setdata-internal-slot-array	strict::prototype
+built-ins/Set/prototype/add/does-not-have-setdata-internal-slot-map	strict::prototype
+built-ins/Set/prototype/add/does-not-have-setdata-internal-slot-object	strict::prototype
+built-ins/Set/prototype/add/does-not-have-setdata-internal-slot-set-prototype	strict::prototype
+built-ins/Set/prototype/add/does-not-have-setdata-internal-slot-weakset	strict::prototype
+built-ins/Set/prototype/add/this-not-object-throw-boolean	strict::prototype
+built-ins/Set/prototype/add/this-not-object-throw-null	strict::prototype
+built-ins/Set/prototype/add/this-not-object-throw-number	strict::prototype
+built-ins/Set/prototype/add/this-not-object-throw-string	strict::prototype
+built-ins/Set/prototype/add/this-not-object-throw-symbol	strict::prototype
+built-ins/Set/prototype/add/this-not-object-throw-undefined	strict::prototype
+built-ins/Set/prototype/clear/does-not-have-setdata-internal-slot-array	strict::prototype
+built-ins/Set/prototype/clear/does-not-have-setdata-internal-slot-map	strict::prototype
+built-ins/Set/prototype/clear/does-not-have-setdata-internal-slot-object	strict::prototype
+built-ins/Set/prototype/clear/does-not-have-setdata-internal-slot-set.prototype	strict::prototype
+built-ins/Set/prototype/clear/does-not-have-setdata-internal-slot-weakset	strict::prototype
+built-ins/Set/prototype/clear/this-not-object-throw-boolean	strict::prototype
+built-ins/Set/prototype/clear/this-not-object-throw-null	strict::prototype
+built-ins/Set/prototype/clear/this-not-object-throw-number	strict::prototype
+built-ins/Set/prototype/clear/this-not-object-throw-string	strict::prototype
+built-ins/Set/prototype/clear/this-not-object-throw-symbol	strict::prototype
+built-ins/Set/prototype/clear/this-not-object-throw-undefined	strict::prototype
+built-ins/Set/prototype/delete/does-not-have-setdata-internal-slot-array	strict::detached-method
+built-ins/Set/prototype/delete/does-not-have-setdata-internal-slot-map	strict::detached-method
+built-ins/Set/prototype/delete/does-not-have-setdata-internal-slot-object	strict::detached-method
+built-ins/Set/prototype/delete/does-not-have-setdata-internal-slot-set-prototype	strict::detached-method
+built-ins/Set/prototype/delete/does-not-have-setdata-internal-slot-weakset	strict::detached-method
+built-ins/Set/prototype/delete/this-not-object-throw-boolean	strict::detached-method
+built-ins/Set/prototype/delete/this-not-object-throw-null	strict::detached-method
+built-ins/Set/prototype/delete/this-not-object-throw-number	strict::detached-method
+built-ins/Set/prototype/delete/this-not-object-throw-string	strict::detached-method
+built-ins/Set/prototype/delete/this-not-object-throw-symbol	strict::detached-method
+built-ins/Set/prototype/delete/this-not-object-throw-undefined	strict::detached-method
+built-ins/Set/prototype/difference/add-not-called	strict::prototype
+built-ins/Set/prototype/difference/require-internal-slot	strict::detached-method
+built-ins/Set/prototype/entries/does-not-have-setdata-internal-slot-array	strict::prototype
+built-ins/Set/prototype/entries/does-not-have-setdata-internal-slot-map	strict::prototype
+built-ins/Set/prototype/entries/does-not-have-setdata-internal-slot-object	strict::prototype
+built-ins/Set/prototype/entries/does-not-have-setdata-internal-slot-set-prototype	strict::prototype
+built-ins/Set/prototype/entries/does-not-have-setdata-internal-slot-weakset	strict::prototype
+built-ins/Set/prototype/entries/this-not-object-throw-boolean	strict::prototype
+built-ins/Set/prototype/entries/this-not-object-throw-null	strict::prototype
+built-ins/Set/prototype/entries/this-not-object-throw-number	strict::prototype
+built-ins/Set/prototype/entries/this-not-object-throw-string	strict::prototype
+built-ins/Set/prototype/entries/this-not-object-throw-symbol	strict::prototype
+built-ins/Set/prototype/entries/this-not-object-throw-undefined	strict::prototype
+built-ins/Set/prototype/forEach/does-not-have-setdata-internal-slot-array	strict::prototype
+built-ins/Set/prototype/forEach/does-not-have-setdata-internal-slot-map	strict::prototype
+built-ins/Set/prototype/forEach/does-not-have-setdata-internal-slot-object	strict::prototype
+built-ins/Set/prototype/forEach/does-not-have-setdata-internal-slot-set-prototype	strict::prototype
+built-ins/Set/prototype/forEach/does-not-have-setdata-internal-slot-weakset	strict::prototype
+built-ins/Set/prototype/forEach/this-arg-explicit-cannot-override-lexical-this-arrow	strict::free-this
+built-ins/Set/prototype/forEach/this-not-object-throw-boolean	strict::prototype
+built-ins/Set/prototype/forEach/this-not-object-throw-null	strict::prototype
+built-ins/Set/prototype/forEach/this-not-object-throw-number	strict::prototype
+built-ins/Set/prototype/forEach/this-not-object-throw-string	strict::prototype
+built-ins/Set/prototype/forEach/this-not-object-throw-symbol	strict::prototype
+built-ins/Set/prototype/forEach/this-not-object-throw-undefined	strict::prototype
+built-ins/Set/prototype/has/does-not-have-setdata-internal-slot-array	strict::detached-method
+built-ins/Set/prototype/has/does-not-have-setdata-internal-slot-map	strict::detached-method
+built-ins/Set/prototype/has/does-not-have-setdata-internal-slot-object	strict::detached-method
+built-ins/Set/prototype/has/does-not-have-setdata-internal-slot-set-prototype	strict::detached-method
+built-ins/Set/prototype/has/does-not-have-setdata-internal-slot-weakset	strict::detached-method
+built-ins/Set/prototype/has/returns-false-when-value-not-present-symbol	strict::symbol
+built-ins/Set/prototype/has/returns-true-when-value-present-symbol	strict::symbol
+built-ins/Set/prototype/has/this-not-object-throw-boolean	strict::detached-method
+built-ins/Set/prototype/has/this-not-object-throw-null	strict::detached-method
+built-ins/Set/prototype/has/this-not-object-throw-number	strict::detached-method
+built-ins/Set/prototype/has/this-not-object-throw-string	strict::detached-method
+built-ins/Set/prototype/has/this-not-object-throw-symbol	strict::detached-method
+built-ins/Set/prototype/has/this-not-object-throw-undefined	strict::detached-method
+built-ins/Set/prototype/intersection/add-not-called	strict::prototype
+built-ins/Set/prototype/intersection/require-internal-slot	strict::detached-method
+built-ins/Set/prototype/isDisjointFrom/require-internal-slot	strict::prototype
+built-ins/Set/prototype/isSubsetOf/require-internal-slot	strict::prototype
+built-ins/Set/prototype/isSupersetOf/require-internal-slot	strict::prototype
+built-ins/Set/prototype/keys/keys	strict::prototype
+built-ins/Set/prototype/size/returns-count-of-present-values-by-insertion	strict::symbol
+built-ins/Set/prototype/size/returns-count-of-present-values-by-iterable	strict::symbol
+built-ins/Set/prototype/symmetricDifference/add-not-called	strict::prototype
+built-ins/Set/prototype/symmetricDifference/require-internal-slot	strict::detached-method
+built-ins/Set/prototype/union/add-not-called	strict::prototype
+built-ins/Set/prototype/union/require-internal-slot	strict::detached-method
+built-ins/Set/prototype/values/does-not-have-setdata-internal-slot-array	strict::prototype
+built-ins/Set/prototype/values/does-not-have-setdata-internal-slot-map	strict::prototype
+built-ins/Set/prototype/values/does-not-have-setdata-internal-slot-object	strict::prototype
+built-ins/Set/prototype/values/does-not-have-setdata-internal-slot-set-prototype	strict::prototype
+built-ins/Set/prototype/values/does-not-have-setdata-internal-slot-weakset	strict::prototype
+built-ins/Set/prototype/values/this-not-object-throw-boolean	strict::prototype
+built-ins/Set/prototype/values/this-not-object-throw-null	strict::prototype
+built-ins/Set/prototype/values/this-not-object-throw-number	strict::prototype
+built-ins/Set/prototype/values/this-not-object-throw-string	strict::prototype
+built-ins/Set/prototype/values/this-not-object-throw-symbol	strict::prototype
+built-ins/Set/prototype/values/this-not-object-throw-undefined	strict::prototype
+built-ins/String/15.5.5.5.2-3-3	strict::dynamic-key
+built-ins/String/15.5.5.5.2-3-4	strict::dynamic-key
+built-ins/String/15.5.5.5.2-3-5	strict::dynamic-key
+built-ins/String/S15.5.1.1_A1_T8	strict::detached-method
+built-ins/String/S15.5.1.1_A1_T9	strict::free-this
+built-ins/String/S15.5.2.1_A1_T1	strict::prototype
+built-ins/String/S15.5.2.1_A1_T11	strict::prototype
+built-ins/String/S15.5.2.1_A1_T12	strict::throw-non-error
+built-ins/String/S15.5.2.1_A1_T13	strict::throw-non-error
+built-ins/String/S15.5.2.1_A1_T16	strict::prototype
+built-ins/String/S15.5.2.1_A1_T17	strict::prototype
+built-ins/String/S15.5.2.1_A1_T18	strict::prototype
+built-ins/String/S15.5.2.1_A1_T19	strict::prototype
+built-ins/String/S15.5.2.1_A1_T2	strict::prototype
+built-ins/String/S15.5.2.1_A1_T3	strict::prototype
+built-ins/String/S15.5.2.1_A1_T4	strict::prototype
+built-ins/String/S15.5.2.1_A1_T6	strict::prototype
+built-ins/String/S15.5.2.1_A1_T7	strict::prototype
+built-ins/String/S15.5.2.1_A1_T8	strict::prototype
+built-ins/String/S15.5.2.1_A1_T9	strict::prototype
+built-ins/String/S15.5.2.1_A2_T1	strict::any
+built-ins/String/S15.5.2.1_A3	strict::prototype
+built-ins/String/S15.5.3_A2_T1	strict::prototype
+built-ins/String/S15.5.5.1_A2	strict::for-in
+built-ins/String/S9.8_A1_T1	strict::eval
+built-ins/String/prototype/S15.5.4_A2	strict::prototype
+built-ins/String/prototype/Symbol.iterator/this-val-non-obj-coercible	strict::prototype
+built-ins/String/prototype/Symbol.iterator/this-val-to-str-err	strict::prototype
+built-ins/String/prototype/at/returns-code-unit	strict::prototype
+built-ins/String/prototype/at/returns-item	strict::prototype
+built-ins/String/prototype/at/returns-item-relative-index	strict::prototype
+built-ins/String/prototype/at/returns-undefined-for-out-of-range-index	strict::prototype
+built-ins/String/prototype/charAt/S15.5.4.4_A11	strict::function-constant
+built-ins/String/prototype/charAt/S15.5.4.4_A6	strict::prototype
+built-ins/String/prototype/charAt/S15.5.4.4_A8	strict::for-in
+built-ins/String/prototype/charAt/this-value-not-obj-coercible	strict::prototype
+built-ins/String/prototype/charCodeAt/S15.5.4.5_A11	strict::function-constant
+built-ins/String/prototype/charCodeAt/S15.5.4.5_A6	strict::prototype
+built-ins/String/prototype/charCodeAt/S15.5.4.5_A8	strict::for-in
+built-ins/String/prototype/charCodeAt/this-value-not-obj-coercible	strict::prototype
+built-ins/String/prototype/codePointAt/return-abrupt-from-this	strict::prototype
+built-ins/String/prototype/codePointAt/return-abrupt-from-this-as-symbol	strict::symbol
+built-ins/String/prototype/codePointAt/this-is-null-throws	strict::prototype
+built-ins/String/prototype/codePointAt/this-is-undefined-throws	strict::prototype
+built-ins/String/prototype/concat/S15.5.4.6_A11	strict::function-constant
+built-ins/String/prototype/concat/S15.5.4.6_A6	strict::prototype
+built-ins/String/prototype/concat/S15.5.4.6_A8	strict::for-in
+built-ins/String/prototype/concat/this-value-not-obj-coercible	strict::prototype
+built-ins/String/prototype/endsWith/return-abrupt-from-this	strict::prototype
+built-ins/String/prototype/endsWith/return-abrupt-from-this-as-symbol	strict::symbol
+built-ins/String/prototype/endsWith/this-is-null-throws	strict::prototype
+built-ins/String/prototype/endsWith/this-is-undefined-throws	strict::prototype
+built-ins/String/prototype/includes/String.prototype.includes_lengthProp	strict::function-constant
+built-ins/String/prototype/includes/return-abrupt-from-this	strict::prototype
+built-ins/String/prototype/includes/return-abrupt-from-this-as-symbol	strict::symbol
+built-ins/String/prototype/includes/this-is-null-throws	strict::prototype
+built-ins/String/prototype/includes/this-is-undefined-throws	strict::prototype
+built-ins/String/prototype/indexOf/S15.5.4.7_A11	strict::function-constant
+built-ins/String/prototype/indexOf/S15.5.4.7_A3_T2	strict::eval
+built-ins/String/prototype/indexOf/S15.5.4.7_A6	strict::prototype
+built-ins/String/prototype/indexOf/S15.5.4.7_A8	strict::for-in
+built-ins/String/prototype/indexOf/this-value-not-obj-coercible	strict::prototype
+built-ins/String/prototype/isWellFormed/return-abrupt-from-this	strict::prototype
+built-ins/String/prototype/isWellFormed/returns-boolean	strict::prototype
+built-ins/String/prototype/isWellFormed/to-string	strict::prototype
+built-ins/String/prototype/lastIndexOf/S15.5.4.8_A11	strict::function-constant
+built-ins/String/prototype/lastIndexOf/S15.5.4.8_A6	strict::prototype
+built-ins/String/prototype/lastIndexOf/S15.5.4.8_A8	strict::for-in
+built-ins/String/prototype/lastIndexOf/this-value-not-obj-coercible	strict::prototype
+built-ins/String/prototype/localeCompare/S15.5.4.9_A11	strict::function-constant
+built-ins/String/prototype/localeCompare/S15.5.4.9_A6	strict::prototype
+built-ins/String/prototype/localeCompare/S15.5.4.9_A8	strict::for-in
+built-ins/String/prototype/localeCompare/this-value-not-obj-coercible	strict::prototype
+built-ins/String/prototype/match/S15.5.4.10_A6	strict::prototype
+built-ins/String/prototype/match/S15.5.4.10_A8	strict::for-in
+built-ins/String/prototype/match/this-value-not-obj-coercible	strict::prototype
+built-ins/String/prototype/normalize/return-abrupt-from-this	strict::prototype
+built-ins/String/prototype/normalize/return-abrupt-from-this-as-symbol	strict::symbol
+built-ins/String/prototype/normalize/this-is-null-throws	strict::prototype
+built-ins/String/prototype/normalize/this-is-undefined-throws	strict::prototype
+built-ins/String/prototype/replace/S15.5.4.11_A4_T1	strict::arguments
+built-ins/String/prototype/replace/S15.5.4.11_A4_T2	strict::arguments
+built-ins/String/prototype/replace/S15.5.4.11_A4_T3	strict::arguments
+built-ins/String/prototype/replace/S15.5.4.11_A4_T4	strict::arguments
+built-ins/String/prototype/replace/S15.5.4.11_A6	strict::prototype
+built-ins/String/prototype/search/S15.5.4.12_A11	strict::function-constant
+built-ins/String/prototype/search/S15.5.4.12_A6	strict::prototype
+built-ins/String/prototype/search/S15.5.4.12_A8	strict::for-in
+built-ins/String/prototype/search/this-value-not-obj-coercible	strict::prototype
+built-ins/String/prototype/slice/S15.5.4.13_A11	strict::function-constant
+built-ins/String/prototype/slice/S15.5.4.13_A6	strict::prototype
+built-ins/String/prototype/slice/S15.5.4.13_A8	strict::for-in
+built-ins/String/prototype/slice/this-value-not-obj-coercible	strict::prototype
+built-ins/String/prototype/slice/this-value-tostring-throws-symbol	strict::prototype
+built-ins/String/prototype/slice/this-value-tostring-throws-toprimitive	strict::prototype
+built-ins/String/prototype/split/argument-is-reg-exp-a-z-and-instance-is-string-abc	strict::prototype
+built-ins/String/prototype/split/argument-is-regexp-a-z-and-instance-is-string-abc	strict::prototype
+built-ins/String/prototype/split/argument-is-regexp-d-and-instance-is-string-dfe23iu-34-65	strict::prototype
+built-ins/String/prototype/split/argument-is-regexp-l-and-instance-is-string-hello	strict::prototype
+built-ins/String/prototype/split/argument-is-regexp-reg-exp-d-and-instance-is-string-dfe23iu-34-65	strict::prototype
+built-ins/String/prototype/split/argument-is-regexp-s-and-instance-is-string-a-b-c-de-f	strict::prototype
+built-ins/String/prototype/split/argument-is-regexp-x-and-instance-is-string-a-b-c-de-f	strict::prototype
+built-ins/String/prototype/split/arguments-are-regexp-l-and-0-and-instance-is-string-hello	strict::prototype
+built-ins/String/prototype/split/arguments-are-regexp-l-and-1-and-instance-is-string-hello	strict::prototype
+built-ins/String/prototype/split/arguments-are-regexp-l-and-2-and-instance-is-string-hello	strict::prototype
+built-ins/String/prototype/split/arguments-are-regexp-l-and-3-and-instance-is-string-hello	strict::prototype
+built-ins/String/prototype/split/arguments-are-regexp-l-and-4-and-instance-is-string-hello	strict::prototype
+built-ins/String/prototype/split/arguments-are-regexp-l-and-undefined-and-instance-is-string-hello	strict::prototype
+built-ins/String/prototype/split/arguments-are-regexp-l-and-void-0-and-instance-is-string-hello	strict::prototype
+built-ins/String/prototype/split/arguments-are-regexp-s-and-3-and-instance-is-string-a-b-c-de-f	strict::prototype
+built-ins/String/prototype/split/call-split-2-instance-is-string-one-two-three-four-five	strict::prototype
+built-ins/String/prototype/split/call-split-4-instance-is-string-one-1-two-2-four-4	strict::prototype
+built-ins/String/prototype/split/call-split-h-instance-is-string-hello	strict::prototype
+built-ins/String/prototype/split/call-split-hello-instance-is-string-hello	strict::prototype
+built-ins/String/prototype/split/call-split-hellothere-instance-is-string-hello	strict::prototype
+built-ins/String/prototype/split/call-split-instance-is-empty-string-object	strict::prototype
+built-ins/String/prototype/split/call-split-instance-is-string	strict::prototype
+built-ins/String/prototype/split/call-split-instance-is-string-one-1-two-2-four-4	strict::prototype
+built-ins/String/prototype/split/call-split-instance-is-string-one-two-three	strict::prototype
+built-ins/String/prototype/split/call-split-instance-is-string-one-two-three-four-five	strict::prototype
+built-ins/String/prototype/split/call-split-l-1-instance-is-string-hello	strict::prototype
+built-ins/String/prototype/split/call-split-l-2-instance-is-string-hello	strict::prototype
+built-ins/String/prototype/split/call-split-l-3-instance-is-string-hello	strict::prototype
+built-ins/String/prototype/split/call-split-l-4-instance-is-string-hello	strict::prototype
+built-ins/String/prototype/split/call-split-l-instance-is-string-hello	strict::prototype
+built-ins/String/prototype/split/call-split-ll-instance-is-string-hello	strict::prototype
+built-ins/String/prototype/split/call-split-o-instance-is-string-hello	strict::prototype
+built-ins/String/prototype/split/call-split-on-instance-is-string-one-1-two-2-four-4	strict::prototype
+built-ins/String/prototype/split/call-split-r-42-instance-is-string-one-1-two-2-four-4	strict::prototype
+built-ins/String/prototype/split/call-split-x-instance-is-empty-string	strict::prototype
+built-ins/String/prototype/split/call-split-x-instance-is-string-hello	strict::prototype
+built-ins/String/prototype/split/checking-if-enumerating-the-string-prototype-split-length-property-fails	strict::for-in
+built-ins/String/prototype/split/checking-string-prototype-split-length	strict::function-constant
+built-ins/String/prototype/split/checking-string-prototype-split-prototype	strict::prototype
+built-ins/String/prototype/split/separator-colon-instance-is-string-one-1-two-2-four-4	strict::prototype
+built-ins/String/prototype/split/separator-comma-instance-is-string-one-two-three-four-five	strict::prototype
+built-ins/String/prototype/split/separator-empty-string-instance-is-string	strict::prototype
+built-ins/String/prototype/split/separator-regexp-comma-instance-is-string-one-1-two-2-four-4	strict::prototype
+built-ins/String/prototype/split/separator-string-instance-is-empty-string-object	strict::prototype
+built-ins/String/prototype/startsWith/return-abrupt-from-this	strict::prototype
+built-ins/String/prototype/startsWith/return-abrupt-from-this-as-symbol	strict::symbol
+built-ins/String/prototype/startsWith/this-is-null-throws	strict::prototype
+built-ins/String/prototype/startsWith/this-is-undefined-throws	strict::prototype
+built-ins/String/prototype/substring/S15.5.4.15_A11	strict::function-constant
+built-ins/String/prototype/substring/S15.5.4.15_A6	strict::prototype
+built-ins/String/prototype/substring/S15.5.4.15_A8	strict::for-in
+built-ins/String/prototype/substring/this-value-not-obj-coercible	strict::prototype
+built-ins/String/prototype/toLocaleLowerCase/S15.5.4.17_A11	strict::function-constant
+built-ins/String/prototype/toLocaleLowerCase/S15.5.4.17_A1_T3	strict::eval
+built-ins/String/prototype/toLocaleLowerCase/S15.5.4.17_A6	strict::prototype
+built-ins/String/prototype/toLocaleLowerCase/S15.5.4.17_A8	strict::for-in
+built-ins/String/prototype/toLocaleLowerCase/this-value-not-obj-coercible	strict::prototype
+built-ins/String/prototype/toLocaleUpperCase/S15.5.4.19_A11	strict::function-constant
+built-ins/String/prototype/toLocaleUpperCase/S15.5.4.19_A1_T3	strict::eval
+built-ins/String/prototype/toLocaleUpperCase/S15.5.4.19_A6	strict::prototype
+built-ins/String/prototype/toLocaleUpperCase/S15.5.4.19_A8	strict::for-in
+built-ins/String/prototype/toLocaleUpperCase/this-value-not-obj-coercible	strict::prototype
+built-ins/String/prototype/toLowerCase/S15.5.4.16_A11	strict::function-constant
+built-ins/String/prototype/toLowerCase/S15.5.4.16_A1_T3	strict::eval
+built-ins/String/prototype/toLowerCase/S15.5.4.16_A6	strict::prototype
+built-ins/String/prototype/toLowerCase/S15.5.4.16_A8	strict::for-in
+built-ins/String/prototype/toLowerCase/this-value-not-obj-coercible	strict::prototype
+built-ins/String/prototype/toLowerCase/this-value-tostring-throws-symbol	strict::prototype
+built-ins/String/prototype/toLowerCase/this-value-tostring-throws-toprimitive	strict::prototype
+built-ins/String/prototype/toString/string-object	strict::prototype
+built-ins/String/prototype/toString/string-primitive	strict::prototype
+built-ins/String/prototype/toUpperCase/S15.5.4.18_A11	strict::function-constant
+built-ins/String/prototype/toUpperCase/S15.5.4.18_A1_T3	strict::eval
+built-ins/String/prototype/toUpperCase/S15.5.4.18_A6	strict::prototype
+built-ins/String/prototype/toUpperCase/S15.5.4.18_A8	strict::for-in
+built-ins/String/prototype/toUpperCase/this-value-not-obj-coercible	strict::prototype
+built-ins/String/prototype/toWellFormed/return-abrupt-from-this	strict::prototype
+built-ins/String/prototype/toWellFormed/returns-well-formed-string	strict::prototype
+built-ins/String/prototype/toWellFormed/to-string	strict::prototype
+built-ins/String/prototype/trim/15.5.4.20-0-1	strict::prototype
+built-ins/String/prototype/trim/15.5.4.20-0-2	strict::function-constant
+built-ins/String/prototype/trim/15.5.4.20-1-1	strict::prototype
+built-ins/String/prototype/trim/15.5.4.20-1-2	strict::prototype
+built-ins/String/prototype/trim/15.5.4.20-1-3	strict::prototype
+built-ins/String/prototype/trim/15.5.4.20-1-4	strict::prototype
+built-ins/String/prototype/trim/15.5.4.20-1-5	strict::prototype
+built-ins/String/prototype/trim/15.5.4.20-1-6	strict::prototype
+built-ins/String/prototype/trim/15.5.4.20-1-7	strict::prototype
+built-ins/String/prototype/trim/15.5.4.20-2-1	strict::prototype
+built-ins/String/prototype/trim/15.5.4.20-2-10	strict::prototype
+built-ins/String/prototype/trim/15.5.4.20-2-11	strict::prototype
+built-ins/String/prototype/trim/15.5.4.20-2-12	strict::prototype
+built-ins/String/prototype/trim/15.5.4.20-2-13	strict::prototype
+built-ins/String/prototype/trim/15.5.4.20-2-14	strict::prototype
+built-ins/String/prototype/trim/15.5.4.20-2-15	strict::prototype
+built-ins/String/prototype/trim/15.5.4.20-2-16	strict::prototype
+built-ins/String/prototype/trim/15.5.4.20-2-17	strict::prototype
+built-ins/String/prototype/trim/15.5.4.20-2-18	strict::prototype
+built-ins/String/prototype/trim/15.5.4.20-2-19	strict::prototype
+built-ins/String/prototype/trim/15.5.4.20-2-2	strict::prototype
+built-ins/String/prototype/trim/15.5.4.20-2-20	strict::prototype
+built-ins/String/prototype/trim/15.5.4.20-2-21	strict::prototype
+built-ins/String/prototype/trim/15.5.4.20-2-22	strict::prototype
+built-ins/String/prototype/trim/15.5.4.20-2-23	strict::prototype
+built-ins/String/prototype/trim/15.5.4.20-2-24	strict::prototype
+built-ins/String/prototype/trim/15.5.4.20-2-25	strict::prototype
+built-ins/String/prototype/trim/15.5.4.20-2-26	strict::prototype
+built-ins/String/prototype/trim/15.5.4.20-2-27	strict::prototype
+built-ins/String/prototype/trim/15.5.4.20-2-28	strict::prototype
+built-ins/String/prototype/trim/15.5.4.20-2-29	strict::prototype
+built-ins/String/prototype/trim/15.5.4.20-2-3	strict::prototype
+built-ins/String/prototype/trim/15.5.4.20-2-30	strict::prototype
+built-ins/String/prototype/trim/15.5.4.20-2-31	strict::prototype
+built-ins/String/prototype/trim/15.5.4.20-2-32	strict::prototype
+built-ins/String/prototype/trim/15.5.4.20-2-33	strict::prototype
+built-ins/String/prototype/trim/15.5.4.20-2-34	strict::prototype
+built-ins/String/prototype/trim/15.5.4.20-2-35	strict::prototype
+built-ins/String/prototype/trim/15.5.4.20-2-36	strict::prototype
+built-ins/String/prototype/trim/15.5.4.20-2-37	strict::prototype
+built-ins/String/prototype/trim/15.5.4.20-2-38	strict::prototype
+built-ins/String/prototype/trim/15.5.4.20-2-39	strict::prototype
+built-ins/String/prototype/trim/15.5.4.20-2-4	strict::prototype
+built-ins/String/prototype/trim/15.5.4.20-2-40	strict::prototype
+built-ins/String/prototype/trim/15.5.4.20-2-41	strict::prototype
+built-ins/String/prototype/trim/15.5.4.20-2-42	strict::prototype
+built-ins/String/prototype/trim/15.5.4.20-2-46	strict::arguments
+built-ins/String/prototype/trim/15.5.4.20-2-47	strict::prototype
+built-ins/String/prototype/trim/15.5.4.20-2-49	strict::prototype
+built-ins/String/prototype/trim/15.5.4.20-2-5	strict::prototype
+built-ins/String/prototype/trim/15.5.4.20-2-50	strict::prototype
+built-ins/String/prototype/trim/15.5.4.20-2-6	strict::prototype
+built-ins/String/prototype/trim/15.5.4.20-2-7	strict::prototype
+built-ins/String/prototype/trim/15.5.4.20-2-8	strict::prototype
+built-ins/String/prototype/trim/15.5.4.20-2-9	strict::prototype
+built-ins/String/prototype/trimEnd/this-value-boolean	strict::prototype
+built-ins/String/prototype/trimEnd/this-value-line-terminator	strict::prototype
+built-ins/String/prototype/trimEnd/this-value-not-obj-coercible	strict::prototype
+built-ins/String/prototype/trimEnd/this-value-number	strict::prototype
+built-ins/String/prototype/trimEnd/this-value-symbol-typeerror	strict::prototype
+built-ins/String/prototype/trimEnd/this-value-whitespace	strict::prototype
+built-ins/String/prototype/trimStart/this-value-boolean	strict::prototype
+built-ins/String/prototype/trimStart/this-value-line-terminator	strict::prototype
+built-ins/String/prototype/trimStart/this-value-not-obj-coercible	strict::prototype
+built-ins/String/prototype/trimStart/this-value-number	strict::prototype
+built-ins/String/prototype/trimStart/this-value-symbol-typeerror	strict::prototype
+built-ins/String/prototype/trimStart/this-value-whitespace	strict::prototype
+built-ins/String/prototype/valueOf/string-object	strict::prototype
+built-ins/String/prototype/valueOf/string-primitive	strict::prototype
+built-ins/String/raw/returns-abrupt-from-substitution-symbol	strict::symbol
+built-ins/String/symbol-string-coercion	strict::symbol
+built-ins/String/symbol-wrapping	strict::symbol
+built-ins/Symbol/for/create-value	strict::symbol
+built-ins/Symbol/for/retrieve-value	strict::symbol
+built-ins/Symbol/keyFor/arg-symbol-registry-hit	strict::symbol
+built-ins/Symbol/keyFor/arg-symbol-registry-miss	strict::symbol
+built-ins/Symbol/prototype/description/description-symboldescriptivestring	strict::symbol
+built-ins/Symbol/prototype/description/get	strict::symbol
+built-ins/Symbol/prototype/description/is-not-own-property	strict::symbol
+built-ins/Symbol/prototype/description/wrapper	strict::symbol
+built-ins/TypedArray/prototype/byteLength/BigInt/resizable-array-buffer-auto	strict::prototype
+built-ins/TypedArray/prototype/byteLength/BigInt/resizable-array-buffer-fixed	strict::prototype
+built-ins/TypedArray/prototype/byteLength/resizable-array-buffer-auto	strict::prototype
+built-ins/TypedArray/prototype/byteLength/resizable-array-buffer-fixed	strict::prototype
+built-ins/TypedArray/prototype/byteOffset/BigInt/resizable-array-buffer-auto	strict::prototype
+built-ins/TypedArray/prototype/byteOffset/BigInt/resizable-array-buffer-fixed	strict::prototype
+built-ins/TypedArray/prototype/byteOffset/resizable-array-buffer-auto	strict::prototype
+built-ins/TypedArray/prototype/byteOffset/resizable-array-buffer-fixed	strict::prototype
+built-ins/TypedArray/prototype/every/BigInt/callbackfn-set-value-during-interaction	strict::proxy
+built-ins/TypedArray/prototype/every/callbackfn-set-value-during-interaction	strict::proxy
+built-ins/TypedArray/prototype/every/returns-true-if-every-cb-returns-true	strict::symbol
+built-ins/TypedArray/prototype/filter/BigInt/callbackfn-set-value-during-iteration	strict::proxy
+built-ins/TypedArray/prototype/filter/BigInt/result-full-callbackfn-returns-true	strict::symbol
+built-ins/TypedArray/prototype/filter/callbackfn-set-value-during-iteration	strict::proxy
+built-ins/TypedArray/prototype/filter/result-full-callbackfn-returns-true	strict::symbol
+built-ins/TypedArray/prototype/findLastIndex/BigInt/return-index-predicate-result-is-true	strict::symbol
+built-ins/TypedArray/prototype/findLastIndex/return-index-predicate-result-is-true	strict::symbol
+built-ins/TypedArray/prototype/forEach/BigInt/callbackfn-set-value-during-interaction	strict::proxy
+built-ins/TypedArray/prototype/forEach/callbackfn-set-value-during-interaction	strict::proxy
+built-ins/TypedArray/prototype/length/BigInt/resizable-array-buffer-auto	strict::prototype
+built-ins/TypedArray/prototype/length/BigInt/resizable-array-buffer-fixed	strict::prototype
+built-ins/TypedArray/prototype/length/resizable-array-buffer-auto	strict::prototype
+built-ins/TypedArray/prototype/length/resizable-array-buffer-fixed	strict::prototype
+built-ins/TypedArray/prototype/map/BigInt/callbackfn-set-value-during-interaction	strict::proxy
+built-ins/TypedArray/prototype/map/BigInt/return-new-typedarray-from-positive-length	strict::prototype
+built-ins/TypedArray/prototype/map/callbackfn-set-value-during-interaction	strict::proxy
+built-ins/TypedArray/prototype/map/return-new-typedarray-from-positive-length	strict::prototype
+built-ins/TypedArray/prototype/set/typedarray-arg-set-values-same-buffer-same-type-resized	strict::prototype
+built-ins/TypedArray/prototype/some/callbackfn-set-value-during-interaction	strict::proxy
+built-ins/TypedArray/prototype/some/returns-true-if-any-cb-returns-true	strict::symbol
+built-ins/TypedArrayConstructors/BigInt64Array/prototype/not-typedarray-object	strict::prototype
+built-ins/TypedArrayConstructors/BigUint64Array/prototype/not-typedarray-object	strict::prototype
+built-ins/TypedArrayConstructors/Float32Array/prototype/not-typedarray-object	strict::prototype
+built-ins/TypedArrayConstructors/Float64Array/prototype/not-typedarray-object	strict::prototype
+built-ins/TypedArrayConstructors/Int16Array/prototype/not-typedarray-object	strict::prototype
+built-ins/TypedArrayConstructors/Int32Array/prototype/not-typedarray-object	strict::prototype
+built-ins/TypedArrayConstructors/Int8Array/prototype/not-typedarray-object	strict::prototype
+built-ins/TypedArrayConstructors/Uint16Array/prototype/not-typedarray-object	strict::prototype
+built-ins/TypedArrayConstructors/Uint32Array/prototype/not-typedarray-object	strict::prototype
+built-ins/TypedArrayConstructors/Uint8Array/prototype/not-typedarray-object	strict::prototype
+built-ins/TypedArrayConstructors/Uint8ClampedArray/prototype/not-typedarray-object	strict::prototype
+built-ins/TypedArrayConstructors/from/BigInt/new-instance-from-sparse-array	strict::array-holes
+built-ins/TypedArrayConstructors/from/BigInt/source-value-is-symbol-throws	strict::symbol
+built-ins/TypedArrayConstructors/from/source-value-is-symbol-throws	strict::symbol
+built-ins/TypedArrayConstructors/internals/DefineOwnProperty/BigInt/detached-buffer	strict::proxy
+built-ins/TypedArrayConstructors/internals/DefineOwnProperty/BigInt/key-is-greater-than-last-index	strict::proxy
+built-ins/TypedArrayConstructors/internals/DefineOwnProperty/BigInt/key-is-lower-than-zero	strict::proxy
+built-ins/TypedArrayConstructors/internals/DefineOwnProperty/BigInt/key-is-not-integer	strict::proxy
+built-ins/TypedArrayConstructors/internals/DefineOwnProperty/BigInt/key-is-numericindex-accessor-desc	strict::proxy
+built-ins/TypedArrayConstructors/internals/DefineOwnProperty/BigInt/key-is-numericindex-desc-configurable	strict::proxy
+built-ins/TypedArrayConstructors/internals/DefineOwnProperty/BigInt/key-is-numericindex-desc-not-enumerable	strict::proxy
+built-ins/TypedArrayConstructors/internals/DefineOwnProperty/BigInt/key-is-numericindex-desc-not-writable	strict::proxy
+built-ins/TypedArrayConstructors/internals/DefineOwnProperty/BigInt/set-value	strict::proxy
+built-ins/TypedArrayConstructors/internals/DefineOwnProperty/BigInt/tonumber-value-detached-buffer	strict::proxy
+built-ins/TypedArrayConstructors/internals/DefineOwnProperty/detached-buffer	strict::proxy
+built-ins/TypedArrayConstructors/internals/DefineOwnProperty/key-is-greater-than-last-index	strict::proxy
+built-ins/TypedArrayConstructors/internals/DefineOwnProperty/key-is-lower-than-zero	strict::proxy
+built-ins/TypedArrayConstructors/internals/DefineOwnProperty/key-is-not-integer	strict::proxy
+built-ins/TypedArrayConstructors/internals/DefineOwnProperty/key-is-numericindex-accessor-desc	strict::proxy
+built-ins/TypedArrayConstructors/internals/DefineOwnProperty/key-is-numericindex-desc-configurable	strict::proxy
+built-ins/TypedArrayConstructors/internals/DefineOwnProperty/key-is-numericindex-desc-not-enumerable	strict::proxy
+built-ins/TypedArrayConstructors/internals/DefineOwnProperty/key-is-numericindex-desc-not-writable	strict::proxy
+built-ins/TypedArrayConstructors/internals/DefineOwnProperty/set-value	strict::proxy
+built-ins/TypedArrayConstructors/internals/DefineOwnProperty/tonumber-value-detached-buffer	strict::proxy
+built-ins/TypedArrayConstructors/internals/Delete/BigInt/infinity-detached-buffer	strict::delete
+built-ins/TypedArrayConstructors/internals/Delete/infinity-detached-buffer	strict::delete
+built-ins/TypedArrayConstructors/internals/GetOwnProperty/BigInt/enumerate-detached-buffer	strict::for-in
+built-ins/TypedArrayConstructors/internals/GetOwnProperty/enumerate-detached-buffer	strict::for-in
+built-ins/TypedArrayConstructors/internals/HasProperty/BigInt/detached-buffer	strict::proxy
+built-ins/TypedArrayConstructors/internals/HasProperty/BigInt/indexed-value	strict::proxy
+built-ins/TypedArrayConstructors/internals/HasProperty/detached-buffer	strict::proxy
+built-ins/TypedArrayConstructors/internals/HasProperty/indexed-value	strict::proxy
+built-ins/TypedArrayConstructors/internals/OwnPropertyKeys/BigInt/integer-indexes	strict::proxy
+built-ins/TypedArrayConstructors/internals/OwnPropertyKeys/integer-indexes	strict::proxy
+built-ins/TypedArrayConstructors/internals/OwnPropertyKeys/integer-indexes-resizable-array-buffer-auto	strict::prototype
+built-ins/TypedArrayConstructors/internals/OwnPropertyKeys/integer-indexes-resizable-array-buffer-fixed	strict::prototype
+built-ins/TypedArrayConstructors/internals/Set/BigInt/key-is-minus-zero	strict::proxy
+built-ins/TypedArrayConstructors/internals/Set/BigInt/key-is-not-integer	strict::proxy
+built-ins/TypedArrayConstructors/internals/Set/BigInt/key-is-out-of-bounds	strict::proxy
+built-ins/TypedArrayConstructors/internals/Set/BigInt/tonumber-value-detached-buffer	strict::proxy
+built-ins/TypedArrayConstructors/internals/Set/key-is-minus-zero	strict::proxy
+built-ins/TypedArrayConstructors/internals/Set/key-is-not-integer	strict::proxy
+built-ins/TypedArrayConstructors/internals/Set/key-is-out-of-bounds	strict::proxy
+built-ins/TypedArrayConstructors/internals/Set/key-is-out-of-bounds-receiver-is-not-object	strict::proxy
+built-ins/TypedArrayConstructors/internals/Set/key-is-out-of-bounds-receiver-is-not-typed-array	strict::proxy
+built-ins/TypedArrayConstructors/internals/Set/tonumber-value-detached-buffer	strict::proxy
+built-ins/TypedArrayConstructors/of/BigInt/new-instance-using-custom-ctor	strict::arguments	len: number
+built-ins/TypedArrayConstructors/of/new-instance-using-custom-ctor	strict::arguments	len: number
+built-ins/TypedArrayConstructors/prototype/Symbol.iterator	strict::any
+built-ins/TypedArrayConstructors/prototype/Symbol.toStringTag/bigint-inherited	strict::any
+built-ins/TypedArrayConstructors/prototype/Symbol.toStringTag/inherited	strict::any
+built-ins/TypedArrayConstructors/prototype/bigint-Symbol.iterator	strict::any
+built-ins/TypedArrayConstructors/prototype/buffer/bigint-inherited	strict::any
+built-ins/TypedArrayConstructors/prototype/buffer/inherited	strict::any
+built-ins/TypedArrayConstructors/prototype/byteLength/bigint-inherited	strict::any
+built-ins/TypedArrayConstructors/prototype/byteLength/inherited	strict::any
+built-ins/TypedArrayConstructors/prototype/byteOffset/bigint-inherited	strict::any
+built-ins/TypedArrayConstructors/prototype/byteOffset/inherited	strict::any
+built-ins/TypedArrayConstructors/prototype/copyWithin/bigint-inherited	strict::any
+built-ins/TypedArrayConstructors/prototype/copyWithin/inherited	strict::any
+built-ins/TypedArrayConstructors/prototype/entries/bigint-inherited	strict::any
+built-ins/TypedArrayConstructors/prototype/entries/inherited	strict::any
+built-ins/TypedArrayConstructors/prototype/every/bigint-inherited	strict::any
+built-ins/TypedArrayConstructors/prototype/every/inherited	strict::any
+built-ins/TypedArrayConstructors/prototype/fill/bigint-inherited	strict::any
+built-ins/TypedArrayConstructors/prototype/fill/inherited	strict::any
+built-ins/TypedArrayConstructors/prototype/filter/bigint-inherited	strict::any
+built-ins/TypedArrayConstructors/prototype/filter/inherited	strict::any
+built-ins/TypedArrayConstructors/prototype/find/bigint-inherited	strict::any
+built-ins/TypedArrayConstructors/prototype/find/inherited	strict::any
+built-ins/TypedArrayConstructors/prototype/findIndex/bigint-inherited	strict::any
+built-ins/TypedArrayConstructors/prototype/findIndex/inherited	strict::any
+built-ins/TypedArrayConstructors/prototype/forEach/bigint-inherited	strict::any
+built-ins/TypedArrayConstructors/prototype/forEach/inherited	strict::any
+built-ins/TypedArrayConstructors/prototype/indexOf/bigint-inherited	strict::any
+built-ins/TypedArrayConstructors/prototype/indexOf/inherited	strict::any
+built-ins/TypedArrayConstructors/prototype/join/bigint-inherited	strict::any
+built-ins/TypedArrayConstructors/prototype/join/inherited	strict::any
+built-ins/TypedArrayConstructors/prototype/keys/bigint-inherited	strict::any
+built-ins/TypedArrayConstructors/prototype/keys/inherited	strict::any
+built-ins/TypedArrayConstructors/prototype/lastIndexOf/bigint-inherited	strict::any
+built-ins/TypedArrayConstructors/prototype/lastIndexOf/inherited	strict::any
+built-ins/TypedArrayConstructors/prototype/length/bigint-inherited	strict::any
+built-ins/TypedArrayConstructors/prototype/length/inherited	strict::any
+built-ins/TypedArrayConstructors/prototype/map/bigint-inherited	strict::any
+built-ins/TypedArrayConstructors/prototype/map/inherited	strict::any
+built-ins/TypedArrayConstructors/prototype/reduce/bigint-inherited	strict::any
+built-ins/TypedArrayConstructors/prototype/reduce/inherited	strict::any
+built-ins/TypedArrayConstructors/prototype/reduceRight/bigint-inherited	strict::any
+built-ins/TypedArrayConstructors/prototype/reduceRight/inherited	strict::any
+built-ins/TypedArrayConstructors/prototype/reverse/bigint-inherited	strict::any
+built-ins/TypedArrayConstructors/prototype/reverse/inherited	strict::any
+built-ins/TypedArrayConstructors/prototype/set/bigint-inherited	strict::any
+built-ins/TypedArrayConstructors/prototype/set/inherited	strict::any
+built-ins/TypedArrayConstructors/prototype/slice/bigint-inherited	strict::any
+built-ins/TypedArrayConstructors/prototype/slice/inherited	strict::any
+built-ins/TypedArrayConstructors/prototype/some/bigint-inherited	strict::any
+built-ins/TypedArrayConstructors/prototype/some/inherited	strict::any
+built-ins/TypedArrayConstructors/prototype/sort/bigint-inherited	strict::any
+built-ins/TypedArrayConstructors/prototype/sort/inherited	strict::any
+built-ins/TypedArrayConstructors/prototype/subarray/bigint-inherited	strict::any
+built-ins/TypedArrayConstructors/prototype/subarray/inherited	strict::any
+built-ins/TypedArrayConstructors/prototype/toLocaleString/bigint-inherited	strict::any
+built-ins/TypedArrayConstructors/prototype/toLocaleString/inherited	strict::any
+built-ins/TypedArrayConstructors/prototype/toString/bigint-inherited	strict::any
+built-ins/TypedArrayConstructors/prototype/toString/inherited	strict::any
+built-ins/TypedArrayConstructors/prototype/values/bigint-inherited	strict::any
+built-ins/TypedArrayConstructors/prototype/values/inherited	strict::any
+built-ins/WeakMap/prototype/delete/delete-entry-with-symbol-key	strict::symbol
+built-ins/WeakMap/prototype/delete/delete-entry-with-symbol-key-initial-iterable	strict::symbol
+built-ins/WeakMap/prototype/delete/does-not-have-weakmapdata-internal-slot-array	strict::detached-method
+built-ins/WeakMap/prototype/delete/does-not-have-weakmapdata-internal-slot-map	strict::detached-method
+built-ins/WeakMap/prototype/delete/does-not-have-weakmapdata-internal-slot-object	strict::detached-method
+built-ins/WeakMap/prototype/delete/does-not-have-weakmapdata-internal-slot-set	strict::detached-method
+built-ins/WeakMap/prototype/delete/does-not-have-weakmapdata-internal-slot-weakmap-prototype	strict::detached-method
+built-ins/WeakMap/prototype/delete/returns-false-when-symbol-key-not-present	strict::symbol
+built-ins/WeakMap/prototype/delete/this-not-object-throw-boolean	strict::detached-method
+built-ins/WeakMap/prototype/delete/this-not-object-throw-null	strict::detached-method
+built-ins/WeakMap/prototype/delete/this-not-object-throw-number	strict::detached-method
+built-ins/WeakMap/prototype/delete/this-not-object-throw-string	strict::detached-method
+built-ins/WeakMap/prototype/delete/this-not-object-throw-symbol	strict::detached-method
+built-ins/WeakMap/prototype/delete/this-not-object-throw-undefined	strict::detached-method
+built-ins/WeakMap/prototype/get/returns-undefined-with-symbol-key	strict::symbol
+built-ins/WeakMap/prototype/get/returns-value-with-symbol-key	strict::symbol
+built-ins/WeakMap/prototype/get/this-not-object-throw	strict::detached-method
+built-ins/WeakMap/prototype/has/returns-false-when-symbol-key-not-present	strict::symbol
+built-ins/WeakMap/prototype/has/returns-true-when-symbol-key-present	strict::symbol
+built-ins/WeakMap/prototype/has/this-not-object-throw-boolean	strict::detached-method
+built-ins/WeakMap/prototype/has/this-not-object-throw-null	strict::detached-method
+built-ins/WeakMap/prototype/has/this-not-object-throw-number	strict::detached-method
+built-ins/WeakMap/prototype/has/this-not-object-throw-string	strict::detached-method
+built-ins/WeakMap/prototype/has/this-not-object-throw-symbol	strict::detached-method
+built-ins/WeakMap/prototype/has/this-not-object-throw-undefined	strict::detached-method
+built-ins/WeakMap/prototype/set/adds-symbol-element	strict::symbol
+built-ins/WeakMap/prototype/set/does-not-have-weakmapdata-internal-slot-array	strict::prototype
+built-ins/WeakMap/prototype/set/does-not-have-weakmapdata-internal-slot-map	strict::prototype
+built-ins/WeakMap/prototype/set/does-not-have-weakmapdata-internal-slot-object	strict::prototype
+built-ins/WeakMap/prototype/set/does-not-have-weakmapdata-internal-slot-set	strict::prototype
+built-ins/WeakMap/prototype/set/does-not-have-weakmapdata-internal-slot-weakmap-prototype	strict::prototype
+built-ins/WeakMap/prototype/set/this-not-object-throw-boolean	strict::prototype
+built-ins/WeakMap/prototype/set/this-not-object-throw-null	strict::prototype
+built-ins/WeakMap/prototype/set/this-not-object-throw-number	strict::prototype
+built-ins/WeakMap/prototype/set/this-not-object-throw-string	strict::prototype
+built-ins/WeakMap/prototype/set/this-not-object-throw-symbol	strict::prototype
+built-ins/WeakMap/prototype/set/this-not-object-throw-undefined	strict::prototype
+built-ins/WeakRef/prototype/deref/custom-this	strict::prototype
+built-ins/WeakRef/prototype/deref/return-symbol-target	strict::symbol
+built-ins/WeakRef/prototype/deref/this-does-not-have-internal-target-throws	strict::prototype
+built-ins/WeakRef/prototype/deref/this-not-object-throws	strict::prototype
+built-ins/WeakSet/prototype/add/adds-symbol-element	strict::symbol
+built-ins/WeakSet/prototype/add/does-not-have-weaksetdata-internal-slot-array	strict::prototype
+built-ins/WeakSet/prototype/add/does-not-have-weaksetdata-internal-slot-map	strict::prototype
+built-ins/WeakSet/prototype/add/does-not-have-weaksetdata-internal-slot-object	strict::prototype
+built-ins/WeakSet/prototype/add/does-not-have-weaksetdata-internal-slot-set	strict::prototype
+built-ins/WeakSet/prototype/add/does-not-have-weaksetdata-internal-slot-weakset-prototype	strict::prototype
+built-ins/WeakSet/prototype/add/returns-this-symbol	strict::symbol
+built-ins/WeakSet/prototype/add/returns-this-when-ignoring-duplicate-symbol	strict::symbol
+built-ins/WeakSet/prototype/add/this-not-object-throw-boolean	strict::prototype
+built-ins/WeakSet/prototype/add/this-not-object-throw-null	strict::prototype
+built-ins/WeakSet/prototype/add/this-not-object-throw-number	strict::prototype
+built-ins/WeakSet/prototype/add/this-not-object-throw-string	strict::prototype
+built-ins/WeakSet/prototype/add/this-not-object-throw-symbol	strict::prototype
+built-ins/WeakSet/prototype/add/this-not-object-throw-undefined	strict::prototype
+built-ins/WeakSet/prototype/delete/delete-symbol-entry	strict::symbol
+built-ins/WeakSet/prototype/delete/does-not-have-weaksetdata-internal-slot-array	strict::detached-method
+built-ins/WeakSet/prototype/delete/does-not-have-weaksetdata-internal-slot-map	strict::detached-method
+built-ins/WeakSet/prototype/delete/does-not-have-weaksetdata-internal-slot-object	strict::detached-method
+built-ins/WeakSet/prototype/delete/does-not-have-weaksetdata-internal-slot-set	strict::detached-method
+built-ins/WeakSet/prototype/delete/does-not-have-weaksetdata-internal-slot-weakset-prototype	strict::detached-method
+built-ins/WeakSet/prototype/delete/this-not-object-throw-boolean	strict::detached-method
+built-ins/WeakSet/prototype/delete/this-not-object-throw-null	strict::detached-method
+built-ins/WeakSet/prototype/delete/this-not-object-throw-number	strict::detached-method
+built-ins/WeakSet/prototype/delete/this-not-object-throw-string	strict::detached-method
+built-ins/WeakSet/prototype/delete/this-not-object-throw-symbol	strict::detached-method
+built-ins/WeakSet/prototype/delete/this-not-object-throw-undefined	strict::detached-method
+built-ins/WeakSet/prototype/has/does-not-have-weaksetdata-internal-slot-array	strict::detached-method
+built-ins/WeakSet/prototype/has/does-not-have-weaksetdata-internal-slot-map	strict::detached-method
+built-ins/WeakSet/prototype/has/does-not-have-weaksetdata-internal-slot-object	strict::detached-method
+built-ins/WeakSet/prototype/has/does-not-have-weaksetdata-internal-slot-set	strict::detached-method
+built-ins/WeakSet/prototype/has/does-not-have-weaksetdata-internal-slot-weakset-prototype	strict::detached-method
+built-ins/WeakSet/prototype/has/returns-false-when-symbol-value-not-present	strict::symbol
+built-ins/WeakSet/prototype/has/returns-true-when-symbol-value-present	strict::symbol
+built-ins/WeakSet/prototype/has/this-not-object-throw-boolean	strict::detached-method
+built-ins/WeakSet/prototype/has/this-not-object-throw-null	strict::detached-method
+built-ins/WeakSet/prototype/has/this-not-object-throw-number	strict::detached-method
+built-ins/WeakSet/prototype/has/this-not-object-throw-string	strict::detached-method
+built-ins/WeakSet/prototype/has/this-not-object-throw-symbol	strict::detached-method
+built-ins/WeakSet/prototype/has/this-not-object-throw-undefined	strict::detached-method
+built-ins/decodeURI/S15.1.3.1_A5.1	strict::for-in
+built-ins/decodeURI/S15.1.3.1_A5.4	strict::function-constant
+built-ins/decodeURI/S15.1.3.1_A5.6	strict::prototype
+built-ins/decodeURIComponent/S15.1.3.2_A5.1	strict::for-in
+built-ins/decodeURIComponent/S15.1.3.2_A5.4	strict::function-constant
+built-ins/decodeURIComponent/S15.1.3.2_A5.6	strict::prototype
+built-ins/encodeURI/S15.1.3.3_A5.1	strict::for-in
+built-ins/encodeURI/S15.1.3.3_A5.4	strict::function-constant
+built-ins/encodeURI/S15.1.3.3_A5.6	strict::prototype
+built-ins/encodeURIComponent/S15.1.3.4_A5.1	strict::for-in
+built-ins/encodeURIComponent/S15.1.3.4_A5.4	strict::function-constant
+built-ins/encodeURIComponent/S15.1.3.4_A5.6	strict::prototype
+built-ins/isFinite/S15.1.2.5_A2.6	strict::prototype
+built-ins/isNaN/S15.1.2.4_A2.6	strict::prototype
+built-ins/parseFloat/S15.1.2.3_A7.6	strict::prototype
+built-ins/parseInt/S15.1.2.2_A9.6	strict::any
+intl402/BigInt/prototype/toLocaleString/this-value-invalid	strict::symbol
+intl402/Collator/prototype/resolvedOptions/resolved-numeric-unicode-extensions-and-options	strict::any
+intl402/Collator/prototype/this-value-collator-prototype	strict::any
+intl402/Collator/supportedLocalesOf/basic	strict::any
+intl402/DateTimeFormat/prototype/formatRange/this-is-not-object-throws	strict::symbol
+intl402/DateTimeFormat/prototype/formatRangeToParts/this-is-not-object-throws	strict::symbol
+intl402/DateTimeFormat/prototype/formatToParts/this-is-not-object-throws	strict::symbol
+intl402/DisplayNames/prototype/resolvedOptions/this-not-object-throws	strict::symbol
+intl402/Intl/getCanonicalLocales/overriden-push	strict::prototype
+intl402/ListFormat/prototype/resolvedOptions/branding	strict::symbol
+intl402/Number/prototype/toLocaleString/this-number-value	strict::prototype
+intl402/NumberFormat/prototype/resolvedOptions/this-value-not-numberformat	strict::symbol
+intl402/NumberFormat/supportedLocalesOf/basic	strict::any
+intl402/PluralRules/prototype/prototype	strict::any
+intl402/PluralRules/prototype/resolvedOptions/return-keys-order-default	strict::proxy
+intl402/PluralRules/supportedLocalesOf/main	strict::any
+intl402/RelativeTimeFormat/prototype/format/branding	strict::symbol
+intl402/RelativeTimeFormat/prototype/formatToParts/branding	strict::symbol
+intl402/RelativeTimeFormat/prototype/resolvedOptions/branding	strict::symbol
+intl402/Segmenter/prototype/resolvedOptions/branding	strict::symbol
+intl402/Segmenter/prototype/segment/containing/branding	strict::symbol
+intl402/Segmenter/prototype/segment/name_of_symbol_iterator	strict::function-constant
+intl402/String/prototype/localeCompare/return-abrupt-this-value	strict::prototype

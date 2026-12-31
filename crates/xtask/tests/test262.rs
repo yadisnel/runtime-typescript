@@ -260,7 +260,7 @@ fn a_selection_keeps_what_both_checkers_and_the_engine_accept() {
     let files: Vec<(&str, &str)> = texts.iter().map(|(name, text)| (name.as_str(), text.as_str())).collect();
     let (root, tools) = repository("select", &files);
     let summary = write_selection(&root, &root.join("suite"), &tools, 2);
-    assert_eq!(summary, Ok("test262: 6 of 16 tests kept\n".to_owned()));
+    assert_eq!(summary, Ok("test262: 6 of 16 tests kept, 1 refused by design\n".to_owned()));
     let written = std::fs::read_to_string(root.join(FOLDER).join("selection.tsv")).expect("the selection");
     let expected = "built-ins/Array/Symbol.species/a\n\
         built-ins/Array/of/\t1 left out\t1 Array.of is not in the contracts\n\
@@ -272,6 +272,8 @@ fn a_selection_keeps_what_both_checkers_and_the_engine_accept() {
         built-ins/Array/prototype/map/typed\tval: unknown\n\
         built-ins/RegExp/unicodeSets/a\n";
     assert_eq!(written, expected);
+    let refused = std::fs::read_to_string(root.join(FOLDER).join("refused.tsv")).expect("the refused tests");
+    assert_eq!(refused, "built-ins/Array/prototype/map/rule\tstrict::eval\n");
     std::fs::remove_file(root.join("suite/features.txt")).expect("the features");
     assert!(write_selection(&root, &root.join("suite"), &tools, 2).unwrap_err().contains("features.txt"));
 }
@@ -316,32 +318,78 @@ impl Compiler for FakeRt {
     }
 }
 
-#[test]
-fn the_tests_kept_are_built_and_run() {
+/// A repository `name` with three tests kept, of which `a/good` passes, and its empty tables.
+fn with_tables(name: &str) -> TempDir {
     let test = |body: &str| format!("/*---\n---*/\n{body}\n");
     let (good, bad, fails) = (test("f();"), test("BAD();"), test("FAILS();"));
     let files = [("a/good.js", good.as_str()), ("a/bad.js", bad.as_str()), ("a/fails.js", fails.as_str())];
-    let (root, _) = repository("run", &files);
-    let run = |filter: &str, release: bool| {
-        let options = Options { select: false, release, filter: filter.to_owned() };
-        command(&root, &root.join("suite"), &options, &FakeRt, 2)
-    };
-    assert!(run("", false).unwrap_err().contains("selection.tsv"));
-    write(&root.join(FOLDER).join("selection.tsv"), "a/\t1 left out\t1 negative\na/bad\na/fails\na/good\n");
-    assert!(run("", false).unwrap_err().contains("divergences.tsv"));
-    let diverge = |text: &str| write(&root.join(FOLDER).join("divergences.tsv"), text);
-    diverge("");
-    assert_eq!(run("good", false), Ok("test262: 1 passed, 0 failed; 0 divergences\n".to_owned()));
-    assert!(run("good", true).unwrap_err().ends_with("test262: 0 passed, 1 failed; 0 divergences\n"));
-    let report = run("", false).unwrap_err();
+    let (root, _) = repository(name, &files);
+    table(&root, "selection.tsv", "a/\t1 left out\t1 negative\na/bad\na/fails\na/good\n");
+    for name in ["divergences.tsv", "failing.tsv", "refused.tsv"] {
+        table(&root, name, "");
+    }
+    root
+}
+
+fn table(root: &Path, name: &str, text: &str) {
+    write(&root.join(FOLDER).join(name), text);
+}
+
+fn run(root: &Path, filter: &str, release: bool) -> Result<String, String> {
+    let options = Options { select: false, release, filter: filter.to_owned() };
+    command(root, &root.join("suite"), &options, &FakeRt, 2)
+}
+
+/// The last line of a report.
+fn counts(passed: usize, failed: usize, [divergences, known, refused]: [usize; 3]) -> String {
+    format!(
+        "test262: {passed} passed, {failed} failed; {divergences} divergences, {known} known failures, {refused} refused \
+         by design\n"
+    )
+}
+
+#[test]
+fn the_tests_kept_are_built_and_run() {
+    let root = with_tables("run");
+    assert_eq!(run(&root, "good", false), Ok(counts(1, 0, [0, 0, 0])));
+    assert!(run(&root, "good", true).unwrap_err().ends_with(&counts(0, 1, [0, 0, 0])));
+    let report = run(&root, "", false).unwrap_err();
     assert!(report.starts_with("test262: a/bad FAILED: type::mismatch\ntest262: a/fails FAILED: "), "{report}");
-    assert!(report.ends_with(": wrong\ntest262: 1 passed, 2 failed; 0 divergences\n"), "{report}");
-    assert!(run("absent", false).unwrap_err().contains("`absent`"));
-    diverge("a/bad\tJD-1\na/fails\tJD-2\n");
-    assert_eq!(run("", false), Ok("test262: 1 passed, 0 failed; 2 divergences\n".to_owned()));
-    diverge("a/bad\tJD-1\na/fails\tJD-2\na/good\tJD-3\n");
-    let report = run("", false).unwrap_err();
+    assert!(report.ends_with(&format!(": wrong\n{}", counts(1, 2, [0, 0, 0]))), "{report}");
+    assert!(run(&root, "absent", false).unwrap_err().contains("`absent`"));
+    for name in ["selection.tsv", "divergences.tsv", "failing.tsv", "refused.tsv"] {
+        let path = root.join(FOLDER).join(name);
+        let text = std::fs::read_to_string(&path).expect("the table");
+        std::fs::remove_file(&path).expect("the table");
+        assert!(run(&root, "", false).unwrap_err().contains(name));
+        write(&path, &text);
+    }
+}
+
+#[test]
+fn a_test_of_a_table_has_to_fail() {
+    let root = with_tables("tables");
+    table(&root, "divergences.tsv", "a/bad\tJD-1\na/fails\tJD-2\n");
+    assert_eq!(run(&root, "", false), Ok(counts(1, 0, [2, 0, 0])));
+    table(&root, "divergences.tsv", "a/bad\tJD-1\na/fails\tJD-2\na/good\tJD-3\n");
+    let report = run(&root, "", false).unwrap_err();
     assert!(report.starts_with("test262: a/good passes and is in divergences.tsv\n"), "{report}");
+    table(&root, "divergences.tsv", "a/bad\tJD-1\n");
+    table(&root, "failing.tsv", "a/fails\ta defect\n");
+    assert_eq!(run(&root, "", false), Ok(counts(1, 0, [1, 1, 0])));
+    table(&root, "failing.tsv", "a/fails\ta defect\na/good\ta defect\n");
+    let report = run(&root, "", false).unwrap_err();
+    assert!(report.starts_with("test262: a/good passes and is in failing.tsv\n"), "{report}");
+}
+
+#[test]
+fn a_refused_test_has_to_break_its_rule() {
+    let root = with_tables("refused");
+    table(&root, "refused.tsv", "a/good\tstrict::eval\n");
+    let report = run(&root, "good", false).unwrap_err();
+    let problem = "test262: a/good: no strict rule refuses it, and refused.tsv says strict::eval\n";
+    assert!(report.starts_with(problem), "{report}");
+    assert!(report.ends_with(&counts(1, 1, [0, 0, 1])), "{report}");
 }
 
 #[test]

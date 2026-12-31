@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use super::runner::{Engine, Ran};
+use crate::bounded::{self, Stop};
 use crate::strict_suite::at;
 
 /// The module that a folder of `std/` declares its functions of the runtime in.
@@ -150,7 +151,12 @@ impl Engine for Node {
         // The zone that rt has without `TZ` (JD-012).
         let mut command = Command::new(&self.node);
         command.env("TZ", "UTC").arg("--import").arg(format!("file://{}", hook.display())).arg(js.join("src/main.js"));
-        Ok(command.output().map_err(at(&self.node))?.into())
+        match bounded::output(&mut command) {
+            Ok(output) => Ok(output.into()),
+            // What it wrote until then changes from run to run, so the reason takes its place.
+            Err(stop @ Stop::Memory(_)) => Ok(Ran { stdout: stop.to_string(), has_errors: true, code: None }),
+            Err(Stop::Io(error)) => Err(at(&self.node)(error)),
+        }
     }
 
     fn check(&self, sources: &[PathBuf]) -> Result<String, String> {

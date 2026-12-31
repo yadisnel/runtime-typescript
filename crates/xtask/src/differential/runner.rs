@@ -5,6 +5,7 @@ use std::process::{Command, Output};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use crate::bounded::{self, Stop};
 use crate::strict_suite::{Compiler, at};
 use crate::temp::TempDir;
 
@@ -206,7 +207,7 @@ impl Runner<'_> {
         let work = TempDir::new("differential-outputs")?;
         let engine = self.engine.run(&program.path, &work)?;
         let ours = match self.compiler.build(&program.path, &work, self.release_only) {
-            Ok(exe) => execute(&exe)?.stdout,
+            Ok(exe) => execute(&exe)?.map_or_else(|why| why, |ran| ran.stdout),
             Err(errors) => errors,
         };
         Ok([("rt.out", ours), ("js.out", engine.stdout)])
@@ -220,8 +221,11 @@ fn compared(
     engine: &Ran,
     exe: &Path,
 ) -> Result<Option<(Failure, String)>, String> {
-    let ran = execute(exe)?;
-    if let Some(why) = difference(&ran, &execute(exe)?, false) {
+    let (ran, again) = match (execute(exe)?, execute(exe)?) {
+        (Ok(ran), Ok(again)) => (ran, again),
+        (Err(why), _) | (_, Err(why)) => return Ok(Some((Failure::Output, why))),
+    };
+    if let Some(why) = difference(&ran, &again, false) {
         return Ok(Some((Failure::Program, format!("a second run is another: {why}"))));
     }
     let Some(id) = stated(text, DIVERGENCE) else {
@@ -248,9 +252,13 @@ fn is_refused_as_said(program: &Program, errors: &str) -> bool {
     said.starts_with("error[") && said.lines().all(|code| errors.contains(code))
 }
 
-/// Runs the executable `exe` in the zone that rt has without `TZ` (JD-012).
-fn execute(exe: &Path) -> Result<Ran, String> {
-    Ok(Command::new(exe).env("TZ", "UTC").output().map_err(at(exe))?.into())
+/// Runs the executable `exe` in the zone that rt has without `TZ` (JD-012). The inner error is why it was killed.
+fn execute(exe: &Path) -> Result<Result<Ran, String>, String> {
+    match bounded::output(Command::new(exe).env("TZ", "UTC")) {
+        Ok(output) => Ok(Ok(output.into())),
+        Err(stop @ Stop::Memory(_)) => Ok(Err(stop.to_string())),
+        Err(Stop::Io(error)) => Err(at(exe)(error)),
+    }
 }
 
 /// What follows `mark` in one of the first comments of `text`.

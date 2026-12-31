@@ -13,7 +13,6 @@
 //! are in `refused.tsv` with their rule, and each run checks that it still refuses them.
 
 mod file;
-mod refused;
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
@@ -21,13 +20,12 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 pub use file::{File, exported, is_whole, rewrite, scripts};
-pub use refused::Refused;
-use refused::{REFUSED, changed, listed, strict_rule, table};
 
+use crate::bounded;
 use crate::ctx;
-use crate::judge::{
-    Candidate, DIVERGENCES, Judged, Source, Types, diverging, each, kept, place, selection, typed, write,
-};
+use crate::judge::{Candidate, DIVERGENCES, Judged, Source, Types, apart, each, kept, place, selection, typed, write};
+pub use crate::refused::Refused;
+use crate::refused::{self, REFUSED, changed, listed, strict_rule, table};
 use crate::strict_suite::{Compiler, extract_pinned};
 use crate::temp::TempDir;
 pub use crate::test262::{Options, Tools};
@@ -239,7 +237,7 @@ fn left_out(test: &Test<'_>) -> Option<String> {
 fn passes(node: &Path, program: &str, files: &[PathBuf]) -> Result<bool, String> {
     let mut command = Command::new(node);
     command.env("TZ", "UTC").arg("--no-warnings").args(["-e", program]).args(files);
-    Ok(ctx(command.output(), node.display())?.status.success())
+    bounded::passes(&mut command)
 }
 
 /// Why `test`, with its module at `module`, is left out by what the reference engine does with it.
@@ -298,17 +296,11 @@ pub fn select(
             None => refused(suite, test, &project.join(place(&test.name).0), &tools.node),
         }
     });
-    let mut refused = Vec::new();
-    for (candidate, verdict) in accepted.into_iter().zip(verdicts) {
-        let verdict: Result<Option<String>, String> = verdict;
-        let (name, verdict, types) = (candidate.test.name.clone(), verdict?, candidate.types);
-        if let Some(rule) = verdict.as_ref().filter(|why| why.starts_with("strict::")) {
-            refused.push(Refused { name: name.clone(), rule: rule.clone(), types: types.clone() });
-        }
-        judged.push((name, verdict.map_or(Ok(types), Err)));
-    }
+    let whys = verdicts.into_iter().collect::<Result<Vec<Option<String>>, String>>()?;
+    let accepted = accepted.into_iter().zip(whys).map(|(one, why)| (one.test.name.clone(), one.types, why));
+    let (kept, refused) = refused::split(accepted.collect());
+    judged.extend(kept);
     judged.sort();
-    refused.sort_by(|a, b| a.name.cmp(&b.name));
     Ok((judged, refused))
 }
 
@@ -346,7 +338,7 @@ pub fn groups(selection: &str, filter: &str) -> Vec<Group> {
 ///
 /// A line of `divergences` without a reason or whose test is not kept.
 pub fn split(selection: &str, divergences: &str, filter: &str) -> Result<(Vec<Group>, Vec<Group>), String> {
-    let apart = diverging(selection, divergences)?;
+    let apart = apart(selection, DIVERGENCES, divergences)?;
     let (diverge, together): (Vec<&str>, Vec<&str>) =
         selection.lines().partition(|line| line.split('\t').next().is_some_and(|name| apart.contains(name)));
     let diverge = diverge.iter().flat_map(|line| groups(line, filter)).collect();
@@ -381,7 +373,7 @@ fn run(
     let main = row.join("main.ts");
     write(&main, &module(suite, group, harness)?)?;
     let program = compiler.build(&main, &work.join("out"), release)?;
-    let output = ctx(Command::new(&program).env("TZ", "UTC").output(), program.display())?;
+    let output = ctx(bounded::output(Command::new(&program).env("TZ", "UTC")), program.display())?;
     if output.status.success() {
         return Ok(());
     }
@@ -414,11 +406,14 @@ pub fn write_selection(root: &Path, suite: &Path, tools: &Tools, threads: usize)
 }
 
 /// A line for each test of `refused` that its rule does not refuse any more.
-fn no_longer_refused(suite: &Path, refused: &[(Group, String)], harness: &str, threads: usize) -> Vec<String> {
-    let whys = each(refused.len(), threads, |at| changed(suite, &refused[at].0, &refused[at].1, harness));
-    let line = |((group, _), why): (&(Group, String), Option<String>)| {
-        why.map(|why| format!("wpt: {}/{:03}: {why}\n", group.file, group.places[0]))
-    };
+fn no_longer_refused(suite: &Path, refused: &[Refused], harness: &str, threads: usize) -> Vec<String> {
+    let whys = each(refused.len(), threads, |at| {
+        let Refused { name, rule, types } = &refused[at];
+        let (file, place) = name.rsplit_once('/').and_then(|(file, at)| Some((file, at.parse().ok()?)))?;
+        let group = Group { file: file.to_owned(), places: vec![place], types: types.clone() };
+        changed(module(suite, &group, harness), rule, harness)
+    });
+    let line = |(test, why): (&Refused, Option<String>)| why.map(|why| format!("wpt: {}: {why}\n", test.name));
     refused.iter().zip(whys).filter_map(line).collect()
 }
 

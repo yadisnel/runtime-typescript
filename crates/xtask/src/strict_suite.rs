@@ -118,7 +118,7 @@ impl Compiler for RtCompiler {
         if release {
             command.arg("--release");
         }
-        let output = command.output().map_err(at(&self.rt))?;
+        let output = crate::ctx(crate::bounded::output(&mut command), self.rt.display())?;
         if !output.status.success() {
             return Err(String::from_utf8_lossy(&output.stderr).into_owned());
         }
