@@ -4,13 +4,15 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use rt_project::analysis::{Analysis, analyse_with};
+use rt_project::analysis::{Analysis, analyse_script, analyse_with};
 use rt_project::assets::Making;
 use rt_project::disk::Disk;
+use rt_project::hosted::hosted;
 use rt_project::pool::{Threads, deep};
 use rt_project::{manifest, project};
 use rtc_assets::image::Kept;
 use rtc_diag::Code;
+use rtc_resolve::hosted::function_name;
 use rtc_resolve::provider::MemoryProvider;
 
 /// What the runtime of the browser may weigh with brotli.
@@ -98,6 +100,34 @@ fn whole_page(text: &str, is_release: bool) -> Analysis {
     provider.insert_file("/p/src/main.ts", main);
     provider.insert_file("/p/src/page.tsx", text.as_bytes().to_vec());
     built(provider, is_release)
+}
+
+/// The server functions of the tests have names of their own, which the browser that a test opens asks for.
+#[test]
+fn an_island_asks_the_server_of_a_test_by_the_names_that_it_has() {
+    const MAIN: &str = ".rt/test/main.ts";
+    let mut provider = MemoryProvider::default();
+    add_files(&mut provider, &root().join("std"), &project::toolchain().join("std"));
+    let mut add = |path: &str, text: &str| provider.insert_file(&format!("/p/{path}"), text.as_bytes().to_vec());
+    let server = "import { action } from \"rt:http\";\nexport const like = action((_, n: i32): i32 => n + 1);\n";
+    add("src/like.server.ts", server);
+    let island = "import { useAction } from \"rt:ui\";\nimport { like } from \"./like.server.ts\";\n\
+                  function Button() {\n  const [send] = useAction(like);\n  return <button type=\"button\" \
+                  onClick={() => send(1)}>Like</button>;\n}\nexport const Like = island(Button);\n";
+    add("src/like.tsx", &format!("import {{ island }} from \"rt:ui\";\n{island}"));
+    let page = "import { Like } from \"../like.tsx\";\nexport default function Home() {\n  return <Like />;\n}\n";
+    add("src/routes/index.tsx", page);
+    let project = project::Project { folder: "/p".into(), manifest: manifest::read(MANIFEST, 0).expect("a manifest") };
+    let application = hosted(&project, "../../", Threads(2), &provider).expect("a project").expect("an application");
+    let name = function_name("src/like.server.ts", "like");
+    assert!(application.contains(&format!("name: {name:?}")), "{application}");
+    provider.insert_file("/p/.rt/test/application.tsx", application.into_bytes());
+    provider.insert_file(&format!("/p/{MAIN}"), b"import \"./application.tsx\";\n".to_vec());
+    let making = (Threads(2), Making::Files { kept: &Nothing, cdn: None, is_release: false, is_static: false });
+    let analysis = deep(|| analyse_script(&project, MAIN.to_owned(), making, &provider).expect("a project"));
+    assert_eq!(found(&analysis), []);
+    let island = module(&analysis, "like.");
+    assert!(island.contains(&format!("/_rt/fn/{name}\"")), "{island}");
 }
 
 fn found(analysis: &Analysis) -> Vec<(&str, &str)> {

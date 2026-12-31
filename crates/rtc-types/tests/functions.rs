@@ -179,6 +179,21 @@ fn a_program_without_an_application_serves_no_functions() {
     }
 }
 
+/// The program of a test, or a file that is checked alone, has none.
+#[test]
+fn the_browser_can_call_the_functions_of_a_program_without_an_application() {
+    let server = "import { query } from \"rt:http/functions\";\nexport const list = query((text: string) => text);\n\
+                  export const LIMIT = 10;\n";
+    let application = check_program(MAIN, "likes.server.ts", server).program;
+    let alone = check_program("import \"./likes.server.ts\";\nexport {};", "likes.server.ts", server).program;
+    assert!(application.functions.is_some() && alone.functions.is_none());
+    let names = |program: &rtc_types::ir::Program| -> Vec<(String, String)> {
+        program.callable.iter().map(|one| (one.export.clone(), one.name.clone())).collect()
+    };
+    assert_eq!(names(&alone), names(&application));
+    assert_eq!(alone.callable.iter().map(|one| one.export.as_str()).collect::<Vec<_>>(), ["list"]);
+}
+
 #[test]
 fn a_name_is_a_hash_in_base_32() {
     let name = name_of("export const list = query((text: string) => text);");

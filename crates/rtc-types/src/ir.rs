@@ -533,6 +533,10 @@ pub struct Program {
     pub refused: Option<String>,
     /// The server functions, in a program that serves some or may serve them.
     pub functions: Option<ServerFunctions>,
+    /// What the `*.server.ts` files export that the browser can call. It is apart from `functions`, which says that the
+    /// program answers the requests to them: a test, or a file that is checked alone, has no application, and its islands
+    /// call them all the same.
+    pub callable: Vec<ServerFunction>,
     tables: Tables,
 }
 
@@ -640,6 +644,7 @@ impl Program {
             elements: HashMap::new(),
             library_generics: HashMap::new(),
             functions: None,
+            callable: Vec::new(),
             thenables: None,
             generators: None,
             router: None,

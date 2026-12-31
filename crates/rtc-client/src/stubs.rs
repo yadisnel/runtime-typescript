@@ -1,7 +1,7 @@
 //! The server functions that the islands call: in the browser, each one is a stub that asks the server.
 
 use rtc_types::intern::TypeId;
-use rtc_types::ir::{FunctionKind, ServerFunctions};
+use rtc_types::ir::{FunctionKind, ServerFunction};
 
 /// The code of a [`Problem`](crate::Problem) of an import of what runs only on the server.
 pub const SERVER_IN_CLIENT: &str = "module::server-in-client";
@@ -41,8 +41,8 @@ impl Stubs for NoStubs {
 /// The server functions that the checker found, under the path of the application.
 #[derive(Clone, Copy, Debug)]
 pub struct Functions<'a> {
-    /// They; none in a program without them.
-    pub all: Option<&'a ServerFunctions>,
+    /// They, with the names that the server gives them.
+    pub all: &'a [ServerFunction],
     /// `routing.base_path`.
     pub base: &'a str,
 }
@@ -52,7 +52,7 @@ const PATH: &str = "/_rt/fn/";
 
 impl Stubs for Functions<'_> {
     fn stub(&self, file: usize, name: &str) -> Option<Stub> {
-        let found = self.all?.all.iter().find(|function| function.file == file && function.export == name)?;
+        let found = self.all.iter().find(|function| function.file == file && function.export == name)?;
         let function = match found.kind {
             FunctionKind::Query => "query",
             FunctionKind::Action | FunctionKind::Form => "action",

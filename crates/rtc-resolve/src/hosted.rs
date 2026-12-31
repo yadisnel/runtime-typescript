@@ -111,12 +111,8 @@ fn functions(graph: &Graph, back: &str) -> (String, String) {
             if !is_made(graph, declared, &name) {
                 continue;
             }
-            let label = format!("{}#{name}", module.path);
-            let hash = rt_blake3::hash(label.as_bytes());
-            let short = hash.iter().take(NAME_BYTES).fold(String::new(), |mut short, byte| {
-                write!(short, "{byte:02x}").expect("a text takes a number");
-                short
-            });
+            let label = label(&module.path, &name);
+            let short = function_name(&module.path, &name);
             writeln!(imports, "import {{ {name} as F${count} }} from {from:?};").expect("a text takes a line");
             writeln!(list, "  {{ name: {short:?}, label: {label:?}, of: F${count} }},").expect("a text takes a line");
             count += 1;
@@ -124,6 +120,20 @@ fn functions(graph: &Graph, back: &str) -> (String, String) {
     }
     list.push_str("];\n\n");
     (imports, list)
+}
+
+fn label(path: &str, export: &str) -> String {
+    format!("{path}#{export}")
+}
+
+/// The name that the export `export` of the file `path` has in its URL in the program of the tests.
+#[must_use]
+pub fn function_name(path: &str, export: &str) -> String {
+    let hash = rt_blake3::hash(label(path, export).as_bytes());
+    hash.iter().take(NAME_BYTES).fold(String::new(), |mut name, byte| {
+        write!(name, "{byte:02x}").expect("a text takes a number");
+        name
+    })
 }
 
 /// Whether the constant `name` of a module is what a call gives, as every server function is.

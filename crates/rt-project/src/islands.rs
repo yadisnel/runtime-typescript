@@ -7,10 +7,12 @@ use rtc_client::props::{NotSerializable, check};
 use rtc_client::{Client, Functions, Live, Problem, Settings, Wanted, misplaced, write};
 use rtc_diag::Code;
 use rtc_resolve::graph::Graph;
+use rtc_resolve::hosted::function_name;
 use rtc_resolve::provider::SourceProvider;
 use rtc_resolve::rules::{Context, Root, TargetKind, root_folder};
 use rtc_types::Checked;
 use rtc_types::intern::Interner;
+use rtc_types::ir::{Program, ServerFunction};
 
 use crate::assets::Making;
 use crate::beacons::Beacons;
@@ -19,6 +21,8 @@ use crate::text_names::Misfit;
 
 /// What the end of the address of a module says before the name of its island.
 const SEPARATOR: &str = "#";
+/// The module that serves the functions in the program of the tests.
+const HOSTED: &str = "rt:test/hosted.ts";
 
 /// Gives each call of `island` in the modules of `graph` the argument with the place of its code.
 pub(crate) fn prepare(graph: &mut Graph) {
@@ -71,7 +75,8 @@ pub(crate) fn browser(
         Making::Types | Making::Whole { .. } => (false, base_path),
     };
     let served = |name: &str, bytes: &[u8]| hashed(&format!("{name}.js"), bytes);
-    let stubs = Functions { all: checked.program.functions.as_ref(), base: base_path };
+    let callable = callable(&checked.program);
+    let stubs = Functions { all: &callable, base: base_path };
     let first = beacons.files();
     let settings = Settings { is_release, library: &library, stubs: &stubs, has_links, first: &first, served: &served };
     let exported: Vec<(&Island, Wanted)> =
@@ -93,6 +98,19 @@ pub(crate) fn browser(
         Vec::new()
     };
     Browser { outputs, misfits }
+}
+
+/// The server functions that the islands may call, by the names that they have in their URLs.
+fn callable(program: &Program) -> Vec<ServerFunction> {
+    if program.modules.iter().all(|module| module.name != HOSTED) {
+        return program.callable.clone();
+    }
+    // The module of the application of the tests is written before there are types, which the usual names have.
+    let named = |function: &ServerFunction| {
+        let path = program.module(function.file).map_or("", |module| module.name.as_str());
+        ServerFunction { name: function_name(path, &function.export), ..function.clone() }
+    };
+    program.callable.iter().map(named).collect()
 }
 
 /// The modules of `client`, once the call of each of the `islands` says where its own is.

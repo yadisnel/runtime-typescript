@@ -8,7 +8,7 @@ use std::fmt::Write as _;
 use crate::File;
 use crate::binder::Checker;
 use crate::codes;
-use crate::ir::{FunctionKind, ServerFunction};
+use crate::ir::{FunctionKind, ServerFunction, ServerFunctions};
 use crate::signature::Signatures;
 use crate::wire::{Coder, PARTS};
 
@@ -66,6 +66,16 @@ pub(crate) fn imports(files: &[File<'_>]) -> HashMap<String, usize> {
 
 fn specifier(file: usize) -> String {
     format!("rt:fn/{file}")
+}
+
+/// The server functions that the browser can call: those that the program serves, or those of its `files` when it has no
+/// application.
+pub(crate) fn callable(
+    checker: &mut Checker,
+    files: &[File<'_>],
+    served: Option<&ServerFunctions>,
+) -> Vec<ServerFunction> {
+    served.map_or_else(|| find(checker, files), |functions| functions.all.clone())
 }
 
 /// The server functions that the checked modules `files` export, in the order of the files and of their names.

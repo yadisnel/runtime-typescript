@@ -568,7 +568,9 @@ fn check_texts<'r>(
             modules[functions] = None;
         }
     }
+    let callable = functions::callable(&mut checker, &files, functions.as_ref());
     let mut program = typed_ir(&mut checker, modules);
+    program.callable = callable;
     program.application = served.and_then(|application| application.main());
     program.router = router.map(|router| router.text.clone());
     program.functions = functions.filter(|_| served.is_some());
