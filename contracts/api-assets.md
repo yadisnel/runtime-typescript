@@ -14,6 +14,10 @@ Images give their URL, size and an optional blur placeholder (section 10.1); a m
 
 `sources` has the smaller files, in AVIF and then in WebP, for each width that the `Image` components of the project ask
 for. An `Image` whose `src` comes from a value that a component receives asks for its widths of every image.
+Those files have the colours of sRGB: rt changes the colours of an image whose ICC profile has a matrix, as the photographs
+of telephones do, or is of greys. The same goes for an `Image` that a module exports again or gives another name: it asks for
+the widths of any screen.
+
 An SVG, an AVIF, and a GIF or a WebP with several frames are served as they are, with no `sources` and no `blur`. A file
 that is not an image that rt reads is `asset::image`.
 
@@ -25,6 +29,8 @@ import styles from "./perfil.module.css"; // { tarjeta: string; titulo: string }
 
 Class names are typed and scoped by a hash of the file; a class used in TypeScript and absent from the CSS is `asset::css-class`. A sheet that is
 not right is `asset::css`, at its place in the sheet, and then the classes that the program reads of it are no error.
+`:global(.name)` leaves a name as it is. `composes`, `:local` and a `:global` without brackets, which other tools have, are
+`asset::css`: an element with two classes has both names in its `class`.
 
 ### `global css`
 
@@ -55,8 +61,8 @@ With a CDN, the usual `Content-Security-Policy` lets scripts, styles, images, fo
 import inter from "../assets/Inter.woff2"; // { family: string; url: string; weight: string; style: string }
 ```
 
-Fonts are cut to the characters of the project's literal text, in upper and lower case, and those of `[build.fonts]
-keep`, and preloaded. TrueType, OpenType, WOFF and WOFF2 files are read, and a WOFF2 is served. A file that is
+Fonts are cut to the characters of the literal text of the project and of its packages, in upper and lower case, those of the
+texts of its style sheets, as in `content: "→"`, and those of `[build.fonts] keep`, and preloaded. TrueType, OpenType, WOFF and WOFF2 files are read, and a WOFF2 is served. A file that is
 not one of them is `asset::font`.
 
 `weight` and `style` are what the file says of itself, as `@font-face` takes them: `700` and `italic`, or `100 900` for a
@@ -72,7 +78,8 @@ the names of its users, lists them there: a character that the font lacks is sho
 import robots from "../assets/robots.txt"; // { url: string; type: string }
 ```
 
-Any other file is served as it is.
+Any other file is served as it is, with the type of its extension, as `text/vtt` for the subtitles of a video. One that rt does
+not know is `application/octet-stream`.
 
 ### `Image`
 
@@ -80,12 +87,14 @@ Any other file is served as it is.
 function Image(props: { src: ImageAsset; alt: string; sizes?: string; widths?: i32[]; loading?: "lazy" | "eager"; priority?: boolean; placeholder?: "blur" | "none" } & Omit<JSX.ImgHTMLAttributes, "alt" | "src" | "srcSet">): JSX.Element;
 ```
 
-Emits `<img>` (or `<picture>` with AVIF and WebP sources) with `srcset`, `width`, `height`, `loading` and `decoding=async`; widths default to 1x and 2x of the rendered width from `sizes`.
+Emits `<img>` (or `<picture>` with AVIF and WebP sources) with `srcset`, `width`, `height`, `loading` and `decoding=async`; widths default to 1x and 2x of the rendered width from `sizes`,
+or from `width` or `height` when there is no `sizes`. An image that says none of them has its own width and half of it, and one
+with a width that only the program knows has those of the usual screens.
 
 `width` and `height` are those of the image. With only one of them as a number, the other follows the shape of the image, so
 the page has the room before the image comes. `loading` is `lazy`, and then `sizes` begins with `auto`, with which the
 browser takes the width that the image has in the page. Without `sizes`, an image is as wide as its `width`, or as the
-screen when that is narrower.
+screen when that is narrower or the `width` is no number of pixels.
 
 `priority` is for the image that a page shows first: it is `eager`, with `fetchpriority="high"`, and the head of the page
 tells the browser to ask for it. `placeholder="blur"` puts the blurred copy behind the image. The copy stays there, so it

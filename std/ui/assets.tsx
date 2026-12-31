@@ -88,6 +88,12 @@ function sizeOf(
   return [width ?? image.width, height ?? image.height];
 }
 
+/** How wide an image is in the page. Only the page knows it for a width that is no number of pixels, as `50%`. */
+function widthIn(width: string | number): string {
+  const pixels = Number(width);
+  return Number.isNaN(pixels) ? "100vw" : `(min-width: ${pixels}px) ${pixels}px, 100vw`;
+}
+
 function styleOf(blur: string | null, style: string | StyleProperties | undefined):
   | string
   | StyleProperties
@@ -149,7 +155,7 @@ export function Image({
   const [shownWidth, shownHeight] = sizeOf(src, width, height);
   // The browser knows how wide a lazy image is when it asks for it.
   const known = loading === "lazy" ? "auto, " : "";
-  const shown = sizes ?? `${known}(min-width: ${shownWidth}px) ${shownWidth}px, 100vw`;
+  const shown = sizes ?? known + widthIn(shownWidth);
   const image = (
     <img
       {...rest}

@@ -7,6 +7,8 @@ use crate::embedded::{Asset, Assets, Content};
 pub const FOLDER: &str = "/_a/";
 /// The name of a file never has other bytes, so nobody asks for it twice.
 const IMMUTABLE: &str = "public, max-age=31536000, immutable";
+/// How many characters the hash of a name has.
+pub const HASH: usize = 8;
 const OK: u16 = 200;
 const NOT_MODIFIED: u16 = 304;
 const NOT_FOUND: u16 = 404;
@@ -67,7 +69,7 @@ pub fn answer<'a>(
     }
     let form = form(&asset, headers);
     // The hash is of the bytes of the asset, and each form has a tag of its own (RFC 9110, section 8.8.3.3).
-    let hash = name.rsplit('.').nth(1).unwrap_or(name);
+    let hash = hash(name);
     let tag = format!("\"{hash}{}\"", form.end.replace('.', "-"));
     let mut fields = vec![("etag", tag.clone()), ("cache-control", IMMUTABLE.to_owned())];
     if asset.gzip.is_some() || asset.brotli.is_some() {
@@ -85,7 +87,13 @@ pub fn answer<'a>(
     Some(Answer { status: OK, headers: fields, body })
 }
 
-/// The form with fewest bytes that the client takes.
+/// The hash in the name of a file: its last part, or the one before the extension.
+fn hash(name: &str) -> &str {
+    let is_hash = |part: &&str| part.len() == HASH && part.bytes().all(|byte| byte.is_ascii_hexdigit());
+    name.rsplit('.').take(2).find(is_hash).unwrap_or(name)
+}
+
+/// The form of the best compression that the client takes.
 #[must_use]
 pub fn form<'a>(asset: &Asset<'a>, headers: &[(String, String)]) -> Form<'a> {
     let small = [("br", ".br", asset.brotli), ("gzip", ".gz", asset.gzip)];

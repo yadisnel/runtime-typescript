@@ -194,6 +194,65 @@ fn a_page_gets_the_widths_that_its_components_ask_for() {
     }
 }
 
+/// The widths of the smaller files of a photograph of 180 by 100 in the program with these modules.
+fn widths_with(name: &str, modules: &[(&str, &str)]) -> Vec<String> {
+    let image = vector("rt-image/tests/vectors/source-180x100.png");
+    let modules = modules.iter().map(|(path, text)| (*path, text.as_bytes()));
+    let files: Vec<(&str, &[u8])> = modules.chain([("src/routes/photo.png", &*image)]).collect();
+    let built = Folder::new(name, &files).built();
+    let made = built.assets.images(&Nothing, Threads(3)).expect("the images");
+    let width = |file: &rtc_assets::output::Output| {
+        Some(file.name.strip_suffix(".webp")?.split('.').next()?.strip_prefix("photo-")?.to_owned())
+    };
+    made.iter().filter_map(width).collect()
+}
+
+#[test]
+fn an_image_without_sizes_has_the_widths_of_its_sides() {
+    let cases: [(&str, &[&str]); 8] = [
+        ("", &["90", "180"]),
+        ("width={40}", &["40", "80"]),
+        ("width=\"40\" height={9}", &["40", "80"]),
+        // As wide as its shape makes it.
+        ("height={20}", &["36", "72"]),
+        ("width={40} sizes=\"30px\"", &["30", "60"]),
+        // It may be as wide as any screen, and none of its files is wider than the photograph.
+        ("width=\"50%\"", &["180"]),
+        ("width={rest.wide}", &["180"]),
+        ("{...rest.others}", &["180"]),
+    ];
+    for (place, (attributes, wanted)) in cases.into_iter().enumerate() {
+        let page = format!(
+            "import {{ Image }} from \"rt:ui\";\nimport photo from \"./photo.png\";\n\
+             export const page = (rest: {{ wide: i32; others: {{ height?: i32 }} }}) => \
+             <Image src={{photo}} alt=\"\" {attributes} />;\n"
+        );
+        assert_eq!(widths_with(&format!("sides-{place}"), &[("src/routes/index.tsx", &page)]), wanted, "{attributes}");
+    }
+}
+
+#[test]
+fn an_image_component_with_another_name_gives_smaller_files_too() {
+    let import = "import photo from \"./photo.png\";\n";
+    let whole = format!(
+        "import * as ui from \"rt:ui\";\n{import}export const page = () => <ui.Image src={{photo}} alt=\"\" width={{40}} />;\n"
+    );
+    assert_eq!(widths_with("library", &[("src/routes/index.tsx", &whole)]), ["40", "80"]);
+    let page = format!(
+        "import {{ Picture }} from \"./picture.ts\";\n{import}\
+         export const page = () => <Picture src={{photo}} alt=\"\" />;\n"
+    );
+    let others = [
+        "export { Image as Picture } from \"rt:ui\";\n",
+        "import { Image } from \"rt:ui\";\nexport { Image as Picture };\n",
+        "import { Image } from \"rt:ui\";\nexport const Picture = Image;\n",
+    ];
+    for (place, other) in others.into_iter().enumerate() {
+        let files = [("src/routes/index.tsx", &*page), ("src/routes/picture.ts", other)];
+        assert_eq!(widths_with(&format!("other-name-{place}"), &files), ["180"], "{other}");
+    }
+}
+
 #[test]
 fn a_cdn_goes_before_every_address() {
     let folder = Folder::new(
@@ -254,6 +313,22 @@ fn the_font_keeps_the_characters_of_the_program_and_of_the_manifest() {
     assert_eq!(left(&none, "Á"), "á");
     assert_eq!(left(&some, "z"), "afz☀");
     assert_eq!(left(MANIFEST, ""), "afiz");
+}
+
+#[test]
+fn the_font_keeps_the_characters_that_the_sheets_show() {
+    let main = "import font from \"./font.ttf\";\nimport \"./a.css\";\nconsole.log(font.url);\n";
+    let boxes = vector("rt-font/tests/fonts/boxes.ttf");
+    let files: [(&str, &[u8]); 4] = [
+        ("src/main.ts", main.as_bytes()),
+        ("src/a.css", b"@import \"./b.css\";\na::before { content: \"\\2600\" }\n"),
+        ("src/b.css", "a::after { content: \"😀\" }\n".as_bytes()),
+        ("src/font.ttf", &boxes),
+    ];
+    let built = Folder::new("font-of-sheets", &files).built();
+    let font = built.assets.outputs.iter().find(|output| output.name.ends_with(".woff2")).expect("a font");
+    let font = Font::read(&font.plain).expect("a font");
+    assert!("☀😀".chars().all(|character| font.has(character)));
 }
 
 #[test]

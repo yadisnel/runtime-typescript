@@ -2,7 +2,7 @@
 
 use rtc_assets::css::{
     Address, Kind, Used, addressed, class_names, critical, name_of, parse, print, printed, remote_imports, scoped,
-    tokens,
+    shown, tokens,
 };
 
 fn shortest(source: &str) -> String {
@@ -113,6 +113,9 @@ fn the_spaces_that_mean_something_stay() {
         "@media screen and (min-width:1px){a{b:c}}",
         "@supports not (display:grid){a{b:c}}",
         "a [b=c]{d:e}",
+        "@scope (.a :hover) to (.b :focus){c{d:e}}",
+        "@supports selector(.a :hover){b{c:d}}",
+        "@keyframes a{}",
         "a{--x:  1.0  }",
     ];
     for source in &same[..same.len() - 1] {
@@ -174,6 +177,9 @@ fn what_a_browser_would_drop_is_a_problem() {
         ("a { b: !important }", "This property has no value", "b"),
         ("a { b c; }", "This is neither a declaration nor a rule", "b"),
         ("a", "This is neither a declaration nor a rule", "a"),
+        ("a { composes: b }", "No browser reads `composes`: give the element both classes", "composes"),
+        (":global .a { b: c }", "`:global` takes what it leaves as it is between brackets: `:global(.name)`", "global"),
+        ("p :local(.a) { b: c }", "The classes of a module are its own without `:local`", "local("),
         ("a { b: (c; d: e }", "This bracket does not close the last open one", "}"),
     ];
     for (source, message, place) in cases {
@@ -264,6 +270,12 @@ fn the_addresses_of_files_become_the_served_ones() {
     assert_eq!(print(&plain), "a{b:url(/_a/c.1)}");
     let odd = addressed(parse("a{b:url(c)}").expect("a right sheet"), &mut |_| Some("d\n\\".to_owned()));
     assert_eq!(print(&odd), "a{b:url(\"d\\a \\\\\")}");
+}
+
+#[test]
+fn the_texts_of_a_sheet_are_what_its_pages_show() {
+    let source = "a::before { content: \"→\" attr(b) '\\2713' } @media print { q { quotes: \"«\" \"»\" } } /* ☀ */ i { color: red }";
+    assert_eq!(shown(&parse(source).expect("a right sheet")), "→✓«»");
 }
 
 #[test]

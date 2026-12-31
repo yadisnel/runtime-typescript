@@ -2,9 +2,8 @@
 //! compressed variants.
 
 use rt_std_assets::media::media_type;
+use rt_std_assets::serve::HASH;
 
-/// How many characters of the hash go in a name.
-const HASH: usize = 8;
 /// The level of the gzip variant, the greatest one.
 const GZIP: u8 = 9;
 

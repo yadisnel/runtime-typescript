@@ -59,6 +59,7 @@ export function pages(): JSX.Element[] {
     <Image src={PHOTO} alt="" widths={[]} height={200} placeholder="blur" style="color:red" />,
     <Image src={LOGO} alt="Shop" placeholder="blur" decoding="sync" />,
     <Image src={LOGO} alt="Shop" width="45" height="30" />,
+    <Image src={PHOTO} alt="" widths={[600]} width="50%" loading="eager" />,
     whole(<Image src={PHOTO} alt="" priority />),
     whole(<Image src={LOGO} alt="" priority fetchPriority="auto" />),
     whole(<><Font font={INTER} /><Font font={INTER} /><Font font={{ ...INTER, url: "/b.ttf" }} display="optional" /></>),

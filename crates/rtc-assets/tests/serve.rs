@@ -86,6 +86,16 @@ fn a_client_with_the_file_gets_no_bytes() {
 }
 
 #[test]
+fn the_tag_of_a_file_without_an_extension_is_its_hash() {
+    let output = Output::new("LICENSE", b"text".to_vec());
+    let bytes = section(std::slice::from_ref(&output), Embed::All).expect("a section");
+    let assets = Assets::of(&bytes).expect("the assets");
+    let found = answer(&assets, ("GET", &format!("/_a/{}", output.name)), &[]).expect("an asset");
+    let hash = output.name.strip_prefix("LICENSE.").expect("the hash");
+    assert_eq!(found.headers[0], ("etag", format!("\"{hash}\"")));
+}
+
+#[test]
 fn a_file_of_the_folder_has_its_name_and_its_length() {
     let [sheet, image] = outputs();
     let gzip = asked("GET /_a/CSS", &[("accept-encoding", "gzip")], Embed::None).expect("an asset");

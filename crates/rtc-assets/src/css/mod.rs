@@ -2,6 +2,7 @@
 //! shortest text of a sheet.
 
 mod bundle;
+mod content;
 mod critical;
 mod names;
 mod parser;
@@ -10,6 +11,7 @@ mod tokens;
 mod urls;
 
 pub use bundle::{Fault, Texts, Wrong, bundled, texts};
+pub use content::shown;
 pub use critical::{Used, class_names, critical};
 pub use names::{Scoped, scoped};
 pub use parser::{Body, Item, Problem, Rule, Sheet, parse};

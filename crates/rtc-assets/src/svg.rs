@@ -3,7 +3,7 @@
 /// The size of an image that says none, which is the one of CSS for a replaced element.
 const DEFAULT: (u32, u32) = (300, 150);
 /// The elements whose spaces are content.
-const SPACED: [&str; 7] = ["text", "tspan", "textPath", "style", "script", "title", "desc"];
+const SPACED: [&str; 8] = ["text", "tspan", "textPath", "style", "script", "title", "desc", "foreignObject"];
 /// The element for data about the image, which no browser shows.
 const METADATA: &str = "metadata";
 /// What starts a text without escapes.

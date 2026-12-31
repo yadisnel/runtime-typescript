@@ -6,8 +6,9 @@ use std::collections::{BTreeSet, HashMap};
 use rtc_resolve::graph::{Graph, GraphModule};
 use rtc_resolve::rules::Root;
 use rtc_swc::ast::{
-    Expr, ImportDecl, ImportSpecifier, JSXAttrName, JSXAttrOrSpread, JSXAttrValue, JSXElement, JSXElementChild,
-    JSXElementName, JSXExpr, Lit, ModuleDecl, ModuleItem,
+    ExportSpecifier, Expr, ImportDecl, ImportSpecifier, JSXAttrName, JSXAttrOrSpread, JSXAttrValue, JSXElement,
+    JSXElementChild, JSXElementName, JSXExpr, JSXMemberExpr, JSXObject, Lit, ModuleDecl, ModuleExportName, ModuleItem,
+    NamedExport,
 };
 use rtc_syntax::walk::{Visit, walk_expr, walk_jsx, walk_module};
 
@@ -26,6 +27,8 @@ pub(super) enum Width {
     Pixels(u32),
     /// The width of the image, and half of it for the screens with one pixel in each one of CSS.
     Own,
+    /// The width that the image has when it is so many pixels high.
+    Tall(u32),
 }
 
 /// The widths that the components of a program ask for.
@@ -43,35 +46,57 @@ impl Uses {
         let mut uses = Self::default();
         for module in &graph.modules {
             let Some(program) = &module.program else { continue };
-            let imports = program.body.iter().filter_map(|item| match item {
-                ModuleItem::ModuleDecl(ModuleDecl::Import(import)) => Some(import),
-                _ => None,
-            });
-            let mut finder = Finder { components: Vec::new(), images: HashMap::new(), uses: &mut uses };
-            for import in imports {
-                finder.add(module, import);
+            let mut finder =
+                Finder { components: Vec::new(), libraries: Vec::new(), images: HashMap::new(), uses: &mut uses };
+            for item in &program.body {
+                match item {
+                    ModuleItem::ModuleDecl(ModuleDecl::Import(import)) => finder.add(module, import),
+                    ModuleItem::ModuleDecl(ModuleDecl::ExportNamed(export)) => finder.exported(export),
+                    ModuleItem::ModuleDecl(ModuleDecl::ExportAll(export)) if export.src.value == *LIBRARY => {
+                        finder.uses.anywhere();
+                    }
+                    _ => {}
+                }
             }
-            if !finder.components.is_empty() {
+            if !finder.components.is_empty() || !finder.libraries.is_empty() {
                 walk_module(&mut finder, program);
             }
         }
         uses
     }
 
-    /// The widths of the image `module`, which has `own` pixels.
-    pub(super) fn widths(&self, module: usize, own: u32) -> Vec<u32> {
+    /// The widths of the image `module`, which is `own` pixels wide and `high` pixels high.
+    pub(super) fn widths(&self, module: usize, (own, high): (u32, u32)) -> Vec<u32> {
         let asked = self.direct.get(&module).into_iter().flatten().chain(&self.open);
         let widths = asked.flat_map(|width| match width {
             Width::Pixels(pixels) => vec![*pixels],
             Width::Own => vec![own.div_ceil(2), own],
+            Width::Tall(pixels) => {
+                let width = u64::from(own) * u64::from(*pixels);
+                vec![u32::try_from(width.div_ceil(u64::from(high.max(1)))).unwrap_or(own)]
+            }
         });
         widths.collect::<BTreeSet<u32>>().into_iter().collect()
+    }
+
+    /// The component goes where nobody follows it: any image may have any width.
+    fn anywhere(&mut self) {
+        self.open.extend(of_screens(1.0));
+    }
+}
+
+fn name_of(name: &ModuleExportName) -> String {
+    match name {
+        ModuleExportName::Ident(name) => name.sym.to_string(),
+        ModuleExportName::Str(name) => name.value.to_string_lossy().into_owned(),
     }
 }
 
 struct Finder<'u> {
     /// The names that the component has in the module.
     components: Vec<String>,
+    /// The names that the whole library has in the module.
+    libraries: Vec<String>,
     /// The modules that the names of its default imports lead to.
     images: HashMap<String, usize>,
     uses: &'u mut Uses,
@@ -84,14 +109,11 @@ impl Finder<'_> {
         for specifier in &import.specifiers {
             match specifier {
                 ImportSpecifier::Named(named) if *from == *LIBRARY => {
-                    let name = named.imported.as_ref().map_or_else(
-                        || named.local.sym.to_string(),
-                        |name| match name {
-                            rtc_swc::ast::ModuleExportName::Ident(name) => name.sym.to_string(),
-                            rtc_swc::ast::ModuleExportName::Str(name) => name.value.to_string_lossy().into_owned(),
-                        },
-                    );
+                    let name = named.imported.as_ref().map_or_else(|| named.local.sym.to_string(), name_of);
                     self.components.extend((name == COMPONENT).then(|| named.local.sym.to_string()));
+                }
+                ImportSpecifier::Namespace(all) if *from == *LIBRARY => {
+                    self.libraries.push(all.local.sym.to_string());
                 }
                 ImportSpecifier::Default(local) => {
                     self.images.extend(target.map(|target| (local.local.sym.to_string(), target)));
@@ -102,11 +124,47 @@ impl Finder<'_> {
     }
 }
 
+impl Finder<'_> {
+    /// An `export { Image }`, of the library or of what the module imports before it.
+    fn exported(&mut self, export: &NamedExport) {
+        let is_of_library = export.src.as_ref().is_some_and(|src| src.value == *LIBRARY);
+        let is_it = |specifier: &ExportSpecifier| match specifier {
+            ExportSpecifier::Named(named) => {
+                let name = name_of(&named.orig);
+                if is_of_library { name == COMPONENT } else { export.src.is_none() && self.components.contains(&name) }
+            }
+            ExportSpecifier::Namespace(_) => is_of_library,
+            ExportSpecifier::Default(_) => false,
+        };
+        if export.specifiers.iter().any(is_it) {
+            self.uses.anywhere();
+        }
+    }
+
+    /// Whether `name` is the component.
+    fn is_component(&self, name: &JSXElementName) -> bool {
+        match name {
+            JSXElementName::Ident(name) => self.components.iter().any(|component| **component == *name.sym),
+            JSXElementName::JSXMemberExpr(JSXMemberExpr { obj: JSXObject::Ident(library), prop, .. }) => {
+                *prop.sym == *COMPONENT && self.libraries.iter().any(|name| **name == *library.sym)
+            }
+            _ => false,
+        }
+    }
+}
+
 impl<'a> Visit<'a> for Finder<'_> {
-    fn jsx(&mut self, element: &'a JSXElement) {
-        if let JSXElementName::Ident(name) = &element.opening.name
+    fn expr(&mut self, expr: &'a Expr) {
+        if let Expr::Ident(name) = expr
             && self.components.iter().any(|component| **component == *name.sym)
         {
+            self.uses.anywhere();
+        }
+        walk_expr(self, expr);
+    }
+
+    fn jsx(&mut self, element: &'a JSXElement) {
+        if self.is_component(&element.opening.name) {
             let widths = widths(element);
             let image = match value(element, "src") {
                 Some(JSXAttrValue::JSXExprContainer(container)) => match &container.expr {
@@ -134,7 +192,7 @@ fn value<'a>(element: &'a JSXElement, name: &str) -> Option<&'a JSXAttrValue> {
     })
 }
 
-/// The widths that a component asks for: those of `widths`, those of `sizes` or that of its image.
+/// The widths that a component asks for: those of `widths`, those of `sizes`, or those that come from its sides.
 fn widths(element: &JSXElement) -> Vec<Width> {
     if let Some(JSXAttrValue::JSXExprContainer(container)) = value(element, "widths")
         && let JSXExpr::Expr(expr) = &container.expr
@@ -156,7 +214,49 @@ fn widths(element: &JSXElement) -> Vec<Width> {
             },
             JSXExpr::JSXEmptyExpr(_) => vec![Width::Own],
         },
-        _ => vec![Width::Own],
+        _ => of_sides(element),
+    }
+}
+
+/// A side of the component.
+enum Side {
+    /// It does not say it.
+    None,
+    /// So many pixels.
+    Pixels(f64),
+    /// Only the program knows it.
+    Open,
+}
+
+impl Side {
+    fn of(element: &JSXElement, name: &str) -> Self {
+        let written = |text: &str| text.trim().parse().map_or(Self::Open, Self::Pixels);
+        match value(element, name) {
+            None => Self::None,
+            Some(JSXAttrValue::Str(text)) => written(&text.value.to_string_lossy()),
+            Some(JSXAttrValue::JSXExprContainer(container)) => match &container.expr {
+                JSXExpr::Expr(expr) => match &**expr {
+                    Expr::Lit(Lit::Num(number)) => Self::Pixels(number.value),
+                    Expr::Lit(Lit::Str(text)) => written(&text.value.to_string_lossy()),
+                    _ => Self::Open,
+                },
+                JSXExpr::JSXEmptyExpr(_) => Self::None,
+            },
+            Some(_) => Self::Open,
+        }
+    }
+}
+
+/// The widths of an image that is as wide as its `width`, or as its `height` makes it.
+fn of_sides(element: &JSXElement) -> Vec<Width> {
+    let has_others =
+        element.opening.attrs.iter().any(|attribute| matches!(attribute, JSXAttrOrSpread::SpreadElement(_)));
+    let twice = |length: f64| [length, length * 2.0].into_iter().filter_map(pixels);
+    match (Side::of(element, "width"), Side::of(element, "height")) {
+        (Side::Pixels(width), _) => twice(width).map(Width::Pixels).collect(),
+        (Side::None, Side::Pixels(height)) => twice(height).map(Width::Tall).collect(),
+        (Side::None, Side::None) if !has_others => vec![Width::Own],
+        _ => of_screens(1.0),
     }
 }
 
@@ -199,10 +299,10 @@ fn pixels(length: f64) -> Option<u32> {
     if is_right { format!("{:.0}", length.ceil()).parse().ok() } else { None }
 }
 
-/// The texts of the modules of the project, which its pages may show.
+/// The texts of the modules of the project and of its packages, which its pages may show.
 pub(super) fn texts(graph: &Graph) -> String {
     let mut reader = Texts(String::new());
-    for module in graph.modules.iter().filter(|module| module.root == Root::Project) {
+    for module in graph.modules.iter().filter(|module| module.root != Root::Std) {
         if let Some(program) = &module.program {
             walk_module(&mut reader, program);
         }

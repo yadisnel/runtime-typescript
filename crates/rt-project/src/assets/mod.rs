@@ -9,7 +9,7 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 
 use rt_toml::tree::Value;
-use rtc_assets::css::{Fault, bundled, print, scoped, texts};
+use rtc_assets::css::{Fault, bundled, parse, print, scoped, shown, texts};
 use rtc_assets::font::{Characters, Face, face, font};
 use rtc_assets::image::{ImageError, Kept, picture, size};
 use rtc_assets::manifest::address;
@@ -155,7 +155,8 @@ pub(crate) fn load(
             });
             ranges.collect::<Vec<_>>()
         });
-        Characters::of(std::iter::once(uses::texts(graph).as_str()), keep.as_deref())
+        let texts = [uses::texts(graph), of_sheets(graph, context, files)];
+        Characters::of(texts.iter().map(String::as_str), keep.as_deref())
     });
     // The program serves its assets under its own path, and a CDN has no part in it.
     let base = if let Making::Files { cdn: Some(cdn), .. } = making { cdn } else { manifest.text("routing.base_path") };
@@ -189,6 +190,19 @@ pub(crate) fn load(
         }
     }
     ready
+}
+
+/// The texts that the style sheets of `graph` show. One that is wrong is told when it is made.
+fn of_sheets(graph: &Graph, context: &Context, files: &(dyn SourceProvider + Sync)) -> String {
+    let is_sheet = |module: &&GraphModule| {
+        module.kind == TargetKind::Asset && matches!(kind(&module.path), Kind::Classes | Kind::Sheet)
+    };
+    let of_module = |module: &GraphModule| {
+        let folder = root_folder(context, &module.root).unwrap_or_default();
+        let all = texts(&module.path, &|path| files.read(&format!("{folder}/{path}"))).unwrap_or_default();
+        all.values().filter_map(|text| parse(text).ok().map(|sheet| shown(&sheet))).collect::<String>()
+    };
+    graph.modules.iter().filter(is_sheet).map(of_module).collect()
 }
 
 /// Makes `text` the module `id`.
@@ -293,7 +307,7 @@ impl Loader<'_> {
         let facts = size(bytes).and_then(|(width, height)| {
             let (kept, widths) = match self.making {
                 Making::Types => return Ok(ImageFacts { width, height, ..ImageFacts::default() }),
-                Making::Files { kept, .. } => (kept, self.uses.widths(id, width)),
+                Making::Files { kept, .. } => (kept, self.uses.widths(id, (width, height))),
                 Making::Whole { kept } => (kept, Vec::new()),
             };
             let picture = picture(name, bytes, &widths, kept)?;
