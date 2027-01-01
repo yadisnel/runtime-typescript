@@ -352,7 +352,13 @@ fn filled(destination: &str, values: &[Value<'_>]) -> String {
         out.push_str(&rest[..at]);
         let name = &rest[at + 1..];
         let end = name.find(|c: char| !c.is_ascii_alphanumeric() && c != '_').unwrap_or(name.len());
-        out.push_str(values.iter().find(|(own, _)| *own == &name[..end]).map_or("", |(_, value)| value));
+        let value = values.iter().find(|(own, _)| *own == &name[..end]).map_or("", |(_, value)| value);
+        if out.contains('?') {
+            // In a path these are letters as the others, and in a query they would begin another parameter or be a space.
+            out.push_str(&value.replace('&', "%26").replace('+', "%2B"));
+        } else {
+            out.push_str(value);
+        }
         rest = name[end..].strip_prefix('*').unwrap_or(&name[end..]);
     }
     out.push_str(rest);

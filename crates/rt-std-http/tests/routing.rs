@@ -65,6 +65,15 @@ fn a_rule_with_conditions_is_for_the_requests_that_hold_them_all() {
 }
 
 #[test]
+fn a_parameter_of_the_path_is_one_value_of_the_query() {
+    let routing = routing("", "");
+    let to = |target| found(&routing, target, &[]);
+    assert_eq!(to("/api/a&admin=1/users"), "/users?api=a%26admin=1");
+    assert_eq!(to("/api/a+b%20c/users?q=1"), "/users?api=a%2Bb%20c&q=1");
+    assert_eq!(to("/docs/a&b"), "307 https://docs.example.com/a&b?from=a%26b#top");
+}
+
+#[test]
 fn a_path_has_one_form_at_its_end() {
     let never = routing("", "never");
     let to = |target| found(&never, target, &[]);
