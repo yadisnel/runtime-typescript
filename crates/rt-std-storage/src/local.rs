@@ -162,16 +162,25 @@ impl Folder {
 
     /// Puts the record of an object in its place, and takes away the file of the object that was there.
     fn place(&self, record: &Record) -> Result<(), StorageError> {
-        let _alone = self.alone()?;
+        let named = self.alone().map_err(StorageError::from).and_then(|alone| Ok((alone, self.name(record)?)));
+        let (_alone, before) = named.inspect_err(|_| {
+            // No object has the file. What went wrong first is what the program hears.
+            let _ = fs::remove_file(self.data(&record.file));
+        })?;
+        if let Some(before) = before {
+            unless_absent(fs::remove_file(self.data(&before.file)))?;
+        }
+        Ok(())
+    }
+
+    /// Writes the record that gives a file to a key, and says the one that the key had.
+    fn name(&self, record: &Record) -> Result<Option<Record>, StorageError> {
         let before = self.record(&record.info.key)?;
         fs::create_dir_all(self.root.join("objects"))?;
         let draft = self.data(&(random_name()? + ".record"));
         fs::write(&draft, record.text())?;
         fs::rename(&draft, self.record_path(&record.info.key))?;
-        if let Some(before) = before {
-            unless_absent(fs::remove_file(self.data(&before.file)))?;
-        }
-        Ok(())
+        Ok(before)
     }
 
     /// Starts an upload.
@@ -304,7 +313,10 @@ impl Folder {
                 return Err(StorageError::new("ERR_STORAGE_NOT_FOUND", format!("there is no object `{from}`")));
             };
             let name = random_name()?;
-            if unless_absent(fs::copy(self.data(&record.file), self.data(&name)))?.is_some() {
+            // The next uploads take away a copy that did not end.
+            let draft = self.data(&(name.clone() + ".part"));
+            if unless_absent(fs::copy(self.data(&record.file), &draft))?.is_some() {
+                fs::rename(draft, self.data(&name))?;
                 let info = Info { key: to.to_owned(), last_modified: Some(now()), ..record.info };
                 return self.place(&Record { info, file: name });
             }

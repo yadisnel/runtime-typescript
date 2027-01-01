@@ -62,6 +62,31 @@ fn an_upload_that_does_not_end_leaves_nothing() {
 }
 
 #[test]
+fn an_object_that_cannot_be_named_leaves_no_file() {
+    let root = root("unnamed");
+    let bucket = open(&root);
+    put(bucket, &["a", "", ""], &[b"abc"]).expect("an object");
+    let objects = std::path::Path::new(&root).join("objects");
+    let record = std::fs::read_dir(&objects).expect("a folder").next().expect("a record").expect("a record").path();
+    let text = std::fs::read(&record).expect("a record");
+    // Nobody can write a file in the place of a folder.
+    std::fs::remove_dir_all(&objects).expect("no folder");
+    std::fs::write(&objects, "").expect("a file");
+    assert!(put(bucket, &["b", "", ""], &[b"abc"]).is_err());
+    assert_eq!(files(&root), 1);
+    std::fs::remove_file(&objects).expect("no file");
+    std::fs::create_dir(&objects).expect("a folder");
+    std::fs::write(&record, text).expect("a record");
+    put(bucket, &["b", "", ""], &[b"abc"]).expect("an object");
+    let others = std::fs::read_dir(&objects).expect("a folder").map(|entry| entry.expect("a record").path());
+    let other = others.into_iter().find(|path| *path != record).expect("the record of `b`");
+    waited(Operation::Delete, &[bucket], &["b"]).expect("no object");
+    std::fs::create_dir(other).expect("a folder");
+    assert!(waited(Operation::Copy, &[bucket], &["a", "b"]).is_err());
+    assert_eq!(files(&root), 1);
+}
+
+#[test]
 fn a_list_has_pages_and_groups() {
     let bucket = open(&root("list"));
     let list = |texts: &[&str; 3]| waited(Operation::List, &[bucket], texts).expect("a page");
