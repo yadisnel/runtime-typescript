@@ -17,6 +17,8 @@ no JSON
 ERR_SSE_TYPE
 -- /status/404 
 404 status 404
+-- /refuses ñ日
+400 GET /refuses [accept: text/event-stream, cache-control: no-store, last-event-id: ñ日, user-agent: rt] 
 only a
 b
 AbortError

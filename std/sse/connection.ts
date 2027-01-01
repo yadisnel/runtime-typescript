@@ -91,13 +91,18 @@ interface Connected {
   readonly events: Incoming | undefined;
 }
 
+/** The value of a header with the bytes of `text` in UTF-8, each one a character. */
+function utf8Of(text: string): string {
+  return Array.from(new TextEncoder().encode(text), (byte) => String.fromCharCode(byte)).join("");
+}
+
 /** The headers of a request of events, after the event `lastId`. */
 export function headersOf(given: Headers, lastId: string): Headers {
   const headers = new Headers(given);
   headers.set("accept", STREAM_TYPE);
   headers.set("cache-control", "no-store");
   if (lastId !== "") {
-    headers.set("last-event-id", lastId);
+    headers.set("last-event-id", utf8Of(lastId));
   }
   return headers;
 }

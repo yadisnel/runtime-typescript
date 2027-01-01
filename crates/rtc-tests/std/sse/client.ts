@@ -61,6 +61,7 @@ export async function run(): Promise<string> {
   await read<Point>("/events");
   await read<string>("/json");
   await read<string>("/status/404");
+  await read<string>("/refuses", { lastEventId: "ñ日" });
   await first();
   await stopped();
   return lines.join("\n");
