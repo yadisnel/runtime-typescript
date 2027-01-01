@@ -58,21 +58,33 @@ pub fn imports(module: &Module) -> Vec<Import> {
     found
 }
 
-/// The module with the function that starts a server, and its name.
+/// The module with the functions that start a server and schedule a job, and their names.
 const HTTP: &str = "rt:http";
 const SERVE: &str = "serve";
+const SCHEDULE: &str = "schedule";
 
 /// Whether a module may start servers in its code: it imports `serve` of `rt:http`, or everything that it has.
 #[must_use]
 pub fn starts_servers(module: &Module) -> bool {
+    may_call(module, SERVE)
+}
+
+/// Whether a module may schedule jobs: it imports `schedule` of `rt:http`, or everything that it has.
+#[must_use]
+pub fn schedules_jobs(module: &Module) -> bool {
+    may_call(module, SCHEDULE)
+}
+
+/// Whether a module imports a function of `rt:http`, or everything that it has.
+fn may_call(module: &Module, function: &str) -> bool {
     let brings = |specifier: &ImportSpecifier| match specifier {
         ImportSpecifier::Named(named) => {
             let name = match &named.imported {
                 Some(ModuleExportName::Ident(name)) => &*name.sym,
-                Some(ModuleExportName::Str(name)) => return name.value.as_str() == Some(SERVE),
+                Some(ModuleExportName::Str(name)) => return name.value.as_str() == Some(function),
                 None => &*named.local.sym,
             };
-            !named.is_type_only && name == SERVE
+            !named.is_type_only && name == function
         }
         ImportSpecifier::Namespace(_) => true,
         ImportSpecifier::Default(_) => false,

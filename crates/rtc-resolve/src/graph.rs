@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, HashMap, VecDeque};
 
 use rtc_swc::ast::{Decl, Expr, ImportSpecifier, Lit, Module, ModuleDecl, ModuleItem, Pat};
 use rtc_swc::common::BytePos;
-use rtc_syntax::imports::{Import, ImportKind, imports, starts_servers};
+use rtc_syntax::imports::{Import, ImportKind, imports, schedules_jobs, starts_servers};
 use rtc_syntax::order::Order;
 use rtc_syntax::parse::{FileKind, Parsed, parse_file};
 
@@ -211,6 +211,9 @@ const SITE_FILES: &str = "rt:http/site_files";
 /// The one that answers with the images of `opengraph-image.tsx`.
 const SOCIAL_IMAGES: &str = "rt:ui/social_route";
 
+/// What begins the names of the modules that say which process does each job.
+const WHO_DOES_JOBS: &str = "rt:http/jobs_";
+
 const MAIN: &str = "src/main.ts";
 const ROUTES: &str = "src/routes/";
 
@@ -294,7 +297,10 @@ fn load(
         of_exports
     };
     let of_elements = runtime.into_iter().chain(of_router).chain(of_build).chain(of_image);
-    let of_application = context.of_application.iter().copied().filter(|_| serves);
+    // A test and a script that schedule jobs need who does them too.
+    let schedules = root != Root::Std && program.as_ref().is_some_and(schedules_jobs);
+    let is_needed = |module: &&str| serves || (schedules && module.starts_with(WHO_DOES_JOBS));
+    let of_application = context.of_application.iter().copied().filter(is_needed);
     let unwritten = |specifier: &str| Import {
         specifier: specifier.to_owned(),
         start: 0,

@@ -5,7 +5,7 @@ use rtc_resolve::codes;
 use rtc_resolve::entries::entries;
 use rtc_resolve::graph::{Graph, build};
 use rtc_resolve::provider::MemoryProvider;
-use rtc_resolve::rules::Context;
+use rtc_resolve::rules::{Context, Root};
 
 fn graph(files: &[(&str, &str)]) -> Graph {
     let mut provider = MemoryProvider::default();
@@ -81,6 +81,33 @@ fn an_application_imports_what_its_settings_ask_for() {
     let route = "export const GET = () => new Response();\n";
     assert_eq!(imported("src/routes/index.ts", route, &all), [true, true]);
     assert_eq!(imported("src/main.ts", "console.log(1);\n", &all), [false, false]);
+}
+
+/// The modules of the library in the program that begins at `src/main.ts` with this text, which serves nothing.
+fn of_the_library(main: &str) -> Vec<String> {
+    let mut provider = MemoryProvider::default();
+    provider.insert_file("/p/src/main.ts", main.as_bytes().to_vec());
+    for path in ["metrics/mod.ts", "http/mod.ts", "http/jobs_database.ts"] {
+        let text = "export const schedule = 1;\nexport const onStart = 1;\n";
+        provider.insert_file(&format!("/t/std/{path}"), text.as_bytes().to_vec());
+    }
+    let of_application = vec!["rt:metrics", "rt:http/jobs_database"];
+    let context =
+        Context { project: "/p".to_owned(), toolchain: "/t".to_owned(), of_application, ..Context::default() };
+    let graph = build(&provider, &context, &entries(&provider, "/p"));
+    assert!(graph.diagnostics.is_empty(), "{:?}", graph.diagnostics);
+    let library = graph.order.iter().map(|&at| &graph.modules[at]).filter(|module| module.root != Root::Project);
+    library.map(|module| module.path.clone()).collect()
+}
+
+#[test]
+fn a_module_with_scheduled_jobs_imports_who_says_which_process_does_them() {
+    let scheduled = of_the_library("import { schedule } from \"rt:http\";\nconsole.log(schedule);\n");
+    assert_eq!(scheduled, ["http/jobs_database.ts", "http/mod.ts"], "a script and a test have it too, before the job");
+    let renamed = of_the_library("import { schedule as every } from \"rt:http\";\nconsole.log(every);\n");
+    assert_eq!(renamed, scheduled);
+    let other = of_the_library("import { onStart } from \"rt:http\";\nconsole.log(onStart);\n");
+    assert_eq!(other, ["http/mod.ts"]);
 }
 
 #[test]

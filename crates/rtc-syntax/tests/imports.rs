@@ -3,7 +3,7 @@
 
 use rtc_swc::ast::Module;
 use rtc_syntax::imports::ImportKind::{Lazy, Type, Value};
-use rtc_syntax::imports::{Import, ImportKind, imports, starts_servers};
+use rtc_syntax::imports::{Import, ImportKind, imports, schedules_jobs, starts_servers};
 use rtc_syntax::parse::{FileKind, PARSER_STACK, parse_file};
 
 fn of(src: &'static str) -> Vec<Import> {
@@ -119,6 +119,15 @@ fn a_call_of_import_is_found_wherever_it_is_and_only_with_a_text() {
     let found = of(src);
     let listed: Vec<_> = found.iter().map(|i| (i.specifier.as_str(), i.kind, i.json)).collect();
     assert_eq!(listed, [("./a", Value, false), ("./b", Lazy, false), ("./c.json", Lazy, true)]);
+}
+
+#[test]
+fn a_module_that_brings_schedule_may_schedule_jobs() {
+    let schedules = |src| read(src, schedules_jobs);
+    assert!(schedules("import { onStart, schedule as every } from \"rt:http\";\n"));
+    assert!(schedules("import * as http from \"rt:http\";\n"));
+    assert!(!schedules("import { serve, type schedule } from \"rt:http\";\n"));
+    assert!(!starts("import { schedule } from \"rt:http\";\n"));
 }
 
 #[test]
