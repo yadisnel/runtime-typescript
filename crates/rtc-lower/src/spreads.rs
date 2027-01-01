@@ -10,7 +10,9 @@ use rtc_swc::common::{Span, Spanned};
 use rtc_types::intern::{Place, Property, TypeId};
 
 use crate::building::Building;
+use crate::classes::Member;
 use crate::context::{FunctionCx, Lower};
+use crate::dispatch::Holders;
 use crate::integers::is_number;
 
 /// The names that a copy leaves out, or that what follows a spread in its literal writes.
@@ -23,6 +25,15 @@ struct Later {
     written: Vec<String>,
     /// Those that the type of a later spread always has.
     spread: Vec<String>,
+}
+
+/// What follows a copied property in the literal.
+#[derive(Clone, Copy, Debug)]
+struct Fate {
+    /// A property written there replaces it.
+    is_written: bool,
+    /// The type of a later spread always has it.
+    is_spread: bool,
 }
 
 impl FunctionCx<'_, '_> {
@@ -45,6 +56,14 @@ impl FunctionCx<'_, '_> {
                 self.put(building, name, undefined, span)?;
                 continue;
             }
+            let fate = Fate { is_written, is_spread: later.spread.contains(name) };
+            if !properties.is_empty() && properties.iter().all(|p| p.place != Place::Prototype) {
+                let getters = self.holders(source, receivers, Member::getter(name));
+                if !getters.classes.is_empty() {
+                    self.copy_given(building, (source, &getters), (receivers, name, span), fate)?;
+                    continue;
+                }
+            }
             // A method is not a field of its object, so there is nothing to copy.
             if properties.is_empty()
                 || self
@@ -56,20 +75,68 @@ impl FunctionCx<'_, '_> {
             {
                 continue;
             }
-            let field = building.fields.iter().find(|(own, _)| own == name).map(|(_, ty)| ty.clone());
-            let is_spread = later.spread.contains(name);
-            self.when_present(source, (receivers, name, span), |f, value| {
-                // The getter of the source, if it has one, has run: nothing else is left of a value that is replaced.
-                if is_written || (is_spread && !f.fits_field(value, field.as_ref())) {
-                    return Ok(());
-                }
-                match f.of_source(value, (receivers, name, span), field.as_ref())? {
-                    Some(value) => f.put(building, name, value, span),
-                    None => Ok(()),
-                }
-            })?;
+            self.copy_held(building, source, (receivers, name, span), fate)?;
         }
         Ok(())
+    }
+
+    /// Copies the property `name` of `source`, which the getter of its class gives for the classes of `getters`. An
+    /// interface says that its objects have the property, and not that a class may give it.
+    fn copy_given(
+        &mut self,
+        building: &Building,
+        (source, getters): (Value, &Holders),
+        (receivers, name, span): (&[TypeId], &str, Span),
+        fate: Fate,
+    ) -> Lower<()> {
+        let Some(ty) = self.property_type(receivers, name, span)? else { return Ok(()) };
+        self.by_class(
+            source,
+            getters,
+            (&Type::Undefined, span),
+            |f, class| {
+                let value = f.invoke(source, (class, Member::getter(name)), &[], (&ty, span))?;
+                f.copy_value(building, value, (receivers, name, span), fate)?;
+                Ok(f.undefined())
+            },
+            |f| {
+                f.copy_held(building, source, (receivers, name, span), fate)?;
+                Ok(f.undefined())
+            },
+        )?;
+        Ok(())
+    }
+
+    /// Copies the field `name` of `source`, where it has it.
+    fn copy_held(
+        &mut self,
+        building: &Building,
+        source: Value,
+        (receivers, name, span): (&[TypeId], &str, Span),
+        fate: Fate,
+    ) -> Lower<()> {
+        self.when_present(source, (receivers, name, span), |f, value| {
+            f.copy_value(building, value, (receivers, name, span), fate)
+        })
+    }
+
+    /// Puts in the copy the `value` of the property `name` of an object of one of the types `receivers`.
+    fn copy_value(
+        &mut self,
+        building: &Building,
+        value: Value,
+        (receivers, name, span): (&[TypeId], &str, Span),
+        fate: Fate,
+    ) -> Lower<()> {
+        let field = building.fields.iter().find(|(own, _)| own == name).map(|(_, ty)| ty.clone());
+        // The getter of the source, if it has one, has run: nothing else is left of a value that is replaced.
+        if fate.is_written || (fate.is_spread && !self.fits_field(value, field.as_ref())) {
+            return Ok(());
+        }
+        match self.of_source(value, (receivers, name, span), field.as_ref())? {
+            Some(value) => self.put(building, name, value, span),
+            None => Ok(()),
+        }
     }
 
     /// Whether a place of type `field` takes `value` whatever it is.
@@ -125,7 +192,8 @@ impl FunctionCx<'_, '_> {
         // An `undefined` that nobody declares goes only where the place takes one.
         let takes_undefined = field.is_some_and(|field| self.cx.members(field).contains(&Type::Undefined));
         let mut declared = if takes_undefined { vec![Type::Undefined] } else { Vec::new() };
-        for property in self.cx.properties(receivers, name) {
+        // What a literal took from the ones beside it is not in its value.
+        for property in self.cx.properties(receivers, name).iter().filter(|p| p.place != Place::Absent) {
             declared.push(self.cx.value_type(property.ty, span)?);
         }
         let declared = self.cx.union(&declared);
