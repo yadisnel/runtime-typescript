@@ -38,17 +38,11 @@ pub struct SourceFile<'a> {
     pub imports: HashMap<&'a str, usize>,
 }
 
-/// The texts of the files, by their index in the checked program.
-fn texts<'a>(files: &[SourceFile<'a>]) -> HashMap<usize, &'a str> {
-    files.iter().map(|file| (file.file, file.text)).collect()
-}
-
 /// What the rules that look at a module by itself find in one of the files, in no order.
 #[must_use]
-pub fn lint_alone(program: &Program, files: &[SourceFile<'_>], file: &SourceFile<'_>) -> Vec<Diagnostic> {
-    let texts = texts(files);
+pub fn lint_alone(program: &Program, file: &SourceFile<'_>) -> Vec<Diagnostic> {
     let mut found = Vec::new();
-    if let Some(module) = Module::of(program, file, &texts) {
+    if let Some(module) = Module::of(program, file) {
         for rule in rules::OF_A_MODULE {
             rule(&module, &mut found);
         }
@@ -59,25 +53,22 @@ pub fn lint_alone(program: &Program, files: &[SourceFile<'_>], file: &SourceFile
 /// The queries of the files whose text they say whole.
 #[must_use]
 pub fn queries(program: &Program, files: &[SourceFile<'_>]) -> Vec<Query> {
-    let texts = texts(files);
-    files.iter().filter_map(|file| Module::of(program, file, &texts)).flat_map(|one| queries::queries(&one)).collect()
+    files.iter().filter_map(|file| Module::of(program, file)).flat_map(|one| queries::queries(&one)).collect()
 }
 
 /// What the metadata of each file say of its canonical URL, by the index of its source.
 #[must_use]
 pub fn canonicals(program: &Program, files: &[SourceFile<'_>]) -> HashMap<usize, Canonical> {
-    let texts = texts(files);
-    let modules = files.iter().filter_map(|file| Module::of(program, file, &texts));
+    let modules = files.iter().filter_map(|file| Module::of(program, file));
     modules.map(|module| (module.file.source, canonical::canonical(&module))).collect()
 }
 
 /// What the rules find in the files of a project, in no order.
 #[must_use]
 pub fn lint(program: &Program, files: &[SourceFile<'_>]) -> Vec<Diagnostic> {
-    let texts = texts(files);
-    let modules: Vec<Module<'_>> = files.iter().filter_map(|file| Module::of(program, file, &texts)).collect();
+    let modules: Vec<Module<'_>> = files.iter().filter_map(|file| Module::of(program, file)).collect();
     let mut found = Vec::new();
-    for module in &modules {
+    for module in modules.iter().filter(|module| !module.is_written()) {
         for rule in rules::OF_A_MODULE {
             rule(module, &mut found);
         }

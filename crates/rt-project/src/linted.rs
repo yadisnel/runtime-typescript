@@ -74,7 +74,7 @@ pub fn alone(
     let own = analysis.graph.entries.clone();
     let files = of_project(&analysis, &read_outside);
     let found = files.iter().filter(|file| own.contains(&file.source));
-    let found: Vec<Diagnostic> = found.flat_map(|file| lint_alone(&analysis.checked.program, &files, file)).collect();
+    let found: Vec<Diagnostic> = found.flat_map(|file| lint_alone(&analysis.checked.program, file)).collect();
     analysis.found.extend(found);
     analysis.found.retain(|d| d.primary.as_ref().is_some_and(|primary| own.contains(&primary.span.file)));
     Ok(analysis)

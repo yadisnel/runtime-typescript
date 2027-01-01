@@ -18,7 +18,8 @@ type Uses<'a> = HashSet<(usize, Option<&'a str>)>;
 pub fn check(modules: &[Module<'_>], out: &mut Vec<Diagnostic>) {
     let mut uses: Uses<'_> = modules.iter().flat_map(uses).collect();
     through_stars(modules, &mut uses);
-    for module in modules.iter().filter(|module| !module.file.entry && !module.is_declaration()) {
+    for module in modules.iter().filter(|module| !module.file.entry && !module.is_declaration() && !module.is_written())
+    {
         if uses.contains(&(module.file.file, None)) {
             continue;
         }

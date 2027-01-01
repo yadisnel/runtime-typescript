@@ -1,7 +1,5 @@
 //! What a rule asks about a module.
 
-use std::collections::HashMap;
-
 use rtc_diag::{Code, Diagnostic, Edit, Span};
 use rtc_swc::ast::{ArrowFunctionBody, BinaryOp, Callee, Expr, Lit, Prop, PropName, PropOrSpread, Stmt};
 use rtc_swc::common::{Span as Place, Spanned};
@@ -24,8 +22,6 @@ pub struct Module<'a> {
     pub names: Names<'a>,
     pub nodes: Nodes<'a>,
     pub comments: Vec<Comment>,
-    /// The texts of the files of the project, by their index in the program.
-    pub texts: &'a HashMap<usize, &'a str>,
 }
 
 /// The place of an offset of the parser, which counts from 1.
@@ -88,7 +84,7 @@ pub fn does_nothing(function: &Expr) -> bool {
 impl<'a> Module<'a> {
     /// The module of a file; none when the file has a syntax error.
     #[must_use]
-    pub fn of(program: &'a Program, file: &'a SourceFile<'a>, texts: &'a HashMap<usize, &'a str>) -> Option<Self> {
+    pub fn of(program: &'a Program, file: &'a SourceFile<'a>) -> Option<Self> {
         let ast = &program.module(file.file)?.ast;
         let tsx = std::path::Path::new(file.path).extension().is_some_and(|extension| extension == "tsx");
         let kind = match file.path {
@@ -97,7 +93,7 @@ impl<'a> Module<'a> {
             _ => FileKind::Ts,
         };
         let comments = parse_file(file.text.as_bytes(), kind).comments;
-        Some(Self { program, file, ast, names: Names::of(ast), nodes: Nodes::of(ast), comments, texts })
+        Some(Self { program, file, ast, names: Names::of(ast), nodes: Nodes::of(ast), comments })
     }
 
     /// The bytes `start` to `end` of the file, for a diagnostic.
@@ -298,6 +294,12 @@ impl<'a> Module<'a> {
     #[must_use]
     pub fn is_declaration(&self) -> bool {
         self.file.path.ends_with(".d.ts")
+    }
+
+    /// Whether rt writes the file, from the native code of the project.
+    #[must_use]
+    pub fn is_written(&self) -> bool {
+        self.file.path.starts_with(".rt/")
     }
 
     /// Whether the file is a test.

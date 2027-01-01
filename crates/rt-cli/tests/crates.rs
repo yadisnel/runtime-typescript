@@ -383,3 +383,34 @@ fn a_crate_is_the_one_that_the_project_names() {
     let module = read(&project, ".rt/types/crate/image-tools.ts");
     assert!(module.contains("function size_of(") && !module.contains("old_size"), "{module}");
 }
+
+#[test]
+fn a_c_function_that_waits_is_found_where_it_is_called() {
+    let declared = |of_sleep: &str| {
+        format!(
+            "declare module \"c:unistd\" {{\n  /** @link c */\n  {of_sleep}\n  \
+             export function sleep(seconds: u32): u32;\n  export function getpid(): i32;\n}}\n"
+        )
+    };
+    let main = |call: &str| {
+        format!(
+            "import {{ sleep }} from \"c:unistd\";\n\nexport default {{\n  async fetch(): Promise<Response> {{\n    \
+             return new Response(`${{{call}}}`);\n  }},\n}};\n"
+        )
+    };
+    let project = app(&main("sleep(1)"), LIBRARY);
+    project.write("rt.toml", MANIFEST.as_bytes());
+    project.write("native/unistd.d.ts", declared("").as_bytes());
+    let ran = project.rt("check --offline");
+    assert_eq!(ran.code, 0, "{}", ran.err);
+    let ran = project.rt("lint");
+    assert_eq!(ran.code, 1, "{}", ran.err);
+    assert!(ran.err.contains("lint::blocking-call") && ran.err.contains("src/main.ts:5:"), "{}", ran.err);
+    assert!(!ran.err.contains(".rt/types"), "nobody wrote those modules: {}", ran.err);
+
+    project.write("src/main.ts", main("await sleep(1)").as_bytes());
+    project.write("native/unistd.d.ts", declared("// @blocking").as_bytes());
+    assert_eq!(project.rt("check --offline").code, 0);
+    let ran = project.rt("lint");
+    assert_eq!(ran.code, 0, "{}", ran.err);
+}
