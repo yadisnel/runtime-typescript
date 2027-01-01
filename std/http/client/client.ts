@@ -25,6 +25,7 @@ import {
   arriving,
   bodyOf,
   bodyWithin,
+  leave,
   open,
   type Opened,
   type Outgoing,
@@ -143,6 +144,9 @@ function redirected(request: Outgoing, status: i32, location: string | null): Ou
   if (location === null || !WITH_LOCATION.includes(status)) {
     return null;
   }
+  if (!URL.canParse(location, request.url)) {
+    throw wrong("ERR_HTTP_REDIRECT", "the server redirects to a location that is no URL");
+  }
   const url = new URL(location, request.url);
   if (!isHttp(url)) {
     throw wrong("ERR_HTTP_REDIRECT", `the server redirects to ${url.protocol}`);
@@ -161,6 +165,16 @@ function redirected(request: Outgoing, status: i32, location: string | null): Ou
   const from = request.url.hostname;
   const next = { ...request, url, headers, from };
   return becomesGet ? { ...next, method: "GET", body: null } : next;
+}
+
+/** The request after `answer`, whose body goes away when there is no right one. */
+function followed(request: Outgoing, answer: Opened): Outgoing | null {
+  try {
+    return redirected(request, answer.status, answer.headers.get("location"));
+  } catch (error) {
+    leave(answer.body);
+    throw error;
+  }
 }
 
 /** When a request ends though it has no answer: at a time, or when its signal is aborted. */
@@ -254,9 +268,7 @@ export class HttpClient {
     let request = first;
     for (let count: i32 = 0;; count += 1) {
       const answer = await this.#attempts(request, limits);
-      const next = most === 0
-        ? null
-        : redirected(request, answer.status, answer.headers.get("location"));
+      const next = most === 0 ? null : followed(request, answer);
       if (next === null) {
         const { method, url } = request;
         return { answer, method, url: url.href, first: count > 0 ? first.url.href : undefined };

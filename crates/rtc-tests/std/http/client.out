@@ -33,10 +33,13 @@ a host and another origin: GET /a [user-agent: rt]
 too many: ERR_HTTP_REDIRECT
 none: 302 Said false server/to/302?/a 
 another scheme: ERR_HTTP_REDIRECT
+no url: ERR_HTTP_REDIRECT
 a scheme: TypeError
 a length: 200 Said true server/a GET /a [authorization: secret, user-agent: rt] 
 a long redirect: 200 Said true server/a GET /a [user-agent: rt] 
 reused: 0
+a long one to another scheme: ERR_HTTP_REDIRECT
+left: 0
 busy: 503 Said false server/busy busy
 free: 200 Said false server/busy GET /busy [user-agent: rt] 
 always busy: 503 Said false server/status/503 status 503
