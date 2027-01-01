@@ -81,6 +81,13 @@ fn a_name_that_is_a_word_of_the_language_is_exported_as_it_is() {
 }
 
 #[test]
+fn a_parameter_may_have_the_name_of_the_reader() {
+    let module = of("(fn next (params (from (option u32))) (result (option u32)))");
+    has(&module, "function next(from$: u32 | undefined): u32 | undefined {");
+    has(&module, "  const from = new Reader(");
+}
+
+#[test]
 fn a_crate_with_a_hyphen_has_the_symbols_of_rust() {
     let exports = read("(records 1)\n(fn a (params) (result unit))\n").expect("records");
     let files = files("b-c", &exports);

@@ -9,7 +9,7 @@ use crate::types::Type;
 
 /// Names that a crate may use and that a declaration of the module may not have: words of the language, and what the
 /// module itself needs.
-const RESERVED: [&str; 60] = [
+const RESERVED: [&str; 61] = [
     "Bytes",
     "Handle",
     "Promise",
@@ -39,6 +39,7 @@ const RESERVED: [&str; 60] = [
     "false",
     "finally",
     "for",
+    "from",
     "function",
     "i32",
     "i64",
