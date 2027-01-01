@@ -5,7 +5,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 
-use rt_project::analysis::source_files;
+use rt_project::analysis::{is_typescript, source_files};
 use rt_project::project::Project;
 use rtc_diag::source_map::LineIndex;
 use rtc_lower::coverage::{CountedModule, Coverage, Place};
@@ -176,9 +176,11 @@ pub fn files(project: &Project, starts: &str, counts: &Counts) -> Result<Vec<Fil
     files.into_iter().map(read).collect()
 }
 
-/// Whether the file at `path` is code of the program: neither a test nor what `rt test` writes.
+/// Whether the file at `path` is code of the program: neither a test, nor what `rt test` writes, nor a style sheet or
+/// another file that a module imports.
 fn is_code(path: &str) -> bool {
-    path.starts_with(&format!("{SOURCES}/")) && !NOT_CODE.iter().any(|end| path.ends_with(end))
+    let is_typescript = is_typescript(Path::new(path));
+    is_typescript && path.starts_with(&format!("{SOURCES}/")) && !NOT_CODE.iter().any(|end| path.ends_with(end))
 }
 
 #[cfg(test)]
@@ -224,5 +226,7 @@ pub(super) mod tests {
     fn the_tests_are_no_code() {
         assert!(is_code("src/a.ts") && is_code("src/ui/a.tsx"));
         assert!(!is_code("src/a.test.ts") && !is_code("tests/a.ts") && !is_code(".rt/test/main.ts"));
+        // What a module imports and is no code: a style sheet, a page of content.
+        assert!(!is_code("src/styles/site.css") && !is_code("src/content/one.md"));
     }
 }
