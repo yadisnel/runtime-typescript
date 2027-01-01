@@ -64,7 +64,7 @@ const STREAM: i64 = 9;
 const WRITE: i64 = 10;
 const FINISH: i64 = 11;
 const ALLOW: i64 = 16;
-const PART: i64 = 34;
+const PART: i64 = 44;
 /// The most bytes that `/upload` takes, over the limit of the others.
 const UPLOAD_LIMIT: usize = 4 << 20;
 
