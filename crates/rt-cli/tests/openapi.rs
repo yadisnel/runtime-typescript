@@ -97,14 +97,14 @@ fn the_document_of_the_example_is_right() {
     let paths = at(&document, &["paths"]).as_object().expect("the paths");
     let mut names: Vec<&str> = paths.iter().map(|(name, _)| name).collect();
     names.sort_unstable();
-    assert_eq!(names, ["/authors/{author}/books", "/books", "/books/check", "/books/{id}"]);
+    assert_eq!(names, ["/authors/{author}/books", "/books", "/books/{id}"]);
     let parameters = at(&document, &["paths", "/books", "get", "parameters"]).as_array().expect("the query");
     let names: Vec<_> = parameters.iter().map(|one| at(one, &["name"]).as_str().expect("a name")).collect();
     assert_eq!(names, ["author", "from"]);
     // What the middleware of a folder answers is of its routes.
     at(&document, &["paths", "/authors/{author}/books", "get", "responses", "401"]);
     at(&document, &["paths", "/books/{id}", "get", "responses", "404", "content", "application/problem+json"]);
-    let body = ["paths", "/books/check", "post", "requestBody", "content", "application/json", "schema", "required"];
+    let body = ["paths", "/books/{id}", "put", "requestBody", "content", "application/json", "schema", "required"];
     assert_eq!(at(&document, &body).as_array().map(<[Value]>::len), Some(3));
 }
 

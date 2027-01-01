@@ -50,7 +50,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [cli, examples, lifecycle, security]
+        suite: [cli, examples, lifecycle, security, editors]
         target: [linux-x64, linux-arm64]
         include:
           - target: linux-x64

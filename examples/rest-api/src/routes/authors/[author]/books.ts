@@ -1,8 +1,8 @@
 import type { Ctx } from "rt:http";
 
-import { BOOKS } from "../../../books.ts";
+import { search } from "../../../books.ts";
 
-export function GET(ctx: Ctx<{ author: string }, { reader: string }>): Response {
-  const books = BOOKS.filter(({ author }) => author === ctx.params.author);
+export async function GET(ctx: Ctx<{ author: string }, { reader: string }>): Promise<Response> {
+  const books = await search({ author: ctx.params.author });
   return ctx.json({ reader: ctx.state.reader, books });
 }

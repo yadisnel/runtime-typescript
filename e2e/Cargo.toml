@@ -230,6 +230,7 @@ path = "tests/forms.rs"
 [[test]]
 name = "routes"
 path = "tests/routes.rs"
+required-features = ["databases"]
 
 [[test]]
 name = "new_project_tsc"

@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
-# Runs the system suites in the pinned Linux image, with the services they need (contract api-e2e.md).
+# Runs the system suites in the pinned Linux image (contract api-e2e.md).
 #
 #   e2e/run.sh [--target linux-x64|linux-arm64] [--suite cli|examples|lifecycle|security|editors]
 #
-# A suite is a folder of e2e/, and each .rs file in it is a test of the package rt-e2e, which builds the toolchain it
-# drives. Without --suite every suite runs, one after another, and one that fails does not stop the others.
+# A suite is a folder of e2e/, and its tests are those that e2e/Cargo.toml has in it, which build the toolchain they
+# drive. The tests of `lifecycle` that need databases or other servers run with scripts/test-databases.sh and
+# scripts/test-services.sh. Without --suite every suite runs, one after another, and one that fails does not stop the
+# others.
 # Exit status: 0 when every suite passes, 1 when one fails, or 2 when the arguments are wrong, a suite has no tests, or
-# Docker or a service does not start.
+# Docker is missing.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -34,12 +36,29 @@ folder() {
   esac
 }
 
-# The services of e2e/compose.yaml that a suite uses.
-services() {
-  case $1 in
-    examples) echo postgres mailpit ;;
-    security) echo postgres mysql mariadb mailpit ;;
-  esac
+# The names of the tests of a suite, without those that ask for the features of the scripts with servers.
+tests_of() {
+  local name="" path="" needs="" line wanted
+  wanted=$(folder "$1")
+  while IFS= read -r line || [[ -n $line ]]; do
+    case $line in
+      "["*)
+        told
+        name="" path="" needs=""
+        ;;
+      'name = '*) name=$(cut -d'"' -f2 <<< "$line") ;;
+      'path = '*) path=$(cut -d'"' -f2 <<< "$line") ;;
+      'required-features = '*) needs=$line ;;
+    esac
+  done < "$root/e2e/Cargo.toml"
+  told
+}
+
+# Says the test that `tests_of` has just read, when it is of its suite.
+told() {
+  if [[ $path == "$wanted"/*.rs && -z $needs ]]; then
+    echo "$name"
+  fi
 }
 
 for suite in "${chosen[@]}"; do
@@ -47,7 +66,7 @@ for suite in "${chosen[@]}"; do
     echo "e2e: unknown suite $suite: use ${suites[*]}" >&2
     exit 2
   fi
-  if ! compgen -G "$root/e2e/$(folder "$suite")/*.rs" >/dev/null; then
+  if [[ -z $(tests_of "$suite") ]]; then
     echo "e2e: the suite $suite has no tests in e2e/$(folder "$suite")" >&2
     exit 2
   fi
@@ -58,31 +77,25 @@ if ! command -v docker >/dev/null 2>&1; then
   exit 2
 fi
 
-# Each checkout has its own containers, so two of them can run at once.
-project=rt-e2e-$(printf '%s' "$root" | cksum | cut -d' ' -f1)
-compose=(docker compose -p "$project" -f "$root/e2e/compose.yaml")
-trap '"${compose[@]}" down --volumes >/dev/null 2>&1 || true' EXIT
-
 failed=()
 for suite in "${chosen[@]}"; do
-  read -ra needed <<< "$(services "$suite")"
-  network=()
-  if [[ ${#needed[@]} -gt 0 ]]; then
-    if ! "${compose[@]}" up --detach --wait "${needed[@]}" >&2; then
-      "${compose[@]}" logs "${needed[@]}" >&2
-      echo "e2e: a service of the suite $suite did not start" >&2
-      exit 2
-    fi
-    network=(--network "${project}_default")
-  fi
   tests=()
-  for file in "$root/e2e/$(folder "$suite")"/*.rs; do
-    tests+=(--test "$(basename "$file" .rs)")
+  for name in $(tests_of "$suite"); do
+    tests+=(--test "$name")
   done
   echo "e2e: suite $suite" >&2
+  passed=yes
   # An empty array is an unset variable for the bash of macOS.
-  if ! "$root/scripts/test-linux.sh" ${target[@]+"${target[@]}"} ${network[@]+"${network[@]}"} -- \
+  if ! "$root/scripts/test-linux.sh" ${target[@]+"${target[@]}"} -- \
     cargo test -p rt-e2e --no-fail-fast "${tests[@]}"; then
+    passed=""
+  fi
+  if [[ $suite == lifecycle ]]; then
+    for servers in databases services; do
+      "$root/scripts/test-$servers.sh" ${target[@]+"${target[@]}"} || passed=""
+    done
+  fi
+  if [[ -z $passed ]]; then
     failed+=("$suite")
   fi
 done

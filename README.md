@@ -83,19 +83,21 @@ The path of a file in `src/routes/` is its address, and the functions that it ex
 [`examples/rest-api`](examples/rest-api):
 
 ```ts
-interface NewBook {
-  readonly title: string;
-  readonly author: string;
-  readonly year: i32;
+interface Draft {
+  readonly title: string & MinLength<1> & MaxLength<200>;
+  readonly author: string & MinLength<1> & MaxLength<100>;
+  readonly year: i32 & Min<1450> & Max<2100>;
 }
 
-export async function POST(ctx: Ctx): Promise<Response> {
-  const book = await ctx.body<NewBook>();
-  return ctx.json({ id: BOOKS.length + 1, ...book });
+export async function PUT(ctx: Ctx<{ id: i32 }>): Promise<Response> {
+  const { id } = ctx.params;
+  const draft = await ctx.body<Draft>();
+  const isNew = await put(id, draft);
+  return ctx.json({ id, ...draft }, { status: isNew ? 201 : 200 });
 }
 ```
 
-A body that is no `NewBook` gets a 400 with a list of what is wrong. A year written as a text is this entry:
+A body that is no `Draft` gets a 400 with a list of what is wrong. A year written as a text is this entry:
 
 ```json
 { "pointer": "/year", "code": "type", "detail": "Expected i32, received string." }
@@ -104,7 +106,7 @@ A body that is no `NewBook` gets a 400 with a list of what is wrong. A year writ
 | Example | What it shows |
 | --- | --- |
 | [`hello`](examples/hello) | The smallest server |
-| [`rest-api`](examples/rest-api) | Routes, parameters, validation, middleware and tests |
+| [`rest-api`](examples/rest-api) | Routes, parameters, validation, middleware, PostgreSQL with migrations and tests |
 | [`fullstack`](examples/fullstack) | Accounts, forms, SQLite, a chat and pages in two languages |
 
 ## Standard library

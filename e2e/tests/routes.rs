@@ -1,15 +1,18 @@
 //! `examples/rest-api` built with `rt build` and asked from outside: the routes, their parameters, the queries, the bodies
-//! and the middleware.
+//! the middleware and what the database keeps.
 
 #![cfg(target_os = "linux")]
 
 use std::path::Path;
+use std::process::Command;
 
 use rt_e2e::client::{Answer, Client};
 use rt_e2e::server::Server;
 use rt_e2e::toolchain::Toolchain;
 
 const EARTHSEA: &str = r#"{"id":1,"title":"A Wizard of Earthsea","author":"ursula-k-le-guin","year":1968}"#;
+/// The database that `compose.yaml` makes for the example.
+const DATABASE: &str = "postgres://postgres:test@postgres:5432/books";
 const KINDRED: &str = r#"{"id":2,"title":"Kindred","author":"octavia-e-butler","year":1979}"#;
 
 fn send(client: &mut Client, head: &str, body: &str) -> Answer {
@@ -36,8 +39,8 @@ fn paths(client: &mut Client) {
 }
 
 fn methods(client: &mut Client) {
-    let allow = "GET, HEAD, OPTIONS";
-    let refused = send(client, "DELETE /books/1 HTTP/1.1", "");
+    let allow = "GET, HEAD, PUT, DELETE, OPTIONS";
+    let refused = send(client, "POST /books/1 HTTP/1.1", "");
     assert_eq!((refused.status, refused.header("allow")), (405, Some(allow)));
     let asked = send(client, "OPTIONS /books/1 HTTP/1.1", "");
     assert_eq!((asked.status, asked.header("allow")), (204, Some(allow)));
@@ -52,14 +55,19 @@ fn queries(client: &mut Client) {
 }
 
 fn bodies(client: &mut Client) {
-    let head = "POST /books/check HTTP/1.1\r\ncontent-type: application/json";
-    let right = send(client, head, r#"{"title":"Babel-17","author":"samuel-r-delany","year":1966}"#);
+    let head = "PUT /books/4 HTTP/1.1\r\ncontent-type: application/json";
+    let draft = r#"{"title":"Babel-17","author":"samuel-r-delany","year":1966}"#;
+    let right = send(client, head, draft);
     let expected = r#"{"id":4,"title":"Babel-17","author":"samuel-r-delany","year":1966}"#;
-    assert_eq!((right.status, right.body.as_str()), (200, expected));
+    assert_eq!((right.status, right.body.as_str()), (201, expected));
+    assert_eq!(send(client, head, draft).status, 200, "the number has its book already");
+    assert_eq!(client.get("/books/4").body, expected);
+    assert_eq!(send(client, "DELETE /books/4 HTTP/1.1", "").status, 204);
+    assert_eq!(client.get("/books/4").status, 404);
     let wrong = send(client, head, r#"{"title":3,"author":"x","year":1.5}"#);
     assert_eq!(wrong.status, 400);
     assert!([r#""pointer":"/title""#, r#""pointer":"/year""#].iter().all(|part| wrong.body.contains(part)));
-    assert_eq!(send(client, "POST /books/check HTTP/1.1\r\ncontent-type: text/plain", "x").status, 415);
+    assert_eq!(send(client, "PUT /books/4 HTTP/1.1\r\ncontent-type: text/plain", "x").status, 415);
 }
 
 fn middleware(client: &mut Client) {
@@ -74,7 +82,10 @@ fn middleware(client: &mut Client) {
 fn the_example_answers_by_its_route_files() {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR"));
     let program = Toolchain::install(folder).example("rest-api", &folder.join("rest-api"));
-    let server = Server::start(&program, &[("RT_CORES", "2")]);
+    // The migrations are in the folder where the program runs.
+    let mut command = Command::new(&program);
+    command.current_dir(folder.join("rest-api/rest-api"));
+    let server = Server::run(&mut command, &[("RT_CORES", "2"), ("DATABASE_URL", DATABASE)]);
     let mut client = Client::connect(server.address);
     paths(&mut client);
     methods(&mut client);

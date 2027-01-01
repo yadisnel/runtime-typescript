@@ -4,3 +4,6 @@ version = "0.1.0"
 
 [server]
 port = 3000
+
+[database]
+migrate = true
