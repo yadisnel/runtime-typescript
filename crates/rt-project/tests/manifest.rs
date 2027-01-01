@@ -212,6 +212,38 @@ fn an_address_block_has_an_address_and_a_prefix_it_can_have() {
 }
 
 #[test]
+fn the_pages_that_have_those_of_the_project_in_a_frame_are_origins() {
+    let of = |value: &str| format!("[security]\nframe = {value}\n");
+    for right in
+        ["false", "\"deny\"", "[\"https://partner.example\", \"http://localhost:3000\", \"https://*.a.example\"]"]
+    {
+        assert!(read(&format!("{PACKAGE}{}", of(right)), 0).is_ok(), "{right}");
+    }
+    let wrong = [
+        "partner.example",
+        "https://",
+        "https://a.example/",
+        "https://a.example/b",
+        "https://a.example:0",
+        "https://a..example",
+        "https://A.example",
+        "https://a.*.example",
+        "https://a.example; script-src *",
+        "https://a.example,https://b.example",
+        "*",
+    ];
+    for origin in wrong {
+        let expected = format!(
+            "`security.frame` has \"{origin}\"; an origin is such as \"https://partner.example\", without a path"
+        );
+        assert_eq!(only(&of(&format!("[\"{origin}\"]"))).0, expected);
+    }
+    assert_eq!(only(&of("[]")).0, "`security.frame` is an empty list; \"deny\" is for no page");
+    let words = "`security.frame` is \"self\"; it is one of \"deny\", \"sameorigin\", or a list of origins";
+    assert_eq!(only(&of("\"self\"")).0, words);
+}
+
+#[test]
 fn a_type_of_content_has_two_names() {
     for wrong in ["image", "image/", "/png", "image/*", "Image/png", "image/png; q=1", "image/png,"] {
         let expected = format!(

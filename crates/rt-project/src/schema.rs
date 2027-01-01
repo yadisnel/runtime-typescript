@@ -40,8 +40,8 @@ pub enum Kind {
     PolicyOrOff,
     /// A duration, or `false` to turn it off.
     DurationOrOff,
-    /// One of these words, or `false` to turn it off.
-    WordOrOff(&'static [&'static str]),
+    /// Which pages may have those of the project in a frame: one of [`FRAMES`], a list of origins, or `false` for any.
+    Frame,
     /// A list of texts.
     Texts,
     /// A list of address blocks: `"10.0.0.0/8"`.
@@ -62,6 +62,8 @@ pub enum Kind {
 
 /// What ends the path of a URL, and what separates the settings.
 const BESIDES_A_PATH: [char; 3] = ['?', '#', '\n'];
+/// What `security.frame` may be besides a list of origins.
+pub const FRAMES: [&str; 2] = ["deny", "sameorigin"];
 const EMBED: &[&str] = &["auto", "all", "none"];
 const TLS_MODES: &[&str] = &["auto", "files", "off"];
 const LEVELS: &[&str] = &["trace", "debug", "info", "warn", "error", "fatal", "off"];
@@ -196,7 +198,7 @@ pub const SCHEMA: &[(&str, Kind)] = &[
     ("security.headers", Kind::Switch),
     ("security.csp", Kind::PolicyOrOff),
     ("security.hsts", Kind::DurationOrOff),
-    ("security.frame", Kind::WordOrOff(&["deny", "sameorigin"])),
+    ("security.frame", Kind::Frame),
     ("storage.inline_types", Kind::MediaTypes),
     ("content.allow_html", Kind::Switch),
     ("test.database", Kind::Text),
@@ -337,7 +339,7 @@ impl Kind {
             Self::PathOrOff => "a path, or false to turn it off".to_owned(),
             Self::PolicyOrOff => "a policy, or false to turn it off".to_owned(),
             Self::DurationOrOff => "a duration such as \"30s\", or false to turn it off".to_owned(),
-            Self::WordOrOff(words) => format!("one of {}, or false to turn it off", quoted(words)),
+            Self::Frame => format!("one of {}, a list of origins, or false to turn it off", quoted(&FRAMES)),
             Self::Texts => "a list of texts".to_owned(),
             Self::CharacterRanges => "a list of ranges of characters such as \"U+0020-007E\"".to_owned(),
             Self::MediaTypes => "a list of types of content such as \"image/png\"".to_owned(),
@@ -361,7 +363,7 @@ impl Kind {
             | (Self::Text | Self::Source, Value::String(_))
             | (Self::Source, Value::Table(_))
             | (Self::Switch, Value::Boolean(_))
-            | (Self::PathOrOff | Self::PolicyOrOff | Self::DurationOrOff | Self::WordOrOff(_), Value::Boolean(false)) => {
+            | (Self::PathOrOff | Self::PolicyOrOff | Self::DurationOrOff | Self::Frame, Value::Boolean(false)) => {
                 Ok(())
             }
             (Self::Factor, Value::Integer(n)) => reason(*n > 0, || format!("is {n}; it is above 0")),
@@ -371,7 +373,13 @@ impl Kind {
             }
             (Self::Size, Value::Integer(n)) => reason(*n >= 0, || format!("is {n}; a size is not negative")),
             (kind, Value::String(text)) => kind.check_text(text),
-            (Self::Texts | Self::Blocks | Self::MediaTypes | Self::CharacterRanges, Value::Array(items)) => {
+            (Self::Frame, Value::Array(items)) if items.is_empty() => {
+                Err(Some("is an empty list; \"deny\" is for no page".to_owned()))
+            }
+            (
+                Self::Frame | Self::Texts | Self::Blocks | Self::MediaTypes | Self::CharacterRanges,
+                Value::Array(items),
+            ) => {
                 ok(items.iter().all(|item| matches!(item.value, Value::String(_))))?;
                 let texts = items.iter().filter_map(|item| match &item.value {
                     Value::String(text) => Some(text.as_str()),
@@ -403,9 +411,8 @@ impl Kind {
                 let is_policy = !text.is_empty() && text.bytes().all(|byte| matches!(byte, b' '..=b'~'));
                 return reason(is_policy, || format!("is {text:?}; a policy is one line of ASCII"));
             }
-            Self::Word(words) | Self::WordOrOff(words) => {
-                (words.contains(&text), format!("it is one of {}", quoted(words)))
-            }
+            Self::Word(words) => (words.contains(&text), format!("it is one of {}", quoted(words))),
+            Self::Frame => (FRAMES.contains(&text), format!("it is one of {}, or a list of origins", quoted(&FRAMES))),
             Self::PathOrOff => (text.starts_with('/'), "a path starts with /".to_owned()),
             Self::BasePath => {
                 let is_path = text.starts_with('/') && !text.ends_with('/') && !text.contains(BESIDES_A_PATH);
@@ -420,6 +427,7 @@ impl Kind {
     /// The same for the texts of a list.
     fn check_items<'t>(self, mut texts: impl Iterator<Item = &'t str>) -> Result<(), Option<String>> {
         let (is_right, what): (fn(&str) -> bool, _) = match self {
+            Self::Frame => (is_origin, "an origin is such as \"https://partner.example\", without a path"),
             Self::Blocks => (is_block, "a block is an address and its prefix"),
             Self::MediaTypes => (is_media_type, "a type of content is such as \"image/png\", in lower case"),
             Self::CharacterRanges => (
@@ -431,6 +439,20 @@ impl Kind {
         let wrong = texts.find(|text| !is_right(text));
         wrong.map_or(Ok(()), |text| Err(Some(format!("has \"{text}\"; {what}"))))
     }
+}
+
+/// Whether a text is the origin of a page, which may have `*` in place of the first part of its name.
+fn is_origin(text: &str) -> bool {
+    let host = |rest: &str| {
+        let (name, port) = rest.split_once(':').map_or((rest, None), |(name, port)| (name, Some(port)));
+        let name = name.strip_prefix("*.").unwrap_or(name);
+        let is_label = |label: &str| {
+            !label.is_empty()
+                && label.bytes().all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
+        };
+        name.split('.').all(is_label) && port.is_none_or(|port| port.parse::<u16>().is_ok_and(|port| port > 0))
+    };
+    ["https://", "http://"].into_iter().any(|scheme| text.strip_prefix(scheme).is_some_and(host))
 }
 
 /// Whether a text is a type of content without parameters (RFC 6838, 4.2).

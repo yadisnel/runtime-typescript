@@ -48,7 +48,8 @@ async function* exactly(body: ReadableStream<Uint8Array>, size: i64): AsyncGener
 function isInline(contentType: string): boolean {
   const types = (programSetting("storage.inline_types") || INLINE_TYPES).split(",");
   const type = contentType.replace(/;.*$/s, "").trim().toLowerCase();
-  return type !== "" && types.includes(type);
+  // A browser takes the last type of `image/png;,text/html`.
+  return type !== "" && !contentType.includes(",") && types.includes(type);
 }
 
 async function read(bucket: Bucket, ctx: Ctx, key: string): Promise<Response> {

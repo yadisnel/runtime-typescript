@@ -39,7 +39,7 @@ fn text(kind: Kind, value: &Value) -> Option<String> {
         (Kind::Duration | Kind::DurationOrOff, Value::String(text)) => duration(text).map(|time| time.to_string()),
         // An empty list is not the same as none, which leaves the usual types.
         (Kind::MediaTypes, Value::Array(items)) if items.is_empty() => Some(",".to_owned()),
-        (Kind::Blocks | Kind::MediaTypes, Value::Array(items)) => Some(between_commas(items)),
+        (Kind::Frame | Kind::Blocks | Kind::MediaTypes, Value::Array(items)) => Some(between_commas(items)),
         (Kind::Host, Value::String(text)) => host(text).map(|host| host.to_string()),
         (_, Value::String(text)) => Some(text.clone()),
         (_, Value::Integer(number)) => Some(number.to_string()),
@@ -193,6 +193,12 @@ mod tests {
         let expected = "security.headers=true\nsecurity.csp=default-src 'self'\nsecurity.hsts=3600000000\n\
                         security.frame=false\n";
         assert_eq!(settings(text), expected);
+    }
+
+    #[test]
+    fn the_origins_of_a_frame_go_between_commas() {
+        let text = "[security]\nframe = [\"https://a.example\", \"https://b.example\"]";
+        assert_eq!(settings(text), "security.frame=https://a.example,https://b.example\n");
     }
 
     #[test]

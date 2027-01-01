@@ -102,7 +102,7 @@
 | `security.headers` | bool: the security headers of the pages | true |
 | `security.csp` | policy of the pages, or `false` | none |
 | `security.hsts` | duration or `false` | `"8760h"` |
-| `security.frame` | `"deny" \| "sameorigin"` or `false` | `"sameorigin"` |
+| `security.frame` | `"deny" \| "sameorigin"`, a list of origins such as `"https://partner.example"`, or `false` | `"sameorigin"` |
 | `storage.inline_types` | MIME list | AVIF, GIF, JPEG, PNG and WebP images |
 | `content.allow_html` | bool | false |
 | `test.database` | image of PostgreSQL, MySQL or MariaDB | none |

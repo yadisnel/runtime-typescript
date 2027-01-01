@@ -77,5 +77,7 @@ export async function run(): Promise<string> {
   await ask("a drawing, which may have code", await bucket.presignGet("drawing", TIME));
   await bucket.put("other", "jpg", { contentType: "Image/JPEG; q=1" });
   await ask("a type with a parameter", await bucket.presignGet("other", TIME));
+  await bucket.put("two", "jpg", { contentType: "image/png;,text/html" });
+  await ask("two types", await bucket.presignGet("two", TIME));
   return lines.join("\n");
 }

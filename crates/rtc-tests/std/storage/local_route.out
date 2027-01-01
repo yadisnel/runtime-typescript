@@ -20,3 +20,4 @@ a form without a file: 400 The form has no `file`
 the photo: 200 image/png | - | sandbox; default-src 'none' | - png
 a drawing, which may have code: 200 image/svg+xml | - | sandbox; default-src 'none' | attachment <svg/>
 a type with a parameter: 200 Image/JPEG; q=1 | - | sandbox; default-src 'none' | - jpg
+two types: 200 image/png;,text/html | - | sandbox; default-src 'none' | attachment jpg

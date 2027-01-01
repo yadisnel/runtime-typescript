@@ -47,6 +47,18 @@ security.frame = \"deny\"
 }
 
 #[test]
+fn the_origins_of_a_frame_are_listed() {
+    let expected = "\
+security.native = \"allow\"
+security.headers = true
+security.csp = the policy of rt
+security.hsts = \"8760h\"
+security.frame = [\"https://partner.example\"]
+";
+    assert_listed("[security]\nframe = [\"https://partner.example\"]\n", expected);
+}
+
+#[test]
 fn the_headers_have_no_effect_when_all_are_off() {
     let without = "(without effect: `security.headers` is off)";
     let expected = format!(

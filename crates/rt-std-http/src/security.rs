@@ -5,6 +5,8 @@ use rt_http_proto::server::Response;
 
 const FRAME: &str = "x-frame-options";
 const POLICY: &str = "content-security-policy";
+/// The part of a policy that says which pages may have the answer in a frame.
+const ANCESTORS: &str = "frame-ancestors";
 const HSTS: &str = "strict-transport-security";
 /// What stands in a policy for the nonce of the request, and the source that has it.
 const NONCE: &str = "{nonce}";
@@ -78,12 +80,23 @@ impl Allowed<'_> {
     }
 }
 
+/// Which pages may have an answer in a frame.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Frame {
+    /// Any.
+    Off,
+    /// Those that `X-Frame-Options` says with this value.
+    Word(String),
+    /// Those of the site and of these origins, which only a policy can say.
+    Origins(String),
+}
+
 /// What a server adds to its answers.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Security {
     is_on: bool,
     policy: Policy,
-    frame: Option<String>,
+    frame: Frame,
     /// The seconds that a browser asks for the site only through TLS.
     hsts: Option<u64>,
 }
@@ -103,12 +116,17 @@ impl Security {
             Some(OFF) => Policy::Off,
             Some(own) => Policy::Own(own.to_owned()),
         };
-        let frame = text("security.frame").map_or(USUAL_FRAME.to_owned(), str::to_ascii_uppercase);
+        let frame = match text("security.frame") {
+            None => Frame::Word(USUAL_FRAME.to_owned()),
+            Some(OFF) => Frame::Off,
+            Some(origins) if origins.contains("://") => Frame::Origins(origins.replace(',', " ")),
+            Some(word) => Frame::Word(word.to_ascii_uppercase()),
+        };
         let hsts = text("security.hsts").and_then(|time| time.parse().ok()).unwrap_or(USUAL_HSTS);
         Self {
             is_on: !is_off("security.headers"),
             policy,
-            frame: (!is_off("security.frame")).then_some(frame),
+            frame,
             hsts: (!is_off("security.hsts")).then_some(hsts / 1_000_000),
         }
     }
@@ -121,7 +139,7 @@ impl Security {
         }
         let all = [
             (self.policy == Policy::Off, "security.csp"),
-            (self.frame.is_none(), "security.frame"),
+            (self.frame == Frame::Off, "security.frame"),
             (self.hsts.is_none(), "security.hsts"),
         ];
         all.into_iter().filter(|(is_off, _)| *is_off).map(|(_, key)| key).collect()
@@ -159,8 +177,13 @@ impl Security {
         for (name, value) in FIXED {
             put(answer, name, || value.to_owned());
         }
-        if let Some(frame) = &self.frame {
-            put(answer, FRAME, || frame.clone());
+        // What the program says of an answer goes before the origins of the project.
+        let origins = match &self.frame {
+            Frame::Origins(origins) if value_of(answer, FRAME).is_none() => Some(origins),
+            _ => None,
+        };
+        if let Frame::Word(word) = &self.frame {
+            put(answer, FRAME, || word.clone());
         }
         if let Some(seconds) = self.hsts.filter(|_| is_tls) {
             put(answer, HSTS, || format!("max-age={seconds}"));
@@ -170,6 +193,14 @@ impl Security {
             Policy::Usual(usual) if has_usual => put(answer, POLICY, || format!("{usual}{ancestors}")),
             Policy::Off | Policy::Usual(_) => {}
             Policy::Own(own) => put(answer, POLICY, || own.clone()),
+        }
+        let has_ancestors = answer
+            .headers
+            .iter()
+            .any(|(name, value)| name.eq_ignore_ascii_case(POLICY) && value.to_ascii_lowercase().contains(ANCESTORS));
+        if let Some(origins) = origins.filter(|_| !has_ancestors) {
+            // A browser asks every policy of an answer, so the other one stays as it is.
+            answer.headers.push((POLICY.to_owned(), format!("{ANCESTORS} 'self' {origins}")));
         }
     }
 }

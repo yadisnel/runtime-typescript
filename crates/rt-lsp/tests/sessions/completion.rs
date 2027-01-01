@@ -164,7 +164,7 @@ fn a_key_of_a_manifest_says_what_it_takes() {
         string(found.iter().find(|item| string(item, "label") == label).expect("the key"), "detail")
     };
     assert_eq!(detail("[server]\n|", "port"), "a number from 0 to 65535; 3000 by default");
-    assert_eq!(detail("[server]\n|", "pin"), "true or false");
+    assert_eq!(detail("[server]\n|", "pin"), "true or false; true by default");
 }
 
 #[test]
@@ -185,6 +185,7 @@ fn a_manifest_gives_the_values_of_a_key() {
     assert_eq!(manifest("tls.mode = \"o|\n")[2].1, "tls.mode = \"off\"\n");
     assert_eq!(labels("[server]\npin =|\n"), ["false", "true"]);
     assert_eq!(labels("[observability]\nlive = |\n"), ["false"]);
+    assert_eq!(labels("[security]\nframe = |\n"), ["\"deny\"", "\"sameorigin\"", "false"]);
     for nothing in [
         "[server]\nport = |\n",
         "[tls]\n# mo|\n",

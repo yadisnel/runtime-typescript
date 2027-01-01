@@ -3,7 +3,7 @@
 //! A manifest being written does not parse yet, so the server reads its tokens, line by line.
 
 use rt_json_core::Value;
-use rt_project::schema::{DEFAULTS, Kind, SCHEMA, after, rules_of};
+use rt_project::schema::{DEFAULTS, FRAMES, Kind, SCHEMA, after, rules_of};
 use rt_toml::Source;
 use rt_toml::lexer::TokenKind;
 use rtc_diag::source_map::LineIndex;
@@ -170,9 +170,7 @@ impl<'t> Manifest<'t> {
         let values = match kind {
             Some(Kind::Word(words)) => words.iter().map(|word| format!("\"{word}\"")).collect(),
             Some(Kind::Switch) => vec!["false".to_owned(), "true".to_owned()],
-            Some(Kind::WordOrOff(words)) => {
-                words.iter().map(|word| format!("\"{word}\"")).chain(["false".to_owned()]).collect()
-            }
+            Some(Kind::Frame) => FRAMES.iter().map(|word| format!("\"{word}\"")).chain(["false".to_owned()]).collect(),
             Some(Kind::PathOrOff | Kind::PolicyOrOff | Kind::DurationOrOff) => vec!["false".to_owned()],
             _ => Vec::new(),
         };

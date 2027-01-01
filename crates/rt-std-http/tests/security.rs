@@ -135,6 +135,32 @@ fn a_project_turns_them_off() {
 }
 
 #[test]
+fn a_project_says_which_origins_have_its_pages_in_a_frame() {
+    const ORIGINS: (&str, &str) = ("security.frame", "https://partner.example,https://*.other.example:8443");
+    const OWN: &str = "default-src 'none'";
+    const EXPECTED: &str = "frame-ancestors 'self' https://partner.example https://*.other.example:8443";
+    let policies = |security: &Security, own: &[(&str, &str)]| {
+        let headers = protected(security, own, false, None);
+        assert_eq!(value(&headers, "x-frame-options").filter(|frame| frame != "DENY"), None, "it cannot say them");
+        headers.into_iter().filter(|(name, _)| name == POLICY).map(|(_, value)| value).collect::<Vec<_>>()
+    };
+    let usual = set(&[ORIGINS]);
+    assert_eq!(usual.disabled(), Vec::<&str>::new());
+    let given = policies(&usual, &[]);
+    assert!(given.len() == 2 && given[0].ends_with("base-uri 'self'"), "{given:?}");
+    assert_eq!(given[1], EXPECTED);
+    assert_eq!(policies(&set(&[ORIGINS, ("security.csp", OWN)]), &[]), [OWN, EXPECTED]);
+    assert_eq!(policies(&set(&[ORIGINS, ("security.csp", "false")]), &[]), [EXPECTED]);
+    assert_eq!(policies(&usual, &[(POLICY, OWN)]), [OWN, EXPECTED]);
+    let chosen = "frame-ancestors 'none'";
+    assert_eq!(policies(&usual, &[(POLICY, chosen)]), [chosen], "what an answer says goes first");
+    let denied = policies(&usual, &[("x-frame-options", "DENY")]);
+    assert!(denied.len() == 1 && denied[0].ends_with("; frame-ancestors 'none'"), "{denied:?}");
+    let free = policies(&usual, &[("x-frame-options", "")]);
+    assert!(free.len() == 1 && !free[0].contains("ancestors"), "{free:?}");
+}
+
+#[test]
 fn an_answer_of_another_server_has_no_usual_policy() {
     let of = |security: &Security, given: &[(&str, &str)]| {
         let headers = given.iter().map(|(name, value)| ((*name).to_owned(), (*value).to_owned())).collect();
