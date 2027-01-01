@@ -93,7 +93,9 @@ impl Graph {
             let is_last = at + 1 == node.needs.len();
             let (branch, below) = if is_last { ("└── ", "    ") } else { ("├── ", "│   ") };
             let found = self.nodes.get(need);
-            let is_told = found.is_some_and(|found| !found.needs.is_empty()) && !told.insert(need.clone());
+            // At the last level nothing is printed under it.
+            let is_new = if depth > 1 { told.insert(need.clone()) } else { !told.contains(need) };
+            let is_told = found.is_some_and(|found| !found.needs.is_empty()) && !is_new;
             let shown = found.map_or(need.as_str(), |found| &found.shown);
             // Writing to a string cannot fail.
             let _ = writeln!(out, "{before}{branch}{shown}{}", if is_told { " (*)" } else { "" });

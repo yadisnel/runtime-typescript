@@ -353,7 +353,7 @@ fn with_newer(session: &mut Session, lock: &Lock) -> Result<Vec<Outdated>, Proje
             continue;
         };
         if let Some(version) = usable(&mut session.registries, registry, &package.name)? {
-            latest.insert(&package.name, version.to_string());
+            latest.insert(&package.name, version);
             moving.insert(package.name.clone());
         }
     }
@@ -361,10 +361,15 @@ fn with_newer(session: &mut Session, lock: &Lock) -> Result<Vec<Outdated>, Proje
     let mut found = Vec::new();
     for package in &lock.packages {
         let Some(latest) = latest.remove(&package.name) else { continue };
+        let Some(locked) = Version::parse(&package.version) else { continue };
         let fits = fitting.packages.iter().find(|one| one.name == package.name);
-        let fits = fits.map_or_else(|| package.version.clone(), |one| one.version.clone());
-        if fits != package.version || latest != package.version {
-            found.push(Outdated { name: package.name.clone(), locked: package.version.clone(), fits, latest });
+        // What is older than the locked one is not for it: a pre-release may be after every other version.
+        let fits = fits.and_then(|one| Version::parse(&one.version)).filter(|fits| *fits > locked);
+        let fits = fits.unwrap_or_else(|| locked.clone());
+        let latest = latest.max(fits.clone());
+        if latest > locked {
+            let (name, locked) = (package.name.clone(), package.version.clone());
+            found.push(Outdated { name, locked, fits: fits.to_string(), latest: latest.to_string() });
         }
     }
     Ok(found)

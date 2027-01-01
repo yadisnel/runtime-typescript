@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use rtc_diag::{Code, Diagnostic};
 use rtc_resolve::npm;
 
-use crate::gather::{Commits, Fixed, Gathered, gather};
+use crate::gather::{Commits, Fixed, Gathered, gather, two_places};
 use crate::git::Repositories;
 use crate::lock::{Lock, Package};
 use crate::place::Place;
@@ -129,6 +129,22 @@ impl Source<'_> {
         })
     }
 
+    /// Checks that the packages of the registries agree on the registry of each one that they need, unless the project
+    /// gives its place.
+    fn check_places(&self, versions: &BTreeMap<String, Version>) -> Result<(), Trouble> {
+        let Gathered { fixed, placed, .. } = &self.gathered;
+        for (name, version) in versions.iter().filter(|(name, _)| !fixed.contains_key(*name)) {
+            let needs = self.release(name, version).map(|release| release.needs.as_slice()).unwrap_or_default();
+            for (need, _) in needs.iter().filter(|(need, _)| !fixed.contains_key(need) && !placed.contains(need)) {
+                let (given, own) = (self.registry(need), self.registry(name));
+                if given != own {
+                    return Err(two_places(need, &format!("registry+{given}"), &format!("registry+{own}")).into());
+                }
+            }
+        }
+        Ok(())
+    }
+
     /// Checks the signatures of the versions that were chosen in the registries.
     fn verify(&mut self, versions: &BTreeMap<String, Version>) -> Result<(), Trouble> {
         let Shelf::Open(registries) = &mut self.shelf else { return Ok(()) };
@@ -217,6 +233,7 @@ fn chosen(mut source: Source<'_>, more: Option<(String, Requirement)>) -> Result
         Err(Failure::Provider(trouble)) => return Err(trouble),
         Err(Failure::Conflict(conflict)) => return Err(explained(&conflict, &source).into()),
     };
+    source.check_places(&versions)?;
     source.verify(&versions)?;
     let packages: Option<Vec<Package>> = versions.iter().map(|(name, version)| source.entry(name, version)).collect();
     Ok(packages.map(|packages| Lock { packages, crates: Vec::new() }))

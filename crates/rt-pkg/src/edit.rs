@@ -48,6 +48,23 @@ fn is_line(text: &str, key: &Key, value: &Range<usize>) -> bool {
         && text[line_start(text, key.span.start)..key.span.start].trim().is_empty()
 }
 
+/// Where the line after the header `[name]` of a table starts.
+fn after_header(text: &str, name: &str) -> Option<usize> {
+    let written = format!("[{name}]");
+    let mut lines = text.lines().scan(0, |at, one| {
+        *at = line_end(text, *at);
+        Some((one, *at))
+    });
+    lines.find(|(one, _)| one.split('#').next().unwrap_or_default().trim() == written).map(|(_, at)| at)
+}
+
+/// The text with a table of one line at its end.
+fn at_end(text: &str, header: &str, line: &str) -> String {
+    let gap = if text.is_empty() || text.ends_with("\n\n") { "" } else { "\n" };
+    let end = if text.is_empty() || text.ends_with('\n') { "" } else { "\n" };
+    format!("{text}{end}{gap}[{header}]\n{line}\n")
+}
+
 /// Sets a key of a table, which is made at the end when it is not there.
 ///
 /// # Errors
@@ -64,27 +81,16 @@ pub fn set(text: &str, path: &[&str], name: &str, value: &str) -> Result<String,
             let (key, span) = found.filter(|(key, span)| is_line(text, key, span)).ok_or_else(by_hand)?;
             with(text, span.start.max(key.span.end)..span.end, value)
         }
-        Some(table) if !table.is_empty() => {
-            let lines: Vec<Range<usize>> =
-                entries(table).filter(|(key, span)| is_line(text, key, span)).map(|(_, span)| span).collect();
-            let last = lines.iter().map(|span| span.end).max().ok_or_else(by_hand)?;
-            insert(text, line_end(text, last), &line)
+        Some(table) => {
+            let lines = entries(table).filter(|(key, span)| is_line(text, key, span));
+            let last = lines.map(|(_, span)| line_end(text, span.end)).max();
+            // One that only has tables, as `[dependencies.policy]`, may have no header of its own.
+            match last.or_else(|| after_header(text, &header)) {
+                Some(at) => insert(text, at, &line),
+                None => at_end(text, &header, &line),
+            }
         }
-        Some(_) => {
-            let written = format!("[{header}]");
-            let at = text.lines().scan(0, |at, one| {
-                let start = *at;
-                *at = line_end(text, start);
-                Some((one, *at))
-            });
-            let found = at.into_iter().find(|(one, _)| one.split('#').next().unwrap_or_default().trim() == written);
-            insert(text, found.ok_or_else(by_hand)?.1, &line)
-        }
-        None => {
-            let gap = if text.is_empty() || text.ends_with("\n\n") { "" } else { "\n" };
-            let end = if text.is_empty() || text.ends_with('\n') { "" } else { "\n" };
-            format!("{text}{end}{gap}[{header}]\n{line}\n")
-        }
+        None => at_end(text, &header, &line),
     };
     // What the text says is what was asked for, whatever its form.
     let right = tree::parse(&new).is_ok_and(|root| table(&root, path).is_some_and(|table| table.get(name).is_some()));

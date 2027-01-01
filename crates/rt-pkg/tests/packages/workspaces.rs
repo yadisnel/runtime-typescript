@@ -76,3 +76,40 @@ fn a_pattern_of_any_depth_follows_no_link() {
     let paths: Vec<String> = found.members.iter().map(|member| found.path(member)).collect();
     assert_eq!(paths, ["apps/tool", "apps/web/shop", "modules/a", "modules/b"]);
 }
+
+#[test]
+fn a_change_of_a_folder_that_is_no_member_affects_those_that_need_it() {
+    let folder = shop();
+    folder.write("modules/a/rt.toml", &manifest("a", "1.0.0", "one = { path = \"../../libs/one\" }"));
+    folder.write("libs/one/rt.toml", &manifest("one", "1.0.0", "two = { path = \"../two\" }"));
+    folder.write("libs/two/rt.toml", &manifest("two", "1.0.0", ""));
+    folder.write("modules/b/rt.toml", &manifest("b", "1.0.0", "a = { workspace = true }"));
+    let found = Workspace::find(&folder.0).expect("no trouble").expect("a workspace");
+    let affected = |path: &str| {
+        let members = found.affected(&[folder.0.join(path)]).expect("no trouble");
+        members.into_iter().map(Local::name).collect::<Vec<_>>()
+    };
+    assert_eq!(affected("libs/two/src/mod.ts"), ["a", "b"]);
+    assert_eq!(affected("libs/three/src/mod.ts"), Vec::<&str>::new());
+    assert_eq!(affected("modules/b/src/mod.ts"), ["b"]);
+}
+
+#[test]
+fn a_change_of_a_folder_out_of_the_workspace_affects_those_that_need_it() {
+    let folder = Folder::new(&[("lib/rt.toml", &manifest("lib", "1.0.0", "")), ("lib/src/mod.ts", "export {};\n")]);
+    folder.write(
+        "all/rt.toml",
+        "[workspace]\nmembers = [\"*\"]\n\n[workspace.dependencies]\nlib = { path = \"../lib\" }\n",
+    );
+    folder.write("all/a/rt.toml", &manifest("a", "1.0.0", "lib = { workspace = true }"));
+    folder.write("all/b/rt.toml", &manifest("b", "1.0.0", ""));
+    folder.commit(".");
+    let found = Workspace::find(&folder.0.join("all")).expect("no trouble").expect("a workspace");
+    let affected = || {
+        let members = found.affected_since("HEAD").expect("no trouble");
+        members.into_iter().map(Local::name).collect::<Vec<_>>()
+    };
+    assert_eq!(affected(), Vec::<&str>::new());
+    folder.write("lib/src/mod.ts", "export const n = 1;\n");
+    assert_eq!(affected(), ["a"]);
+}

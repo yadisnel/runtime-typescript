@@ -1,12 +1,12 @@
 //! The packages whose place is known before the versions are chosen: the members of the workspace, the folders and the
 //! git repositories, read from the project down.
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::Path;
 use std::rc::Rc;
 
 use rt_names::MANIFEST_FILE;
-use rtc_diag::Code;
+use rtc_diag::{Code, Diagnostic};
 
 use crate::archive::{Files, tree_checksum};
 use crate::git::Repositories;
@@ -44,6 +44,8 @@ pub(crate) struct Gathered {
     pub(crate) fixed: BTreeMap<String, Fixed>,
     /// The registry of each of the others that a manifest names.
     pub(crate) registries: BTreeMap<String, String>,
+    /// The packages whose place the project gives.
+    pub(crate) placed: BTreeSet<String>,
     /// What the project needs.
     pub(crate) roots: Vec<(String, Requirement)>,
     /// Whether the lock lacks a package of git with the address and the reference that a manifest gives.
@@ -78,6 +80,13 @@ struct Gatherer<'a> {
 pub(crate) fn git_source(address: &str, reference: &Reference) -> String {
     let query = reference.pair().map(|(key, value)| format!("?{key}={value}")).unwrap_or_default();
     format!("git+{address}{query}")
+}
+
+/// The diagnostic of a package that others want from two places.
+pub(crate) fn two_places(name: &str, one: &str, other: &str) -> Diagnostic {
+    let help = "Name in the `rt.toml` of the project the one that everybody uses.";
+    let found = Code::DepConflict.diagnostic(format!("`{name}` comes from two places"));
+    found.note(one.to_owned()).note(other.to_owned()).help(help)
 }
 
 /// Reads the manifests from those of the project down.
@@ -143,15 +152,11 @@ impl Gatherer<'_> {
         match self.chosen.get(name) {
             None => {
                 self.chosen.insert(name.to_owned(), (source.to_owned(), is_root));
+                self.out.placed.extend(is_root.then(|| name.to_owned()));
                 Ok(true)
             }
             Some((given, by_root)) if given == source || (*by_root && !is_root) => Ok(false),
-            Some((given, _)) => {
-                let message = format!("`{name}` comes from two places");
-                let help = "Name in the `rt.toml` of the project the one that everybody uses.";
-                let found = Code::DepConflict.diagnostic(message).note(given.clone()).note(source.to_owned());
-                Err(found.help(help).into())
-            }
+            Some((given, _)) => Err(two_places(name, given, source).into()),
         }
     }
 

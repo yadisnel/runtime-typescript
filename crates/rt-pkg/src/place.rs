@@ -196,7 +196,7 @@ impl Place {
 }
 
 /// The folder of a package that a workspace names: a member, or a path that its members share.
-fn in_workspace(workspace: &Workspace, name: &str) -> Option<PathBuf> {
+pub(crate) fn in_workspace(workspace: &Workspace, name: &str) -> Option<PathBuf> {
     if let Some(member) = workspace.member(name) {
         return Some(member.folder.clone());
     }

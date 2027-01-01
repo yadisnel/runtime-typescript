@@ -159,6 +159,11 @@ fn the_tree_has_each_package_with_its_origin() {
     assert_eq!(rt(&project, "tree"), Ran::new(0, &tree, ""));
     let short = format!("shop 1.0.0\n├── a 1.0.0 {from}\n└── b 1.0.0 {from}\n");
     assert_eq!(rt(&project, "tree --depth 1"), Ran::new(0, &short, ""));
+    let two = format!(
+        "shop 1.0.0\n├── a 1.0.0 {from}\n│   └── x 1.0.0 {from}\n└── b 1.0.0 {from}\n    ├── a 1.0.0 {from} (*)\n    \
+         └── x 1.0.0 {from}\n"
+    );
+    assert_eq!(rt(&project, "tree --depth 2"), Ran::new(0, &two, ""));
     let users = format!("a 1.0.0 {from}\n├── b 1.0.0 {from}\n│   └── shop 1.0.0\n└── shop 1.0.0\n");
     assert_eq!(rt(&project, "tree --invert a"), Ran::new(0, &users, ""));
     assert_eq!(rt(&project, "tree --invert z"), Ran::new(2, "", "error: nothing needs a package `z`\n"));
@@ -279,6 +284,18 @@ fn what_was_retracted_does_not_hide_the_versions_of_the_others() {
     registry.tamper("words", "1.0.0", "\"checksum\"", "\"yanked\":true,\"checksum\"");
     registry.publish("dates", "2.1.0", "");
     let table = "package  locked  compatible  latest\ndates    2.0.0   2.1.0       2.1.0\n";
+    assert_eq!(rt(&project, "outdated"), Ran::new(0, table, ""));
+}
+
+#[test]
+fn an_older_version_is_not_a_newer_one() {
+    let registry = Registry::new();
+    registry.publish("dates", "1.9.0", "");
+    registry.publish("dates", "2.0.0-beta.1", "");
+    let project = shop(&registry, "dates = \"^2.0.0-beta.1\"", "export {};\n");
+    assert_eq!(rt(&project, "outdated"), Ran::new(0, "", "every package is at its latest version\n"));
+    registry.publish("dates", "2.0.0-beta.2", "");
+    let table = "package  locked        compatible    latest\ndates    2.0.0-beta.1  2.0.0-beta.2  2.0.0-beta.2\n";
     assert_eq!(rt(&project, "outdated"), Ran::new(0, table, ""));
 }
 

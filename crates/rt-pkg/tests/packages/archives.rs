@@ -112,17 +112,23 @@ fn a_wrong_archive_says_what_is_wrong() {
 
 #[test]
 fn an_extended_header_gives_the_path_of_the_next_file() {
-    let mut tar = zstd::decompress(&pack(&some()).expect("an archive"), 1 << 20).expect("a tar");
-    let record = b"17 path=long/one\n";
-    let mut extended = tar[..512].to_vec();
-    extended[156] = b'x';
-    extended[124..136].copy_from_slice(b"00000000021\0");
-    sum(&mut extended);
-    extended.extend_from_slice(record);
-    extended.resize(1024, 0);
-    tar.splice(0..0, extended);
-    let found = untar(&tar, Links::Refused).expect("the files");
-    assert_eq!(found.keys().map(String::as_str).collect::<Vec<_>>(), ["long/one", "src/empty.ts", "src/mod.ts"]);
+    let with = |records: &[u8]| {
+        let mut tar = zstd::decompress(&pack(&some()).expect("an archive"), 1 << 20).expect("a tar");
+        let mut extended = tar[..512].to_vec();
+        extended[156] = b'x';
+        extended[124..136].copy_from_slice(format!("{:011o}\0", records.len()).as_bytes());
+        sum(&mut extended);
+        extended.extend_from_slice(records);
+        extended.resize(1024, 0);
+        tar.splice(0..0, extended);
+        untar(&tar, Links::Refused).map(|files| files.into_keys().collect::<Vec<_>>())
+    };
+    let wanted = ["long/one", "src/empty.ts", "src/mod.ts"].map(str::to_owned).to_vec();
+    assert_eq!(with(b"17 path=long/one\n"), Ok(wanted.clone()));
+    assert_eq!(with(b"7 x=\xff\xfe\n17 path=long/one\n"), Ok(wanted), "the value of another key may be any bytes");
+    for wrong in [b"17 path=long/one ".as_slice(), b"99 path=a\n", b"path=a\n", b"1 path=a\n", b"10 path=\xff\n"] {
+        assert!(with(wrong).expect_err("a wrong header").contains("an extended header"), "{wrong:?}");
+    }
 }
 
 #[test]
@@ -160,4 +166,12 @@ fn a_package_that_cannot_be_stored_leaves_nothing() {
     let folder = Folder::new(&[("packages", "a file")]);
     assert!(store::put(&store::folder(&folder.0, "sha256:abc"), "sha256:abc", &some()).is_err());
     assert_eq!(fs::read_dir(&folder.0).expect("the folder").count(), 1);
+}
+
+#[test]
+fn a_package_that_brings_the_mark_of_the_store_is_stored() {
+    let folder = Folder::new(&[]);
+    let place = store::folder(&folder.0, "sha256:abc");
+    store::put(&place, "sha256:abc", &files(&[("rt.toml", "a"), (".rt-package", "of another")])).expect("it is stored");
+    assert!(store::holds(&place, "sha256:abc"));
 }

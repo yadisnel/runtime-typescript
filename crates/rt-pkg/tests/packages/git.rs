@@ -96,3 +96,25 @@ fn a_folder_with_a_long_name_keeps_it_for_itself() {
     let names: Vec<&str> = files.keys().map(String::as_str).collect();
     assert_eq!(names, [&format!("{long}/a.ts"), "rt.toml", "src/mod.ts", "z.ts"]);
 }
+
+#[test]
+fn the_files_of_a_commit_do_not_change_with_the_names_that_it_gets() {
+    let one = repository();
+    one.folder.write("one/.gitattributes", "v.ts export-subst\n");
+    one.folder.write("one/v.ts", "// $Format:%h %D$\n");
+    let commit = one.folder.commit("one");
+    let open = one.open(false);
+    let before = open.files(&one.address, &commit).expect("the files");
+    one.folder.git("one", &["tag", "v3"]);
+    open.commit(&one.address, &Reference::Tag("v3".to_owned())).expect("the tag");
+    assert_eq!(open.files(&one.address, &commit).expect("the files"), before);
+    assert_eq!(before["v.ts"], b"// $Format:%h %D$\n");
+}
+
+#[test]
+fn an_address_may_have_a_host_of_ipv6() {
+    let folder = Folder::new(&[]);
+    let open = Repositories::new(folder.options().cache, true);
+    let found = told(&open.commit("http://[::1]:1/a.git", &Reference::Head).expect_err("nothing there"));
+    assert!(found.contains("it is not in the cache"), "{found}");
+}

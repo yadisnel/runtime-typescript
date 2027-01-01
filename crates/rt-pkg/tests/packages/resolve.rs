@@ -202,3 +202,24 @@ fn another_reference_of_a_git_package_changes_the_lock() {
     assert_eq!(locked("pay = \"3\""), format!("registry+{}", registry.address));
     assert_eq!(locked(&tag("v1")), format!("git+{address}?tag=v1#{first}"));
 }
+
+#[test]
+fn a_package_that_two_registries_would_give_is_chosen_by_the_project() {
+    let (registry, other) = (Registry::new(), Registry::new());
+    registry.publish("a", "1.0.0", "x = \"^1\"");
+    registry.publish("x", "1.0.0", "");
+    other.publish("b", "1.0.0", "x = \"^1\"");
+    other.publish("x", "1.5.0", "");
+    let needs = "a = \"1\"\nb = { version = \"1\", registry = \"other\" }";
+    let folder = Folder::new(&[]);
+    let write = |needs: &str| {
+        let text = format!("{}{}other = \"{}\"\n", manifest("app", "1.0.0", needs), registry.table(), other.address);
+        folder.write("app/rt.toml", &text);
+    };
+    write(needs);
+    let places = format!("registry+{}\n  registry+{}", registry.address, other.address);
+    let told = first(&folder).expect_err("two registries");
+    assert_eq!(told, format!("dep::conflict: `x` comes from two places\n  {places}"));
+    write(&format!("{needs}\nx = {{ version = \"1\", registry = \"other\" }}"));
+    assert_eq!(first(&folder), Ok("a 1.0.0, b 1.0.0, x 1.5.0".to_owned()));
+}

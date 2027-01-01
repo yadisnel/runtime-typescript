@@ -27,6 +27,12 @@ fn failed(address: &str, why: impl std::fmt::Display) -> Trouble {
     Trouble::of(Code::DepSource, format!("cannot read the git repository `{address}`: {why}"))
 }
 
+/// Whether an address names a program of git that reaches the repository: `<program>::<address>`.
+fn is_of_program(address: &str) -> bool {
+    let is_name = |name: &str| name.bytes().all(|b| b.is_ascii_alphanumeric() || b"+-.".contains(&b));
+    address.split_once("::").is_some_and(|(before, _)| is_name(before))
+}
+
 /// Runs git in a repository of the cache and gives what it prints.
 fn git(folder: &Path, arguments: &[&str]) -> Result<Vec<u8>, String> {
     let mut command = Command::new("git");
@@ -35,8 +41,11 @@ fn git(folder: &Path, arguments: &[&str]) -> Result<Vec<u8>, String> {
 }
 
 /// A commit as a tar. The filters and the attributes of the person or of the machine would change its files, and then
-/// its checksum.
+/// its checksum. So would `export-subst`, which writes in a file the branches and the tags that the copy has of the commit.
 fn archive(folder: &Path, commit: &str) -> Result<Vec<u8>, String> {
+    let info = folder.join("info");
+    let written = fs::create_dir_all(&info).and_then(|()| fs::write(info.join("attributes"), "* -export-subst\n"));
+    written.map_err(|error| format!("cannot write in the cache: {error}"))?;
     let mut command = Command::new("git");
     command.arg("--git-dir").arg(folder).args(["-c", "core.attributesFile=/dev/null"]);
     command.env("GIT_CONFIG_GLOBAL", "/dev/null").env("GIT_CONFIG_SYSTEM", "/dev/null").env("GIT_ATTR_NOSYSTEM", "1");
@@ -93,7 +102,7 @@ impl Repositories {
 
     /// The copy of a repository, made if it is not there.
     fn copy(&self, address: &str) -> Result<PathBuf, Trouble> {
-        if address.starts_with('-') || address.contains("::") {
+        if address.starts_with('-') || is_of_program(address) {
             return Err(failed(address, "it is not the address of a repository"));
         }
         let folder = self.cache.join("git").join(&checksum(address.as_bytes())[CHECKSUM.len()..]);

@@ -57,3 +57,11 @@ fn a_form_that_is_not_a_line_is_left_for_the_person() {
     assert!(unset("[dependencies.a]\nversion = \"1\"\n", DEPENDENCIES, "a").is_err());
     assert!(set("[", DEPENDENCIES, "a", "\"1\"").is_err());
 }
+
+#[test]
+fn a_table_that_only_has_tables_gets_its_first_line() {
+    let policy = "[dependencies.policy]\nvendor = \"vendor\"\n";
+    let line = "\"@acme/dates\" = \"^2.1\"\n";
+    assert_eq!(added(&format!("[dependencies]\n\n{policy}")), format!("[dependencies]\n{line}\n{policy}"));
+    assert_eq!(added(policy), format!("{policy}\n[dependencies]\n{line}"));
+}

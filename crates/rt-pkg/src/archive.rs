@@ -233,20 +233,26 @@ fn is_right(header: &[u8]) -> bool {
     octal(header, SUM).is_some_and(|given| given == sum as usize)
 }
 
-/// The path that the extended header of the next file gives: records `<length> <key>=<value>\n`.
-fn extended(mut records: &[u8]) -> Option<String> {
+/// The first record of an extended header, `<length> <key>=<value>\n`, without its length, and what follows it.
+fn record(records: &[u8]) -> Option<(&[u8], &[u8])> {
+    let space = records.iter().position(|byte| *byte == b' ')?;
+    let len: usize = std::str::from_utf8(&records[..space]).ok()?.parse().ok()?;
+    Some((records.get(space + 1..len)?.strip_suffix(b"\n")?, &records[len..]))
+}
+
+/// The path that the extended header of the next file gives, if it does.
+fn extended(mut records: &[u8]) -> Result<Option<String>, String> {
+    let wrong = || "has a wrong archive: an extended header is not one".to_owned();
     let mut path = None;
     while !records.is_empty() {
-        let space = records.iter().position(|byte| *byte == b' ')?;
-        let len: usize = std::str::from_utf8(&records[..space]).ok()?.parse().ok()?;
-        let record = std::str::from_utf8(records.get(space + 1..len)?).ok()?.strip_suffix('\n')?;
-        let (key, value) = record.split_once('=')?;
-        if key == "path" {
-            path = Some(value.to_owned());
+        let (record, rest) = record(records).ok_or_else(wrong)?;
+        // The values of the other keys may be any bytes.
+        if let Some(value) = record.strip_prefix(b"path=") {
+            path = Some(std::str::from_utf8(value).map_err(|_| wrong())?.to_owned());
         }
-        records = &records[len..];
+        records = rest;
     }
-    path
+    Ok(path)
 }
 
 /// The regular files of a tar file.
@@ -271,7 +277,7 @@ pub fn untar(tar: &[u8], links: Links) -> Result<Files, String> {
         let (prefix, name) = (text(header, PREFIX)?, text(header, NAME)?);
         let short = if prefix.is_empty() { name.to_owned() } else { format!("{prefix}/{name}") };
         match header[KIND] {
-            b'x' => long = extended(content),
+            b'x' => long = extended(content)?,
             // What it says of every file.
             b'g' => {}
             // The files name their folders. A long name before a folder is its own.

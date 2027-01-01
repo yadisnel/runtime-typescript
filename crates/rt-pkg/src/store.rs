@@ -100,7 +100,10 @@ fn write(new: &Path, checksum: &str, files: &Files) -> io::Result<()> {
         fs::create_dir_all(path.parent().unwrap_or(new))?;
         fs::write(path, content)?;
     }
-    fs::write(new.join(MARK), mark(checksum, &tree_checksum(files)))
+    // A package that was a folder of the store brings a mark of its own, which is not read again.
+    let own: Files =
+        files.iter().filter(|(path, _)| *path != MARK).map(|(path, bytes)| (path.clone(), bytes.clone())).collect();
+    fs::write(new.join(MARK), mark(checksum, &tree_checksum(&own)))
 }
 
 /// Puts the new folder in its place.
