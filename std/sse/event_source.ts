@@ -167,7 +167,8 @@ export class EventSource extends EventTarget {
   /** Gives the next event to the listeners; `false` at the end of the stream. */
   async #next(events: Incoming, origin: string): Promise<boolean> {
     const came = await events.next(this.#over.signal);
-    if (came !== undefined) {
+    // One that came just before `close` is given to nobody.
+    if (came !== undefined && this.#state !== EventSource.CLOSED) {
       this.#lastId = came.id ?? this.#lastId;
       const { data, type } = came;
       const init = { data, origin, lastEventId: this.#lastId };
