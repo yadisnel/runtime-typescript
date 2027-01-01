@@ -61,8 +61,8 @@ hosts = ["example.com", "api.example.com"]
 ```
 
 With `trailing_slash = "never"`, `/about/` goes with 308 to `/about`; with `"always"`, the contrary, except for a last
-segment with a dot. Without the key both are served. The application is under `base_path`: the program sees the paths
-without it, and what is outside gets a 404.
+segment with a dot. The paths under `/_rt/` stay as they are. Without the key both are served. The application is under
+`base_path`: the program sees the paths without it, and what is outside gets a 404.
 
 ### `host folders`
 
@@ -84,10 +84,17 @@ else does not compile (`route::host`).
 The limits with their defaults. A request whose program does not answer in `request_timeout`, counted from when
 the request is whole, gets the status 504; what the program answers later goes to nobody.
 
-A connection of HTTP/1.1 runs 16 requests at once. The ones behind them wait inside, and each starts when one of those
-has its whole answer and its turn to go. None starts either while 1 MiB of answers waits for the client, counting the ones
-that are ready and wait for the one before them. So a client that does not read leaves in memory at most 1 MiB, the
-answer that is being written and 16 more.
+While output waits for a client, the client has to take at least 8 KiB of it, or all that is left, in each
+`limits.idle_timeout`. One that takes less loses the connection, or only the stream in HTTP/2 when what is closed is its
+window. The time does not count while nothing waits to be sent.
+
+A connection whose client does not read stops being read once 1 MiB of its output waits for the socket, and none of the
+requests that had arrived starts until that output is taken. The answers go whole, and in the order of the requests in
+HTTP/1.1. What waits for a window of HTTP/2 does not count, since the client opens the window with frames that the server
+has to read; `limits.h2_streams` answers at most wait there.
+
+A connection of HTTP/1.1 runs 16 requests at once, and none starts while 1 MiB of answers waits for the client. A client
+that does not read leaves in memory at most 1 MiB, the answer that is being written and 16 more.
 
 Only `GET`, `HEAD`, `OPTIONS` and `TRACE` run at the same time. A request with another method starts when the ones before
 it have their answer, and those behind it wait for its own.

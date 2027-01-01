@@ -455,9 +455,12 @@ function bodyLimit(bytes: i64): Middleware;
 
 The most bytes that the body of a request of a folder has, in place of `limits.body`. It may be more, and the limit of the
 folder nearest to the handler counts. A longer body gets a 413. The server reads a body longer than `limits.body` once the
-middleware of the route has let the request pass, just before its handler, so a middleware that reads it gets the 413. A
-client that sends `Expect: 100-continue` hears then that it may send it. The time of the request counts from when its body is
-whole. A limit that is not more than zero throws a `RangeError`.
+middleware of the route has let the request pass, so a middleware that reads it gets the 413. The handler then has it as it
+comes: `req.body` gives each part, and the client waits while the handler does not read, so a large upload goes to a file with
+little memory. A body whose `Content-Length` is over the limit gets its 413 before the handler runs, and one in chunks when the
+handler reads what is over it. A body in a coding that `decodeBody` takes away comes whole before the handler. A client that
+sends `Expect: 100-continue` hears that it may send the body when the handler begins to read it. The time of the request
+does not count while the handler waits for the client. A limit that is not more than zero throws a `RangeError`.
 
 An answer that comes before the whole body closes a connection of HTTP/1.1. The server then reads for up to two seconds what
 the client still sends, so that the client gets the answer (RFC 9112, section 9.6).

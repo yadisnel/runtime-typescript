@@ -176,4 +176,4 @@ The protocol that the server chose, empty for none.
 constructor(url: string | URL, protocols?: string | string[]);
 ```
 
-The standard WHATWG `WebSocket` client class (`send`, `close`, `readyState`, `binaryType`, `bufferedAmount`, `protocol`, `extensions`, `onopen`, `onmessage`, `onclose`, `onerror`, `addEventListener`), for code shared with browsers. Its URL may name a private address, as the one of `ws.connect`, and its user and password are not sent. `extensions` is `permessage-deflate` or empty. `binaryType` is `"blob"` at first, and a message of bytes is then a `Blob`.
+The standard WHATWG `WebSocket` client class (`send`, `close`, `readyState`, `binaryType`, `bufferedAmount`, `protocol`, `extensions`, `onopen`, `onmessage`, `onclose`, `onerror`, `addEventListener`), for code shared with browsers. Its URL may name a private address, as the one of `ws.connect`, and its user and password are not sent. `extensions` is `permessage-deflate` or empty. `send` takes a text, an `ArrayBuffer`, a view of one or a `Blob`. `binaryType` is `"blob"` at first, as the standard says.

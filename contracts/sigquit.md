@@ -15,4 +15,5 @@ rt: core 0: requests under way: 2
   after it.
 - The requests come when the core ends the turn that it is running. The oldest goes first, each with its method, its path
   without the query, and the time since the server read it.
+- The requests go through the buffer of the log, so a core does not wait for whoever reads standard error.
 - `kill -s QUIT <pid>` reaches every core. A signal sent to the thread of one core gives the report of that core only.

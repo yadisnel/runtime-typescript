@@ -31,7 +31,9 @@ private constructor();
 request(method: string, url: string | URL, init?: ClientRequestInit): Promise<Response>;
 ```
 
-Returns a standard `Response` whose body streams from the socket.
+Returns a standard `Response` whose body streams from the socket. The promise resolves when the headers have come, and
+`timeout` and `signal` also end the body, whose reader gets the error. The connection takes another request once the body
+has been read. A program that does not want the body calls `answer.body?.cancel()`, which closes the connection.
 
 ### `HttpClient.prototype.get`
 

@@ -8,7 +8,7 @@ Exports of `rt:json` under the namespace object `json` and the types `JsonValue`
 function parse<T>(text: string | Bytes): T;
 ```
 
-Parses and validates against `T` with a decoder generated from the type: unknown fields are ignored, missing required fields and wrong types throw `ValidationError` with the JSON path of each problem; numbers parse directly into `i32`, `i64` (exact beyond 2^53), `decimal` and `f64`. A `Timestamp`, `PlainDate`, `PlainTime`, `PlainDateTime`, `ZonedDateTime` or `Duration` of `rt:time` is read from the string that its `toJSON` writes, and another string is a problem with the code `format`. A type that no text has, as a function or another class, is the error `validate::type` of the compiler.
+Parses and validates against `T` with a decoder generated from the type: unknown fields are ignored, missing required fields and wrong types throw `ValidationError` with the JSON path of each problem; numbers parse directly into `i32`, `i64` (exact beyond 2^53), `decimal` and `f64`. A `Date`, and a `Timestamp`, `PlainDate`, `PlainTime`, `PlainDateTime`, `ZonedDateTime` or `Duration` of `rt:time`, is read from the string that its `toJSON` writes, and another string is a problem with the code `format`. A `Date` also takes the same instant with another offset or without the thousandths of a second. A type that no text has, as a function or another class, is the error `validate::type` of the compiler.
 
 ### `json.tryParse`
 
