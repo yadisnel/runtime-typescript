@@ -107,6 +107,14 @@ install --channel nightly
 PATH=$home/.rt/bin:$PATH install
 [[ $status == 0 && $said != *PATH* ]] || fail "it talks of a PATH that is right: $said"
 
+# A disk that fails when the new files go to their place leaves those that were there.
+mkdir "$work/failing"
+printf '#!/bin/sh\ncase $1 in */.new-*) exit 1 ;; esac\nexec %s "$@"\n' "$(command -v mv)" > "$work/failing/mv"
+chmod +x "$work/failing/mv"
+PATH=$work/failing:$PATH install
+[[ $status != 0 && $("$home/.rt/bin/rt") == "rt 0.2.0" ]] || fail "a disk that fails: $status: $said"
+[[ $(ls -A "$home/.rt") == $'0.1.0\n0.2.0\n0.3.0-nightly.1\nbin\nprevious' ]] || fail "it left: $(ls -A "$home/.rt")"
+
 folder=$work/folder
 publish "$folder" 0.2.0
 home=$work/other-home

@@ -136,8 +136,11 @@ put() {
   before=$(readlink "$home/bin/rt" 2>/dev/null || true)
   before=${before#../}
   before=${before%/bin/rt}
-  # The version may be here already, and then its files are replaced.
-  rm -rf "${home:?}/$version"
+  # The version may be here already, and then its files go aside until the new ones are in their place.
+  if [ -e "$home/$version" ]; then
+    old="$home/.old-$$"
+    mv "$home/$version" "$old"
+  fi
   mv "$new" "$home/$version"
   ln -s "../$version/bin/rt" "$home/bin/.rt-$$"
   mv -f "$home/bin/.rt-$$" "$home/bin/rt"
@@ -146,10 +149,18 @@ put() {
   fi
 }
 
-# Leaves neither the folder of work nor half a version.
+# Leaves neither the folder of work nor half a version, and gives back the one that could not be replaced.
 clean() {
   rm -rf "$work"
   [ -z "$new" ] || rm -rf "$new"
+  if [ -z "$old" ] || [ ! -e "$old" ]; then
+    return
+  fi
+  if [ -e "$home/$version" ]; then
+    rm -rf "$old"
+  else
+    mv "$old" "$home/$version"
+  fi
 }
 
 read_options() {
@@ -220,6 +231,7 @@ main() {
   umask 022
   home=$HOME/.rt
   new=
+  old=
   work=$(mktemp -d)
   trap clean EXIT
   trap 'exit 1' HUP INT TERM
