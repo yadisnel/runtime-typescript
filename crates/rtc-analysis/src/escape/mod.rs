@@ -172,8 +172,9 @@ pub fn analyze_following(
     for part in in_parallel(workers, contexts.len(), |at| decided.function(contexts[at].0, &contexts[at].1)) {
         escape.join(part);
     }
-    for id in reach.functions.iter().filter(|id| !facts.has_environment(**id)) {
-        escape.constant.insert(model.functions[*id].node);
+    // Also those that nothing calls: another one that nothing calls may name them, and where it is made it captures them.
+    for id in (0..model.functions.len()).filter(|id| !facts.has_environment(*id)) {
+        escape.constant.insert(model.functions[id].node);
     }
     for (symbol, id) in &model.by_symbol {
         if escape.constant.contains(&model.functions[*id].node) {
