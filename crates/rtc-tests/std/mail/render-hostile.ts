@@ -19,6 +19,7 @@ import { type JSX, unsafeHTML } from "rt:ui";
 const TITLE = "\"><style>p{color:pink}</style>";
 const NESTED = "p { color: red }\n.a { &:hover { color: blue } }";
 const TWO_STYLES = "<style>p { margin: 0 }</style><p STYLE='color:red' id=\"a\" style=\"color:blue\">a</p>";
+const LONGER = "<title>İ <b></TITLE><p>after</p>";
 const UNSEEN = "<p style=\"DISPLAY: NONE !important\">no</p><p>yes</p>";
 
 export function cases(): [name: string, element: JSX.Element][] {
@@ -47,5 +48,6 @@ export function cases(): [name: string, element: JSX.Element][] {
     ],
     ["two styles", <div>{unsafeHTML(TWO_STYLES)}</div>],
     ["not shown", <div>{unsafeHTML(UNSEEN)}</div>],
+    ["a letter that is longer in small letters", <div>{unsafeHTML(LONGER)}</div>],
   ];
 }

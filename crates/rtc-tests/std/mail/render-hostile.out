@@ -35,3 +35,7 @@ a
 <div><p style="DISPLAY: NONE !important">no</p><p>yes</p></div>
 --
 yes
+== a letter that is longer in small letters
+<div><title>İ <b></TITLE><p>after</p></div>
+--
+after

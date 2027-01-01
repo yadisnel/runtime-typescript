@@ -147,8 +147,13 @@ function tokenAt(html: string, start: number): Token | null {
 
 /** Where the text of an element with only text ends: at its end tag. */
 function endOfText(html: string, name: string, start: number): number {
-  const place = html.slice(start).toLowerCase().indexOf(`</${name}`);
-  return place < 0 ? html.length : start + place;
+  const mark = `</${name}`;
+  let at = html.indexOf("</", start);
+  // The whole text in small letters can have another length, and its places would not be those of the HTML.
+  while (at >= 0 && html.slice(at, at + mark.length).toLowerCase() !== mark) {
+    at = html.indexOf("</", at + 1);
+  }
+  return at < 0 ? html.length : at;
 }
 
 /** The parts of `html`, in order. Together they are all of it. */
