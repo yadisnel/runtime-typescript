@@ -1,0 +1,7 @@
+plain 0 no failure
+events 2 no failure
+  cache.miss true 
+  loaded true isOld=true key=a
+recovered 1 too far
+  exception true exception.message=too far exception.type=RangeError
+answered

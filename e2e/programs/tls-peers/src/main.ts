@@ -1,7 +1,8 @@
 // The two sides of TLS against OpenSSL. `PART` says which one it is, and the other variables have its certificates.
 import { env } from "rt:config";
-import { NetError, tcp, tls, type TlsClientOptions, type TlsStream } from "rt:net";
+import { NetError, tcp, type TcpStream, tls, type TlsClientOptions, type TlsStream } from "rt:net";
 import { i32 } from "rt:num";
+import { Duration } from "rt:time";
 
 const NAME = "rt.test";
 const PROTOCOLS = ["h2", "http/1.1"];
@@ -30,6 +31,13 @@ function codeOf(error: unknown): string {
   return error instanceof NetError ? error.code : String(error);
 }
 
+/** A connection without TLS that the system asks whether it lives. */
+async function opened(port: i32): Promise<TcpStream> {
+  const plain = await tcp.connect(HERE, port);
+  plain.setKeepAlive(Duration.millis(1500));
+  return plain;
+}
+
 async function client(): Promise<string> {
   const cert = env.get("CERT");
   const key = env.get("KEY");
@@ -44,7 +52,9 @@ async function client(): Promise<string> {
   // With `UPGRADE` the connection is open before TLS starts on it.
   await using stream = env.get("UPGRADE") === undefined
     ? await tls.connect(HERE, port, options)
-    : await tls.upgrade(await tcp.connect(HERE, port), options);
+    : await tls.upgrade(await opened(port), options);
+  stream.setNoDelay(false);
+  stream.setKeepAlive(null);
   await stream.write("hello\n");
   // OpenSSL gives back the line from its end to its start.
   const answer = await lineOf(stream);

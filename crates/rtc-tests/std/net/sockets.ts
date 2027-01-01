@@ -39,8 +39,10 @@ export async function run(): Promise<string> {
   lines.push(`${address} ${family} ${port > 0}`);
   const client = await tcp.connect("localhost", port, { timeout: Duration.seconds(5), noDelay: true });
   lines.push(`${client.remoteAddr.port === port} ${client.localAddr.address} ${client.remoteAddr.family}`);
+  client.setNoDelay(false);
   await talk("tcp", client, listener);
   await failure("closed", () => client.write("late"));
+  await failure("closed", async () => client.setNoDelay(true));
   await failure("refused", () => tcp.connect("127.0.0.1", port));
   await failure("name", () => tcp.connect("a name", 80));
   try {

@@ -165,6 +165,22 @@ export async function jetstream(client: NatsClient): Promise<string[]> {
     }
   }
   lines.push(`consumed ${count}`);
+  const strict = await js.consumer("ORDERS", "strict", {
+    filterSubject: "orders.bad",
+    ackWait: SHORT,
+  });
+  await js.publish("orders.bad", "left");
+  await js.publish("orders.bad", "ended");
+  for await (const message of strict.fetch({ max: 2 })) {
+    if (message.text() === "ended") {
+      message.term();
+    }
+  }
+  // Nobody acknowledged the first one, so it comes again, and the one that ended does not.
+  for await (const message of strict.fetch({ max: 2, expires: Duration.seconds(1) })) {
+    lines.push(`again ${message.text()} ${message.deliveries}`);
+    message.ack();
+  }
   lines.push(await failure(() => js.consumer("NONE", "x")));
   return lines;
 }

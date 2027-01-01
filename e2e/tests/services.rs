@@ -122,7 +122,7 @@ fn nats_and_its_streams_and_buckets() {
     let doubled: Vec<String> = (0..20).map(|number| (number * 2).to_string()).collect();
     let requests = format!("8\n{}\nERR_NATS_NO_RESPONDERS\nETIMEDOUT\ntrue", doubled.join(" "));
     let jetstream = "ORDERS 0 0\nERR_NATS_JETSTREAM\nORDERS 1 false 1 true\nERR_NATS_JETSTREAM\n\
-                     ERR_NATS_NO_RESPONDERS\none 1 1\none 1 2\nthree 3 1\nleft 0\nconsumed 303\nERR_NATS_JETSTREAM";
+                     ERR_NATS_NO_RESPONDERS\none 1 1\none 1 2\nthree 3 1\nleft 0\nconsumed 303\nagain left 2\nERR_NATS_JETSTREAM";
     let figures = "rt_nats_messages_total{operation=\"publish\"} 2\n\
                    rt_nats_messages_total{operation=\"receive\"} 2\n\
                    rt_nats_messages_total{operation=\"request\"} 1\n\

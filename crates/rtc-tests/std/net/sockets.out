@@ -5,6 +5,7 @@ a longer 97  answer
 null null
 null
 closed NetError EBADF write
+closed NetError EBADF setsockopt
 refused NetError ECONNREFUSED connect
 name NetError ERR_DNS_NOTFOUND getaddrinfo
 enough
