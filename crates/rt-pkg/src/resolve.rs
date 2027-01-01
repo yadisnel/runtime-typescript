@@ -236,19 +236,27 @@ pub fn still(place: &Place, lock: &Lock) -> Result<Option<Lock>, Trouble> {
     Ok(found.map(|new| Lock { crates: lock.crates.clone(), ..new }))
 }
 
-/// The version that `rt add` asks for when nobody says one: the highest that this rt can use, without a label when there
-/// is one.
+/// The version that `rt add` asks for when nobody says one: the highest that this rt can use.
+///
+/// # Errors
+///
+/// When the registry does not answer, does not have the package or has no version of it for this rt.
+pub fn highest(registries: &mut Registries, registry: &str, name: &str) -> Result<Version, Trouble> {
+    let none = || Trouble::of(Code::DepNotFound, format!("no version of `{name}` works with rt {}", own_version()));
+    usable(registries, registry, name)?.ok_or_else(none)
+}
+
+/// The highest version of a package that this rt can use, without a label when there is one; none when all of them are
+/// retracted or for another rt.
 ///
 /// # Errors
 ///
 /// When the registry does not answer or does not have the package.
-pub fn highest(registries: &mut Registries, registry: &str, name: &str) -> Result<Version, Trouble> {
+pub fn usable(registries: &mut Registries, registry: &str, name: &str) -> Result<Option<Version>, Trouble> {
     let releases = registries.releases(registry, name)?.ok_or_else(|| not_there(registry, name))?;
     let own = own_version();
     let usable = releases.iter().filter(|one| one.rt.range.contains(&own) && !one.is_yanked).map(|one| &one.version);
-    let found = usable.max_by(|a, b| (!a.is_pre(), *a).cmp(&(!b.is_pre(), *b))).cloned();
-    let none = || Trouble::of(Code::DepNotFound, format!("no version of `{name}` works with rt {own}"));
-    found.ok_or_else(none)
+    Ok(usable.max_by(|a, b| (!a.is_pre(), *a).cmp(&(!b.is_pre(), *b))).cloned())
 }
 
 /// Chooses the versions of every package. Those of the lock that was there stay while they fit and `update` lets them.

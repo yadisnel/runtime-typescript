@@ -270,6 +270,19 @@ fn the_bill_of_an_executable_has_the_packages_it_reaches() {
 }
 
 #[test]
+fn what_was_retracted_does_not_hide_the_versions_of_the_others() {
+    let registry = Registry::new();
+    registry.publish("dates", "2.0.0", "");
+    registry.publish("words", "1.0.0", "");
+    let project = shop(&registry, "dates = \"2\"\nwords = \"1\"", "export {};\n");
+    assert_eq!(rt(&project, "check").code, 0);
+    registry.tamper("words", "1.0.0", "\"checksum\"", "\"yanked\":true,\"checksum\"");
+    registry.publish("dates", "2.1.0", "");
+    let table = "package  locked  compatible  latest\ndates    2.0.0   2.1.0       2.1.0\n";
+    assert_eq!(rt(&project, "outdated"), Ran::new(0, table, ""));
+}
+
+#[test]
 fn the_filters_of_the_person_do_not_change_a_git_package() {
     let folder = Folder::new(&[("pay/rt.toml", &manifest("pay", "1.0.0", ""))]);
     folder.write("pay/.gitattributes", "*.ts filter=loud\n");

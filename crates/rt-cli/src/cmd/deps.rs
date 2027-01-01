@@ -15,7 +15,7 @@ use rt_pkg::name::{NAME_RULE, is_name};
 use rt_pkg::prepare::Session;
 use rt_pkg::range::Requirement;
 use rt_pkg::registry::{Advisory, Severity};
-use rt_pkg::resolve::{Update, highest};
+use rt_pkg::resolve::{Update, highest, usable};
 use rt_pkg::verify::Provenance;
 use rt_pkg::version::Version;
 use rt_pkg::wanted::{Origin, Reference, Wanted};
@@ -338,21 +338,39 @@ pub fn outdated(invocation: &Invocation) -> Output {
     shown(invocation, newer(invocation))
 }
 
-fn newer(invocation: &Invocation) -> Done {
-    let project = project(invocation)?;
-    let mut session = open(invocation, &project)?;
-    let (lock, _) = session.ready()?;
-    let fitting = session.resolved(&Update::All)?;
+/// The packages of a lock with newer versions.
+fn with_newer(session: &mut Session, lock: &Lock) -> Result<Vec<Outdated>, ProjectError> {
+    let mut latest = BTreeMap::new();
+    // One whose versions are all retracted stays at its own, and the others may move.
+    let mut moving = BTreeSet::new();
+    for package in &lock.packages {
+        let Some(registry) = package.source.strip_prefix(REGISTRY) else {
+            moving.insert(package.name.clone());
+            continue;
+        };
+        if let Some(version) = usable(&mut session.registries, registry, &package.name)? {
+            latest.insert(&package.name, version.to_string());
+            moving.insert(package.name.clone());
+        }
+    }
+    let fitting = session.resolved(&Update::Only(moving))?;
     let mut found = Vec::new();
     for package in &lock.packages {
-        let Some(registry) = package.source.strip_prefix(REGISTRY) else { continue };
-        let latest = highest(&mut session.registries, registry, &package.name)?.to_string();
+        let Some(latest) = latest.remove(&package.name) else { continue };
         let fits = fitting.packages.iter().find(|one| one.name == package.name);
         let fits = fits.map_or_else(|| package.version.clone(), |one| one.version.clone());
         if fits != package.version || latest != package.version {
             found.push(Outdated { name: package.name.clone(), locked: package.version.clone(), fits, latest });
         }
     }
+    Ok(found)
+}
+
+fn newer(invocation: &Invocation) -> Done {
+    let project = project(invocation)?;
+    let mut session = open(invocation, &project)?;
+    let (lock, _) = session.ready()?;
+    let found = with_newer(&mut session, &lock)?;
     if invocation.has("--json") {
         let one = |one: &Outdated| {
             let pairs =
