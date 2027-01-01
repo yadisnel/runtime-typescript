@@ -1,5 +1,6 @@
 // The cases of the serializer of html5lib that JSX can write: `serializer/core.test` of html5lib-tests, commit
-// c5495c539ca8a79c3c5107f5f14010bcff9a35d5, with the attributes always in double quotes.
+// c5495c539ca8a79c3c5107f5f14010bcff9a35d5, with the attributes always in double
+// quotes, and a carriage return as a reference, since a browser reads one that is written as it is as a line feed.
 // @filename: main.ts
 import { renderToString } from "rt:ui";
 import { Characters, Script, Titled, Void } from "./page.tsx";

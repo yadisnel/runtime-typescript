@@ -102,7 +102,7 @@ pub fn written(prop: &str) -> Written {
 }
 
 pub(crate) fn escaped(text: &str) -> String {
-    text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+    text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('\r', "&#13;")
 }
 
 pub(crate) fn escaped_value(text: &str) -> String {
@@ -164,6 +164,7 @@ mod tests {
     #[test]
     fn a_text_and_a_value_cannot_end_where_they_are() {
         assert_eq!(escaped("<a href=\"&\">"), "&lt;a href=\"&amp;\"&gt;");
+        assert_eq!(escaped("a\r\nb"), "a&#13;\nb");
         assert_eq!(escaped_value("\"><b>"), "&quot;&gt;&lt;b&gt;");
     }
 }

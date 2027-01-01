@@ -9,7 +9,7 @@
 "<span title=\"foo bar\"></span>"
 "<span title=\"foo\tbar\"></span>"
 "<span title=\"foo\nbar\"></span>"
-"<span title=\"foo\rbar\"></span>"
+"<span title=\"foo&#13;bar\"></span>"
 "<span title=\"foo\u000bbar\"></span>"
 "<span title=\"foo\fbar\"></span>"
 <img>

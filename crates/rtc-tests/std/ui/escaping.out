@@ -16,6 +16,13 @@
 <p>]]&gt;&lt;b&gt;<textarea>
 ]]&gt;&lt;b&gt;</textarea></p>
 <p title="]]&gt;&lt;b&gt;" data-x="]]&gt;&lt;b&gt;">a</p>
+<p>a&#13;
+b<textarea>
+a&#13;
+b</textarea></p>
+<p title="a&#13;
+b" data-x="a&#13;
+b">a</p>
 <a href="/a?b=1&amp;c=&quot;2&quot;">a</a><img src="/a?b=1&amp;c=&quot;2&quot;" srcset="/a?b=1&amp;c=&quot;2&quot; 2x"><form action="/a?b=1&amp;c=&quot;2&quot;"></form><svg><animate to="/a?b=1&amp;c=&quot;2&quot;"></animate></svg>
 <a href="https://example.com/">a</a><img src="https://example.com/" srcset="https://example.com/ 2x"><form action="https://example.com/"></form><svg><animate to="https://example.com/"></animate></svg>
 <a href="about:blank">a</a><img src="about:blank" srcset="about:blank 2x"><form action="about:blank"></form><svg><animate to="about:blank"></animate></svg>

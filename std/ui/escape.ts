@@ -4,6 +4,8 @@ const AMPERSAND = /&/g;
 const LESS = /</g;
 const GREATER = />/g;
 const QUOTE = /"/g;
+/** One that is written as it is would be read as a line feed. */
+const CARRIAGE_RETURN = /\r/g;
 /** What the URL standard does not read at the start of a URL, and in any place of it. */
 const LEADING = /^[\u0000-\u0020]+/;
 const IGNORED = /[\t\n\r]/g;
@@ -18,7 +20,11 @@ const NO_STYLE = /[;{}<\u0000-\u001f]|(?:url|src|image|image-set)\s*\(/i;
 const CAPITAL = /[A-Z]/g;
 
 export function escapedText(text: string): string {
-  return text.replace(AMPERSAND, "&amp;").replace(LESS, "&lt;").replace(GREATER, "&gt;");
+  return text
+    .replace(AMPERSAND, "&amp;")
+    .replace(LESS, "&lt;")
+    .replace(GREATER, "&gt;")
+    .replace(CARRIAGE_RETURN, "&#13;");
 }
 
 export function escapedValue(text: string): string {

@@ -160,7 +160,8 @@ fn parts(style: &str) -> Vec<&str> {
 
 /// The text that the renderer escaped. `&amp;` goes last, for what it gives is no escape.
 fn unescaped(text: &str) -> String {
-    text.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&amp;", "&")
+    let text = text.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"");
+    text.replace("&#13;", "\r").replace("&amp;", "&")
 }
 
 #[cfg(test)]
@@ -173,11 +174,11 @@ mod tests {
 
     #[test]
     fn a_page_of_boxes_spans_and_pictures_is_read() {
-        let html = "<div style=\"color:red;font-family:&quot;A;B&quot;, serif;\" class=\"a\">1 &lt; 2 &amp;amp; \
+        let html = "<div style=\"color:red;font-family:&quot;A;B&quot;, serif;\" class=\"a\">1 &lt;&#13; 2 &amp;amp; \
                     <span>b</span><!--x--><img src=\"/_a/logo.png\" alt width=\"40\" style=\"height:2em\"></div>";
         let picture = Element::new(Kind::Image(vec![1]), &[("width", "40px"), ("height", "2em")], Vec::new());
         let span = Element::new(Kind::Span, &[], vec![Node::Text("b".to_owned())]);
-        let children = vec![Node::Text("1 < 2 &amp; ".to_owned()), Node::Element(span), Node::Element(picture)];
+        let children = vec![Node::Text("1 <\r 2 &amp; ".to_owned()), Node::Element(span), Node::Element(picture)];
         let style = [("color", "red"), ("font-family", "\"A;B\", serif")];
         assert_eq!(read(html), Ok(Element::new(Kind::Box, &style, children)));
     }

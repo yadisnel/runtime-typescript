@@ -10,6 +10,7 @@ const TEXTS = [
   "</textarea><svg/onload=alert(1)>",
   "&lt;b&gt; & <!-- -->",
   "]]><b>",
+  "a\r\nb",
 ];
 
 const URLS = [
