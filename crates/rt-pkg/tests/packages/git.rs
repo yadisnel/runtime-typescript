@@ -84,3 +84,15 @@ fn an_address_that_runs_something_is_refused() {
     assert!(told(&offline.commit(&nobody, &Reference::Head).expect_err("none")).contains("`--offline` was given"));
     assert!(!mark.exists());
 }
+
+#[test]
+fn a_folder_with_a_long_name_keeps_it_for_itself() {
+    let one = repository();
+    let long = "n".repeat(120);
+    one.folder.write(&format!("one/{long}/a.ts"), "a");
+    one.folder.write("one/z.ts", "z");
+    let commit = one.folder.commit("one");
+    let files = one.open(false).files(&one.address, &commit).expect("the files");
+    let names: Vec<&str> = files.keys().map(String::as_str).collect();
+    assert_eq!(names, [&format!("{long}/a.ts"), "rt.toml", "src/mod.ts", "z.ts"]);
+}

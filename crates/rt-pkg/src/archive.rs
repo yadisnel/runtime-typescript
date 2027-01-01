@@ -272,8 +272,10 @@ pub fn untar(tar: &[u8], links: Links) -> Result<Files, String> {
         let short = if prefix.is_empty() { name.to_owned() } else { format!("{prefix}/{name}") };
         match header[KIND] {
             b'x' => long = extended(content),
-            // What it says of every file, and the folders, which the files name.
-            b'g' | b'5' => {}
+            // What it says of every file.
+            b'g' => {}
+            // The files name their folders. A long name before a folder is its own.
+            b'5' => long = None,
             0 | b'0' => {
                 let path = long.take().unwrap_or(short);
                 if files.insert(path.clone(), content.to_vec()).is_some() {
