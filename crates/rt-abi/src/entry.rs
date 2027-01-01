@@ -363,8 +363,13 @@ extern "C" fn div_zero_fail() -> *mut u8 {
     thrown(error(ErrorClass::Range, "ERR_DIV_ZERO", "Division by zero"))
 }
 
-extern "C" fn index_gap_fail(index: i64, length: i64) -> *mut u8 {
-    let message = format!("The index {index} is past the end of an array of length {length}");
+extern "C" fn index_gap_fail(index: f64, length: i64) -> *mut u8 {
+    let shown = num_format::to_string(index);
+    let message = if index >= 0.0 && index.fract() == 0.0 {
+        format!("The index {shown} is past the end of an array of length {length}")
+    } else {
+        format!("The index {shown} is not a whole number from 0 to {length}, the length of the array")
+    };
     thrown(error(ErrorClass::Range, "ERR_INDEX_GAP", &message))
 }
 
@@ -426,8 +431,8 @@ throwing! {
     fn rt_div_zero_fail() -> ! = div_zero_fail;
 }
 throwing! {
-    /// Throws the `RangeError` of a write past the end of an array.
-    fn rt_index_gap_fail(index: i64, length: i64) -> ! = index_gap_fail;
+    /// Throws the `RangeError` of a write past the end of an array, or at a number that is no index.
+    fn rt_index_gap_fail(index: f64, length: i64) -> ! = index_gap_fail;
 }
 throwing! {
     /// Throws the `ReferenceError` of a binding read before its initialization; `name` is a string.

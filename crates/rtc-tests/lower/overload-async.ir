@@ -512,25 +512,25 @@ block8:
     return v13 span(229:5)
 }
 
-fn @"rt:lang/promise.ts#then<string, void, never>"(v0: promise<str>, v1: union<3>, v2: union<6>) -> promise<void> async.heap.heap span("rt:lang/promise.ts":248:8) {
+fn @"rt:lang/promise.ts#then<string, void, never>"(v0: promise<str>, v1: union<3>, v2: union<6>) -> promise<void> async.heap.heap span("rt:lang/promise.ts":253:8) {
     local self v0
     local fulfilled v1
     local rejected v2
     local value v7
     local error v5
 block0:
-    suspend v0, block3 unwind block2 span(255:21)
+    suspend v0, block3 unwind block2 span(260:21)
 block1:
-    v3 = union_tag v1 span(262:10)
+    v3 = union_tag v1 span(267:10)
     switch v3, block32 [0: block30, 1: block31]
 block2(v4: ptr):
-    v5 = make_union 4, 5, v4 span(256:12)
-    v6 = union_tag v2 span(257:5)
+    v5 = make_union 4, 5, v4 span(261:12)
+    v6 = union_tag v2 span(262:5)
     switch v6, block9 [0: block7, 1: block8]
 block3(v7: str):
-    jump block1 span(254:3)
+    jump block1 span(259:3)
 block4:
-    v8 = union_tag v2 span(258:14)
+    v8 = union_tag v2 span(263:14)
     v9 = iconst.i32 1
     v10 = icmp.eq v8, v9
     v11 = iconst.i32 2
@@ -538,12 +538,12 @@ block4:
     v13 = bor v10, v12
     branch v13, block11, block12
 block5:
-    jump block6 span(257:5)
+    jump block6 span(262:5)
 block6:
-    v14 = union_tag v5 span(260:5)
+    v14 = union_tag v5 span(265:5)
     switch v14, block25 [0: block15, 1: block16, 2: block17, 3: block18, 4: block19, 5: block20, 6: block21, 7: block22, 8: block23, 9: block24]
 block7:
-    v15 = union_payload v2, 0 span(257:5)
+    v15 = union_payload v2, 0 span(262:5)
     v16 = iconst.i1 1
     jump block10(v16)
 block8:
@@ -555,13 +555,13 @@ block9:
 block10(v19: i1):
     branch v19, block4, block5
 block11:
-    v20 = strconst "function" span(258:14)
+    v20 = strconst "function" span(263:14)
     call_runtime rt_cast_fail(v20)
     unreachable
 block12:
     v21 = union_payload v2, 0
     v22 = call_indirect v21(v5)
-    v23 = promise_new.heap void span(258:7)
+    v23 = promise_new.heap void span(263:7)
     promise_resolve v23
     suspend v23, block13
 block13:
@@ -569,7 +569,7 @@ block13:
 block14:
     return
 block15:
-    v24 = union_payload v5, 0 span(260:5)
+    v24 = union_payload v5, 0 span(265:5)
     v25 = undefined
     v26 = cast.ptr v25
     jump block26(v26)
@@ -623,7 +623,7 @@ block26(v52: ptr):
     v54 = cast.ptr v53
     throw v54
 block27:
-    v55 = union_tag v1 span(262:22)
+    v55 = union_tag v1 span(267:22)
     v56 = iconst.i32 1
     v57 = icmp.eq v55, v56
     v58 = iconst.i32 2
@@ -631,14 +631,14 @@ block27:
     v60 = bor v57, v59
     branch v60, block34, block35
 block28:
-    v61 = strconst "" span(262:41)
+    v61 = strconst "" span(267:41)
     call_runtime rt_property_type_fail(v61)
     unreachable
 block29(v62: union<1>):
-    v63 = union_tag v62 span(262:3)
+    v63 = union_tag v62 span(267:3)
     switch v63, block36 [0: block37]
 block30:
-    v64 = union_payload v1, 0 span(262:10)
+    v64 = union_payload v1, 0 span(267:10)
     v65 = iconst.i1 1
     jump block33(v65)
 block31:
@@ -650,15 +650,15 @@ block32:
 block33(v68: i1):
     branch v68, block27, block28
 block34:
-    v69 = strconst "function" span(262:22)
+    v69 = strconst "function" span(267:22)
     call_runtime rt_cast_fail(v69)
     unreachable
 block35:
     v70 = union_payload v1, 0
     v71 = call_indirect v70(v7)
-    jump block29(v71) span(262:10)
+    jump block29(v71) span(267:10)
 block36:
-    return span(262:3)
+    return span(267:3)
 block37:
     v72 = union_payload v62, 0
     v73 = promise_new.heap void

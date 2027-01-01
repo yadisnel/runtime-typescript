@@ -417,7 +417,7 @@ union 1 = f64 | i1 | str | undefined
 union 2 = f64 | undefined
 runtime rt_cast_fail(str) -> void safepoint
 runtime rt_string_join(ptr, str, i8) -> str safepoint
-runtime rt_index_gap_fail(i64, i64) -> void safepoint
+runtime rt_index_gap_fail(f64, i64) -> void safepoint
 
 fn @"rt:lang/array.ts#join<string>"(v0: array<str>, v1: union<0>) -> str span("rt:lang/array.ts":288:8) {
     local self v0
@@ -564,7 +564,7 @@ block5:
     v19 = make_union 2, 0, v13 span(339:3)
     return v19
 block6:
-    call_runtime rt_index_gap_fail(v5, v17) span(338:3)
+    call_runtime rt_index_gap_fail(v14, v17) span(338:3)
     unreachable
 }
 

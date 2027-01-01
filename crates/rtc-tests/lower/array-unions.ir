@@ -24,7 +24,7 @@ union 13 = array<f64> | ptr | str
 global 0 @main.ts#reads: f64
 runtime rt_string_concat(str, str, i8) -> str safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
-runtime rt_index_gap_fail(i64, i64) -> void safepoint
+runtime rt_index_gap_fail(f64, i64) -> void safepoint
 runtime rt_string_build(ptr, str, i8) -> ptr safepoint
 runtime rt_string_built(ptr, i8) -> str safepoint
 runtime rt_string_length(str) -> i64 nothrow
@@ -374,7 +374,7 @@ block4:
     v14 = undefined
     jump block6
 block5:
-    call_runtime rt_index_gap_fail(v6, v9)
+    call_runtime rt_index_gap_fail(v1, v9)
     unreachable
 block6:
     jump block13(v14)
@@ -395,7 +395,7 @@ block10:
     v21 = undefined
     jump block12
 block11:
-    call_runtime rt_index_gap_fail(v16, v19)
+    call_runtime rt_index_gap_fail(v1, v19)
     unreachable
 block12:
     jump block13(v21)
@@ -915,7 +915,7 @@ block9:
     array_push.barrier v10, v12
     jump block11
 block10:
-    call_runtime rt_index_gap_fail(v13, v16)
+    call_runtime rt_index_gap_fail(v11, v16)
     unreachable
 block11:
     v22 = undefined
@@ -945,7 +945,7 @@ block18:
     array_push v23, v1
     jump block20
 block19:
-    call_runtime rt_index_gap_fail(v25, v28)
+    call_runtime rt_index_gap_fail(v24, v28)
     unreachable
 block20:
     v31 = undefined
@@ -1162,7 +1162,7 @@ block74:
     array_push.barrier v126, v128
     jump block76
 block75:
-    call_runtime rt_index_gap_fail(v129, v132)
+    call_runtime rt_index_gap_fail(v127, v132)
     unreachable
 block76:
     v138 = undefined
@@ -1192,7 +1192,7 @@ block83:
     array_push v139, v117
     jump block85
 block84:
-    call_runtime rt_index_gap_fail(v141, v144)
+    call_runtime rt_index_gap_fail(v140, v144)
     unreachable
 block85:
     v147 = undefined

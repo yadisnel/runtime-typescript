@@ -265,7 +265,7 @@ impl FunctionCx<'_, '_> {
         let within = self.compare(IntCond::Ule, int, length);
         self.body.branch(within, kept, gap);
         self.body.go_to(gap);
-        self.call_runtime("rt_index_gap_fail", vec![int, length]);
+        self.call_runtime("rt_index_gap_fail", vec![value, length]);
         self.body.end(Op::Unreachable);
         self.body.go_to(kept);
         self.body.effect(Op::ArrayTruncate { array, length: int });
@@ -292,7 +292,7 @@ impl FunctionCx<'_, '_> {
         self.push(array, value);
         self.body.jump(next);
         self.body.go_to(gap);
-        self.call_runtime("rt_index_gap_fail", vec![int, length]);
+        self.call_runtime("rt_index_gap_fail", vec![at, length]);
         self.body.end(Op::Unreachable);
         self.body.go_to(next);
     }

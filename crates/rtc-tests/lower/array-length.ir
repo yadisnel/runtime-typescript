@@ -1,7 +1,7 @@
 module "main.ts"
 file "main.ts"
 union 0 = f64 | undefined
-runtime rt_index_gap_fail(i64, i64) -> void safepoint
+runtime rt_index_gap_fail(f64, i64) -> void safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint
 
@@ -50,7 +50,7 @@ block2:
     v27 = fcmp.eq v26, v23
     branch v27, block5, block7
 block3:
-    call_runtime rt_index_gap_fail(v7, v10) span(3:3)
+    call_runtime rt_index_gap_fail(v6, v10) span(3:3)
     unreachable
 block4(v28: union<0>):
     v29 = union_tag v28 span(5:13)
@@ -134,7 +134,7 @@ block19:
     v79 = array_len v1
     branch v78, block21, block23
 block20:
-    call_runtime rt_index_gap_fail(v66, v70) span(6:3)
+    call_runtime rt_index_gap_fail(v67, v70) span(6:3)
     unreachable
 block21:
     v80 = icmp.ule v76, v79 span(7:3)
@@ -159,7 +159,7 @@ block22:
     v96 = fcmp.eq v95, v92
     branch v96, block25, block27
 block23:
-    call_runtime rt_index_gap_fail(v76, v79) span(7:3)
+    call_runtime rt_index_gap_fail(v75, v79) span(7:3)
     unreachable
 block24(v97: union<0>):
     v98 = union_tag v97 span(8:10)

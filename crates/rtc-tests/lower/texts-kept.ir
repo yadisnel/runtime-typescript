@@ -502,7 +502,7 @@ global 0 @main.ts#lines: array<str>
 declare @"rt:lang/globals.ts#String<string>"(str) -> str
 declare @"rt:lang/globals.ts#String<Labelled>"(ptr) -> str
 declare @"rt:lang/array.ts#join<string>"(array<str>, union<0>) -> str
-runtime rt_index_gap_fail(i64, i64) -> void safepoint
+runtime rt_index_gap_fail(f64, i64) -> void safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint
 
@@ -532,7 +532,7 @@ block2:
     v11 = iconst.i64 0 span(15:3)
     jump block4(v11)
 block3:
-    call_runtime rt_index_gap_fail(v2, v5) span(14:3)
+    call_runtime rt_index_gap_fail(v1, v5) span(14:3)
     unreachable
 block4(v12: i64):
     v13 = array_len v8 span(15:3)

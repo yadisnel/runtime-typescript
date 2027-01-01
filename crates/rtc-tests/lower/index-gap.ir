@@ -1,6 +1,6 @@
 module "main.ts"
 file "main.ts"
-runtime rt_index_gap_fail(i64, i64) -> void safepoint
+runtime rt_index_gap_fail(f64, i64) -> void safepoint
 
 fn @main.ts#run() -> str span(main.ts:3:8) {
     local items v1
@@ -29,7 +29,7 @@ block4:
     array_push v1, v4
     jump block6
 block5:
-    call_runtime rt_index_gap_fail(v5, v8)
+    call_runtime rt_index_gap_fail(v3, v8)
     unreachable
 block6:
     v11 = strconst "unreachable" span(6:10)

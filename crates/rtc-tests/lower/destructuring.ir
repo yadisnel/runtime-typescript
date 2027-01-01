@@ -21,7 +21,7 @@ runtime rt_property_type_fail(str) -> void safepoint
 runtime rt_cast_fail(str) -> void safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
-runtime rt_index_gap_fail(i64, i64) -> void safepoint
+runtime rt_index_gap_fail(f64, i64) -> void safepoint
 
 fn @main.ts#port() -> f64 span(main.ts:11:1) {
 block0:
@@ -1105,7 +1105,7 @@ block128:
     array_push v309, v331
     jump block130
 block129:
-    call_runtime rt_index_gap_fail(v332, v335)
+    call_runtime rt_index_gap_fail(v310, v335)
     unreachable
 block130:
     v344 = strconst ";" span(39:10)

@@ -127,8 +127,12 @@ fn each_failure_throws_its_error() {
         expect(none, ErrorClass::Type, "ERR_BAD_CAST", "The value is not an object of the class that is asked for");
         let zero = caught(|| rt_div_zero_fail());
         expect(zero, ErrorClass::Range, "ERR_DIV_ZERO", "Division by zero");
-        let gap = caught(|| rt_index_gap_fail(7, 3));
+        let gap = caught(|| rt_index_gap_fail(7.0, 3));
         expect(gap, ErrorClass::Range, "ERR_INDEX_GAP", "The index 7 is past the end of an array of length 3");
+        for (index, shown) in [(f64::NAN, "NaN"), (0.5, "0.5"), (-1.0, "-1"), (f64::INFINITY, "Infinity")] {
+            let message = format!("The index {shown} is not a whole number from 0 to 3, the length of the array");
+            expect(caught(|| rt_index_gap_fail(index, 3)), ErrorClass::Range, "ERR_INDEX_GAP", &message);
+        }
         let tdz = caught(|| rt_tdz_fail(NAME.object()));
         expect(tdz, ErrorClass::Reference, "ERR_TDZ", "Cannot access 'total' before initialization");
         let cast = caught(|| rt_cast_fail(NAME.object()));

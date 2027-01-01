@@ -289,7 +289,7 @@ runtime rt_hash_secret() -> i32 nothrow
 runtime rt_string_hash(str, i32) -> i32 nothrow
 runtime rt_cast_fail(str) -> void safepoint
 runtime rt_tdz_fail(str) -> void safepoint
-runtime rt_index_gap_fail(i64, i64) -> void safepoint
+runtime rt_index_gap_fail(f64, i64) -> void safepoint
 runtime rt_property_type_fail(str) -> void safepoint
 
 fn @"rt:lang/collections.ts#isSame<string, string>"(v0: str, v1: str) -> i1 span("rt:lang/collections.ts":227:1) {
@@ -630,7 +630,7 @@ block23:
     array_push v37, v46
     jump block25
 block24:
-    call_runtime rt_index_gap_fail(v15, v49)
+    call_runtime rt_index_gap_fail(v38, v49)
     unreachable
 block25:
     jump block14 span(73:7)
@@ -1163,7 +1163,7 @@ block10:
     array_push v34, v37
     jump block12
 block11:
-    call_runtime rt_index_gap_fail(v16, v40)
+    call_runtime rt_index_gap_fail(v35, v40)
     unreachable
 block12:
     return span(211:3)
@@ -1712,7 +1712,7 @@ block23:
     array_push.barrier v33, v2
     jump block25
 block24:
-    call_runtime rt_index_gap_fail(v34, v37)
+    call_runtime rt_index_gap_fail(v6, v37)
     unreachable
 block25:
     jump block7 span(351:5)

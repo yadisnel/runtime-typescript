@@ -11,7 +11,7 @@ runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint
 runtime rt_string_build(ptr, str, i8) -> ptr safepoint
 runtime rt_string_built(ptr, i8) -> str safepoint
-runtime rt_index_gap_fail(i64, i64) -> void safepoint
+runtime rt_index_gap_fail(f64, i64) -> void safepoint
 runtime rt_null_assertion_fail() -> void safepoint
 runtime rt_cast_fail(str) -> void safepoint
 runtime rt_property_type_fail(str) -> void safepoint
@@ -168,7 +168,7 @@ block4:
     array_push v1, v8
     jump block6
 block5:
-    call_runtime rt_index_gap_fail(v9, v12)
+    call_runtime rt_index_gap_fail(v7, v12)
     unreachable
 block6:
     v15 = fconst.f64 3.0 span(26:3)
@@ -191,7 +191,7 @@ block10:
     array_push v1, v16
     jump block12
 block11:
-    call_runtime rt_index_gap_fail(v17, v20)
+    call_runtime rt_index_gap_fail(v15, v20)
     unreachable
 block12:
     v23 = fconst.f64 5.0 span(27:27)
@@ -475,7 +475,7 @@ block62:
     array_push v1, v198
     jump block64
 block63:
-    call_runtime rt_index_gap_fail(v199, v202)
+    call_runtime rt_index_gap_fail(v176, v202)
     unreachable
 block64:
     v205 = fconst.f64 2.0 span(32:3)
@@ -534,7 +534,7 @@ block76:
     array_push v1, v225
     jump block78
 block77:
-    call_runtime rt_index_gap_fail(v226, v229)
+    call_runtime rt_index_gap_fail(v205, v229)
     unreachable
 block78:
     v232 = strconst ";" span(33:10)

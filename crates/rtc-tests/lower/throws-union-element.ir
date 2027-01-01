@@ -5,7 +5,7 @@ union 1 = f64 | str
 union 2 = f64 | undefined
 union 3 = str | undefined
 union 4 = f64 | str | undefined
-runtime rt_index_gap_fail(i64, i64) -> void safepoint
+runtime rt_index_gap_fail(f64, i64) -> void safepoint
 runtime rt_cast_fail(str) -> void safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint
@@ -55,7 +55,7 @@ block9:
     array_push v5, v11
     jump block11
 block10:
-    call_runtime rt_index_gap_fail(v12, v15)
+    call_runtime rt_index_gap_fail(v6, v15)
     unreachable
 block11:
     v21 = undefined
@@ -96,7 +96,7 @@ block21:
     array_push.barrier v22, v27
     jump block23
 block22:
-    call_runtime rt_index_gap_fail(v28, v31)
+    call_runtime rt_index_gap_fail(v23, v31)
     unreachable
 block23:
     v35 = undefined

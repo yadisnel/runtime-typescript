@@ -601,10 +601,10 @@ Throws `RangeError` `ERR_DIV_ZERO`, for an integer division or remainder by zero
 ### `rt_index_gap_fail`
 
 ```rust
-extern "C-unwind" fn rt_index_gap_fail(index: i64, length: i64) -> !;
+extern "C-unwind" fn rt_index_gap_fail(index: f64, length: i64) -> !;
 ```
 
-Throws `RangeError` `ERR_INDEX_GAP`.
+Throws `RangeError` `ERR_INDEX_GAP`. The `index` is the number that the program gave, which may be no whole number.
 
 ### `rt_tdz_fail`
 

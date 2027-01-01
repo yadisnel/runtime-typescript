@@ -846,7 +846,7 @@ impl Frame<'_, '_> {
                 return Err(failure(function, self.text(args[0])));
             }
             "rt_index_gap_fail" => {
-                return Err(failure(function, format!("{} {}", self.int(args[0]), self.int(args[1]))));
+                return Err(failure(function, format!("{} {}", self.float(args[0]), self.int(args[1]))));
             }
             // Nothing of these programs writes into a frozen object.
             "rt_error_capture" | "rt_stack_check" | "rt_object_freeze" => Data::Unit,

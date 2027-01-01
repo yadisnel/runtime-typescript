@@ -779,7 +779,7 @@ const ENTRIES: &[Entry] = &[
     Entry { name: "rt_tdz_fail", params: &[Type::Str], ret: Type::Void, safepoint: true, nothrow: false },
     Entry {
         name: "rt_index_gap_fail",
-        params: &[Type::I64, Type::I64],
+        params: &[Type::F64, Type::I64],
         ret: Type::Void,
         safepoint: true,
         nothrow: false,

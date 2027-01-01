@@ -482,7 +482,7 @@ runtime rt_property_type_fail(str) -> void safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint
 runtime rt_string_length(str) -> i64 nothrow
-runtime rt_index_gap_fail(i64, i64) -> void safepoint
+runtime rt_index_gap_fail(f64, i64) -> void safepoint
 
 fn @main.ts#nothing() -> promise<void> async.arena.arena span(main.ts:25:1) {
 block0:
@@ -962,7 +962,7 @@ block17:
     array_push.barrier v1, v39
     jump block19
 block18:
-    call_runtime rt_index_gap_fail(v40, v43)
+    call_runtime rt_index_gap_fail(v33, v43)
     unreachable
 block19:
     v46 = make_closure @main.ts#gathered.@arrow span(73:22)

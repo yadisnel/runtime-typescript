@@ -1148,7 +1148,7 @@ runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint
 runtime rt_string_build(ptr, str, i8) -> ptr safepoint
 runtime rt_string_built(ptr, i8) -> str safepoint
-runtime rt_index_gap_fail(i64, i64) -> void safepoint
+runtime rt_index_gap_fail(f64, i64) -> void safepoint
 
 fn @"main.ts#from<[string, number]>"(v0: struct<1>) -> array<struct<0>> span(main.ts:76:1) {
     local source v0
@@ -5043,7 +5043,7 @@ block21:
     array_push v34, v2
     jump block23
 block22:
-    call_runtime rt_index_gap_fail(v5, v38)
+    call_runtime rt_index_gap_fail(v35, v38)
     unreachable
 block23:
     v41 = cast.ptr v0 span(18:16)
@@ -5808,7 +5808,7 @@ block21:
     array_push.barrier v34, v2
     jump block23
 block22:
-    call_runtime rt_index_gap_fail(v5, v38)
+    call_runtime rt_index_gap_fail(v35, v38)
     unreachable
 block23:
     v41 = cast.ptr v0 span(18:16)
