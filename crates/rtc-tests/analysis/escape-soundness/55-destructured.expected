@@ -1,0 +1,13 @@
+8 array heap
+26 array arena
+30 promise heap
+30 state heap
+42 instance arena
+42 instance stack
+44 object arena
+48 instance arena
+48 instance stack
+51 object arena
+56 object heap
+62 instance stack
+63 object arena

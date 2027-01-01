@@ -103,7 +103,7 @@ impl<'p> Lower<'_, 'p> {
     pub(super) fn assignment(&mut self, expr: &'p Expr, assign: &'p rtc_swc::ast::AssignExpr) -> Option<Var> {
         let (AssignTarget::Simple(simple), false) = (&assign.left, assign.op == AssignOp::Assign) else {
             let value = self.expr(&assign.right);
-            self.assign(&assign.left, value);
+            self.assign(&assign.left, value, &assign.right);
             return value;
         };
         let target = self.target(simple);

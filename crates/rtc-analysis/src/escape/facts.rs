@@ -294,9 +294,9 @@ impl Facts {
         })
     }
 
-    /// Whether no value is of the types `one` and `other` at once: no kind of value is of both, or only objects are, one of
-    /// the types has only instances, and no class with objects is of both. `types` has the types of the program, and
-    /// may have more.
+    /// Whether no value is of the types `one` and `other` at once: no kind of value is of both, or only objects are,
+    /// one of the types has only instances, and no class with objects is of both. `types` has the types of the program,
+    /// and may have more.
     #[must_use]
     pub fn are_apart(&self, (model, types): (&Model<'_>, &Interner), one: TypeId, other: TypeId) -> bool {
         if !share_only_objects(types, one, other) {
@@ -350,12 +350,16 @@ impl Facts {
         self.accessors.contains(name) || self.held_accessors.contains(name)
     }
 
-    /// Whether the member `name` of a value of type `ty` may be an accessor. One that is only instances has those of its
-    /// classes; any other may have that of any class or literal.
+    /// Whether the member `name` of a value of type `ty` may be an accessor. One that no literal is has those of its
+    /// classes, or a static one: a class goes wherever an object with its static members does.
     #[must_use]
     pub fn is_accessor_in(&self, model: &Model<'_>, ty: Option<TypeId>, name: &str) -> bool {
         let is_instance = ty.is_some_and(|ty| self.is_instance(&model.program.types, ty));
-        self.is_accessor(name) && (!is_instance || !self.methods(model, ty, name, FunctionKind::Getter).is_empty())
+        let has_getter = || {
+            !self.methods(model, ty, name, FunctionKind::Getter).is_empty()
+                || self.static_accessors(model, name, FunctionKind::Getter).next().is_some()
+        };
+        self.is_accessor(name) && (!is_instance || has_getter())
     }
 
     /// Whether `name` is an accessor of some object literal, which holds it as a function.

@@ -31,14 +31,22 @@ impl<'p> Lower<'_, 'p> {
         }
     }
 
-    /// Gives the names of `pat` the parts of `value`.
+    /// Gives the names of `pat` the parts of `value`, which the expression `source` gives.
+    pub fn pattern_of(&mut self, pat: &'p Pat, value: Option<Var>, source: Option<&Expr>) {
+        match pat {
+            Pat::Object(object) => self.object_pattern(object, value, source.and_then(|source| self.type_of(source))),
+            _ => self.pattern(pat, value),
+        }
+    }
+
+    /// Gives the names of `pat` the parts of `value`, whose type is not known.
     pub fn pattern(&mut self, pat: &'p Pat, value: Option<Var>) {
         match pat {
             Pat::Ident(binding) => self.give(&binding.id, value),
             Pat::Array(array) => {
                 self.array_pattern(array, value);
             }
-            Pat::Object(object) => self.object_pattern(object, value),
+            Pat::Object(object) => self.object_pattern(object, value, None),
             Pat::Assign(assign) => {
                 let whole = self.var();
                 for value in [value, self.expr(&assign.right)].into_iter().flatten() {
@@ -70,17 +78,17 @@ impl<'p> Lower<'_, 'p> {
         self.pattern(&rest.arg, Some(made));
     }
 
-    fn object_pattern(&mut self, object: &'p rtc_swc::ast::ObjectPat, value: Option<Var>) {
+    fn object_pattern(&mut self, object: &'p rtc_swc::ast::ObjectPat, value: Option<Var>, ty: Option<TypeId>) {
         for prop in &object.props {
             match prop {
                 ObjectPatProp::KeyValue(kv) => {
                     let names = pattern_names(self.model, self.file, &kv.key);
-                    let member = value.map(|v| self.read_member(v, None, &names));
+                    let member = value.map(|v| self.read_member(v, ty, &names));
                     self.pattern(&kv.value, member);
                 }
                 ObjectPatProp::Assign(assign) => {
                     let names = [assign.key.id.sym.to_string()];
-                    let mut parts: Vec<Var> = value.map(|v| self.read_member(v, None, &names)).into_iter().collect();
+                    let mut parts: Vec<Var> = value.map(|v| self.read_member(v, ty, &names)).into_iter().collect();
                     parts.extend(assign.value.as_deref().and_then(|e| self.expr(e)));
                     self.give(&assign.key.id, None);
                     for part in parts {
@@ -106,7 +114,8 @@ impl<'p> Lower<'_, 'p> {
         }
     }
 
-    pub fn assign(&mut self, target: &'p AssignTarget, value: Option<Var>) {
+    /// Gives `value`, which the expression `source` gives, to `target`.
+    pub fn assign(&mut self, target: &'p AssignTarget, value: Option<Var>, source: &Expr) {
         match target {
             AssignTarget::Simple(simple) => {
                 if let Some(target) = self.target(simple) {
@@ -114,7 +123,9 @@ impl<'p> Lower<'_, 'p> {
                 }
             }
             AssignTarget::Pat(AssignTargetPat::Array(array)) => self.array_pattern(array, value),
-            AssignTarget::Pat(AssignTargetPat::Object(object)) => self.object_pattern(object, value),
+            AssignTarget::Pat(AssignTargetPat::Object(object)) => {
+                self.object_pattern(object, value, self.type_of(source));
+            }
             AssignTarget::Pat(AssignTargetPat::Invalid(_)) => {}
         }
     }

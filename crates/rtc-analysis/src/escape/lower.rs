@@ -429,7 +429,7 @@ impl<'p> Lower<'_, 'p> {
     fn using(&mut self, using: &'p UsingDecl) {
         for declarator in &using.decls {
             let value = declarator.init.as_deref().and_then(|e| self.expr(e));
-            self.pattern(&declarator.name, value);
+            self.pattern_of(&declarator.name, value, declarator.init.as_deref());
             self.dispose(value);
         }
     }
@@ -460,7 +460,7 @@ impl<'p> Lower<'_, 'p> {
     fn variables(&mut self, var: &'p VarDecl) {
         for declarator in &var.decls {
             let value = declarator.init.as_deref().and_then(|e| self.expr(e));
-            self.pattern(&declarator.name, value);
+            self.pattern_of(&declarator.name, value, declarator.init.as_deref());
         }
     }
 
