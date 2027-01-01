@@ -203,8 +203,9 @@ export class Server {
  * ```ts
  * const open = router([route("/", { GET: (ctx) => ctx.text("hello") })]);
  * const inside = router([route("/stats", { GET: (ctx) => ctx.json({ cores: 4 }) })]);
- * serve(open, { port: 8080 });
- * serve(inside, { port: 9090, hostname: "127.0.0.1" });
+ * function start(): Server[] {
+ *   return [serve(open, { port: 8080 }), serve(inside, { port: 9090, hostname: "127.0.0.1" })];
+ * }
  * ```
  */
 export function serve(app: FetchApp, options: ServeOptions = {}): Server {

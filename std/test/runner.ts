@@ -6,7 +6,7 @@ import { i64 } from "rt:num";
 
 import { args, exit } from "../cli/process.ts";
 import { type Bench, benchesOf, measured, openBenches } from "./bench.ts";
-import { closeOpened, restoreMocks, tellFailure } from "./mocks.ts";
+import { closeOpened, LEFT_TIMER, restoreMocks, tellFailure } from "./mocks.ts";
 import { testCovered, testSeed, testTime, testTimers, testWait } from "./native.ts";
 import { allow, enter, record } from "./report.ts";
 import {
@@ -22,7 +22,6 @@ import {
 const NANOS_PER_MILLI = 1e6;
 /** The milliseconds that a test has to tell why it failed, and then to close what it opened. */
 const CLOSING = 5000;
-const LEFT_TIMER = "the test left a timer that has not ended";
 /** The steps of the generator that orders the tests: those of Numerical Recipes, in 32 bits. */
 const FACTOR = 1_664_525;
 const STEP = 1_013_904_223;

@@ -26,6 +26,8 @@ What the options do not give is as `rt.toml` says, `PORT` included:
 | `limits` | `body`, `headers`, `headerCount`, `headerTimeout`, `idleTimeout` and `requestTimeout`, as those of `[limits]` |
 | `trustProxy` | the blocks of addresses whose `X-Forwarded-*` and `Forwarded` headers count |
 
+Only the program of a project serves: in a test `serve` throws, and `testServer` of `rt:test` starts a server.
+
 The limits of the parts of a form are those of `rt.toml` for all the servers. A port that is none throws a `RangeError` with
 the code `ERR_SOCKET_BAD_PORT`, and another option that is wrong a `TypeError` with the code `ERR_SERVE_OPTIONS`. A server
 that cannot listen throws the `NetError` of `rt:net`, with the code `EADDRINUSE` when another server of the program has the

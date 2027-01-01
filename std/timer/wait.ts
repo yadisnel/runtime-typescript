@@ -1,5 +1,5 @@
 import { apart } from "../lang/apart.ts";
-import { monotonicNanos } from "../time/clock.ts";
+import { monotonicNanos, replacedClock } from "../time/clock.ts";
 import { Duration } from "../time/duration.ts";
 import { addOrNull, mulOrNull, nearest } from "../time/native.ts";
 
@@ -22,11 +22,26 @@ export function timeIn(nanos: i64): i64 {
   return addOrNull<i64>(monotonicNanos(), nanos) ?? NEVER;
 }
 
+/** Leaves `_task` to itself: the core reports its error and goes on. */
+function unattended(_task: Promise<void>): void {}
+
+async function after(end: Promise<void>, f: () => void): Promise<void> {
+  await end;
+  f();
+}
+
 /**
  * Runs `f` when the clock is at `time`. What it gives takes it away, and frees the timer at once. One that is apart is
  * none of those that a test leaves: the program has no way to take it away.
  */
 export function runAt(time: i64, f: () => void, isApart: boolean = false): () => void {
+  const clock = replacedClock();
+  if (clock !== null) {
+    // It runs in the context of who asked for it, as a timer does, and not in that of who moves the clock.
+    const { promise, resolve } = Promise.withResolvers<void>();
+    unattended(after(promise, f));
+    return clock.wait(time, resolve, isApart);
+  }
   let id = 0;
   const wait = (): void => {
     // To the next millisecond, so that it never ends before its time.

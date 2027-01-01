@@ -6,6 +6,8 @@ type Restore = () => string[];
 /** Something that takes its time. */
 type Later = () => Promise<void>;
 
+export const LEFT_TIMER = "the test left a timer that has not ended";
+
 const restores: Restore[] = [];
 const failures: Later[] = [];
 const closes: Later[] = [];

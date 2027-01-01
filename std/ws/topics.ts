@@ -58,7 +58,9 @@ export function leave(topic: string, take: Taker): void {
  * @example
  * ```ts
  * import { redis } from "rt:redis";
- * ws.share(redis.channels(redis.connect("redis://127.0.0.1:6379")));
+ * function start(server: string): void {
+ *   ws.share(redis.channels(redis.connect(server)));
+ * }
  * ```
  */
 export function share(backend: ChannelBackend<TopicMessage>): void {

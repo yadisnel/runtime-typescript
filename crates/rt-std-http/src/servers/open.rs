@@ -27,6 +27,9 @@ use crate::waits::Waits;
 /// How long a core waits for the port that the first one gets.
 const PORT_WAIT: Duration = Duration::from_secs(1);
 
+/// What a test or a script that calls `serve` is told.
+const NO_SERVERS: &str = "only a program serves: a test starts a server with `testServer` of `rt:test`";
+
 static PORTS: Ports = Ports::new();
 static BASE: OnceLock<Base> = OnceLock::new();
 
@@ -162,7 +165,7 @@ fn listener_of(address: SocketAddr, number: i64) -> io::Result<(Listener, Socket
 ///
 /// What is wrong in the options or in the settings of the project, and the error of listening.
 pub(super) fn listen(wanted: &Wanted) -> Result<(i64, u16), NetError> {
-    let base = BASE.get().ok_or_else(|| wrong("this program has no servers".to_owned()))?;
+    let base = BASE.get().ok_or_else(|| wrong(NO_SERVERS.to_owned()))?;
     let number = CORE.with_borrow_mut(|core| {
         core.asked += 1;
         core.asked

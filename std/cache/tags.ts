@@ -233,7 +233,11 @@ export async function revalidatePath(path: string, kind: PathKind = "page"): Pro
  * Takes out the results with `tag` on every core, so that the next read waits for a new one.
  * @example
  * ```ts
- * await updateTag("users");
+ * // What an action calls once it has changed a user.
+ * async function changed(id: i32): Promise<void> {
+ *   await updateTag(`user-${id}`);
+ *   await updateTag("users");
+ * }
  * ```
  */
 export async function updateTag(tag: string): Promise<void> {

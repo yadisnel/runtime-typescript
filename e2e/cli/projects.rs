@@ -114,8 +114,9 @@ fn the_first_steps_of_the_documentation_work() {
         let code = code.replace("localhost:3000", &server.address.to_string()).replace("curl ", "curl -sS --fail ");
         String::from_utf8(done(Command::new("sh").args(["-ec", &code])).stdout).expect("a text")
     });
-    let item = r#"{"id":1,"name":"tea","units":2}"#;
-    assert_eq!(asked.collect::<Vec<_>>(), [item.repeat(2), format!("[{item}]")]);
+    // The fields go in the order that their type declares them in, and that of the route has the ones of a new item first.
+    let (item, read) = (r#"{"id":1,"name":"tea","units":2}"#, r#"{"name":"tea","units":2,"id":1}"#);
+    assert_eq!(asked.collect::<Vec<_>>(), [format!("{item}{read}"), format!("[{item}]")]);
     assert_eq!(server.stop().code, Some(0));
 }
 

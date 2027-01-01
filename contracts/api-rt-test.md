@@ -115,7 +115,8 @@ function mockClock(start?: Timestamp): MockClock;
 ```
 
 Stops the clock of the test, at `start` or at the time that it is: `Date`, the clocks and the timers set from now on.
-They go on when the test ends. A second call in one test throws.
+They go on when the test ends. A second call in one test throws. The waits of `rt:timer` end at their nanosecond, and
+the timers of `setTimeout` at their millisecond.
 
 - `advance(d: Duration): Promise<void>` moves it forward, and ends each timer on the way at its time.
 - `set(t: Timestamp): Promise<void>` puts it at a time. It throws a `RangeError` when it goes back while timers wait.

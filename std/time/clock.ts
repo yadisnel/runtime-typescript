@@ -9,6 +9,11 @@ import { type Timestamp, timestampOf } from "./timestamp.ts";
 export interface ClockSource {
   now(): i64;
   monotonic(): i64;
+  /**
+   * Calls `end` when the clock that never goes back is at `time`. What it gives takes the wait away. One that is apart is
+   * none of those that a test leaves.
+   */
+  wait(time: i64, end: () => void, isApart: boolean): () => void;
 }
 
 let source: ClockSource | null = null;
@@ -16,6 +21,11 @@ let source: ClockSource | null = null;
 /** Puts a clock in place of those of the system, or these back with `null`: for `rt:test`. */
 export function replaceClock(replacement: ClockSource | null): void {
   source = replacement;
+}
+
+/** The clock that is in place of those of the system. */
+export function replacedClock(): ClockSource | null {
+  return source;
 }
 
 /** The nanoseconds since the epoch. */
