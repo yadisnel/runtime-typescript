@@ -1,5 +1,7 @@
 //! WebSocket, with the examples of RFC 6455 and RFC 7692.
 
+use std::time::{Duration, Instant};
+
 use rt_deflate::{Inflater, Status};
 use rt_std_http::ws::handshake::{Agreed, Refused, Request, accept};
 use rt_std_http::ws::{Conn, Event, SendError, Settings, Side, close};
@@ -169,6 +171,18 @@ fn a_compressed_message_has_the_limit_of_what_it_says() {
     assert!(matches!(conn(Side::Server, true).feed(&sent)[..], [Event::Close { code: 1009, .. }]));
     let broken = conn(Side::Server, true).feed(&frame(0xc1, &[0xff, 0xff]));
     assert!(matches!(broken[..], [Event::Close { code: 1007, .. }]));
+}
+
+/// Each block ends a stream, and what follows it is not read again.
+#[test]
+fn a_message_of_many_final_blocks_takes_no_time() {
+    let blocks = [0x03, 0x00].repeat(1 << 19);
+    let length = u64::try_from(blocks.len()).expect("a length").to_be_bytes();
+    let message = [&[0xc2, 0xff][..], &length, &[0; 4], &blocks].concat();
+    let mut one = Conn::new(Settings { side: Side::Server, compress: Some(15), max_message: 1 << 20 });
+    let start = Instant::now();
+    assert_eq!(one.feed(&message), [Event::Binary(Vec::new())]);
+    assert!(start.elapsed() < Duration::from_secs(3), "{:?}", start.elapsed());
 }
 
 /// A reader that keeps its window, as the one of zlib, reads nothing after a final block (RFC 7692, section 7.2.3).

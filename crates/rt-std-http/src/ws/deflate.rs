@@ -22,17 +22,16 @@ pub(super) fn compress(data: &[u8], bits: u8) -> Vec<u8> {
 }
 
 pub(super) fn decompress(data: &[u8], limit: usize) -> Result<Vec<u8>, Broken> {
-    let mut out = Vec::new();
-    let mut rest = [data, &TAIL].concat();
+    let whole = [data, &TAIL].concat();
+    let (mut out, mut rest) = (Vec::new(), &whole[..]);
     // A final block ends a stream, and another one may come after it.
     while !rest.is_empty() {
         let left = u64::try_from(limit - out.len()).unwrap_or(u64::MAX);
-        let mut inflater = Inflater::with_limit(left);
-        let (used, _) = inflater.feed(&rest, &mut out).map_err(|error| match error {
+        let (used, _) = Inflater::with_limit(left).feed(rest, &mut out).map_err(|error| match error {
             InflateError::TooLarge => (close::TOO_BIG, "a message over the limit"),
             _ => (close::INVALID_DATA, "a message that does not decompress"),
         })?;
-        rest = [inflater.take_trailing().as_slice(), &rest[used..]].concat();
+        rest = &rest[used..];
     }
     Ok(out)
 }
