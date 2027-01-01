@@ -5,7 +5,15 @@
 pub fn documentation(text: &str, start: u32) -> Option<String> {
     let before = text.get(..start as usize)?.trim_end();
     let before = before.strip_suffix("*/")?;
-    let comment = &before[before.rfind("/*")?..];
+    // An example may have `"/files/*path"`, so the one that begins a line goes before the nearest one.
+    let starts_line = |at: &usize| {
+        let line = before[..*at].trim_end_matches([' ', '\t']);
+        line.is_empty() || line.ends_with('\n')
+    };
+    let mut starts =
+        before.rmatch_indices("/*").map(|(at, _)| at).take_while(|at| !before[*at..].contains("*/")).peekable();
+    let nearest = *starts.peek()?;
+    let comment = &before[starts.find(starts_line).unwrap_or(nearest)..];
     let lines = comment.strip_prefix("/**")?.lines();
     let lines = lines.map(|line| {
         let line = line.trim();
@@ -39,5 +47,14 @@ mod tests {
         let text = "/** What.\n * More. */\n";
         let said = documentation(text, u32::try_from(text.len()).expect("short"));
         assert_eq!(said.as_deref(), Some("What.\nMore."));
+    }
+
+    #[test]
+    fn a_path_with_an_asterisk_begins_no_comment() {
+        let said = |text: &str| documentation(text, u32::try_from(text.len()).expect("short"));
+        let text = "/** Other. */\nconst a = 1;\n  /**\n   * One.\n   * route(\"/files/*path\")\n   */\n  ";
+        assert_eq!(said(text).as_deref(), Some("One.\nroute(\"/files/*path\")"));
+        assert_eq!(said("/** Other. */ f(/** One. */ ").as_deref(), Some("One."));
+        assert_eq!(said("/** Other. */ f(/* One. */ "), None);
     }
 }

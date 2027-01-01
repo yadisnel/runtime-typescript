@@ -38,7 +38,14 @@ type NamesIn<Pattern, Mark extends string> = Pattern extends `${infer Segment}/$
   ? NameIn<Segment, Mark> | NamesIn<Rest, Mark>
   : NameIn<Pattern, Mark>;
 
-/** The parameters of a pattern: a text for `:id`, and the list of the segments for `*path`. */
+/**
+ * The parameters of a pattern: a text for `:id`, and the list of the segments for `*path`.
+ * @example
+ * ```ts
+ * const photo = (ctx: Ctx<PatternParams<"/albums/:album/*path">>): Response =>
+ *   ctx.text(`${ctx.params.album}: ${ctx.params.path.join("/")}`);
+ * ```
+ */
 export type PatternParams<Pattern extends string> = {
   [Name in NamesIn<Pattern, "*" | ":">]: Name extends NamesIn<Pattern, "*"> ? string[] : string;
 };
@@ -68,6 +75,15 @@ export interface RouteDef {
   ) => Promise<Response>;
 }
 
+/**
+ * What goes around the routes of `router`.
+ * @example
+ * ```ts
+ * const failed: ErrorHandler = (error, ctx) => ctx.json({ error: error.message }, { status: 500 });
+ * const options: RouterOptions = { onError: failed };
+ * const app = router([route("/", { GET: (ctx) => ctx.text("hello") })], options);
+ * ```
+ */
 export interface RouterOptions {
   /** The steps around every answer, those to paths without a route too. The first one runs first. */
   readonly middleware?: readonly Middleware[];

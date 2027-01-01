@@ -63,6 +63,7 @@ export interface ServeOptions {
   readonly trustProxy?: readonly string[];
 }
 
+/** How `Server.stop` ends. */
 export interface StopOptions {
   /** How long the requests under way have to end, in place of `shutdown.drain`. The connections close after it. */
   readonly drain?: Duration;
