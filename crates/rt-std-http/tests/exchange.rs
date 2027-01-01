@@ -19,7 +19,7 @@ use rt_std_http::client::{Body, Client, Content, Head, Options, Request, Stats};
 use rt_std_net::dns::config::{Config, Hosts};
 use rt_std_net::link::patiently;
 use rt_std_net::{ClientOptions, NetError, configure};
-use servers::{Authority, CUT, early, scripted, secure, unasked};
+use servers::{Authority, CUT, LAST, early, scripted, secure, unasked};
 
 /// The longest wait for something that has to happen.
 const LONG: Duration = Duration::from_secs(20);
@@ -161,7 +161,8 @@ fn a_body_in_parts_goes_in_chunks_or_with_its_length() {
 
 #[test]
 fn a_long_body_goes_whole_with_its_length() {
-    let server = scripted(vec![vec![OK, OK]]);
+    // The connection stays open for the last request, which does not go.
+    let server = scripted(vec![vec![OK, OK, OK]]);
     let client = Client::new(options());
     // It is not a whole number of the pieces that the client writes.
     let long = "abcdefg".repeat(100_000);
@@ -238,15 +239,16 @@ fn a_program_that_leaves_ends_the_request() {
 
 #[test]
 fn a_body_in_parts_goes_again_only_when_no_server_had_any_of_it() {
-    let server = scripted(vec![vec![OK], vec![OK]]);
+    let server = scripted(vec![vec![OK, ""], vec![OK]]);
     let client = Client::new(options());
     ask(&client, &request("GET", server.port, "")).expect("an answer");
-    server.wait_for_end(1);
     let (upload, put) = upload(request("PUT", server.port, ""));
     let mut sends = Box::pin(patiently(client.send(&put, None)));
     let mut context = Context::from_waker(Waker::noop());
-    // The old connection has ended, and the new one waits for the body.
+    // The old connection ends after the head, and the new one waits for the body.
+    let start = Instant::now();
     while client.stats().requests < 3 {
+        assert!(start.elapsed() < LONG, "the request did not go again");
         assert!(sends.as_mut().poll(&mut context).is_pending());
     }
     let feeds = async {
@@ -255,7 +257,7 @@ fn a_body_in_parts_goes_again_only_when_no_server_had_any_of_it() {
     };
     let (answer, given) = both(sends, feeds);
     assert_eq!((answer.expect("an answer").0.status, given), (200, Ok(())));
-    assert!(server.seen()[1].ends_with("2\r\nab\r\n0\r\n\r\n"));
+    assert!(server.seen()[2].ends_with("2\r\nab\r\n0\r\n\r\n"));
 }
 
 #[test]
@@ -284,11 +286,10 @@ fn a_body_that_nobody_reads_closes_its_connection() {
 #[test]
 fn a_request_goes_again_when_its_old_connection_had_ended() {
     for (method, goes_again) in [("GET", true), ("PUT", true), ("POST", false)] {
-        // The first connection serves one request and closes without a word.
-        let server = scripted(vec![vec![OK], vec![OK]]);
+        // The first connection takes a second request and closes without a word.
+        let server = scripted(vec![vec![OK, ""], vec![OK]]);
         let client = Client::new(options());
         ask(&client, &request("GET", server.port, "")).expect("an answer");
-        server.wait_for_end(1);
         let second = ask(&client, &request(method, server.port, ""));
         assert_eq!(second.is_ok(), goes_again, "{method}: {second:?}");
     }
@@ -296,6 +297,25 @@ fn a_request_goes_again_when_its_old_connection_had_ended() {
     let server = scripted(vec![vec![], vec![OK]]);
     let error = ask(&Client::new(options()), &request("GET", server.port, "")).expect_err("no answer");
     assert!(["ERR_HTTP_PROTOCOL", "ECONNRESET", "EPIPE"].contains(&error.code), "{error}");
+}
+
+#[test]
+fn no_request_goes_to_a_server_that_has_left() {
+    let server = scripted(vec![vec![OK], vec![OK]]);
+    let client = Client::new(options());
+    ask(&client, &request("GET", server.port, "")).expect("an answer");
+    server.wait_for_end(1);
+    assert_eq!(ask(&client, &request("POST", server.port, "a")).expect("an answer").1, "ok");
+    assert_eq!(client.stats(), stats(1, 1, 2, 0));
+
+    let authority = Authority::new();
+    let server = secure(&authority);
+    let client = Client::new(tls_options(&authority, true));
+    let last = Request { path: LAST.to_owned(), ..tls_request("GET", server.port, "") };
+    ask(&client, &last).expect("an answer");
+    server.wait_for_end(1);
+    let (_, body) = ask(&client, &tls_request("POST", server.port, "a")).expect("an answer");
+    assert_eq!((body.as_str(), client.stats()), ("POST /a?b=c a", stats(1, 1, 2, 0)));
 }
 
 #[test]

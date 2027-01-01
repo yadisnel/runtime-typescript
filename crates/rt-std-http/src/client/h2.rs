@@ -147,6 +147,24 @@ impl Shared {
     /// Reads once for all the requests.
     async fn read(&self) -> Result<(), NetError> {
         let read = self.link.read().await;
+        self.take(read).await
+    }
+
+    /// Takes what came while no request waited: the server may have left, and then no request goes to it.
+    pub(super) async fn catch_up(&self) {
+        while self.is_open() && !self.is_reading.replace(true) {
+            let _reading = Reading(self);
+            let Some(read) = self.link.glance().await else { return };
+            // The connection keeps its error.
+            let _ = self.take(read).await;
+        }
+        if !self.is_open() && self.is_idle() {
+            self.close();
+        }
+    }
+
+    /// Gives each request what a read has for it.
+    async fn take(&self, read: Result<Vec<u8>, NetError>) -> Result<(), NetError> {
         match read {
             Ok(data) if data.is_empty() => self.end(broken("the server closed the connection")),
             Err(error) => self.end(error),

@@ -281,6 +281,7 @@ impl Pool {
     /// A connection that is there.
     async fn ready(&self, server: &Rc<Server>) -> Option<Taken> {
         if let Some(shared) = server.shared() {
+            shared.catch_up().await;
             shared.wait_for_room().await;
             if shared.is_open() {
                 return Some(Taken::Http2(shared));
@@ -289,10 +290,11 @@ impl Pool {
         server.close_idle(|idle| idle.since.elapsed() >= self.0.idle);
         loop {
             let link = server.idle.borrow_mut().pop()?.link;
-            // What came while no request waited is the answer to none (RFC 9112, section 9.2).
-            let is_wrong = link.has_unasked().await;
+            // What came while no request waited is the answer to none (RFC 9112, section 9.2), or the end of the
+            // connection.
+            let has_ended = link.glance().await.is_some();
             let lease = Lease { link: Some(link), server: Rc::clone(server), pool: Rc::clone(&self.0) };
-            if !is_wrong {
+            if !has_ended {
                 return Some(Taken::Http1(lease));
             }
         }

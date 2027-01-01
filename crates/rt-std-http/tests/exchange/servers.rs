@@ -38,13 +38,24 @@ impl Server {
     }
 }
 
-/// Reads a request with its body; nothing when the client left.
-fn read_request(stream: &mut TcpStream) -> Option<String> {
+/// The next connection, whose client has to say something before [`LONG`].
+fn accept(listener: &TcpListener) -> Option<TcpStream> {
+    let (stream, _) = listener.accept().ok()?;
+    // It fails when the client has left, which the first read says too.
+    let _ = stream.set_read_timeout(Some(LONG));
+    Some(stream)
+}
+
+/// Reads a request, with its body when `has_body`; nothing when the client left.
+fn read_request(stream: &mut TcpStream, has_body: bool) -> Option<String> {
     let mut read = Vec::new();
     let mut block = [0; 4096];
     loop {
         let text = String::from_utf8_lossy(&read).into_owned();
         if let Some((head, body)) = text.split_once("\r\n\r\n") {
+            if !has_body {
+                return Some(text);
+            }
             let length = head.lines().find_map(|line| {
                 let (name, length) = line.split_once(": ")?;
                 name.eq_ignore_ascii_case("content-length").then_some(length)
@@ -62,7 +73,8 @@ fn read_request(stream: &mut TcpStream) -> Option<String> {
     }
 }
 
-/// A server that takes a connection for each script, and answers its requests with what the script says.
+/// A server that takes a connection for each script, and answers its requests with what the script says. With an empty
+/// answer it leaves after the head of the request.
 pub fn scripted(scripts: Vec<Vec<&'static str>>) -> Server {
     let listener = TcpListener::bind("127.0.0.1:0").expect("a listener");
     let port = listener.local_addr().expect("an address").port();
@@ -71,9 +83,9 @@ pub fn scripted(scripts: Vec<Vec<&'static str>>) -> Server {
     let requests = Arc::clone(&seen);
     std::thread::spawn(move || {
         for script in scripts {
-            let Ok((mut stream, _)) = listener.accept() else { return };
+            let Some(mut stream) = accept(&listener) else { return };
             for answer in script {
-                let Some(request) = read_request(&mut stream) else { break };
+                let Some(request) = read_request(&mut stream, !answer.is_empty()) else { break };
                 requests.lock().expect("no thread failed").push(request);
                 stream.write_all(answer.as_bytes()).expect("the client reads");
             }
@@ -93,8 +105,8 @@ pub fn unasked(answer: &'static str, late: &'static str) -> Server {
     let (says, ended) = channel();
     std::thread::spawn(move || {
         let mut open = Vec::new();
-        while let Ok((mut stream, _)) = listener.accept() {
-            if read_request(&mut stream).is_none() {
+        while let Some(mut stream) = accept(&listener) {
+            if read_request(&mut stream, true).is_none() {
                 continue;
             }
             let _ = stream.write_all(answer.as_bytes());
@@ -114,7 +126,7 @@ pub fn early(answer: &'static str) -> Server {
     let port = listener.local_addr().expect("an address").port();
     let (says, ended) = channel();
     std::thread::spawn(move || {
-        while let Ok((mut stream, _)) = listener.accept() {
+        while let Some(mut stream) = accept(&listener) {
             let mut block = [0; 4096];
             let _ = stream.read(&mut block);
             let _ = stream.write_all(answer.as_bytes());
@@ -158,6 +170,9 @@ impl Authority {
 /// The target whose answer [`secure`] leaves in the middle, over HTTP/2, with a reset that names no error.
 pub const CUT: &str = "/cut";
 
+/// The target after whose answer [`secure`] leaves.
+pub const LAST: &str = "/last";
+
 /// Answers a request; the bytes that go after what `http` writes.
 fn answer(incoming: Incoming, http: &mut Conn, version: &str) -> Vec<u8> {
     if let Incoming::Request { id, request } = incoming {
@@ -179,7 +194,7 @@ fn serve(mut stream: TcpStream, config: Arc<ServerConfig>) -> std::io::Result<()
     let now = SystemTime::now().duration_since(UNIX_EPOCH).expect("a time after 1970").as_millis();
     let now = i64::try_from(now).expect("a time");
     let mut tls = Connection::server(config, now, &[7; ENTROPY_LEN]);
-    let mut http = None;
+    let (mut http, mut is_last) = (None, false);
     let mut block = [0; 16_384];
     loop {
         let count = stream.read(&mut block)?;
@@ -194,6 +209,7 @@ fn serve(mut stream: TcpStream, config: Arc<ServerConfig>) -> std::io::Result<()
             let read = tls.read();
             let mut after = Vec::new();
             for incoming in http.feed(&read, 0) {
+                is_last |= matches!(&incoming, Incoming::Request { request, .. } if request.target == LAST);
                 after.extend(answer(incoming, http, version));
             }
             let pieces = std::iter::from_fn(|| Some(http.take_output()).filter(|piece| !piece.is_empty()));
@@ -202,6 +218,9 @@ fn serve(mut stream: TcpStream, config: Arc<ServerConfig>) -> std::io::Result<()
             }
         }
         stream.write_all(&tls.take_output())?;
+        if is_last {
+            return Ok(());
+        }
         fed.map_err(std::io::Error::other)?;
     }
 }
@@ -213,7 +232,7 @@ pub fn secure(authority: &Authority) -> Server {
     let config = Arc::new(ServerConfig { alpn: server_alpn(), ..ServerConfig::new(authority.server.clone()) });
     let (says, ended) = channel();
     std::thread::spawn(move || {
-        while let Ok((stream, _)) = listener.accept() {
+        while let Some(stream) = accept(&listener) {
             let (config, says) = (Arc::clone(&config), says.clone());
             std::thread::spawn(move || {
                 // A client that refuses the server leaves in the middle.
