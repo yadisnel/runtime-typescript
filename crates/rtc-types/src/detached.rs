@@ -171,15 +171,19 @@ fn value(rules: &mut Rules<'_>, member: &MemberExpr, span: Span) {
     let is_known = rules.is_reported(span) || rules.inherited.asked.contains(&member.span);
     let Some(name) = written(&member.prop).filter(|_| !is_known) else { return };
     let Some(object) = rules.type_of(&member.obj) else { return };
-    let is_method = !OF_CLASSES.contains(&name.as_str());
-    if is_method && rules.is_global(&member.obj, "Promise") || makes_of_receiver(rules, object, &name) {
-        return report_maker(rules, member, &name, span);
+    if makes_of_global(rules, &member.obj, object, &name) {
+        return report_maker(rules, &member.obj, &name, span);
     }
     report(rules, object, &name, span);
 }
 
-fn report_maker(rules: &mut Rules<'_>, member: &MemberExpr, name: &str, span: Span) {
-    let owner = rules.source(member.obj.span()).to_owned();
+/// Whether the member `name` of `owner`, of type `object`, makes an object of the class that it is called on.
+fn makes_of_global(rules: &mut Rules<'_>, owner: &Expr, object: TypeId, name: &str) -> bool {
+    !OF_CLASSES.contains(&name) && rules.is_global(owner, "Promise") || makes_of_receiver(rules, object, name)
+}
+
+fn report_maker(rules: &mut Rules<'_>, owner: &Expr, name: &str, span: Span) {
+    let owner = rules.source(owner.span()).to_owned();
     let message = format!("the method '{name}' makes an object of the class that it is called on");
     rules.emit_at("strict::detached-method", span, message, format!("call it on '{owner}'"));
 }
@@ -190,7 +194,7 @@ fn borrowed_rule(rules: &mut Rules<'_>, member: &MemberExpr) {
     let Expr::Member(borrowed) = strip(&member.obj) else { return };
     let Some(name) = written(&borrowed.prop).filter(|name| MAKERS_OF_ARRAY.contains(&name.as_str())) else { return };
     if is_borrow && rules.is_global(&borrowed.obj, "Array") && !rules.is_reported(borrowed.span) {
-        report_maker(rules, borrowed, &name, borrowed.span);
+        report_maker(rules, &borrowed.obj, &name, borrowed.span);
     }
 }
 
@@ -207,17 +211,30 @@ fn makes_of_receiver(rules: &mut Rules<'_>, ty: TypeId, name: &str) -> bool {
         })
 }
 
-/// Reports the methods that the pattern `pattern` takes out of an object.
+/// The members that `pattern` takes out of an object by their names, each with its place.
+pub(crate) fn names(pattern: &ObjectPat) -> Vec<(String, Span)> {
+    let name = |prop: &ObjectPatProp| match prop {
+        ObjectPatProp::KeyValue(pair) => Some((crate::classes::prop_name(&pair.key)?, pair.key.span())),
+        ObjectPatProp::Assign(assign) => Some((assign.key.sym.to_string(), assign.key.span)),
+        ObjectPatProp::Rest(_) => None,
+    };
+    pattern.props.iter().filter_map(name).collect()
+}
+
+/// Reports the methods that `pattern` takes out of an object.
 pub(crate) fn pattern_rule(rules: &mut Rules<'_>, pattern: &ObjectPat) {
     let Some(object) = rules.program.context_of(rules.file, pattern.span) else { return };
-    for prop in &pattern.props {
-        let (name, span) = match prop {
-            ObjectPatProp::KeyValue(pair) => (crate::classes::prop_name(&pair.key), pair.key.span()),
-            ObjectPatProp::Assign(assign) => (Some(assign.key.sym.to_string()), assign.key.span),
-            ObjectPatProp::Rest(_) => continue,
-        };
-        if let Some(name) = name {
-            report(rules, object, &name, span);
+    for (name, span) in names(pattern) {
+        report(rules, object, &name, span);
+    }
+}
+
+/// Reports the functions that `pattern` takes out of `global` and that make an object of the class they are called on.
+pub(crate) fn global_rule(rules: &mut Rules<'_>, pattern: &ObjectPat, global: &Expr) {
+    let Some(object) = rules.type_of(global) else { return };
+    for (name, span) in names(pattern) {
+        if makes_of_global(rules, global, object, &name) {
+            report_maker(rules, global, &name, span);
         }
     }
 }

@@ -98,6 +98,10 @@ const RETURNED: &str = "Returned";
 /// The name of the member that `new` calls.
 const NEW: &str = "new";
 
+/// What ends the name of the function of a member that a program holds as a value. A call of the member has one function for
+/// each number of arguments, and that of a value does not say how many it gives.
+pub(crate) const FOR_VALUES: &str = "$value";
+
 /// The classes whose objects wrap a value: `new String(value)` is `String(value)` (JD-138).
 const WRAPPERS: [&str; 3] = ["Boolean", "Number", "String"];
 
@@ -295,6 +299,14 @@ pub(crate) fn link(program: &mut Program) {
 }
 
 impl Members {
+    /// The function that stands for the member `name` of `global` read as a value: the one for values, as `parse$value`,
+    /// which takes every argument, or the one of the name when it is not generic.
+    fn held(&self, global: &'static str, name: &str) -> Option<&Member> {
+        let all = &self.of_global;
+        let named = || all.get(&(global, name.to_owned())).filter(|found| found.parameters.is_empty());
+        all.get(&(global, format!("{name}{FOR_VALUES}"))).or_else(named)
+    }
+
     fn of(program: &Program, modules: &[crate::ir::ModuleIr]) -> Self {
         let mut out = Self::default();
         for module in modules {
@@ -409,9 +421,11 @@ impl Calls<'_> {
             *expr = change;
         }
         if let (Expr::Call(call), Some(given)) = (&*expr, given)
-            && let Some(literal) = crate::assigned::literal(call, |object| self.global(object) == Some("Object"))
+            && let Some(onto) = crate::assigned::onto(call, |object| self.global(object) == Some("Object"))
         {
-            *expr = Expr::Object(literal);
+            let own = self.program.type_of(self.file, onto);
+            let is_apart = own.is_some_and(|own| crate::assigned::is_apart(&mut self.program.types, own, given));
+            *expr = Expr::Object(crate::assigned::literal(call, onto, is_apart));
             self.program.set_type(self.file, expr, given);
         }
         match expr {
@@ -544,7 +558,7 @@ impl Calls<'_> {
             let literal = Expr::Lit(Lit::Num(Number { span: member.span, value: *value, raw: None }));
             self.program.set_type(self.file, &literal, well_known::NUMBER);
             *expr = literal;
-        } else if let Some(found) = self.members.of_global.get(&key).filter(|found| found.parameters.is_empty()) {
+        } else if let Some(found) = self.members.held(global, &name.sym) {
             let ident = Ident::from(name.clone());
             self.program.set_reference(self.file, &ident, (found.symbol, found.ty));
             self.used.push(found.file);
@@ -727,6 +741,13 @@ impl Calls<'_> {
         let found = self.members.of_global.get(&(global, name.sym.to_string()))?;
         let (symbol, ty, file) = (found.symbol, found.ty, found.file);
         let signature = self.signature(ty).filter(|signature| !signature.type_params.is_empty())?;
+        if expected.params.len() > signature.params.len()
+            && let Some(whole) = self.members.of_global.get(&(global, format!("{}{FOR_VALUES}", name.sym)))
+        {
+            self.used.push(whole.file);
+            self.program.set_reference(self.file, name, (whole.symbol, whole.ty));
+            return Some(());
+        }
         let arguments = signature.type_params.iter().map(|param| {
             let is_its = |ty: TypeId| matches!(self.program.types.get(ty), Type::Param(of) if of == param);
             let at = signature.params.iter().position(|own| is_its(own.ty))?;

@@ -62,7 +62,7 @@ impl Calls<'_> {
     fn instantiate_member(&mut self, expr: &mut Expr) {
         let Expr::Member(MemberExpr { obj, prop: MemberProp::Ident(name), .. }) = &*expr else { return };
         let Some(global) = self.global(obj).and_then(known_global) else { return };
-        // The other functions of the name take the arguments that this one leaves out.
+        // `read_member` gives the one for values, and the other functions of the name take what this one leaves out.
         if self.members.of_global.contains_key(&(global, format!("{}$2", name.sym))) {
             return;
         }

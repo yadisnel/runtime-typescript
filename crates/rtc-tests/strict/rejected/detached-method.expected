@@ -6,4 +6,12 @@ error[strict::detached-method]: the method 'slice' of an array is no value that 
   |
   = help: Call it on its object: `list.slice(1)`, or write `(from: number) => list.slice(from)`.
 
-1 error
+error[strict::detached-method]: the method 'resolve' makes an object of the class that it is called on
+ --> src/main.ts:5:9
+  |
+5 | const { resolve } = Promise;
+  |         ^^^^^^^ call it on 'Promise'
+  |
+  = help: Call it on its object: `list.slice(1)`, or write `(from: number) => list.slice(from)`.
+
+2 errors

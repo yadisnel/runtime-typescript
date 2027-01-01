@@ -134,6 +134,15 @@ pub(crate) fn global_rule(rules: &mut Rules<'_>, expr: &Expr) {
     }
 }
 
+/// Reports at `span` the member `name` of `Object`, held as a value, when rt does not have it.
+pub(crate) fn object_value(rules: &mut Rules<'_>, name: &str, span: Span) -> bool {
+    let found = of_object(name).or_else(|| (name == "setPrototypeOf").then_some(("strict::prototype", CHANGED)));
+    if let Some((code, why)) = found {
+        rules.emit_at(code, span, why.to_owned(), format!("rt has no 'Object.{name}'"));
+    }
+    found.is_some()
+}
+
 /// Why rt does not have the member `name` of `Object`, with the code.
 pub(crate) fn of_object(name: &str) -> Option<(&'static str, &'static str)> {
     OF_OBJECT.iter().find(|(member, ..)| *member == name).map(|(_, code, why)| (*code, *why))

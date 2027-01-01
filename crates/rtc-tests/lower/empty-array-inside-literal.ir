@@ -2041,37 +2041,37 @@ global 11 @"rt:lang/iterator.ts#Wrapped.@ready": i1
 global 12 @"rt:lang/iterator.ts#Listed.@ready": i1
 runtime rt_cast_fail(str) -> void safepoint
 
-fn @"rt:lang/iterator.ts#Iterator<[string, string[]], undefined, unknown>.@constructor"(v0: struct<0>) -> void span("rt:lang/iterator.ts":16:8) {
+fn @"rt:lang/iterator.ts#Iterator<[string, string[]], undefined, unknown>.@constructor"(v0: struct<0>) -> void span("rt:lang/iterator.ts":17:8) {
     local this v0
 block0:
     return
 }
 
-fn @"rt:lang/iterator.ts#Iterator<[string, string[]], undefined, unknown>.@get.[Symbol.toStringTag]"(v0: struct<0>) -> str span("rt:lang/iterator.ts":32:3) {
+fn @"rt:lang/iterator.ts#Iterator<[string, string[]], undefined, unknown>.@get.[Symbol.toStringTag]"(v0: struct<0>) -> str span("rt:lang/iterator.ts":33:3) {
     local this v0
 block0:
-    v1 = strconst "Iterator" span(33:12)
-    return v1 span(33:5)
+    v1 = strconst "Iterator" span(34:12)
+    return v1 span(34:5)
 }
 
-fn @"rt:lang/iterator.ts#Iterator<[string, string[]], undefined, unknown>.[Symbol.iterator]"(v0: struct<0>) -> ptr span("rt:lang/iterator.ts":36:3) {
+fn @"rt:lang/iterator.ts#Iterator<[string, string[]], undefined, unknown>.[Symbol.iterator]"(v0: struct<0>) -> ptr span("rt:lang/iterator.ts":37:3) {
     local this v0
 block0:
-    v1 = cast.ptr v0 span(37:12)
-    return v1 span(37:5)
+    v1 = cast.ptr v0 span(38:12)
+    return v1 span(38:5)
 }
 
-fn @"rt:lang/iterator.ts#Iterator<[string, string[]], undefined, unknown>.[Symbol.dispose]"(v0: struct<0>) -> void span("rt:lang/iterator.ts":40:3) {
+fn @"rt:lang/iterator.ts#Iterator<[string, string[]], undefined, unknown>.[Symbol.dispose]"(v0: struct<0>) -> void span("rt:lang/iterator.ts":41:3) {
     local this v0
 block0:
-    v1 = cast.ptr v0 span(41:5)
-    v2 = undefined span(41:18)
+    v1 = cast.ptr v0 span(42:5)
+    v2 = undefined span(42:18)
     v3 = make_union 2, 1, v2
     jump block3(v3)
 block1(v4: union<1>):
-    return span(40:3)
+    return span(41:3)
 block2:
-    v5 = undefined span(41:18)
+    v5 = undefined span(42:18)
     v6 = make_union 1, 1, v5
     jump block1(v6)
 block3(v7: union<2>):
@@ -2098,31 +2098,31 @@ block6:
 
 fn @"rt:lang/iterator.ts#@init"() -> void span("rt:lang/iterator.ts":3:1) {
 block0:
-    v0 = iconst.i1 1 span(16:8)
+    v0 = iconst.i1 1 span(17:8)
     store_global 0, v0
-    v1 = iconst.i1 1 span(183:1)
+    v1 = iconst.i1 1 span(184:1)
     store_global 1, v1
-    v2 = iconst.i1 1 span(249:1)
+    v2 = iconst.i1 1 span(250:1)
     store_global 2, v2
-    v3 = iconst.i1 1 span(267:1)
+    v3 = iconst.i1 1 span(268:1)
     store_global 3, v3
-    v4 = iconst.i1 1 span(286:1)
+    v4 = iconst.i1 1 span(287:1)
     store_global 4, v4
-    v5 = iconst.i1 1 span(346:1)
+    v5 = iconst.i1 1 span(347:1)
     store_global 5, v5
-    v6 = iconst.i1 1 span(362:1)
+    v6 = iconst.i1 1 span(363:1)
     store_global 6, v6
-    v7 = iconst.i1 1 span(379:1)
+    v7 = iconst.i1 1 span(380:1)
     store_global 7, v7
-    v8 = iconst.i1 1 span(405:8)
+    v8 = iconst.i1 1 span(406:8)
     store_global 8, v8
-    v9 = iconst.i1 1 span(411:8)
+    v9 = iconst.i1 1 span(412:8)
     store_global 9, v9
-    v10 = iconst.i1 1 span(417:8)
+    v10 = iconst.i1 1 span(418:8)
     store_global 10, v10
-    v11 = iconst.i1 1 span(432:1)
+    v11 = iconst.i1 1 span(433:1)
     store_global 11, v11
-    v12 = iconst.i1 1 span(449:1)
+    v12 = iconst.i1 1 span(450:1)
     store_global 12, v12
     return span(3:1)
 }

@@ -12,3 +12,16 @@ function same<T>(value: T): T {
 }
 const held = same;
 console.log(held(1));
+
+const { from } = Array;
+console.log(from([1]));
+const answer = Response.json;
+console.log(answer(1).status);
+class Box<T> {
+  constructor(readonly value: T) {}
+  map<U>(change: (value: T) => U): U {
+    return change(this.value);
+  }
+}
+const { map } = new Box(1);
+console.log(typeof map);

@@ -30,6 +30,11 @@ export function parse$2(text: string, reviver: Reviver | undefined): unknown {
   return reviver === undefined ? value : revived("", value, reviver);
 }
 
+/** `JSON.parse` as a value that a program holds. */
+export function parse$value(text: string, reviver?: Reviver): unknown {
+  return parse$2(text, reviver);
+}
+
 /** What `reviver` makes of `value`, after what it holds. */
 function revived(key: string, value: unknown, reviver: Reviver): unknown {
   if (Array.isArray(value)) {
@@ -78,6 +83,15 @@ export function stringify$3<Self>(
   const text = known(replaced(value, replacer));
   const indent = indentOf(space);
   return indent === "" ? text : jsonIndent(text, indent);
+}
+
+/** `JSON.stringify` as a value that a program holds. */
+export function stringify$value(
+  value: unknown,
+  replacer?: Replacer | Names | null,
+  space?: string | number,
+): string {
+  return stringify$3(value, replacer, space);
 }
 
 /** `text`, which a function, a symbol and `undefined` do not have. */

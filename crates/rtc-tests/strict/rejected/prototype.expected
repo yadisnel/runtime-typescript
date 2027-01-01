@@ -6,4 +6,12 @@ error[strict::prototype]: changing a prototype changes the shape of every object
   |
   = help: Use composition or a subclass, and call a method on its object.
 
-1 error
+error[strict::prototype]: the fields of an object and how each one works are fixed when it is compiled
+ --> src/main.ts:6:9
+  |
+6 | const { isSealed } = Object;
+  |         ^^^^^^^^ rt has no 'Object.isSealed'
+  |
+  = help: Use composition or a subclass, and call a method on its object.
+
+2 errors

@@ -9,3 +9,5 @@ const overrides = { port: 8080 };
 Object.assign(defaults, overrides);
 console.log(defaults.port);
 console.log(Object.assign({}, ...[overrides]));
+const wider: { port: number | string } = { port: "http" };
+console.log(Object.assign({}, defaults, wider).port);

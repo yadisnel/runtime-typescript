@@ -564,6 +564,7 @@ impl<'a> Visit<'a> for Rules<'a> {
         match pat {
             Pat::Object(pattern) => {
                 crate::detached::pattern_rule(self, pattern);
+                crate::generic_reads::pattern_rule(self, pattern);
                 crate::class_values::pattern_rule(self, pattern);
             }
             Pat::Expr(target) => crate::strict_calls::target_rules(self, target, target.span()),

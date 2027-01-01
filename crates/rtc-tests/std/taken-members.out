@@ -1,0 +1,13 @@
+[1]
+{
+  "a": 1
+}
+{"b":2}
+[5,2]
+3
+1,"a"
+"x",null
+true,false,2.5
+Hi
+-1
+true,false,3,true

@@ -3,7 +3,7 @@
 //! `strict::generic-member`, also for a method of a class. A function whose code is the same for all its types is a
 //! value like any other.
 
-use rtc_swc::ast::{Callee, Class, ClassMember, Decorator, Expr, OptChainBase, UnaryOp};
+use rtc_swc::ast::{Callee, Class, ClassMember, Decorator, Expr, ObjectPat, OptChainBase, UnaryOp};
 use rtc_swc::common::{Span, Spanned};
 
 use crate::detached::is_function;
@@ -79,24 +79,66 @@ fn settle(rules: &mut Rules<'_>, used: &Expr) {
 }
 
 fn value(rules: &mut Rules<'_>, expr: &Expr, span: Span) {
-    if rules.used_functions.contains(&span)
-        || rules.is_reported(span)
-        || !(is_generic(rules, expr) || is_generic_method(rules, expr))
-    {
+    if rules.used_functions.contains(&span) || rules.is_reported(span) || is_left_out(rules, expr, span) {
+        return;
+    }
+    if !(is_generic(rules, expr) || is_generic_method(rules, expr)) {
         return;
     }
     let is_told = rules.program.type_arguments_at(rules.file, span).is_some();
     if is_told || FOR_ANY.iter().any(|name| rules.is_global(expr, name)) {
         return;
     }
+    report(rules, span);
+}
+
+/// Reports `expr`, read at `span`, when it is a member of `Object` that rt does not have.
+fn is_left_out(rules: &mut Rules<'_>, expr: &Expr, span: Span) -> bool {
+    let Expr::Member(member) = expr else { return false };
+    let name = crate::detached::written(&member.prop).filter(|_| rules.is_global(&member.obj, "Object"));
+    name.is_some_and(|name| crate::annex_b::object_value(rules, &name, span))
+}
+
+fn report(rules: &mut Rules<'_>, span: Span) {
     let shown = rules.source(span).to_owned();
     let message = format!("nothing tells the types of the generic function '{shown}'");
     rules.emit_at(GENERIC_MEMBER, span, message, "write a function that calls it".to_owned());
 }
 
+/// Reports the generic methods that `pattern` takes out of an object.
+pub(crate) fn pattern_rule(rules: &mut Rules<'_>, pattern: &ObjectPat) {
+    let Some(object) = rules.program.context_of(rules.file, pattern.span) else { return };
+    for (name, span) in crate::detached::names(pattern) {
+        if !rules.is_reported(span) && has_generic_method(rules, object, &name) {
+            report(rules, span);
+        }
+    }
+}
+
+/// Reports the generic functions that `pattern` takes out of `global`, an object of the global scope.
+pub(crate) fn global_rule(rules: &mut Rules<'_>, pattern: &ObjectPat, global: &Expr) {
+    let Some(object) = rules.type_of(global) else { return };
+    for (name, span) in crate::detached::names(pattern) {
+        let program = rules.program;
+        let types = rules.scratch.get_or_insert_with(|| program.types.clone());
+        let held = types.object_properties(object).and_then(|all| all.into_iter().find(|one| one.name == name));
+        let is_known = rules.is_reported(span)
+            || rules.is_global(global, "Object") && crate::annex_b::object_value(rules, &name, span);
+        let is_generic = held.is_some_and(|member| is_generic_type(rules, member.ty, true));
+        if !is_known && (is_generic || is_generic_static(rules, global, &name)) {
+            report(rules, span);
+        }
+    }
+}
+
 /// Whether `expr` is a function whose code depends on its type arguments. A decorator is not one: each `@` is a call.
 fn is_generic(rules: &mut Rules<'_>, expr: &Expr) -> bool {
-    let Some(ty) = rules.type_of(expr) else { return false };
+    let of_global = is_of_global(rules, expr);
+    rules.type_of(expr).is_some_and(|ty| is_generic_type(rules, ty, of_global))
+}
+
+/// The same for a function of type `ty`, which may be a member `of_global`.
+fn is_generic_type(rules: &mut Rules<'_>, ty: TypeId, of_global: bool) -> bool {
     let program = rules.program;
     let types = rules.scratch.get_or_insert_with(|| program.types.clone());
     let ty = types.expand(ty);
@@ -104,8 +146,7 @@ fn is_generic(rules: &mut Rules<'_>, expr: &Expr) -> bool {
     let decorates = calls.iter().flat_map(|call| &call.params).any(|param| is_decorator_context(types, param.ty));
     let needs_arguments = types.needs_type_arguments(ty);
     // One of the library with several signatures has a function for each call.
-    let has_many =
-        calls.len() > 1 && calls.iter().any(|call| !call.type_params.is_empty()) && is_of_global(rules, expr);
+    let has_many = of_global && calls.len() > 1 && calls.iter().any(|call| !call.type_params.is_empty());
     !decorates && (needs_arguments || has_many)
 }
 
@@ -127,6 +168,25 @@ fn is_generic_method(rules: &mut Rules<'_>, expr: &Expr) -> bool {
     let Some((object, name)) = rules.type_of(&member.obj).zip(crate::detached::written(&member.prop)) else {
         return false;
     };
+    has_generic_method(rules, object, &name) || is_generic_static(rules, &member.obj, &name)
+}
+
+/// Whether the library compiles the static method `name` of the global class `owner` for the types of each call,
+/// whatever its declaration says, as it does with `Response.json`.
+fn is_generic_static(rules: &Rules<'_>, owner: &Expr, name: &str) -> bool {
+    let Expr::Ident(global) = strip(owner) else { return false };
+    let program = rules.program;
+    let is_it = |class: &&crate::ir::ClassIr| class.name == *global.sym && program.is_core(class.file);
+    let class = program.classes.iter().find(is_it).filter(|_| !rules.is_bound(global));
+    let method = class.and_then(|class| class.statics.iter().find(|member| member.name == name));
+    method.is_some_and(|method| match program.types.get(method.ty) {
+        Type::Object { calls, .. } => calls.iter().any(|call| !call.type_params.is_empty()),
+        _ => false,
+    })
+}
+
+/// The same for the member `name` of an object of type `object`.
+fn has_generic_method(rules: &mut Rules<'_>, object: TypeId, name: &str) -> bool {
     let program = rules.program;
     let types = rules.scratch.get_or_insert_with(|| program.types.clone());
     let property = types.object_properties(object).and_then(|all| all.into_iter().find(|one| one.name == name));

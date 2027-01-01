@@ -210,6 +210,7 @@ fn object_call_rules(rules: &mut Rules<'_>, call: &CallExpr, callee: &Expr) {
             for source in &call.args[1..] {
                 spread_rule(rules, &source.expr, source.expr.span());
             }
+            crate::assigned::rule(rules, call);
         }
     } else if is_global_member(rules, callee, "Object", "setPrototypeOf") {
         prototype(rules, call.span);

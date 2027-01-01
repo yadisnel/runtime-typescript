@@ -27,6 +27,9 @@ const WITHOUT_VALUE: [(&str, &str); 10] = [
     ("structuredClone", "write '(value) => structuredClone(value)'"),
 ];
 
+/// The globals that are a function when a program holds them, and whose members are not of that function.
+const FUNCTIONS: [&str; 3] = ["BigInt", "Number", "String"];
+
 /// The global whose call gives its argument.
 const OBJECT: &str = "Object";
 
@@ -78,8 +81,13 @@ fn name_rule(rules: &mut Rules<'_>, name: &Ident) {
 
 /// Notes the global whose members `declarator` takes out one by one.
 pub(crate) fn pattern_rule(rules: &mut Rules<'_>, declarator: &VarDeclarator) {
-    if let Some(init) = declarator.init.as_deref().filter(|_| taken(&declarator.name).is_some()) {
-        settle(rules, init);
+    let Some(init) = declarator.init.as_deref().filter(|_| taken(&declarator.name).is_some()) else { return };
+    settle(rules, init);
+    if let (Pat::Object(pattern), Expr::Ident(name)) = (&declarator.name, strip(init))
+        && !rules.is_bound(name)
+    {
+        crate::detached::global_rule(rules, pattern, init);
+        crate::generic_reads::global_rule(rules, pattern, init);
     }
 }
 
@@ -152,11 +160,10 @@ impl Values<'_> {
         self.program.symbol_of(self.file, name).is_none().then_some(&*name.sym)
     }
 
-    /// The variables of `declarator`, one for each member when it takes them out of a global without a value.
+    /// The variables of `declarator`, one for each member when it takes them out of one of those globals.
     fn members(&mut self, declarator: VarDeclarator) -> Vec<VarDeclarator> {
-        let Some(global) = declarator.init.as_deref().filter(|init| {
-            self.global(init).is_some_and(|name| WITHOUT_VALUE.iter().any(|(global, _)| *global == name))
-        }) else {
+        let has_members = |name: &str| FUNCTIONS.contains(&name) || WITHOUT_VALUE.iter().any(|(own, _)| *own == name);
+        let Some(global) = declarator.init.as_deref().filter(|init| self.global(init).is_some_and(has_members)) else {
             return vec![declarator];
         };
         let Some(names) = taken(&declarator.name) else { return vec![declarator] };

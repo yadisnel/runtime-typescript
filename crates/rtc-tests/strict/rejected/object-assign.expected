@@ -14,4 +14,12 @@ error[strict::object-assign]: 'Object.assign' with a list of objects gives field
    |
    = help: Build a new object with a spread: `{ ...a, ...b }`.
 
-2 errors
+error[strict::object-assign]: the type of this 'Object.assign' says 'number' for 'port', whose value may be a 'string | number'
+  --> src/main.ts:13:41
+   |
+13 | console.log(Object.assign({}, defaults, wider).port);
+   |                                         ^^^^^ gives 'port'
+   |
+   = help: Build a new object with a spread: `{ ...a, ...b }`.
+
+3 errors

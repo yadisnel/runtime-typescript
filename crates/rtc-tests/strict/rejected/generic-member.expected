@@ -14,4 +14,28 @@ error[strict::generic-member]: nothing tells the types of the generic function '
    |
    = help: Write a class with the method and make an object of it, or give a type to what holds the function, as in `const held: (value: number) => number = same`.
 
-2 errors
+error[strict::generic-member]: nothing tells the types of the generic function 'from'
+  --> src/main.ts:16:9
+   |
+16 | const { from } = Array;
+   |         ^^^^ write a function that calls it
+   |
+   = help: Write a class with the method and make an object of it, or give a type to what holds the function, as in `const held: (value: number) => number = same`.
+
+error[strict::generic-member]: nothing tells the types of the generic function 'Response.json'
+  --> src/main.ts:18:16
+   |
+18 | const answer = Response.json;
+   |                ^^^^^^^^^^^^^ write a function that calls it
+   |
+   = help: Write a class with the method and make an object of it, or give a type to what holds the function, as in `const held: (value: number) => number = same`.
+
+error[strict::generic-member]: nothing tells the types of the generic function 'map'
+  --> src/main.ts:26:9
+   |
+26 | const { map } = new Box(1);
+   |         ^^^ write a function that calls it
+   |
+   = help: Write a class with the method and make an object of it, or give a type to what holds the function, as in `const held: (value: number) => number = same`.
+
+5 errors

@@ -10,6 +10,11 @@ function moved(place: Place, by: { readonly x: number } | undefined): { x: numbe
 
 const base = { size: 1, label: "base" };
 
+/** The first object has a value that the result has no room for, and another one takes its place. */
+function numbered(name: string | number, by: { readonly name: number }): { name: number; size: number } {
+  return Object.assign({ name, size: 1 }, by);
+}
+
 export function run(): string {
   const two = Object.assign({}, { a: 1 }, { b: "two" });
   const copy = Object.assign({}, base);
@@ -22,5 +27,6 @@ export function run(): string {
     JSON.stringify(kept),
     JSON.stringify(moved({ x: 1, name: "here" }, { x: 5 })),
     JSON.stringify(moved({ x: 1 }, undefined)),
+    `${numbered("text", { name: 5 }).name + 1} ${JSON.stringify(numbered(2, { name: 3 }))}`,
   ].join("\n");
 }

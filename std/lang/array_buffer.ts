@@ -95,7 +95,7 @@ export class ArrayBuffer {
     this.#bytes = newBytes(size, this.#room);
   }
 
-  static isView<Value>(value: Value): boolean {
+  static isView(value: unknown): boolean {
     return value instanceof View;
   }
 
