@@ -70,7 +70,7 @@ const PROJECT: &[Step] = &[
     ("build --emit ir", DONE, ".rt/ir"),
     ("build --timings --out other", DONE, "other/site"),
     ("build --target windows-x64", USAGE, "windows-x64"),
-    ("doc", FAILED, "nothing to document"),
+    ("doc", DONE, ".rt/doc/index.html"),
     ("tls status", FAILED, "no table `[tls]`"),
     ("unpack rt.toml", FAILED, "wrong archive"),
     ("tree", DONE, "site"),
