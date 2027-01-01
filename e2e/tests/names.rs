@@ -14,8 +14,6 @@ use rt_e2e::toolchain::{Toolchain, done};
 /// since `/etc/resolv.conf` has no ports.
 const SERVER: &str = "127.0.0.54";
 const PORT: u16 = 53;
-/// Runs `$2` with the file `$1` as its `/etc/resolv.conf`, which the rest of the machine does not see.
-const WITH_FILE: &str = "mount --bind \"$1\" /etc/resolv.conf && exec timeout 60 \"$2\"";
 
 /// The types of records, RFC 1035 (3.2.2), RFC 3596 and RFC 2782.
 const A: u16 = 1;
@@ -119,11 +117,13 @@ fn serve() {
 fn a_program_reads_each_type_of_record() {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR"));
     let program = Toolchain::install(folder).program("names", &folder.join("names"));
-    let file = folder.join("names-resolv.conf");
-    fs::write(&file, format!("nameserver {SERVER}\n")).expect("a file");
+    // The program sees this folder as the whole machine, with a `/etc/resolv.conf` of its own.
+    let root = folder.join("names-root");
+    fs::create_dir_all(root.join("etc")).expect("a folder");
+    fs::write(root.join("etc/resolv.conf"), format!("nameserver {SERVER}\n")).expect("a file");
+    fs::copy(&program, root.join("names")).expect("the program");
     serve();
-    let mut command = Command::new("unshare");
-    command.args(["--user", "--map-root-user", "--mount", "sh", "-c", WITH_FILE, "names"]).arg(&file).arg(&program);
-    command.env("RT_CORES", "1");
+    let mut command = Command::new("timeout");
+    command.args(["60", "chroot"]).arg(&root).arg("/names").env("RT_CORES", "1");
     assert_eq!(String::from_utf8_lossy(&done(&mut command).stdout), EXPECTED);
 }
