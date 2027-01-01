@@ -31,11 +31,18 @@ function Steps({ person }: { person: string }): JSX.Element {
     await say(`an answer to another question: ${await sendAnswer(answer)}`);
   };
 
+  const all = async (): Promise<void> => {
+    try {
+      await steps();
+    } catch (error) {
+      await say(String(error));
+    }
+    await say("end");
+    setStep("done");
+  };
+
   onMount(() => {
-    steps()
-      .catch((error: unknown) => say(String(error)))
-      .then(() => say("end"))
-      .finally(() => setStep("done"));
+    all().catch((error: unknown) => setStep(String(error)));
   });
   return <p>{step()}</p>;
 }

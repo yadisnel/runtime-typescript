@@ -2,6 +2,7 @@
 // `/cases?server=` answers what the suite at an address says of each of its cases with the client.
 import type { Ctx } from "rt:http";
 import { json } from "rt:json";
+import { log } from "rt:log";
 import { ws } from "rt:ws";
 
 /** The largest message of the suite, which waits for its client whole. */
@@ -33,8 +34,9 @@ async function answer(url: string): Promise<void> {
     for await (const message of socket) {
       await socket.send(message);
     }
-  } catch {
+  } catch (error) {
     // Many cases break the protocol on purpose: the suite says whether the client did right.
+    log.debug("the case ended", { error });
   }
 }
 

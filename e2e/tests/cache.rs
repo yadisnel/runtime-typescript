@@ -129,7 +129,8 @@ fn cache_headers(client: &mut Client) {
 
 /// Who edits sees in both processes what the file has now, and nobody else does.
 fn drafts(clients: &mut [Vec<Client>; 2], source: &Path, published: &str) {
-    let on = shown(&mut clients[0][0], "/draft", "");
+    assert_eq!(clients[0][0].get("/draft").status, 401, "who does not know the secret");
+    let on = shown(&mut clients[0][0], "/draft?secret=a%20secret%20of%20the%20editor", "");
     let cookie = on.header("set-cookie").and_then(|cookie| cookie.split(';').next()).expect("a cookie");
     assert!(cookie.starts_with("__Host-rt-draft="), "{cookie}");
     fs::write(source, "a draft").expect("the file of the program");

@@ -5,9 +5,9 @@ import { sqlite } from "rt:sqlite";
 
 const db = sqlite.open(":memory:");
 
-const total = cached(async (): Promise<number> => {
-  const rows = await db.sql<{ total: number }>`select 3 as total`;
-  return rows[0]?.total ?? 0;
+const count = cached(async (): Promise<number> => {
+  const rows = await db.sql<{ people: number }>`select 3 as people`;
+  return rows[0]?.people ?? 0;
 });
 
-export const people = query(async () => await total());
+export const people = query(async () => await count());

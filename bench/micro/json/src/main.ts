@@ -8,7 +8,7 @@ const ROUNDS = 7;
 interface Line {
   sku: string;
   count: number;
-  price: number;
+  grams: number;
 }
 
 interface Order {
@@ -25,7 +25,7 @@ function order(id: number): Order {
     (_, place) => ({
       sku: `SKU-${id}-${place}`,
       count: place + 1,
-      price: (id % 97) + 0.25 * place,
+      grams: (id % 97) + 0.25 * place,
     }),
   );
   return {

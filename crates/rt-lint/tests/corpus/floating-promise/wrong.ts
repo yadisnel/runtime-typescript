@@ -12,5 +12,7 @@ export async function run(ready: boolean): Promise<void> {
 }
 export function later(): void {
   save(6); // finds lint::floating-promise
+  save(8).catch(String).then((n) => n); // finds lint::floating-promise
+  save(9).finally(() => 0); // finds lint::floating-promise
 }
 save(7); // finds lint::floating-promise

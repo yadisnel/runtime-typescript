@@ -1,11 +1,12 @@
 //! `lint::floating-promise` and `lint::await-in-loop`.
 
 use rtc_diag::{Code, Diagnostic};
-use rtc_swc::ast::{Expr, Function, Stmt, UnaryOp};
+use rtc_swc::ast::{Callee, Expr, Function, Stmt, UnaryOp};
 use rtc_swc::common::{Span, Spanned};
 use rtc_syntax::walk::{self, Visit};
 
 use crate::module::{Module, bare, bounds, first_word, offset};
+use crate::names::member_name;
 use crate::nodes::Dropped;
 
 /// A promise that nobody waits for.
@@ -17,11 +18,24 @@ pub fn floating(module: &Module<'_>, out: &mut Vec<Diagnostic>) {
             Expr::Unary(unary) if unary.op == UnaryOp::Void => &unary.arg,
             _ => dropped.expr,
         };
-        if module.is_promise(value) {
+        if module.is_promise(value) && !is_handled(value) {
             let message = "nobody waits for this promise";
             let found = module.finding(Code::LintFloatingPromise, message, value.span(), "its errors are lost");
             out.push(if dropped.awaits { awaited(module, found, dropped, value) } else { found });
         }
+    }
+}
+
+/// Whether a function of the program takes the error of the promise: the one of `catch`, or the second of `then`.
+fn is_handled(promise: &Expr) -> bool {
+    let Expr::Call(call) = bare(promise) else { return false };
+    let Callee::Expr(callee) = &call.callee else { return false };
+    let Expr::Member(member) = bare(callee) else { return false };
+    match member_name(&member.prop) {
+        Some("catch") => !call.args.is_empty(),
+        Some("then") => call.args.len() > 1,
+        Some("finally") => is_handled(&member.obj),
+        _ => false,
     }
 }
 

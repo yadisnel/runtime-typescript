@@ -99,8 +99,9 @@ Code after `return`, `throw`, `break` or `continue`, also when they are in both 
 severity: error
 ```
 
-A promise neither awaited, returned, stored nor passed to `ctx.waitUntil`. `void` before it is a finding too. `rt fix`
-writes `await` where the function or the module admits it.
+A promise neither awaited, returned, stored nor passed to `ctx.waitUntil`. `void` before it is a finding too. One whose
+error goes to a function, as in `save().catch(report)` or `save().then(next, report)`, is not. `rt fix` writes `await`
+where the function or the module admits it.
 
 ### `lint::await-in-loop`
 
