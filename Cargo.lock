@@ -177,6 +177,7 @@ dependencies = [
  "rt-project",
  "rtc-analysis",
  "rtc-content",
+ "rtc-diag",
  "rtc-swc",
  "rtc-syntax",
  "rtc-types",

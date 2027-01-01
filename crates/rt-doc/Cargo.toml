@@ -22,6 +22,7 @@ rt-lsp = { path = "../rt-lsp" }
 rt-project = { path = "../rt-project" }
 rtc-analysis = { path = "../rtc-analysis" }
 rtc-content = { path = "../rtc-content" }
+rtc-diag = { path = "../rtc-diag" }
 rtc-swc = { path = "../rtc-swc" }
 rtc-syntax = { path = "../rtc-syntax" }
 rtc-types = { path = "../rtc-types" }

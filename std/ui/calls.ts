@@ -55,12 +55,17 @@ function onlyInBrowser(): never {
  * Calls an action of the server, and tells how its calls go.
  * @example
  * ```ts
+ * // src/like.server.ts
  * import { action } from "rt:http";
- * const like = action((_ctx, post: number) => post + 1);
+ * export const like = action((_ctx, post: number) => post + 1);
+ * // src/like.tsx
+ * import { island } from "rt:ui";
+ * import { like } from "./like.server.ts";
  * function Like() {
  *   const [send, { pending, result }] = useAction(like);
  *   return <button disabled={pending()} onClick={() => { void send(1); }}>{result() ?? 0}</button>;
  * }
+ * export const LiveLike = island(Like);
  * ```
  */
 export function useAction<I, O>(_action: Callable<I, O>): ActionCall<I, O> {
@@ -73,12 +78,17 @@ export function useAction<I, O>(_action: Callable<I, O>): ActionCall<I, O> {
  * without JavaScript, the page has the state after it.
  * @example
  * ```ts
+ * // src/add.server.ts
  * import { action } from "rt:http";
- * const add = action((_ctx, count: number) => count);
+ * export const add = action((_ctx, count: number) => count);
+ * // src/cart.tsx
+ * import { island } from "rt:ui";
+ * import { add } from "./add.server.ts";
  * function Cart() {
  *   const [total, submit, pending] = useActionState(add, 0, (sum, count) => sum + count);
  *   return <button disabled={pending()} onClick={() => { void submit(1); }}>{total()}</button>;
  * }
+ * export const LiveCart = island(Cart);
  * ```
  */
 export function useActionState<I, O, S>(
@@ -97,8 +107,12 @@ export function useActionState<I, O, S>(
  * A state with the changes that the server has not made yet, which go away when their action ends.
  * @example
  * ```ts
+ * // src/save.server.ts
  * import { action } from "rt:http";
- * const save = action((_ctx, text: string) => text);
+ * export const save = action((_ctx, text: string) => text);
+ * // src/notes.tsx
+ * import { island } from "rt:ui";
+ * import { save } from "./save.server.ts";
  * function Notes(props: { notes: string[] }) {
  *   const [shown, add] = useOptimistic(() => props.notes, (all, text: string) => [...all, text]);
  *   const [send] = useAction(save);
@@ -108,6 +122,7 @@ export function useActionState<I, O, S>(
  *   };
  *   return <button onClick={write}>{shown().length}</button>;
  * }
+ * export const LiveNotes = island(Notes);
  * ```
  */
 export function useOptimistic<S, A>(state: () => S, _apply: (state: S, change: A) => S): [
@@ -176,6 +191,7 @@ export interface UploadProgress {
  * How much of `form` has gone while an action that got its `FormData` runs, and `null` when none does.
  * @example
  * ```ts
+ * import { type JSX } from "rt:ui";
  * import { formAction } from "rt:http";
  * const keep = formAction(async (ctx, _input: { title: string }) => {
  *   const photo = (await ctx.req.formData()).get("photo");

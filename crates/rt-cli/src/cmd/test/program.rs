@@ -258,7 +258,11 @@ fn of_examples(files: &[String], examples: &[Examples]) -> Vec<(String, String)>
         modules.push(beginning(at, &module.path));
         let _ = writeln!(main, "import \"./file{at}.ts\";");
         for (number, program) in module.programs.iter().enumerate() {
-            let name = format!("example{at}_{number}.{}", program.extension);
+            let folder = format!("example{at}_{number}");
+            let beside = program.beside.iter().map(|(path, code)| (format!("{folder}/{path}"), code.clone()));
+            modules.extend(beside);
+            let alone = || format!("{folder}.{}", program.extension);
+            let name = program.path.as_ref().map_or_else(alone, |path| format!("{folder}/{path}"));
             let _ = writeln!(main, "import \"./{name}\";");
             modules.push((name, program.code.clone()));
         }
@@ -288,9 +292,9 @@ fn modules(files: &[String], kind: Kind, application: Option<String>) -> Vec<(St
 
 /// Writes the modules that have changed, so that the executable of the others is still that of the last time.
 fn write(folder: &Path, modules: &[(String, String)]) -> io::Result<()> {
-    fs::create_dir_all(folder)?;
     for (name, code) in modules {
         let path = folder.join(name);
+        fs::create_dir_all(path.parent().unwrap_or(folder))?;
         if fs::read(&path).ok().as_deref() != Some(code.as_bytes()) {
             fs::write(path, code)?;
         }
@@ -306,7 +310,8 @@ mod tests {
     #[test]
     fn the_examples_of_a_module_go_behind_its_name() {
         let one = |path: &str, extensions: &[&'static str]| {
-            let programs = extensions.iter().map(|extension| Program { code: "f();".to_owned(), extension });
+            let program = |extension| Program { code: "f();".to_owned(), extension, path: None, beside: Vec::new() };
+            let programs = extensions.iter().map(|extension| program(extension));
             Examples { path: path.to_owned(), programs: programs.collect() }
         };
         let examples = [one("src/a.ts", &["ts"]), one("src/b.ts", &["ts", "tsx"])];
@@ -316,6 +321,18 @@ mod tests {
         let main = "import { main } from \"rt:test/runner\";\nimport \"./file0.ts\";\nimport \"./example0_0.ts\";\n\
                     import \"./example0_1.tsx\";\n\nawait main();\n";
         assert_eq!(modules[3].1, main);
+    }
+
+    #[test]
+    fn an_example_of_several_files_has_a_folder() {
+        let beside = vec![("src/a.server.ts".to_owned(), "a();".to_owned())];
+        let path = Some("src/use.tsx".to_owned());
+        let programs = vec![Program { code: "f();".to_owned(), extension: "tsx", path, beside }];
+        let modules = of_examples(&["src/b.ts".to_owned()], &[Examples { path: "src/b.ts".to_owned(), programs }]);
+        let names: Vec<&str> = modules.iter().map(|(name, _)| name.as_str()).collect();
+        assert_eq!(names, ["file0.ts", "example0_0/src/a.server.ts", "example0_0/src/use.tsx", "main.ts"]);
+        assert!(modules[3].1.contains("import \"./example0_0/src/use.tsx\";\n"), "{}", modules[3].1);
+        assert!(!modules[3].1.contains("a.server.ts"), "{}", modules[3].1);
     }
 
     #[test]

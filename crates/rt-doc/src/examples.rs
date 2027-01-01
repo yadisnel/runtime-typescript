@@ -1,4 +1,5 @@
-//! The examples of the comments as programs: each one is a module with a test that runs its code.
+//! The examples of the comments as programs: each one is a module with a test that runs its code. One of several files
+//! names each of them in a comment (`// src/likes.server.ts`), and the last one has the test.
 
 use std::collections::HashSet;
 use std::fmt::Write as _;
@@ -8,6 +9,7 @@ use rt_json_core::{Value, to_string};
 use rt_lint::names::str_text;
 use rt_lsp::handlers::bytes_of;
 use rt_lsp::outline::What;
+use rtc_diag::examples::files;
 use rtc_swc::ast::{ImportSpecifier, ModuleDecl, ModuleItem, Stmt};
 use rtc_syntax::parse::{FileKind, parse_whole};
 
@@ -34,6 +36,10 @@ pub struct Program {
     pub code: String,
     /// The extension of its file: `tsx` when it has elements.
     pub extension: &'static str,
+    /// The path of its file, when it has others, which are in `beside`.
+    pub path: Option<String>,
+    /// The paths of its other files, each with its code.
+    pub beside: Vec<(String, String)>,
 }
 
 /// The extension of the file of some code: `tsx` when only that makes it right.
@@ -56,14 +62,29 @@ pub fn examples(package: &Package, import_of: &dyn Fn(&ModuleDoc) -> Option<Stri
                 for (at, code) in item.comment.examples.iter().enumerate() {
                     let number = if count == 1 { String::new() } else { format!(" {}", at + 1) };
                     let title = format!("example{number} of {}", item.name);
-                    let code = program(code, &title, &Around { module, names: &names });
-                    programs.push(Program { extension: extension(&code), code });
+                    programs.push(example(code, &title, (module, &names)));
                 }
             }
         }
         (!programs.is_empty()).then(|| Examples { path: module.path.clone(), programs })
     };
     package.modules.iter().filter_map(of_module).collect()
+}
+
+/// Whether an example has several files.
+fn has_files(code: &str) -> bool {
+    files(&code.lines().collect::<Vec<_>>()).len() > 1
+}
+
+/// The example `code` as a program.
+fn example(code: &str, title: &str, (module, names): (&ModuleDoc, &[(&str, String)])) -> Program {
+    let mut beside = files(&code.lines().collect::<Vec<_>>());
+    let own = beside.pop().filter(|_| !beside.is_empty());
+    // The one of several files has a folder, from which the project is farther.
+    let up = own.as_ref().map_or_else(String::new, |(path, _)| "../".repeat(path.split('/').count()));
+    let (path, code) = own.map_or((None, code.to_owned()), |(path, code)| (Some(path), code));
+    let code = program(&code, title, &Around { module, names, up });
+    Program { extension: extension(&code), code, path, beside }
 }
 
 /// The modules that an import can name, each with what it writes.
@@ -92,7 +113,7 @@ pub struct Told {
 }
 
 /// The examples of a project that say what they write: every call of `console.log` has it in a comment at the end of its
-/// line. Those with elements or with tests of their own are not among them.
+/// line. Those with elements, with tests of their own or with several files are not among them.
 #[must_use]
 pub fn told(package: &Package, import_of: &dyn Fn(&ModuleDoc) -> Option<String>) -> Vec<Told> {
     let names = names_of(package, import_of);
@@ -101,10 +122,12 @@ pub fn told(package: &Package, import_of: &dyn Fn(&ModuleDoc) -> Option<String>)
         let own = module.items.iter().filter(|item| item.from.is_none());
         for item in own.flat_map(|item| std::iter::once(item).chain(&item.members)) {
             for code in &item.comment.examples {
-                let Some(output) = output_of(code).filter(|_| !makes_tests(code) && extension(code) == "ts") else {
+                let Some(output) =
+                    output_of(code).filter(|_| !makes_tests(code) && extension(code) == "ts" && !has_files(code))
+                else {
                     continue;
                 };
-                let (top, body) = parts(code, &Around { module, names: &names });
+                let (top, body) = parts(code, &Around { module, names: &names, up: String::new() });
                 // With a number, since `ok` and `Ok` are one file in some systems.
                 let name = format!("{}-{}-{}", module.name, item.name, out.len());
                 let name = name.replace(|c: char| !c.is_alphanumeric(), "-");
@@ -128,11 +151,15 @@ struct Around<'a> {
     module: &'a ModuleDoc,
     /// What an import of each module of the project writes.
     names: &'a [(&'a str, String)],
+    /// The way from the folder of the example to that of the others.
+    up: String,
 }
 
 impl Around<'_> {
-    fn import_of(&self, module: &str) -> Option<&str> {
-        self.names.iter().find(|(name, _)| *name == module).map(|(_, import)| import.as_str())
+    fn import_of(&self, module: &str) -> Option<String> {
+        let (_, import) = self.names.iter().find(|(name, _)| *name == module)?;
+        let up = if import.starts_with('.') { self.up.as_str() } else { "" };
+        Some(format!("{up}{import}"))
     }
 }
 
@@ -172,7 +199,7 @@ fn split(code: &str, around: &Around<'_>) -> (String, String, HashSet<String>) {
             }));
             if let Some(from) = around.import_of(str_text(&import.src)) {
                 let at = bytes_of(&*import.src);
-                text.replace_range(at.start - range.start..at.end - range.start, &quoted(from));
+                text.replace_range(at.start - range.start..at.end - range.start, &quoted(&from));
             }
         }
         top.push_str(text.trim());
@@ -203,7 +230,7 @@ fn parts(code: &str, around: &Around<'_>) -> (String, String) {
     }
     let mut out = top;
     if let Some(from) = around.import_of(&around.module.name).filter(|_| !names.is_empty()) {
-        let _ = writeln!(out, "import {{ {} }} from {};", names.join(", "), quoted(from));
+        let _ = writeln!(out, "import {{ {} }} from {};", names.join(", "), quoted(&from));
     }
     (out, body.trim().to_owned())
 }
@@ -238,7 +265,7 @@ fn words(code: &str) -> HashSet<&str> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Around, extension, output_of, program};
+    use super::{Around, example, extension, output_of, program};
     use crate::comment::Comment;
     use crate::package::{Item, ModuleDoc};
     use rt_lsp::outline::What;
@@ -254,7 +281,7 @@ mod tests {
         let items = items.into_iter().chain(of_space).collect();
         let module = ModuleDoc { name: "sizes".to_owned(), path: "src/mod.ts".to_owned(), text: String::new(), items };
         let names = [("sizes", "../../src/mod.ts".to_owned())];
-        program(code, "example of half", &Around { module: &module, names: &names })
+        program(code, "example of half", &Around { module: &module, names: &names, up: String::new() })
     }
 
     #[test]
@@ -265,6 +292,22 @@ mod tests {
                      testOfExample(\"example of half\", async () => {\n\
                      const size: Size = { n: half(4) };\nconsole.log(size.other);\n});\n";
         assert_eq!(made(code), whole);
+    }
+
+    #[test]
+    fn an_example_has_the_files_that_it_names() {
+        let items = vec![item("half", What::Function)];
+        let module = ModuleDoc { name: "sizes".to_owned(), path: "src/mod.ts".to_owned(), text: String::new(), items };
+        let names = [("sizes", "../../../src/mod.ts".to_owned())];
+        let code = "// src/four.ts\nexport const four = 4;\n// src/use.tsx\nimport { four } from \"./four.ts\";\n\
+                    export const shown = <p>{half(four)}</p>;\n";
+        let made = example(code, "example of half", (&module, &names));
+        assert_eq!(made.beside, [("src/four.ts".to_owned(), "export const four = 4;\n".to_owned())]);
+        assert_eq!((made.path.as_deref(), made.extension), (Some("src/use.tsx"), "tsx"));
+        assert!(made.code.contains("import { half } from \"../../../../../src/mod.ts\";\n"), "{}", made.code);
+        let alone = example("half(4);\n", "example of half", (&module, &names));
+        assert!(alone.path.is_none() && alone.beside.is_empty());
+        assert!(alone.code.contains("import { half } from \"../../../src/mod.ts\";\n"), "{}", alone.code);
     }
 
     #[test]

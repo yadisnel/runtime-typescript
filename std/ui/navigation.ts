@@ -63,9 +63,11 @@ const router: Router = {
  * `Router` has the same for the routes of the program, whose addresses the compiler checks.
  * @example
  * ```ts
+ * import { island } from "rt:ui";
  * function Next() {
  *   return <button onClick={() => navigate("/second")}>Next</button>;
  * }
+ * export const LiveNext = island(Next);
  * ```
  */
 export async function navigate(_url: string, _options?: { replace?: boolean }): Promise<void> {
@@ -76,10 +78,12 @@ export async function navigate(_url: string, _options?: { replace?: boolean }): 
  * What takes an island to another page. Its functions run in the browser: in a handler or in an effect.
  * @example
  * ```ts
+ * import { island } from "rt:ui";
  * function Next() {
  *   const { navigate } = useRouter();
  *   return <button onClick={() => navigate("/second")}>Next</button>;
  * }
+ * export const LiveNext = island(Next);
  * ```
  */
 export function useRouter(): Router {

@@ -89,6 +89,8 @@ pub struct GraphDiagnostic {
 pub struct Graph {
     /// Every reachable module.
     pub modules: Vec<GraphModule>,
+    /// Whether the project is the library, whose modules are its own.
+    pub is_library: bool,
     /// The entry points, by module.
     pub entries: Vec<usize>,
     /// The order in which the modules that run initialize.
@@ -148,7 +150,7 @@ pub fn build_with<'a>(
     found: &Entries,
     pool: &dyn Pool<'a>,
 ) -> Graph {
-    let mut graph = Graph::default();
+    let mut graph = Graph { is_library: context.is_std, ..Graph::default() };
     let mut ids: HashMap<(Root, String), usize> = HashMap::new();
     let mut queue = VecDeque::new();
     for entry in &found.entries {

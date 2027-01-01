@@ -137,7 +137,11 @@ export function Dynamic<P extends object, E extends Child>(
  * Never renders on the server.
  * @example
  * ```ts
- * const dialog = <Portal mount="#dialogs"><p>Saved</p></Portal>;
+ * import { island } from "rt:ui";
+ * function Notice() {
+ *   return <Portal mount="#dialogs"><p>Saved</p></Portal>;
+ * }
+ * export const LiveNotice = island(Notice);
  * ```
  */
 export function Portal(_props: { mount?: string; children: Element }): Element {

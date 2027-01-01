@@ -224,7 +224,7 @@ pub(crate) fn built(
     let records = records_of(project)?;
     let (graph, Typed { mut checked, ids: typed, origins }) = with_rows(graph, &mut sources, router, &records);
     found.extend(of_checks(&mut checked, &typed, &origins, &broken));
-    let text_of = |file: usize| Written { name: name(&graph.modules[typed[file]]), text: &sources[typed[file]].text };
+    let text_of = |file: usize| Written { name: name(&graph, typed[file]), text: &sources[typed[file]].text };
     let own = own_files(&graph, &typed);
     let browser = islands::browser(&mut checked, (&own, &typed, &text_of), (context, files, &graph), making, project);
     found.extend(browser.misfits.into_iter().map(|misfit| of_misfit(misfit, &typed)));
@@ -510,7 +510,7 @@ fn check(graph: &mut Graph, sources: &[Source], router: Option<Router>, rows: &Q
     };
     let ids: Vec<usize> = (0..graph.modules.len()).filter(|id| typed(&graph.modules[*id])).collect();
     let place: HashMap<usize, usize> = ids.iter().enumerate().map(|(place, id)| (*id, place)).collect();
-    let names: Vec<String> = ids.iter().map(|id| checker_name(&graph.modules[*id])).collect();
+    let names: Vec<String> = ids.iter().map(|id| checker_name(graph, *id)).collect();
     // The files of `std/` that the types of the rows name.
     let is_named = |id: &&usize| !rows.is_empty() && graph.modules[**id].root == Root::Std;
     let of_rows: Vec<(String, usize)> =
@@ -532,7 +532,7 @@ fn check(graph: &mut Graph, sources: &[Source], router: Option<Router>, rows: &Q
     // The module of the error classes, which the checker adds after them, has its own name.
     for module in &mut checked.program.modules {
         if let Some(id) = ids.get(module.file) {
-            module.name = name(&graph.modules[*id]);
+            module.name = name(graph, *id);
         }
     }
     Typed { checked, ids, origins: router.map(|router| router.origins).unwrap_or_default() }
@@ -561,19 +561,30 @@ fn message(d: &rtc_types::Diagnostic) -> String {
 
 /// The name of a module for the type checker: that of a module of the project is its path from `src`, by which the
 /// checker knows `src/main.ts`.
-fn checker_name(module: &GraphModule) -> String {
+fn checker_name(graph: &Graph, id: usize) -> String {
+    let module = &graph.modules[id];
     match &module.root {
+        Root::Project if is_of_library(graph, id) => name(graph, id),
         Root::Project if module.entry == Some(EntryKind::Script) => format!("{SCRIPT}{}", module.path),
         Root::Project => module.path.strip_prefix("src/").map_or_else(|| format!("../{}", module.path), str::to_owned),
-        Root::Std | Root::Dependency(_) => name(module),
+        Root::Std | Root::Dependency(_) => name(graph, id),
     }
 }
 
-/// The name of a module in the graph.
-fn name(module: &GraphModule) -> String {
+/// Whether the module `id` is one that the library gives to the programs. The library is a project too, and what the
+/// commands write in its hidden folder is a program that uses it.
+fn is_of_library(graph: &Graph, id: usize) -> bool {
+    let module = &graph.modules[id];
+    let is_own = graph.is_library && module.root == Root::Project && !module.path.starts_with('.');
+    module.root == Root::Std || is_own
+}
+
+/// The name of the module `id` of the graph.
+fn name(graph: &Graph, id: usize) -> String {
+    let module = &graph.modules[id];
     match &module.root {
-        Root::Project => module.path.clone(),
-        Root::Std => format!("rt:{}", module.path),
+        _ if is_of_library(graph, id) => format!("rt:{}", module.path),
+        Root::Project | Root::Std => module.path.clone(),
         Root::Dependency(name) => format!("{name}/{}", module.path),
     }
 }
@@ -582,7 +593,7 @@ impl Analysis {
     /// The names of the files of the checked program.
     #[must_use]
     pub fn names(&self) -> Vec<String> {
-        self.typed.iter().map(|id| name(&self.graph.modules[*id])).collect()
+        self.typed.iter().map(|id| name(&self.graph, *id)).collect()
     }
 
     /// The files of the checked program, with the names of [`names`](Self::names).
@@ -604,9 +615,9 @@ impl Analysis {
                 (None, true) => "",
                 (None, false) => " (types only)",
             };
-            let _ = writeln!(out, "{}{entry}", name(&modules[id]));
+            let _ = writeln!(out, "{}{entry}", name(&self.graph, id));
             for edge in &modules[id].imports {
-                let target = edge.target.map_or("not found".to_owned(), |target| name(&modules[target]));
+                let target = edge.target.map_or("not found".to_owned(), |target| name(&self.graph, target));
                 let _ = writeln!(out, "  {} -> {target}", edge.specifier);
             }
         }

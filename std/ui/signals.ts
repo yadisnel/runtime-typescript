@@ -97,6 +97,7 @@ export function untrack<T>(f: () => T): T {
  * Never runs on the server.
  * @example
  * ```ts
+ * import { island } from "rt:ui";
  * function Clock() {
  *   const [turns, setTurns] = signal(0);
  *   effect(() => {
@@ -105,6 +106,7 @@ export function untrack<T>(f: () => T): T {
  *   });
  *   return <p>{turns()}</p>;
  * }
+ * export const LiveClock = island(Clock);
  * ```
  */
 export function effect(_f: () => void | (() => void)): void {}
@@ -113,10 +115,12 @@ export function effect(_f: () => void | (() => void)): void {}
  * Never runs on the server.
  * @example
  * ```ts
+ * import { island } from "rt:ui";
  * function Search() {
  *   onMount(() => console.log("the search is in the page"));
  *   return <input type="search" />;
  * }
+ * export const LiveSearch = island(Search);
  * ```
  */
 export function onMount(_f: () => void | (() => void)): void {}
