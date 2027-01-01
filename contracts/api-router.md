@@ -99,7 +99,8 @@ The browser does not know the routes, so it says what it has on the screen and t
   the hash of the file of its page, the values of the path and the query. A layout inside a slot has no marks of its own.
 - The layouts of the page of an error have no values of the path. Those of a folder with parameters have no marks there.
 - The router asks for the address of the link with `_rt_segments` in its query, whose value has those marks from the
-  outside in, with commas between them, encoded once. The program never sees that name in `ctx.url` nor in `ctx.query`.
+  outside in, with commas between them, encoded once. The program never sees that name in `ctx.url` nor in `ctx.query`, and
+  the redirects of `routing` leave it out of their `Location`.
 - The server compares the list with the layouts of the new page. It leaves out the ones at the start that are equal, and what
   goes is all that the last of them has inside, with the slots of those layouts that show something else. A `_template.tsx` is
   made again on each navigation, so nothing below the first one is left out.

@@ -120,6 +120,20 @@ fn a_path_has_one_form_at_its_end() {
 }
 
 #[test]
+fn a_redirect_does_not_repeat_what_the_router_of_the_browser_says() {
+    let (bare, closed) = (routing("", "never"), routing("/app", "always"));
+    let to = |target| found(&bare, target, &[]);
+    assert_eq!(to("/a/?_rt_segments=b%2C1"), "308 /a");
+    assert_eq!(to("/a/?x=1&_rt_segments=b&y=_rt_segments=2"), "308 /a?x=1&y=_rt_segments=2");
+    assert_eq!(to("/docs/a?x=1&_rt_segments=b"), "307 https://docs.example.com/a?from=a&x=1#top");
+    assert_eq!(to("/go/here?_rt_segments=b"), "307 /here");
+    assert_eq!(found(&closed, "/app/a?_rt_segments=b", &[]), "308 /app/a/");
+    // The program answers with the parts that it says.
+    assert_eq!(to("/a?_rt_segments=b"), "/a?_rt_segments=b");
+    assert_eq!(to("/api/v1/users?_rt_segments=b"), "/users?api=v1&_rt_segments=b");
+}
+
+#[test]
 fn no_path_sends_to_another_host() {
     let never = routing("", "never");
     assert_eq!(found(&never, "//evil.example/", &[]), "308 /evil.example");

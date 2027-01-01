@@ -191,7 +191,8 @@ const own = {
     const isMoved = pathname === "/old";
     return Object.defineProperties(answer, {
       redirected: { value: isMoved },
-      url: { value: isMoved ? url.replace("/old", "/new") : url },
+      // The server leaves out what the router says in the query.
+      url: { value: isMoved ? url.replace("/old", "/new").replace(/._rt_segments=[^&]*/, "") : url },
     });
   },
 };

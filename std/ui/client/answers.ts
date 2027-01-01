@@ -4,7 +4,6 @@ import { ELEMENT } from "./elements.ts";
 import { onScreen } from "./marks.ts";
 
 /** The nonce of the scripts and the styles of an answer, in its policy. */
-const SEGMENTS = /[?&]_rt_segments=[^&]*/;
 const NONCE = /nonce-([^\x27]+)/;
 /** How long the page of a link waits for its click. */
 const FRESH_MILLIS = 30_000;
@@ -20,7 +19,7 @@ export class Answer {
   /** What the page intercepts: 1 when it is in a slot, 0 when it is not, and empty for the page of the address. */
   readonly over: string;
   readonly hasTransition: boolean;
-  /** Another address, when the server sends the browser there. */
+  /** Another address, when the server sends the browser there; empty when it does not. */
   readonly moved: string;
   readonly since: number = Date.now();
   /** Whether the connection ended before the page. */
@@ -34,8 +33,7 @@ export class Answer {
     this.nonce = NONCE.exec(headers.get("content-security-policy") ?? "")?.[1] ?? "";
     this.over = headers.get("rt-over") ?? "";
     this.hasTransition = headers.has("rt-transition");
-    // The server keeps the query of the address that it was asked for.
-    this.moved = redirected ? url.replace(SEGMENTS, "") : "";
+    this.moved = redirected ? url : "";
   }
 
   /** Reads the page without running anything of it. */

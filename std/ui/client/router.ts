@@ -228,13 +228,12 @@ async function visit(to: URL, change: Change): Promise<void> {
   if (!isNow()) {
     return;
   }
-  if (answer !== null && answer.moved !== "" && new URL(answer.moved).origin === to.origin) {
-    // The server sent the browser to another page, which it gave whole.
+  const moved = answer?.moved ?? "";
+  if (moved !== "") {
+    // The server sent the browser to another page, which it gave whole, or to another site.
     const next = change.history === "none" ? "replace" : change.history;
-    const moved = new URL(answer.moved);
     // The server never sees the place of the page that the person asked for.
-    moved.hash ||= to.hash;
-    await visit(moved, { ...change, history: next });
+    await visit(new URL(moved + to.hash), { ...change, history: next });
     return;
   }
   const swap = answer === null || answer.mark === "" ? null : new Swap(answer, watch);

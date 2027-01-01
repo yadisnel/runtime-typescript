@@ -136,7 +136,7 @@ impl Routing {
         let (path, query) = request.target.split_once('?').map_or((&*request.target, None), |(p, q)| (p, Some(q)));
         let Some(own) = self.without_base(path) else { return Found::Answer(Response::problem(NOT_FOUND)) };
         if let Some(canonical) = self.canonical(own) {
-            let location = with_query(&format!("{}{canonical}", self.base_path), query);
+            let location = with_query(&format!("{}{canonical}", self.base_path), of_page(query).as_deref());
             return Found::Answer(redirect(PERMANENT, &location));
         }
         let found = self.rules.iter().find_map(|rule| {
@@ -155,11 +155,11 @@ impl Routing {
             let target = Target::of(&rule.destination, &values, query);
             return target.map_or_else(|| Found::Answer(Response::problem(BAD_REQUEST)), Found::Elsewhere);
         }
-        let destination = with_query(&destination, query);
         let Some(status) = rule.status else {
-            request.target = destination;
+            request.target = with_query(&destination, query);
             return Found::Program;
         };
+        let destination = with_query(&destination, of_page(query).as_deref());
         let is_own = destination.starts_with('/');
         let location = if is_own { format!("{}{destination}", self.base_path) } else { destination };
         Found::Answer(redirect(status, &location))
@@ -388,6 +388,15 @@ fn parameter(text: &str) -> Option<usize> {
 /// `path` as one of this host: a browser reads `//name` and `/\name` as the name of another one.
 fn own_path(path: &str) -> String {
     format!("/{}", path.trim_start_matches(['/', '\\'])).replace('\\', "%5C")
+}
+
+/// How the client router says in a query which parts of the page the browser has (`contracts/api-router.md`).
+const SEGMENTS: &str = "_rt_segments=";
+
+/// `query` without what the client router adds: no address of a page has it, nor is it for another site.
+fn of_page(query: Option<&str>) -> Option<String> {
+    let own: Vec<&str> = query?.split('&').filter(|field| !field.starts_with(SEGMENTS)).collect();
+    (!own.is_empty()).then(|| own.join("&"))
 }
 
 /// `path` with `query`, which goes after its own and before its fragment.
