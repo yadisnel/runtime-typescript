@@ -6,6 +6,8 @@ import pathlib
 import scenarios
 
 WHOLE = 100
+# With fewer rounds the spread says nothing of the machine.
+LEAST_ROUNDS = 3
 TARGETS = ("rt", "node", "bun", "axum")
 
 
@@ -34,7 +36,7 @@ def targets(text: str) -> tuple[str, ...]:
 def read(given: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="bench/run.sh", description="Measures a scenario.")
     parser.add_argument("scenario", choices=sorted(scenarios.ALL))
-    parser.add_argument("--rounds", type=positive, default=3)
+    parser.add_argument("--rounds", type=positive, default=LEAST_ROUNDS)
     parser.add_argument("--cores", type=positive, help="the cores of the server; by default, half of the machine")
     parser.add_argument("--targets", type=targets, default=TARGETS)
     parser.add_argument("--out", type=pathlib.Path, default=pathlib.Path("bench/results"))
@@ -46,4 +48,6 @@ def read(given: list[str]) -> argparse.Namespace:
     asked = parser.parse_args(given)
     if (asked.slowed or asked.keep or asked.prove) and asked.scenario != "reference":
         parser.error("--slowed, --keep and --prove are for the scenario reference")
+    if asked.scenario == "reference" and asked.rounds < LEAST_ROUNDS:
+        parser.error(f"the scenario reference needs at least {LEAST_ROUNDS} rounds")
     return asked

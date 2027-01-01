@@ -140,9 +140,9 @@ def against_baseline(result: dict) -> list[str]:
     if not file.is_file():
         return [f"no baseline in {file.relative_to(ROOT)}: make it with --keep, of a build that is known to be right"]
     baseline = json.loads(file.read_text(encoding="utf-8"))
-    wrong = [key for key in ("cpu", "cores") if baseline["machine"][key] != result["machine"][key]]
+    wrong = [key for key in ("cpu", "cores", "server_cores", "client_cores") if baseline["machine"][key] != result["machine"][key]]
     if wrong:
-        return [f"the baseline is of another machine: its {key} is {baseline['machine'][key]}" for key in wrong]
+        return [f"the baseline is of another machine: its {key.replace("_", " ")} is {baseline['machine'][key]}" for key in wrong]
     return compared(baseline, result)
 
 
@@ -213,6 +213,15 @@ def run(given: list[str]) -> int:
     return concluded(asked, measure(asked.slowed))
 
 
+def ran(given: list[str]) -> int:
+    """[`run`], which says when the machine is too hot to measure anything."""
+    try:
+        return run(given)
+    except TooHot as error:
+        print(f"bench: {error}", file=sys.stderr)
+        return 2
+
+
 def concluded(asked, result: dict) -> int:
     """Writes a result, and gives the code of the run."""
     file = report.write(asked.out, result["day"], result)
@@ -226,4 +235,4 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["--table"]:
         report.update(README, ROOT / "bench" / "results")
         sys.exit(0)
-    sys.exit(run(sys.argv[1:]))
+    sys.exit(ran(sys.argv[1:]))

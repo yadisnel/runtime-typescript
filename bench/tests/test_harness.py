@@ -193,29 +193,53 @@ class Harness(unittest.TestCase):
         self.assertIn("DATABASE_URL", out)
 
     def test_the_reference_compares_with_the_baseline_of_its_machine(self):
-        code, out = self.run_bench("reference", "--rounds", "1")
+        self.starts_alike()
+        code, out = self.run_bench("reference")
         self.assertEqual(code, 1)
         self.assertIn("no baseline", out)
         baseline = self.result()
         self.baselines.mkdir()
         file = self.baselines / f"{baseline['machine']['arch']}.json"
         metrics = baseline["targets"]["rt"]["metrics"]
-        metrics["startup_ms"] = {"mean": 60_000.0, "spread": 0.0, "rounds": [60_000.0]}
         file.write_text(json.dumps(baseline), encoding="utf-8")
-        self.assertEqual(self.run_bench("reference", "--rounds", "1")[0], 0)
+        self.assertEqual(self.run_bench("reference")[0], 0)
         metrics["json requests_per_second"]["mean"] = 1200.0
         file.write_text(json.dumps(baseline), encoding="utf-8")
-        code, out = self.run_bench("reference", "--rounds", "1")
+        code, out = self.run_bench("reference")
         self.assertEqual(code, 1)
         self.assertIn("16.7 % worse", out)
         baseline["machine"]["cpu"] = "Another CPU"
         file.write_text(json.dumps(baseline), encoding="utf-8")
-        self.assertIn("another machine", self.run_bench("reference", "--rounds", "1")[1])
+        self.assertIn("another machine", self.run_bench("reference")[1])
+
+    def test_the_baseline_is_of_as_many_cores(self):
+        self.with_baseline()
+        code, out = self.run_bench("reference", "--cores", "1")
+        self.assertEqual(code, 1)
+        self.assertIn("another machine: its server cores is 2", out)
+
+    def test_the_reference_needs_three_rounds(self):
+        with self.assertRaises(SystemExit) as ended, contextlib.redirect_stderr(io.StringIO()) as out:
+            bench.run(["reference", "--keep", "--rounds", "2"])
+        self.assertEqual(ended.exception.code, 2)
+        self.assertIn("at least 3 rounds", out.getvalue())
+
+    def test_a_quick_look_does_not_go_to_the_table(self):
+        self.assertEqual(self.run_bench("json", "--rounds", "2", "--targets", "rt")[0], 0)
+        self.assertEqual(report.newest(self.folder / "results"), [])
+        self.assertEqual(self.run_bench("json", "--targets", "rt")[0], 0)
+        self.assertEqual([result["scenario"] for result in report.newest(self.folder / "results")], ["json"])
+
+    def test_a_machine_that_is_too_hot_says_so(self):
+        with mock.patch.object(machine, "throttles", side_effect=range(100)):
+            with contextlib.redirect_stderr(io.StringIO()) as out:
+                self.assertEqual(bench.ran(["json", "--targets", "rt"]), 2)
+        self.assertIn("heat slows the cores down", out.getvalue())
 
     def with_baseline(self) -> None:
         """Makes the numbers of the load generators the baseline, with one time to start for every round."""
         self.starts_alike()
-        self.assertEqual(self.run_bench("reference", "--rounds", "1")[0], 1)
+        self.assertEqual(self.run_bench("reference")[0], 1)
         baseline = self.result()
         self.baselines.mkdir()
         file = self.baselines / f"{baseline['machine']['arch']}.json"
@@ -251,10 +275,10 @@ class Harness(unittest.TestCase):
                 yield
 
         with mock.patch.object(slowdown, "slowed", slowed):
-            code, out = self.run_bench("reference", "--prove", "--rounds", "1")
+            code, out = self.run_bench("reference", "--prove")
         self.assertEqual(code, 0, out)
         with mock.patch.object(slowdown, "turns"):
-            code, out = self.run_bench("reference", "--prove", "--rounds", "1")
+            code, out = self.run_bench("reference", "--prove")
         self.assertEqual(code, 1)
         self.assertIn("the gate does not find a server that stands still 15 % of the time", out)
         self.assertFalse(self.baselines.exists() or (self.folder / "results").exists())
@@ -301,8 +325,8 @@ class Harness(unittest.TestCase):
 
     def test_the_server_that_is_slowed_is_the_one_measured(self):
         with mock.patch.object(slowdown, "turns") as turns:
-            self.assertEqual(self.run_bench("reference", "--rounds", "2", "--slowed", "15")[0], 1)
-        self.assertEqual([call.args[1] for call in turns.call_args_list], [0.15, 0.15])
+            self.assertEqual(self.run_bench("reference", "--slowed", "15")[0], 1)
+        self.assertEqual([call.args[1] for call in turns.call_args_list], [0.15] * 3)
         (file,) = (self.folder / "results").glob("*-reference-slowed-*.json")
         self.assertEqual(json.loads(file.read_text(encoding="utf-8"))["slowed"], 15)
         self.assertEqual(report.newest(self.folder / "results"), [])
@@ -314,12 +338,12 @@ class Harness(unittest.TestCase):
         self.assertLess(rounds * (loaded + len(scenario.rates) * scenario.rate_seconds), 600)
 
     def test_the_gate_fails_when_the_program_does_not_answer(self):
-        self.assertEqual(self.run_bench("reference", "--rounds", "1")[0], 1)
+        self.assertEqual(self.run_bench("reference")[0], 1)
         baseline = self.result()
         self.baselines.mkdir()
         (self.baselines / f"{baseline['machine']['arch']}.json").write_text(json.dumps(baseline), encoding="utf-8")
         self.prepare(["false"])
-        code, out = self.run_bench("reference", "--rounds", "1")
+        code, out = self.run_bench("reference")
         self.assertEqual(code, 1)
         self.assertIn("before its first answer", out)
 
@@ -709,7 +733,7 @@ class Options(unittest.TestCase):
 
 class Page(unittest.TestCase):
     def result(self, day: str, mean: float) -> dict:
-        metric = {"mean": mean, "spread": 0.02, "rounds": [mean]}
+        metric = {"mean": mean, "spread": 0.02, "rounds": [mean] * 3}
         bun = {"reason": "no driver", "metrics": {}}
         targets = {"rt": {"metrics": {"json": metric}}, "bun": bun, "node": {"metrics": {}}}
         where = {"arch": "x86_64", "cpu": "Known CPU", "cores": 4, "kernel": "6.1"}

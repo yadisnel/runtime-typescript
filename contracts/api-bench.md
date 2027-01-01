@@ -17,12 +17,14 @@ Builds each application, checks that each address answers what it must, runs the
 with the machine and the versions, and prints the table. The server has `--cores` cores, half of the machine by default, and
 the load generator has the others. The applications take turns in each round, each with 10 connections to the database for
 each core. One that does not start, that answers something else or whose load has an error has its reason in the table in
-place of its numbers. A round in which heat slowed a core down is measured again.
+place of its numbers. A round in which heat slowed a core down is measured again. After three of them in a row the run ends
+with 2, because the machine is too hot.
 After the table comes each number that the scenario has to reach, and whether it does. The same order as axum means at
 least a tenth of its requests per second.
 
-`--table` writes the table of `bench/README.md` from the last result of each scenario on each architecture. The run ends
-with 1 when `reference` finds a problem, and with 2 when an argument is wrong or something that it needs is missing.
+`--table` writes the table of `bench/README.md` from the last result of each scenario on each architecture. A result with
+fewer than three rounds has no place there. The run ends with 1 when `reference` finds a problem, and with 2 when an
+argument is wrong or something that it needs is missing.
 
 `--smoke` runs the scenario once with loads of one second and writes no result. It ends with 1 when a program does not
 start, answers something else or has an error.
@@ -247,7 +249,7 @@ one adds under 400 KiB.
 ### `scenario tools`
 
 ```ts
-The commands of rt on 8 cores, each in a project of its own
+The commands of rt on 8 cores, `--cores 8`, each in a project of its own
 ```
 
 - `rt lint` of `examples/modules-200` takes under 300 ms, and `rt check --boundaries` of a workspace of 30 members under
@@ -271,5 +273,6 @@ The subset run by the gate on hot-path changes: plaintext, json, latency at 50 %
 ```
 
 A change worse by more than 10 % is justified or reverted (principle VIII). The baseline is
-`bench/scenarios/reference/<architecture>.json`, a result of the same machine. Rounds that vary more than 10 % cannot say that
-a build is right, so they fail too and ask for an idle machine.
+`bench/scenarios/reference/<architecture>.json`, a result of the same machine with as many cores for the server
+and for the load. This scenario takes at least three rounds. Rounds that vary more than 10 % cannot say that a build is
+right, so they fail too and ask for an idle machine.

@@ -4,6 +4,7 @@ import json
 import pathlib
 
 import goals
+import options
 
 BEGIN = "<!-- results: written by `bench/run.sh --table`, from bench/results -->"
 END = "<!-- end of the results -->"
@@ -46,13 +47,19 @@ def of_target(target: dict, name: str) -> dict | None:
     return {"reason": target["reason"]} if "reason" in target else target["metrics"].get(name)
 
 
+def is_whole(result: dict) -> bool:
+    """Whether each number comes from enough rounds to have a spread."""
+    numbers = [metric for own in result["targets"].values() for metric in own["metrics"].values()]
+    return all(len(metric["rounds"]) >= options.LEAST_ROUNDS for metric in numbers)
+
+
 def newest(folder: pathlib.Path) -> list[dict]:
-    """The last result of each scenario on each architecture, without those of a server slowed on purpose. The files
-    begin with their day."""
+    """The last result of each scenario on each architecture, without those of a server slowed on purpose and those
+    of a quick look, with fewer rounds. The files begin with their day."""
     last = {}
     for file in sorted(folder.glob("*.json")):
         result = json.loads(file.read_text(encoding="utf-8"))
-        if "targets" in result and "slowed" not in result:
+        if "targets" in result and "slowed" not in result and is_whole(result):
             last[(result["scenario"], result["machine"]["arch"])] = result
     return [last[key] for key in sorted(last)]
 
