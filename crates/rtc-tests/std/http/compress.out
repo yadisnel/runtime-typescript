@@ -4,6 +4,8 @@
 'zstd, *;q=0' zstd accept-encoding  : true
 '*' br accept-encoding  : true true 3000
 'identity'  accept-encoding  : 3000
+'gzip;q=0.5, identity'  accept-encoding  : 3000
+'gzip, identity;q=0.5' gzip accept-encoding  : true true 3000
 'br;q=0'  accept-encoding  : 3000
 ''  accept-encoding  : 3000
 gzip accept-encoding  : true true 3000

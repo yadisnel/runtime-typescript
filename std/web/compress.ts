@@ -43,16 +43,17 @@ function weightsOf(accepted: string): Map<string, number> {
   return weights;
 }
 
-/** The coding of `encodings` that the client wants most; nothing when it takes none. */
+/** The coding of `encodings` that the client wants most; nothing when it takes none, or wants the body as it is more. */
 function chosen(accepted: string, encodings: readonly ContentEncoding[]):
   | ContentEncoding
   | undefined {
   const weights = weightsOf(accepted);
+  const least = weights.get("identity") ?? 0;
   let best: ContentEncoding | undefined;
   let most = 0;
   for (const encoding of encodings) {
     const weight = weights.get(encoding) ?? weights.get("*") ?? 0;
-    if (weight > most) {
+    if (weight > most && weight >= least) {
       best = encoding;
       most = weight;
     }

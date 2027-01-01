@@ -50,6 +50,8 @@ async function choices(): Promise<string[]> {
     "zstd, *;q=0",
     "*",
     "identity",
+    "gzip;q=0.5, identity",
+    "gzip, identity;q=0.5",
     "br;q=0",
     "",
   ];
