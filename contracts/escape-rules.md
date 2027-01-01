@@ -83,11 +83,12 @@ something, and whether some call reads the result. An argument that holds nothin
 ones that other functions give in its place. A result that no call reads joins nothing either: what the function value
 returns lives as long as it asks by itself. When the call makes a promise, that nothing waits for it still counts.
 
-The calls of the functions that one object holds are told apart by the type of the first parameter that the call says. When
-no value may be of that type and of the type that a function declares for its first parameter, the call does not run that
-function: the error that is given to a `fallback` does not reach the `children` beside it, which take an output. In generic
-code that type is each one that the program gives to the type parameter, and the call does not run a function that is apart
-from all of them.
+The calls of the functions that one object holds are told apart by whether what they give first is an error. A call that
+gives an error does not run a function whose first parameter admits none of the errors that calls give, and one that gives
+another value, or nothing, does not run a function that takes only errors: the error that is given to a `fallback` does not
+reach the `children` beside it, which take an output. The types say it: the one that the call declares for its first
+parameter and the one that the function does must have no value in common. In generic code the type is each one that the
+program gives to the type parameter. Any other call may run all the functions of the object.
 
 A member that is called is an accessor when the object may be a literal and some class or literal has an accessor of that
 name. When the type admits only objects of classes, it is one when one of those classes has it, or when it is a static
@@ -109,9 +110,8 @@ returns and what is stored in its arguments is on the heap. A native function no
 `crates/rtc-analysis/src/natives.rs` has the `nocapture` annotation only when its declaration says so.
 
 A call of a function value follows at most eight functions that others make, and sixteen in a function that the server
-calls with a request, whose answer may be a page of many components. Only those that the call may run count. When the value
-may be more than that, the call is one of a function that is not known: what it is given and what it returns live as long as
-the core.
+calls with a request, whose answer may be a page of many components. When the value may be more than that, the call is one of a
+function that is not known: what it is given and what it returns live as long as the core.
 
 Cost rule: when a function runs both inside and outside requests and allocates in the arena, it is compiled
 twice if it is under 200 instructions, counted as `inlining.md` counts them, and with a branch on the current arena

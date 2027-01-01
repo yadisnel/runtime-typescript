@@ -15,7 +15,7 @@ use crate::escape::{held, unset};
 use crate::model::{ClassId, ClassInfo, FunctionId, FunctionKind, Model, key_name, member_name};
 use crate::reach::{Reach, exported};
 use crate::served::{self, Served};
-use crate::shapes::{rest_type, static_field_names};
+use crate::shapes::{is_error, rest_type, static_field_names};
 use crate::unread;
 use crate::uses::{MemberUseKind, Uses};
 
@@ -320,6 +320,20 @@ impl Facts {
         let [one, other] = [one, other].map(|ty| admits(types, ty));
         let mut objects = self.instantiated.iter().map(|class| model.properties_of(*class));
         !objects.any(|own| one.object(types, own) && other.object(types, own))
+    }
+
+    /// Whether the values of type `ty` are objects and all the classes with objects of that type are of errors. A literal
+    /// may have the type too. `types` is as in [`Self::are_apart`].
+    #[must_use]
+    pub fn admits_only_errors(&self, (model, types): (&Model<'_>, &Interner), ty: TypeId) -> bool {
+        if !share_only_objects(types, ty, ty) {
+            return false;
+        }
+        let admitted = admits(types, ty);
+        let is_admitted = |class: &&ClassId| admitted.object(types, model.properties_of(**class));
+        let mut classes = self.instantiated.iter().filter(is_admitted).peekable();
+        let is_of_errors = |class: &ClassId| model.ancestry(*class).last().is_some_and(|root| is_error(model, *root));
+        classes.peek().is_some() && classes.all(is_of_errors)
     }
 
     /// Whether the member `name` of a value of type `ty` is a method of classes without instances: nothing calls it.

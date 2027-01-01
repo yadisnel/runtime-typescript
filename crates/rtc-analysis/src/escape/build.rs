@@ -314,8 +314,7 @@ impl Builder<'_, '_> {
                 }
                 CalleeOp::Value(var) => {
                     let targets = self.built.graph.targets(*var);
-                    let is_followed =
-                        |target: &&Target| matches!(target, Target::Made(_)) && self.is_run(call, **target);
+                    let is_followed = |target: &&Target| matches!(target, Target::Made(_));
                     if targets.iter().filter(is_followed).count() > self.most {
                         self.run(index, call, Some(*var), Target::Unknown);
                         continue;

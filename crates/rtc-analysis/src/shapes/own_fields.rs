@@ -107,7 +107,7 @@ pub(super) fn own_fields(model: &Model<'_>, class: ClassId) -> Vec<OwnField> {
 }
 
 /// Whether `class` is `Error`, the root of the error classes.
-pub(super) fn is_error(model: &Model<'_>, class: ClassId) -> bool {
+pub(crate) fn is_error(model: &Model<'_>, class: ClassId) -> bool {
     let info = &model.program.classes[class];
     info.base.is_none() && model.program.declares_errors(info.file)
 }

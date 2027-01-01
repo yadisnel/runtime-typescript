@@ -6,8 +6,10 @@
 
 mod own_fields;
 
-pub(crate) use own_fields::{empty_field_names, field_names, initialized_field, own_field_names, static_field_names};
-use own_fields::{is_error, needs_vtable, own_fields};
+pub(crate) use own_fields::{
+    empty_field_names, field_names, initialized_field, is_error, own_field_names, static_field_names,
+};
+use own_fields::{needs_vtable, own_fields};
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
