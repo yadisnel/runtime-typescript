@@ -95,6 +95,18 @@ fn a_client_that_takes_nothing_ends_the_web_socket() {
 }
 
 #[test]
+fn a_client_that_reads_no_answer_to_its_pings_ends_the_web_socket() {
+    let (accepted, mut client) = (accepted(100, None), client());
+    for _ in 0..3 {
+        client.ping(&[1; 60]).expect("open");
+    }
+    accepted.receive(&client.take_output(), 0);
+    let output = accepted.take_output();
+    let events = client.feed(&output);
+    assert!(matches!(events.last(), Some(Event::Close { code: close::TOO_BIG, .. })), "{events:?}");
+}
+
+#[test]
 fn a_message_over_the_limit_ends_the_web_socket() {
     let (accepted, mut client) = (accepted(1_000, None), client());
     client.send_binary(&[1; 101]).expect("open");

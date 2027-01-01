@@ -89,6 +89,13 @@ impl State {
         debug_assert!(closed.is_ok(), "a wrong end: {code} {reason}");
     }
 
+    /// Ends this side when more than `most` bytes wait for the client.
+    fn check_buffered(&mut self, most: usize) {
+        if self.buffered() > most {
+            self.end_with(close::TOO_BIG, "the client does not take its messages");
+        }
+    }
+
     fn push(&mut self, message: Message, now_ms: u64) {
         self.size += size_of(&message);
         self.messages.push_back(message);
@@ -165,8 +172,8 @@ impl Accepted {
             Message::Text(text) => state.conn.send_text(text),
             Message::Binary(data) => state.conn.send_binary(data),
         };
-        if sent.is_ok() && state.buffered() > self.options.max_buffered {
-            state.end_with(close::TOO_BIG, "the client does not take its messages");
+        if sent.is_ok() {
+            state.check_buffered(self.options.max_buffered);
         }
         state.waits.wake();
     }
@@ -235,6 +242,10 @@ impl Accepted {
         }
         for event in events {
             state.keep(event, now_ms);
+        }
+        // The answers to its pings wait too.
+        if !state.is_ending {
+            state.check_buffered(self.options.max_buffered);
         }
         state.waits.wake();
     }
