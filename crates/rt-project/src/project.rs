@@ -137,11 +137,12 @@ impl Project {
         public.chain(self.manifest.names("crates").into_iter().map(str::to_owned)).collect()
     }
 
-    /// The project for the program of its tests, whose cache nobody else hears of: neither the processes that share a
-    /// server nor the CDN.
+    /// The project for the program of its tests, which nobody else hears of: neither the processes that share its cache,
+    /// nor the CDN, nor who takes its errors and its traces.
     #[must_use]
     pub fn alone(&self) -> Self {
-        let manifest = self.manifest.without("cache.backend").without("cache.cdn_purge");
+        let told = ["cache.backend", "cache.cdn_purge", "observability.errors.endpoint", "telemetry.otlp_endpoint"];
+        let manifest = told.iter().fold(self.manifest.clone(), |left, key| left.without(key));
         Self { folder: self.folder.clone(), manifest }
     }
 

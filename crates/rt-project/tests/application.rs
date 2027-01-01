@@ -26,9 +26,11 @@ const ASKED: [(&str, &[&str]); 12] = [
 ];
 
 #[test]
-fn the_tests_of_a_project_tell_nobody_of_their_cache() {
+fn the_tests_of_a_project_tell_nobody_what_they_do() {
     let cache = "[cache]\nbackend = \"redis\"\ncdn_purge = \"https://cdn.example\"\nmax_bytes = \"1MiB\"\n";
-    let text = format!("{PACKAGE}{cache}[jobs]\nleader = \"redis\"\n");
+    let errors = "[observability.errors]\nendpoint = \"https://errors.example\"\n";
+    let traces = "[telemetry]\notlp_endpoint = \"https://traces.example\"\n";
+    let text = format!("{PACKAGE}{cache}{errors}{traces}[jobs]\nleader = \"redis\"\n");
     let alone = Project::of(Path::new("/app/rt.toml"), &text).expect("a project").alone();
     let modules = alone.context().expect("its modules").of_application;
     assert_eq!(modules, ["rt:metrics", "rt:trace/server", "rt:http/jobs_redis"]);

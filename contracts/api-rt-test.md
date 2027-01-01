@@ -176,6 +176,10 @@ Opens the application of the project in the process of the test, without a socke
 The hooks of `onStart` run before the promise is fulfilled. `rt test` adds the application to the program of the tests when
 one of the test files names `testServer`.
 
+What the tests do stays in their program: `rt test` leaves out `cache.backend`, `cache.cdn_purge`, `observability.errors.endpoint`
+and `telemetry.otlp_endpoint` of `rt.toml`, so no test purges a CDN or reports the errors that it causes. The variables
+`OTEL_EXPORTER_OTLP_*` of the process count as always.
+
 A server that a test leaves open closes when the test ends, also when the test fails or takes too long, so it does not spoil
 the next one. When what `onStop` runs has not ended 4 s later, the test fails with `ERR_TEST_SERVER`, and the environment and
 the database are as before all the same. The server of a `beforeAll` is open until its `close`.
