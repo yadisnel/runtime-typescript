@@ -41,6 +41,9 @@ pub(crate) struct TupleLists {
 struct Copied {
     tuple: Vec<Kinds>,
     element: Kinds,
+    /// Whether it is given in the code for one of several classes that an object may be of. Often the object is never of
+    /// that one. When it is, a write into the array throws.
+    is_guessed: bool,
     unsupported: Unsupported,
 }
 
@@ -72,9 +75,10 @@ impl TupleLists {
         let written: Vec<(Vec<Kinds>, Kinds)> =
             given(types, types.written_as_lists()).chain(self.given.iter().cloned()).collect();
         let mut found: Vec<Unsupported> = Vec::new();
-        for Copied { tuple, element, unsupported } in self.copies {
+        for Copied { tuple, element, is_guessed, unsupported } in self.copies {
             let line_that_writes = self.writes.iter().find(|(other, _)| may_be_same(&tuple, other));
-            let what = if written.iter().any(|(other, of)| may_be_same(&tuple, other) && may_meet(&element, of)) {
+            let is_written = || written.iter().any(|(other, of)| may_be_same(&tuple, other) && may_meet(&element, of));
+            let what = if !is_guessed && is_written() {
                 "a tuple as an array that can be written".to_owned()
             } else if let Some((_, line)) = line_that_writes {
                 format!("a tuple as an array, since {line} writes into a tuple of this type")
@@ -186,6 +190,7 @@ impl FunctionCx<'_, '_> {
         let copied = Copied {
             tuple: self.cx.kinds_of_tuple(self.body.type_of(value)),
             element: self.cx.kinds(element),
+            is_guessed: self.is_guessed,
             unsupported: Unsupported { file: self.cx.file, span, what: String::new() },
         };
         self.cx.shared.tuple_lists.borrow_mut().copies.push(copied);

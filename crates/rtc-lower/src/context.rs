@@ -276,6 +276,9 @@ pub(crate) struct FunctionCx<'m, 'a> {
     /// The objects that are no list: those of a literal, and those that a question to the runtime found to be none, in
     /// the code that runs then.
     pub no_lists: HashSet<Value>,
+    /// Whether the code being lowered is for one of several classes that an object may be of. The types do not say which,
+    /// so a value that such a class does not take is of no use there: the object is of another one.
+    pub is_guessed: bool,
     /// The classes that a pattern takes apart.
     pub classes: HashMap<Value, ClassRef>,
     /// The values that surely point to an object made here in the frame or in the arena.
@@ -451,6 +454,7 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
             exact: HashMap::new(),
             exact_vars: HashMap::new(),
             no_lists: HashSet::new(),
+            is_guessed: false,
             classes: HashMap::new(),
         }
     }

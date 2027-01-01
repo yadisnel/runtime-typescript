@@ -85,7 +85,7 @@ impl FunctionCx<'_, '_> {
             let held = self.body.emit(Op::InstanceOf { value: object, shape }, Type::I1);
             self.body.branch(held, yes, next);
             self.body.go_to(yes);
-            let value = call(self, *class)?;
+            let value = self.guessed(|f| call(f, *class))?;
             self.body.jump_with(join, value);
             self.body.go_to(next);
         }
@@ -99,6 +99,14 @@ impl FunctionCx<'_, '_> {
         }
         self.body.go_to(join);
         Ok(out)
+    }
+
+    /// Runs `lower`, which lowers the code for one of the classes, or of the shapes, that an object may be of.
+    pub fn guessed<T>(&mut self, lower: impl FnOnce(&mut Self) -> Lower<T>) -> Lower<T> {
+        let before = std::mem::replace(&mut self.is_guessed, true);
+        let out = lower(self);
+        self.is_guessed = before;
+        out
     }
 
     /// Calls the member `member` of `object`, an object of the class `key` or of a class that extends it, and gives its
@@ -376,11 +384,11 @@ impl FunctionCx<'_, '_> {
             let held = self.body.emit(Op::InstanceOf { value: object, shape }, Type::I1);
             self.body.branch(held, yes, next);
             self.body.go_to(yes);
-            let value = each(self, *class)?;
+            let value = self.guessed(|f| each(f, *class))?;
             self.body.jump_with(join, value);
             self.body.go_to(next);
         }
-        let value = each(self, last)?;
+        let value = self.guessed(|f| each(f, last))?;
         self.body.jump_with(join, value);
         self.body.go_to(join);
         Ok(out)

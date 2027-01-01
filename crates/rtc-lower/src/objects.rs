@@ -297,7 +297,7 @@ impl FunctionCx<'_, '_> {
             self.body.branch(held, yes, next);
             self.body.go_to(yes);
             let slot = self.slot(object, view);
-            self.finish_slot(&slot, name, join, &mut each)?;
+            self.guessed(|f| f.finish_slot(&slot, name, join, &mut each))?;
             self.body.go_to(next);
         }
         if absent {

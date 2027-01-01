@@ -102,13 +102,23 @@ impl FunctionCx<'_, '_> {
             }
         }
         if self.cx.is_tuple(&source) && self.cx.members(target).iter().any(|m| matches!(m, Type::Array(_))) {
-            return self.fail(span, "a tuple as an array");
+            return self.cannot(target, span, "a tuple as an array");
         }
         if let Some(array) = self.cx.narrower_array_in(&source, target) {
             let list = self.shown_array(value, &array, span)?;
             return self.convert(list, target, span);
         }
-        self.fail(span, format!("a conversion from {source} to {target}"))
+        self.cannot(target, span, format!("a conversion from {source} to {target}"))
+    }
+
+    /// A value that no `target` is: `what` is not compiled. In the code for a class that the object may be of, that class
+    /// does not take the value, so the object is of another one; if it is not, the program throws.
+    fn cannot(&mut self, target: &Type, span: Span, what: impl Into<String>) -> Lower<Value> {
+        if !self.is_guessed {
+            return self.fail(span, what);
+        }
+        self.is_none_of(target);
+        Ok(self.never(target.clone()))
     }
 
     /// `value`, a promise, an array or a tuple, as the wider one that `target` has, or an object with a `then` as its promise.
@@ -200,7 +210,7 @@ impl FunctionCx<'_, '_> {
         // TypeScript takes a tuple for an array, and here they are two kinds of object.
         let takes_array = self.cx.members(target).iter().any(|m| matches!(m, Type::Array(_)));
         if takes_array && others.iter().any(|m| self.cx.is_tuple(m)) {
-            return self.fail(span, "a tuple as an array");
+            return self.cannot(target, span, "a tuple as an array");
         }
         if self.cx.is_unknown(&source) && !self.cx.is_unknown(target) {
             self.refuse_raw_list(value, target);
@@ -222,7 +232,7 @@ impl FunctionCx<'_, '_> {
                 let number = self.number_held(value);
                 self.convert(number, target, span)
             }
-            [] => self.fail(span, format!("a conversion from {source} to {target}")),
+            [] => self.cannot(target, span, format!("a conversion from {source} to {target}")),
             [only] if !is_any || *only != Type::F64 => {
                 if !others.is_empty() {
                     self.refuse(value, &others, target);
