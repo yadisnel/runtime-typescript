@@ -162,8 +162,21 @@ const takesFocus = (element) => element.tabIndex >= 0 && !element.matches(":disa
 /** The text of the pseudo-element before or after an element. */
 function generated(element, place) {
   const { content } = getComputedStyle(element, place);
-  const texts = content.split(" / ").at(-1).match(/"(?:[^"\\]|\\.)*"/g) ?? [];
-  return texts.map((text) => text.slice(1, -1).replace(/\\(.)/g, "$1")).join("");
+  const texts = [];
+  let depth = 0;
+  for (const part of content.match(/"(?:[^"\\]|\\.)*"|[()/]/g) ?? []) {
+    if (part === "(" || part === ")") {
+      depth += part === "(" ? 1 : -1;
+    } else if (depth > 0) {
+      // What a function takes, such as the address of an image, is no text.
+    } else if (part === "/") {
+      // What comes now is said in the place of what was before.
+      texts.length = 0;
+    } else {
+      texts.push(part.slice(1, -1).replace(/\\(.)/g, "$1"));
+    }
+  }
+  return texts.join("");
 }
 
 /** What an element inside of a name says of its own value. */

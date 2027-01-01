@@ -54,6 +54,12 @@ const PARTS = `<h1>Parts</h1>
 <button id="write">Write</button></p>
 <section><p id="greeting">Good   <b>day</b></p></section>
 <p><button aria-hidden="true" tabindex="-1">Secret</button></p>
+<style>
+#keep::before { content: url("data:image/gif;base64,R0lGODlhAQABAAAAACw="); }
+#more::after { content: " (a / b)"; }
+#star::before { content: "*" / "Starred"; }
+</style>
+<p><button id="keep">Keep</button> <button id="more">More</button> <button id="star"></button></p>
 <p data-testid="ghost" style="visibility: hidden">Ghost</p>
 <p role="status"></p>
 <script>

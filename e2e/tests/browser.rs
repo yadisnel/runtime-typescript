@@ -119,7 +119,7 @@ fn a_test_that_fails_leaves_its_page() {
     assert_eq!(code, Some(1), "{out}");
     let error = "[ERR_TEST_BROWSER]: getByText(\"Nowhere\").click(): nothing in the page is that";
     assert!(out.contains(error), "{out}");
-    let folder = ".rt/test-traces/tests-failing-late-test-ts/waits-for-nothing/1";
+    let folder = ".rt/test-traces/tests/failing/late.test.ts/waits-for-nothing/1";
     for name in ["trace.html", "trace.json", "console.txt", "screenshot.png"] {
         assert!(out.contains(&format!("{folder}/{name}")), "{name} is not in\n{out}");
         assert!(project.join(folder).join(name).is_file(), "{name}");

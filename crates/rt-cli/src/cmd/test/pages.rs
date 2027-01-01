@@ -56,7 +56,7 @@ impl Place<'_> {
     }
 
     fn traces(self, test: &str) -> PathBuf {
-        Path::new(TRACES).join(file_name(self.tests)).join(file_name(test))
+        Path::new(TRACES).join(self.tests).join(file_name(test))
     }
 }
 
@@ -67,9 +67,20 @@ pub fn settled(place: Place<'_>, pages: &BTreeMap<String, Pages>, update: bool) 
     let mut changes = Changes::default();
     let mut problems = Vec::new();
     let mut say = |test: &str, text: String| problems.push((test.to_owned(), Problem { text, ..Problem::default() }));
+    let mut owners: BTreeMap<PathBuf, (&str, &str)> = BTreeMap::new();
     for (test, pages) in pages {
         for screenshot in &pages.screenshots {
             let path = place.image(test, screenshot);
+            let own = (test.as_str(), screenshot.name.as_str());
+            let (owner, name) = *owners.entry(path.clone()).or_insert(own);
+            if (owner, name) != own {
+                let text = format!(
+                    "the screenshot {:?} has the same file as {name:?} of the test {owner:?}: give another name to one",
+                    screenshot.name
+                );
+                say(test, text);
+                continue;
+            }
             let Some(taken) = from_base64(&screenshot.image) else {
                 say(test, format!("the screenshot {:?} came broken", screenshot.name));
                 continue;
@@ -82,18 +93,22 @@ pub fn settled(place: Place<'_>, pages: &BTreeMap<String, Pages>, update: bool) 
             }
         }
         for (number, trace) in (1..).zip(&pages.traces) {
-            let folder = place.traces(test).join(number.to_string());
-            let text = match trace::write(&place.project.join(&folder), test, trace, from_base64) {
-                Ok(paths) => paths
-                    .iter()
-                    .map(|path| path.strip_prefix(place.project).unwrap_or(path).display().to_string())
-                    .fold("its page is in:".to_owned(), |text, path| text + "\n  " + &path),
-                Err(error) => format!("cannot write the trace in `{}`: {error}", folder.display()),
-            };
-            say(test, text);
+            say(test, traced(place, test, number, trace));
         }
     }
     (changes, problems)
+}
+
+/// Writes a trace of a test, and says where it is.
+fn traced(place: Place<'_>, test: &str, number: u32, trace: &Value) -> String {
+    let folder = place.traces(test).join(number.to_string());
+    match trace::write(&place.project.join(&folder), test, trace, from_base64) {
+        Ok(paths) => paths
+            .iter()
+            .map(|path| path.strip_prefix(place.project).unwrap_or(path).display().to_string())
+            .fold("its page is in:".to_owned(), |text, path| text + "\n  " + &path),
+        Err(error) => format!("cannot write the trace in `{}`: {error}", folder.display()),
+    }
 }
 
 /// What a test that expects another screenshot says; the one of now goes beside the traces, with what is different.
@@ -148,9 +163,31 @@ mod tests {
         let (test, problem) = &problems[0];
         assert_eq!(test, "home > opens");
         assert!(problem.text.contains("(`rt test -u` writes it)"), "{}", problem.text);
-        let received = ".rt/test-traces/tests-home-test-ts/home-opens/the-page-chromium-received.png";
+        let received = ".rt/test-traces/tests/home.test.ts/home-opens/the-page-chromium-received.png";
         assert!(problem.text.ends_with(received), "{}", problem.text);
         assert_eq!(fs::read(project.join(received)).expect("the new image"), b"two");
+        fs::remove_dir_all(project).expect("removed");
+    }
+
+    #[test]
+    fn two_screenshots_with_one_file_are_told() {
+        let project = folder("same");
+        let place = Place { project: &project, tests: "a.test.ts" };
+        let of = |name: &str, bytes: &[u8]| {
+            let (name, engine) = (name.to_owned(), "chromium".to_owned());
+            Pages {
+                screenshots: vec![Screenshot { name, engine, ratio: 0.0, image: base64(bytes) }],
+                traces: Vec::new(),
+            }
+        };
+        let pages =
+            BTreeMap::from([("home".to_owned(), of("page top", b"one")), ("home page".to_owned(), of("top", b"two"))]);
+        for update in [false, true] {
+            let (_, problems) = settled(place, &pages, update);
+            let text = "the screenshot \"top\" has the same file as \"page top\" of the test \"home\": give another name \
+                        to one";
+            assert_eq!((problems.len(), problems[0].0.as_str(), problems[0].1.text.as_str()), (1, "home page", text));
+        }
         fs::remove_dir_all(project).expect("removed");
     }
 
@@ -161,7 +198,7 @@ mod tests {
         let trace = parse(b"{\"engine\":\"firefox\"}").expect("a trace");
         let pages = BTreeMap::from([("fails".to_owned(), Pages { screenshots: Vec::new(), traces: vec![trace] })]);
         let (_, problems) = settled(place, &pages, false);
-        let own = ".rt/test-traces/a-test-ts/fails/1";
+        let own = ".rt/test-traces/a.test.ts/fails/1";
         let text = format!("its page is in:\n  {own}/trace.html\n  {own}/trace.json\n  {own}/console.txt");
         assert_eq!(problems[0].1.text, text);
         assert!(project.join(own).join("trace.html").is_file());

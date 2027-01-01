@@ -15,19 +15,28 @@ const STYLE: &str = "body{font:14px/1.5 system-ui,sans-serif;margin:2rem auto;ma
                      @media(prefers-color-scheme:dark){body{color:#eee;background:#161616}td,th,img{border-color:#444}\
                      .wrong{color:#ff8a80}}";
 
-/// The longest name of the folder of a trace, in characters.
+/// The most bytes of a name in that of a file, which a system of files lets have 255 with all its parts.
 const LONGEST: usize = 80;
 
 fn escaped(text: &str) -> String {
     text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
 }
 
-/// A name for a folder or a file, from that of a test or a screenshot.
+/// A name for a folder or a file, from that of a test or a screenshot. One that loses more than its spaces and the marks
+/// between its groups, or that is too long, ends with a number of its own, so that two names have two files.
 #[must_use]
 pub fn file_name(name: &str) -> String {
     let plain = name.chars().map(|letter| if letter.is_alphanumeric() { letter } else { '-' }).collect::<String>();
     let words: Vec<&str> = plain.split('-').filter(|word| !word.is_empty()).collect();
-    words.join("-").chars().take(LONGEST).collect()
+    let mut short = words.join("-");
+    let is_whole = name.chars().all(|letter| letter.is_alphanumeric() || letter == ' ' || letter == '>');
+    if is_whole && short.len() <= LONGEST && !short.is_empty() {
+        return short;
+    }
+    short.truncate(short.floor_char_boundary(LONGEST));
+    // FNV-1a of 32 bits.
+    let number = name.bytes().fold(0x811C_9DC5_u32, |hash, byte| (hash ^ u32::from(byte)).wrapping_mul(0x0100_0193));
+    format!("{short}-{number:08x}")
 }
 
 fn list<'v>(trace: &'v Value, name: &str) -> &'v [Value] {
@@ -143,7 +152,7 @@ mod tests {
 
     use rt_json_core::parse;
 
-    use super::{file_name, html, write};
+    use super::{LONGEST, file_name, html, write};
 
     const TRACE: &str = r#"{
         "engine": "chromium",
@@ -190,7 +199,26 @@ mod tests {
 
     #[test]
     fn a_name_is_one_for_a_file() {
-        assert_eq!(file_name("the page > signs up: ¿qué?"), "the-page-signs-up-qué");
-        assert_eq!(file_name(&"a".repeat(200)).len(), 80);
+        assert_eq!(file_name("the page > signs up"), "the-page-signs-up");
+        assert_eq!(file_name(&"a".repeat(80)), "a".repeat(80));
+        let signs = file_name("the page > signs up: ¿qué?");
+        assert!(signs.starts_with("the-page-signs-up-qué-"), "{signs}");
+    }
+
+    /// Two tests with one file would be compared with the image of each other.
+    #[test]
+    fn two_names_have_two_files() {
+        let long = "a group with a long name > and another one inside of it > a test with a long name too, ";
+        let pairs = [
+            ("a price < 10".to_owned(), "a price > 10".to_owned()),
+            (format!("{long}one"), format!("{long}two")),
+            ("?".to_owned(), "!".to_owned()),
+            ("página".repeat(40), "página".repeat(41)),
+        ];
+        for (one, other) in pairs {
+            let names = [file_name(&one), file_name(&other)];
+            assert_ne!(names[0], names[1], "{one}");
+            assert!(names.iter().all(|name| !name.is_empty() && name.len() <= LONGEST + 9), "{names:?}");
+        }
     }
 }

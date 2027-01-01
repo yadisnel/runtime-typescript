@@ -137,16 +137,7 @@ impl Reader for Follower {
                 self.pages.traces.push(trace);
             }
             Record::End { again: true, .. } | Record::Bench { .. } => {}
-            Record::End { name, millis, mut problems, .. } => {
-                self.current = None;
-                problems.append(&mut self.clashes);
-                self.results.snapshots.append(&mut self.taken);
-                let pages = std::mem::take(&mut self.pages);
-                if pages != Pages::default() {
-                    self.results.pages.insert(name.clone(), pages);
-                }
-                self.results.tests.push(Ran { name, millis, problems, output });
-            }
+            Record::End { name, millis, problems, .. } => self.end(Ran { name, millis, problems, output }),
             Record::Hook { name, mut problems } => {
                 if let Some(last) = problems.last_mut() {
                     add(&mut last.stack, &output);
@@ -168,6 +159,21 @@ impl Reader for Follower {
 }
 
 impl Follower {
+    /// Keeps a test that ended for the last time, with what it took.
+    fn end(&mut self, mut ran: Ran) {
+        self.current = None;
+        ran.problems.append(&mut self.clashes);
+        self.results.snapshots.append(&mut self.taken);
+        let mut pages = std::mem::take(&mut self.pages);
+        if pages != Pages::default() {
+            // Another test of the file may have the same name.
+            let all = self.results.pages.entry(ran.name.clone()).or_default();
+            all.screenshots.append(&mut pages.screenshots);
+            all.traces.append(&mut pages.traces);
+        }
+        self.results.tests.push(ran);
+    }
+
     /// Keeps a snapshot. The first of a name is the one that is compared, so another one has to be equal.
     fn take(&mut self, key: String, text: String) {
         let Some(first) = self.taken.get(&key).or_else(|| self.results.snapshots.get(&key)) else {
@@ -217,6 +223,8 @@ fn add(stack: &mut String, output: &str) {
 #[cfg(test)]
 mod tests {
     use std::time::Duration;
+
+    use rt_json_core::Value;
 
     use super::{End, Follower, MARGIN, OUTSIDE, Problem, Results};
     use crate::cmd::test::runs::Reader as _;
@@ -281,6 +289,16 @@ mod tests {
         assert!(problem.starts_with("two snapshots are named \"a > 1\""), "{problem}");
         let in_two = follow(&[&start, &taken("t"), &end, &start, &taken("u"), &end, done], &End::Code(0));
         assert_eq!((in_two.tests[0].problems.len(), in_two.tests[1].problems.len()), (0, 1));
+    }
+
+    #[test]
+    fn two_tests_of_one_name_keep_the_pages_of_both() {
+        let start = r#"@{"kind":"start","name":"a","timeout":1}"#;
+        let trace = |number: u8| format!(r#"@{{"kind":"trace","trace":{number}}}"#);
+        let end = r#"@{"kind":"end","name":"a","ms":3,"problems":[]}"#;
+        let lines = [start, &trace(1), end, start, &trace(2), end, r#"@{"kind":"done"}"#];
+        let results = follow(&lines, &End::Code(0));
+        assert_eq!(results.pages["a"].traces, [Value::from(1_i64), Value::from(2_i64)]);
     }
 
     #[test]

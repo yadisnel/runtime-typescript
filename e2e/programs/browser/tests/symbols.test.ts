@@ -54,6 +54,13 @@ for (const engine of ["chromium", "firefox"] as const) {
       await page.goto("/parts");
       await page.getByRole("button", { name: "Secret" }).expect().toHaveCount(0);
       await page.getByText("Secret").expect().toHaveCount(1);
+      // What the style writes is in the name, and the address of an image is not.
+      await page.getByRole("button", { name: "Keep" }).expect().toHaveAttribute("id", "keep");
+      await page
+        .getByRole("button", { name: "More (a / b)" })
+        .expect()
+        .toHaveAttribute("id", "more");
+      await page.getByRole("button", { name: "Starred" }).expect().toHaveAttribute("id", "star");
       await page.getByText("Good day").expect().toHaveAttribute("id", "greeting");
       await page.getByText("Good").expect().toHaveCount(0);
       await server.close();
