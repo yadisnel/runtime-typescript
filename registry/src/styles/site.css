@@ -192,7 +192,7 @@ form [role="alert"], .fields > ul { margin: 0; padding: 0; list-style: none; col
 .prose:empty { display: none; }
 .prose > * { min-width: 0; margin: 0; }
 .prose h3, .prose h4 { margin-top: 12px; }
-.prose a { text-decoration: underline; }
+.prose a, .heading p a { text-decoration: underline; }
 .prose ul, .prose ol { padding-left: 24px; }
 .depth-1 { margin-left: 24px; }
 .depth-2 { margin-left: 48px; }

@@ -14,6 +14,12 @@ export interface Page {
   readonly text: string;
 }
 
+/** The path of an address of the registry, which an answer gives whole. */
+function pathOf(address: string): string {
+  const { origin, pathname, search } = new URL(address, ORIGIN);
+  return origin === ORIGIN ? `${pathname}${search}` : address;
+}
+
 function attribute(tag: string, name: string): string {
   return new RegExp(` ${name}="([^"]*)"`).exec(tag)?.[1] ?? "";
 }
@@ -77,8 +83,7 @@ export class Visitor {
     this.#keepAll(answer);
     const next = answer.headers.get("location");
     if (next !== null) {
-      const { pathname, search } = new URL(next, ORIGIN);
-      return await this.#ask(`${pathname}${search}`);
+      return await this.#ask(pathOf(next));
     }
     return { status: answer.status, path, text: await answer.text() };
   }
@@ -106,7 +111,7 @@ export class Visitor {
     const answer = await this.#registry.ask("POST", `${origin}${path}`, { headers, body });
     this.#keepAll(answer);
     const next = answer.headers.get("x-rt-redirect") ?? path;
-    return { status: answer.status, path: next, text: await answer.text() };
+    return { status: answer.status, path: pathOf(next), text: await answer.text() };
   }
 
   async open(path: string): Promise<Page> {

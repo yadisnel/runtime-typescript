@@ -104,7 +104,7 @@ test(
       await page.getByRole("button", { name: "Create a passkey" }).expect().toBeVisible();
       expect(await page.accessibility()).toEqual([]);
       expect(Number(widthOf(await page.screenshot({ fullPage: true })))).toBe(390);
-      expect((await sql`select id from passkeys`).length).toBe(0);
+      expect((await sql<{ id: string }>`select id from passkeys`).length).toBe(0);
     });
   },
   TIMEOUT,

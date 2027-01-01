@@ -101,7 +101,7 @@ test("who has not shown their second factor adds no other", async () => {
     const sent = await early.call(addPasskey.url, { answer, label: "Theirs", page: PAGE });
     expect(sent.status).toBe(403);
     expect((await early.call(askNewPasskey.url, null)).status).toBe(403);
-    expect((await sql`select id from passkeys`).length).toBe(0);
+    expect(await labels()).toEqual([]);
 
     const owner = await opened(registry, account, true);
     expect((await add(owner, new Authenticator(), "Mine")).status).toBe(204);
@@ -313,7 +313,7 @@ test("a session has one question at a time", async () => {
     const first = challengeOf(await visitor.call(askForPasskey.url, null));
     const before = visitor.copy();
     await Promise.all(Array.from({ length: 12 }, () => visitor.call(askForPasskey.url, null)));
-    const rows = await sql`select name from rt_records where kind = 'passkey'`;
+    const rows = await sql<{ name: string }>`select name from rt_records where kind = 'passkey'`;
     expect(rows.length).toBe(1);
     const early = { answer: device.authenticate(first), page: PAGE };
     expect((await before.call(showPasskey.url, early)).status).toBe(422);

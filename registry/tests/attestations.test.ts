@@ -46,6 +46,9 @@ const CLAIMS = {
 /** For how many seconds a token of GitHub is good. */
 const LIFE = 300;
 
+/** The keys of GitHub. They are one pair in the whole process, since the registry keeps them for an hour. */
+let made: Promise<CryptoKeyPair> | undefined = undefined;
+
 /** GitHub, for the registry: its keys are those of a server of the test. */
 class GitHub {
   readonly #keys: CryptoKeyPair;
@@ -60,7 +63,8 @@ class GitHub {
       modulusLength: 2048,
       publicExponent: new Uint8Array([1, 0, 1]),
     };
-    const keys = await crypto.subtle.generateKey(options, true, ["sign", "verify"]);
+    made ??= crypto.subtle.generateKey(options, true, ["sign", "verify"]);
+    const keys = await made;
     const { n = "", e = "" } = await crypto.subtle.exportKey("jwk", keys.publicKey);
     const key = { kty: "RSA", kid: "github-1", use: "sig", alg: "RS256", n, e };
     registry.engine.jwks = JSON.stringify({ keys: [key] });
