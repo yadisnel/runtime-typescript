@@ -117,6 +117,23 @@ impl Checker {
         self.types.substitute(open, &[(param, this)])
     }
 
+    /// The type of the member `name` of the generic type `generic` with the type arguments `args`, for a value of type
+    /// `this`: what [`Checker::seen_from`] has there, without the other members. None when that type names no `this` or has
+    /// no such member.
+    pub(crate) fn open_member(
+        &mut self,
+        generic: u32,
+        args: &[TypeId],
+        (this, name): (TypeId, &str),
+    ) -> Option<TypeId> {
+        let OpenType { param, open } = self.declared.open_types.get(&self.types.generic_body(generic)).copied()?;
+        let member = self.own_property(open, name)?;
+        let map: Vec<(u32, TypeId)> =
+            self.types.generic_params(generic).into_iter().zip(args.iter().copied()).collect();
+        let member = self.types.substitute(member, &map);
+        Some(self.types.substitute(member, &[(param, this)]))
+    }
+
     /// Records the open form of `opened`, the generic type `generic` with the type arguments `args`.
     pub(crate) fn keep_this(&mut self, generic: u32, args: &[TypeId], opened: TypeId) {
         let body = self.types.generic_body(generic);

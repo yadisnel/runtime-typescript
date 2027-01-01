@@ -304,6 +304,9 @@ impl Checker {
             return Some(crate::intern::well_known::NUMBER);
         }
         let (_, generic) = self.library_generic_type(if readonly { "ReadonlyArray" } else { "Array" })?;
+        if let Some(member) = self.open_member(generic, &[element], (this, name)) {
+            return Some(member);
+        }
         let instance = self.types.intern(Type::Instance { generic, args: vec![element] });
         let object = self.seen_from(instance, this);
         self.own_property(object, name).or_else(|| crate::builtins::object_member(&mut self.types, name))
