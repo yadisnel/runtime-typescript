@@ -40,9 +40,8 @@ function shownObject(value: object, around: readonly object[]): string {
   }
   const held = entriesOf(value);
   if (held !== null) {
-    const isSet = held.kind.endsWith("Set");
     const items = held.entries.map(([key, item]) =>
-      isSet ? shown(key, inside) : `${shown(key, inside)} => ${shown(item, inside)}`);
+      held.hasKeys ? `${shown(key, inside)} => ${shown(item, inside)}` : shown(item, inside));
     return shownList(`${held.kind} {`, items, "}");
   }
   const fields = [...fieldsOf(value)];

@@ -19,7 +19,7 @@ interface Route {
   readonly url: RegExp;
   /** Whether the pattern says the query too. */
   readonly hasQuery: boolean;
-  /** How much of the pattern is text: the route with the most goes first. */
+  /** How much of the pattern is text besides the method: the route with the most goes first. */
   readonly weight: number;
   readonly answer: RouteAnswer;
 }
@@ -43,9 +43,14 @@ function routeOf(pattern: string, answer: RouteAnswer): Route {
     method,
     url: new RegExp(`^${parts.map((part) => RegExp.escape(part)).join(".*")}$`, "s"),
     hasQuery: url.includes("?"),
-    weight: parts.join("").length + (method === "" ? 0 : 1),
+    weight: parts.join("").length,
     answer,
   };
+}
+
+/** Which of two routes goes first: the one with the most text, and between two with the same, the one with a method. */
+function byWeight(a: Route, b: Route): number {
+  return b.weight - a.weight || Number(a.method === "") - Number(b.method === "");
 }
 
 /**
@@ -68,7 +73,7 @@ export class MockFetch {
 
   constructor(routes: HashMap<string, RouteAnswer>) {
     const read = [...routes.entries()].map(([pattern, answer]) => routeOf(pattern, answer));
-    this.#routes = read.sort((a, b) => b.weight - a.weight);
+    this.#routes = read.sort(byWeight);
     replaceServers((request) => this.#answered(request));
     replaced.transport = { send: (request) => this.#fetched(request) };
   }

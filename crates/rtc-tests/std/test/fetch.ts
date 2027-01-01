@@ -31,15 +31,19 @@ async function patterns(): Promise<void> {
       ["https://a.test/find?q=*", says("found")],
       ["https://b.test", says("the root")],
       ["*.png", says("an image")],
+      ...["log", "map", "cat", "dog"].flatMap((word): [string, Answer][] => [
+        [`https://a.test/${word}*`, says("more text")],
+        [`GET https://a.test/${word.slice(0, 2)}*`, says("less text")],
+      ]),
     ]),
   );
   const client = httpClient({ baseUrl: "https://a.test/" });
-  for (const url of ["x/y", "users/1?a=b", "find?q=1&r=2", "find", "https://b.test/?z", "http://c.test/d/e.png"]) {
+  for (const url of ["x/y", "users/1?a=b", "find?q=1&r=2", "find", "https://b.test/?z", "http://c.test/d/e.png", "logs", "maps", "cats", "dogs"]) {
     lines.push(`${url}: ${await (await client.get(url)).text()}`);
   }
   lines.push(await (await client.delete("users/1")).text());
   lines.push(await codeOf(client.get("https://b.test/other")));
-  expect(mock.calls).toHaveLength(8);
+  expect(mock.calls).toHaveLength(12);
   mock.restore();
 }
 

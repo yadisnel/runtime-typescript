@@ -1,6 +1,7 @@
 // Whether two values are the same by what they have inside.
 
-import { BTreeMap, HashMap, HashSet } from "rt:collections";
+import { Bytes, BytesMut } from "rt:bytes";
+import { BinaryHeap, BTreeMap, Deque, HashMap, HashSet, Vec } from "rt:collections";
 
 import { ArrayBuffer, View } from "../lang/array_buffer.ts";
 import type { Uint8Array } from "../lang/typed_arrays.ts";
@@ -19,55 +20,75 @@ export type Mode = /** Every field of both, where one that is `undefined` is as 
   | /** Only the fields of the expected value. */
     "partial";
 
+/** What a collection holds: with a key for each item in a map, and with `null` in its place in the others. */
 type Entries = [unknown, unknown][];
 
-/** What a collection holds, or `null` for another object. */
-export function entriesOf(value: object): {
-  kind: string;
-  entries: Entries;
-  isOrdered: boolean;
-} | null {
-  if (value instanceof Map) {
-    return { kind: "Map", entries: [...value.entries()], isOrdered: false };
-  }
-  if (value instanceof HashMap) {
-    return { kind: "HashMap", entries: [...value.entries()], isOrdered: false };
-  }
-  if (value instanceof BTreeMap) {
-    return { kind: "BTreeMap", entries: [...value.entries()], isOrdered: true };
-  }
-  if (value instanceof Set) {
-    return {
-      kind: "Set",
-      entries: [...value.values()].map((item) => [item, item]),
-      isOrdered: false,
-    };
-  }
-  if (value instanceof HashSet) {
-    return {
-      kind: "HashSet",
-      entries: [...value.values()].map((item) => [item, item]),
-      isOrdered: false,
-    };
-  }
-  if (value instanceof Headers) {
-    return { kind: "Headers", entries: [...value.entries()], isOrdered: true };
-  }
-  if (value instanceof FormData) {
-    return { kind: "FormData", entries: [...value.entries()], isOrdered: true };
-  }
-  return null;
+/** What a collection is for a comparison. */
+interface Held {
+  readonly kind: string;
+  readonly entries: Entries;
+  readonly isOrdered: boolean;
+  readonly hasKeys: boolean;
 }
 
-/** The name of the class of an object of the language. */
+function keyed(kind: string, entries: Iterable<[unknown, unknown]>, isOrdered: boolean): Held {
+  return { kind, entries: [...entries], isOrdered, hasKeys: true };
+}
+
+function listed(kind: string, items: Iterable<unknown>, isOrdered: boolean): Held {
+  return { kind, entries: [...items].map((item) => [null, item]), isOrdered, hasKeys: false };
+}
+
+/** What a collection holds, or `null` for another object. */
+export function entriesOf(value: object): Held | null {
+  if (value instanceof Map) {
+    return keyed("Map", value.entries(), false);
+  }
+  if (value instanceof HashMap) {
+    return keyed("HashMap", value.entries(), false);
+  }
+  if (value instanceof BTreeMap) {
+    return keyed("BTreeMap", value.entries(), true);
+  }
+  if (value instanceof Set) {
+    return listed("Set", value.values(), false);
+  }
+  if (value instanceof HashSet) {
+    return listed("HashSet", value.values(), false);
+  }
+  if (value instanceof Vec) {
+    return listed("Vec", value, true);
+  }
+  if (value instanceof Deque) {
+    return listed("Deque", value, true);
+  }
+  if (value instanceof BinaryHeap) {
+    return listed("BinaryHeap", value, false);
+  }
+  if (value instanceof Headers) {
+    return keyed("Headers", value.entries(), true);
+  }
+  return value instanceof FormData ? keyed("FormData", value.entries(), true) : null;
+}
+
+/** The name of the class of an object of the language or of `rt:bytes`. */
 export function kindOf(value: object): string {
+  if (value instanceof Bytes || value instanceof BytesMut) {
+    return value instanceof Bytes ? "Bytes" : "BytesMut";
+  }
   return Object.prototype.toString.call(value).slice("[object ".length, -1);
 }
 
-/** The bytes of a buffer, of a view of one or of a blob, or `null` for another object. */
+/** The bytes of a buffer, of a view of one, of a blob or of a value of `rt:bytes`, or `null` for another object. */
 export function bytesOf(value: object): Uint8Array | null {
   if (value instanceof Blob) {
     return Blob.bytesOf$(value);
+  }
+  if (value instanceof Bytes) {
+    return bytesOf(value.toUint8Array());
+  }
+  if (value instanceof BytesMut) {
+    return bytesOf(BytesMut.copyOf$(value));
   }
   return value instanceof ArrayBuffer || value instanceof View ? viewed(value) : null;
 }

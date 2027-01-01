@@ -1,5 +1,7 @@
 // What a question that fails says.
 
+import { Bytes } from "rt:bytes";
+import { Vec } from "rt:collections";
 import { expect, ExpectationError } from "rt:test";
 
 function said(ask: () => void): string {
@@ -23,6 +25,8 @@ export function run(): string {
     said(() => expect(new Map([["a", 1]])).toEqual(new Map([["a", 2]]))),
     said(() => expect({ a: -0, b: 5n, c: null }).toEqual({ a: 0, b: 5n, c: null })),
     said(() => expect(new Blob(["1"])).toEqual(new Blob(["1"], { type: "text/plain" }))),
+    said(() => expect(Bytes.from([1, 2])).toEqual(Bytes.from([1, 3]))),
+    said(() => expect(Vec.from([1])).toEqual(Vec.from([2]))),
     said(() => expect<string | null>("a").toBeNull()),
     said(() => expect(3).toBeGreaterThan(5)),
     said(() => expect("three").toHaveLength(3)),

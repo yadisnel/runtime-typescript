@@ -66,7 +66,7 @@ Matchers: `toBe`, `toEqual` (structural, typed), `toStrictEqual`, `toBeNull`, `t
 that does not hold throws an `ExpectationError`, whose code is `ERR_EXPECTATION` and whose message has the lines of the two
 values that differ. `resolves` has `toBe`, `toEqual`, `toStrictEqual`, `toMatchObject`, `toBeUndefined` and `toBeDefined`, and
 `rejects` has `toThrow` and `toThrowCode`; theirs give a promise. `toHaveLength` of a value without a length, `toContain` of
-one that is no text, list or set, `toMatch` of one that is no text and the comparisons of one that is no number throw also with
+one that is no text, list, queue, heap or set, `toMatch` of one that is no text and the comparisons of one that is no number throw also with
 `not`.
 
 ### `Expectation.prototype.toEqual`
@@ -75,10 +75,11 @@ one that is no text, list or set, `toMatch` of one that is no text and the compa
 toEqual(expected: T): void;
 ```
 
-The two values have the same inside: primitives as `Object.is` compares them, arrays by their elements, `Map` and `HashMap`
-by their entries and `Set` and `HashSet` by their items in any order, dates by their time, buffers, their views and blobs by
-their bytes, `Headers` and `FormData` by their entries, errors by their name, message and code, and other objects by their
-fields. A field that is `undefined` is as one that is missing; `toStrictEqual` tells them apart.
+The two values have the same inside: primitives as `Object.is` compares them, arrays, `Vec` and `Deque` by their elements,
+`BTreeMap` by its entries, `Map` and `HashMap` by their entries and `Set`, `HashSet` and `BinaryHeap` by their items in any
+order, dates by their time, buffers, their views, blobs, `Bytes` and `BytesMut` by their bytes, `Headers` and `FormData` by their entries, errors by their name, message and code, and other objects by their
+fields. A field that is `undefined` is as one that is missing; `toStrictEqual` tells them apart. The fields of a class whose
+name begins with `#` are not seen: a test asks for what the class shows of them.
 
 ### `Expectation.prototype.toThrowCode`
 
@@ -96,7 +97,8 @@ toMatchSnapshot(name?: string): void;
 ```
 
 The text of the value is the one that `__snapshots__/<file>.snap`, next to the test, has under the name of the test and
-`name`, or the place of the call among those without a name. A text is itself, and any other value is printed as a failure
+`name`, or the place of the call among those without a name. Two snapshots of a file with the same name and another text
+fail the test of the second one. A text is itself, and any other value is printed as a failure
 prints it. `rt test` writes a snapshot that the file does not have and says so. `rt test -u` writes the ones that differ, and
 removes those that no test takes when the whole file runs and every test passes: one that fails may not have come to its own.
 

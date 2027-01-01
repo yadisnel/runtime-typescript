@@ -1,9 +1,10 @@
 // What a test expects of a value.
 
-import { BTreeMap, HashMap, HashSet } from "rt:collections";
+import { Bytes, BytesMut } from "rt:bytes";
+import { BinaryHeap, BTreeMap, Deque, HashMap, HashSet, Vec } from "rt:collections";
 
 import { TypedArray } from "../lang/typed_array.ts";
-import { areEqual, type Mode } from "./equal.ts";
+import { areEqual, entriesOf, type Mode } from "./equal.ts";
 import { ExpectationError } from "./errors.ts";
 import { noteSnapshot } from "./report.ts";
 import { diff, shown } from "./shown.ts";
@@ -135,7 +136,7 @@ export class Expectation<T> {
     if (size === null) {
       throw notAsked("a value with a length", this.#value);
     }
-    this.#say(size === length, `have the length ${length}`, `, whose length is ${size}`);
+    this.#say(size === length, `have the length ${length}`, `, whose length is ${size},`);
   }
 
   /** It is a text that has another one inside, or that matches a pattern. */
@@ -218,7 +219,7 @@ export class Expectation<T> {
   #say(is: boolean, what: string, note: string = ""): void {
     if (is === this.#isNot) {
       throw new ExpectationError(
-        `expected ${shown(this.#value)}${note}, ${this.#isNot ? "not " : ""}to ${what}`,
+        `expected ${shown(this.#value)}${note} ${this.#isNot ? "not " : ""}to ${what}`,
       );
     }
   }
@@ -244,8 +245,12 @@ export class Expectation<T> {
     if (Array.isArray(value)) {
       return value.some((held: unknown) => areEqual(held, item, "equal"));
     }
-    if (value instanceof Set || value instanceof HashSet) {
-      return [...value.values()].some((held: unknown) => areEqual(held, item, "equal"));
+    if (value instanceof TypedArray) {
+      return value.some((held: unknown) => areEqual(held, item, "equal"));
+    }
+    const held = typeof value === "object" && value !== null ? entriesOf(value) : null;
+    if (held !== null && !held.hasKeys) {
+      return held.entries.some(([, one]) => areEqual(one, item, "equal"));
     }
     throw notAsked("a text, a list or a set", value);
   }
@@ -263,6 +268,15 @@ function isTruthy(value: unknown): boolean {
 function sizeOf(value: unknown): number | null {
   if (typeof value === "string" || Array.isArray(value) || value instanceof TypedArray) {
     return value.length;
+  }
+  if (
+    value instanceof Bytes ||
+    value instanceof BytesMut ||
+    value instanceof Vec ||
+    value instanceof Deque ||
+    value instanceof BinaryHeap
+  ) {
+    return Number(value.length);
   }
   const isCollection =
     value instanceof Map ||

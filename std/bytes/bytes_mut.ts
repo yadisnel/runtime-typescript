@@ -80,6 +80,13 @@ export class BytesMut {
     bytesWrite<1, u8>(this.#bytes, this.#start + i, b, false);
   }
 
+  /** A copy of the bytes, for the library. */
+  static copyOf$(from: BytesMut): Bytes {
+    const out = zeros(from.#length);
+    bytesCopy(out, 0, from.#bytes, from.#start, from.#length);
+    return bytesOver({ bytes: out, start: 0, length: from.#length });
+  }
+
   /** All the bytes, without a copy; the buffer is left empty and without room. */
   freeze(): Bytes {
     const out = bytesOver({ bytes: this.#bytes, start: this.#start, length: this.#length });

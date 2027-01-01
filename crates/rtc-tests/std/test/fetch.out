@@ -4,6 +4,10 @@ find?q=1&r=2: found
 find: any
 https://b.test/?z: the root
 http://c.test/d/e.png: an image
+logs: more text
+maps: more text
+cats: more text
+dogs: more text
 deleted
 mockFetch has no route for GET https://b.test/other
 201 {"got":"{\"n\":1}"}

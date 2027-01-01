@@ -64,20 +64,33 @@ The value is another one with the same inside; `toEqual` compares it.
 expected: Blob ["text/plain",""] [49]
 received: Blob ["",""] [49]
 ---
+[ERR_EXPECTATION] expected the value to equal:
+expected: Bytes [1, 3]
+received: Bytes [1, 2]
+---
+[ERR_EXPECTATION] expected the value to equal:
+- expected
++ received
+
+  Vec {
+-   2,
++   1,
+  }
+---
 [ERR_EXPECTATION] expected the value to be:
 expected: null
 received: "a"
 ---
-[ERR_EXPECTATION] expected 3, to be greater than 5
+[ERR_EXPECTATION] expected 3 to be greater than 5
 ---
 [ERR_EXPECTATION] expected "three", whose length is 5, to have the length 3
 ---
 [ERR_EXPECTATION] expected [
   1,
   2,
-], to contain 3
+] to contain 3
 ---
-[ERR_EXPECTATION] expected "word", to match /^x/
+[ERR_EXPECTATION] expected "word" to match /^x/
 ---
 [ERR_EXPECTATION] expected a value with a length, received 4
 ---

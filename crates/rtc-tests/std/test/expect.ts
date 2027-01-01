@@ -1,6 +1,7 @@
 // The questions of `expect` that a value answers, and their opposites.
 
-import { BTreeMap, HashMap, HashSet } from "rt:collections";
+import { Bytes, BytesMut } from "rt:bytes";
+import { BinaryHeap, BTreeMap, Deque, HashMap, HashSet, Vec } from "rt:collections";
 import { expect } from "rt:test";
 
 class Point {
@@ -38,6 +39,25 @@ function sorted(keys: readonly number[]): BTreeMap<number, string> {
     map.set(key, `${key}`);
   }
   return map;
+}
+
+function queued(front: readonly number[], back: readonly number[]): Deque<number> {
+  const queue = new Deque<number>();
+  front.forEach((item) => queue.pushFront(item));
+  back.forEach((item) => queue.pushBack(item));
+  return queue;
+}
+
+function heaped(...items: readonly number[]): BinaryHeap<number> {
+  const heap = new BinaryHeap<number>();
+  items.forEach((item) => heap.push(item));
+  return heap;
+}
+
+function grown(text: string): BytesMut {
+  const bytes = new BytesMut();
+  bytes.append(text);
+  return bytes;
 }
 
 function equality(): void {
@@ -112,6 +132,32 @@ function collections(): void {
   expect(new Set(["a", "b"])).toHaveLength(2);
 }
 
+/** What `rt:bytes` and `rt:collections` have is compared by what it holds, and not by the room that it has for more. */
+function kept(): void {
+  expect(Bytes.from([1, 2])).toEqual(Bytes.from([1, 2]));
+  expect(Bytes.from([1, 2])).not.toEqual(Bytes.from([1, 3]));
+  expect({ body: Bytes.from("a") }).not.toEqual({ body: Bytes.from("b") });
+  expect(grown("one")).toEqual(grown("one"));
+  expect(grown("one")).not.toEqual(grown("two"));
+  const wide = Vec.withCapacity<number>(64);
+  wide.push(1);
+  expect(wide).toEqual(Vec.from([1]));
+  expect(wide).not.toEqual(Vec.from([2]));
+  expect(queued([2, 1], [3])).toEqual(queued([], [1, 2, 3]));
+  expect(queued([2, 1], [3])).not.toEqual(queued([], [2, 1, 3]));
+  expect(heaped(1, 2, 3)).toEqual(heaped(3, 2, 1));
+  expect(heaped(1, 2, 3)).not.toEqual(heaped(3, 2, 2));
+  expect(Bytes.from("four")).toHaveLength(4);
+  expect(grown("one")).toHaveLength(3);
+  expect(wide).toHaveLength(1);
+  expect(queued([1], [2])).toHaveLength(2);
+  expect(heaped(1)).toHaveLength(1);
+  expect(Vec.from([{ a: 1 }])).toContain({ a: 1 });
+  expect(queued([1], [2])).not.toContain(3);
+  expect(heaped(1, 2)).toContain(2);
+  expect(new Uint8Array([1, 2])).toContain(2);
+}
+
 function parts(): void {
   const user = { name: "Ana", address: { city: "Lugo", street: "Rúa Nova" }, tags: ["a", "b"] };
   expect(user).toMatchObject({ address: { city: "Lugo" } });
@@ -158,6 +204,7 @@ export async function run(): Promise<string> {
   equality();
   closed();
   collections();
+  kept();
   parts();
   values();
   expect(failing("ERR_A")).toThrow();

@@ -8,6 +8,7 @@ use std::time::Duration;
 use super::pages::Pages;
 use super::records::{Problem, Record, of_line};
 use super::runs::Reader;
+use super::snapshots::difference;
 
 /// The name of what fails for the whole file.
 pub const FILE: &str = "the file";
@@ -95,6 +96,8 @@ pub struct Follower {
     count: u32,
     /// The snapshots of the test that runs, which count when it ends for the last time.
     taken: BTreeMap<String, String>,
+    /// Its snapshots with the name and another text than one before.
+    clashes: Vec<Problem>,
     /// What it leaves of its pages, which counts then too.
     pages: Pages,
     /// What the program wrote since the last record.
@@ -117,12 +120,13 @@ impl Reader for Follower {
         match record {
             Record::Start { name, timeout } => {
                 self.taken.clear();
+                self.clashes.clear();
                 self.pages = Pages::default();
                 self.current = Some((name, Duration::try_from_secs_f64(timeout / 1000.0).unwrap_or(OUTSIDE)));
             }
             Record::Snapshot { key, text } => {
                 self.output = output;
-                self.taken.insert(key, text);
+                self.take(key, text);
             }
             Record::Screenshot(screenshot) => {
                 self.output = output;
@@ -133,8 +137,9 @@ impl Reader for Follower {
                 self.pages.traces.push(trace);
             }
             Record::End { again: true, .. } | Record::Bench { .. } => {}
-            Record::End { name, millis, problems, .. } => {
+            Record::End { name, millis, mut problems, .. } => {
                 self.current = None;
+                problems.append(&mut self.clashes);
                 self.results.snapshots.append(&mut self.taken);
                 let pages = std::mem::take(&mut self.pages);
                 if pages != Pages::default() {
@@ -163,6 +168,22 @@ impl Reader for Follower {
 }
 
 impl Follower {
+    /// Keeps a snapshot. The first of a name is the one that is compared, so another one has to be equal.
+    fn take(&mut self, key: String, text: String) {
+        let Some(first) = self.taken.get(&key).or_else(|| self.results.snapshots.get(&key)) else {
+            self.taken.insert(key, text);
+            return;
+        };
+        if *first != text {
+            let text = format!(
+                "two snapshots are named {key:?} and have other texts: give a name of its own to each test and to each \
+                 snapshot\n{}",
+                difference(first, &text)
+            );
+            self.clashes.push(Problem { text, ..Problem::default() });
+        }
+    }
+
     /// What the file gave, once its process ended.
     #[must_use]
     pub fn finish(mut self, end: &End) -> Results {
@@ -242,6 +263,24 @@ mod tests {
         let results = follow(&lines, &End::Code(0));
         assert_eq!((results.tests.len(), results.failures()), (1, 0));
         assert_eq!(results.snapshots.keys().collect::<Vec<_>>(), ["y"]);
+    }
+
+    /// Two snapshots with one name would leave the first without its comparison.
+    #[test]
+    fn two_snapshots_of_one_name_have_the_same_text() {
+        let start = |name: &str| format!(r#"@{{"kind":"start","name":"{name}","timeout":1}}"#);
+        let taken = |text: &str| format!(r#"@{{"kind":"snapshot","key":"a > 1","text":"{text}"}}"#);
+        let end = |name: &str| format!(r#"@{{"kind":"end","name":"{name}","ms":3,"problems":[]}}"#);
+        let done = r#"@{"kind":"done"}"#;
+        let (start, end) = (start("a"), end("a"));
+        let same = [&start, &taken("t"), &taken("t"), &end, &start, &taken("t"), &end, done];
+        assert_eq!(follow(&same, &End::Code(0)).failures(), 0);
+        let in_one = follow(&[&start, &taken("t"), &taken("u"), &end, done], &End::Code(0));
+        assert_eq!(in_one.failures(), 1);
+        let problem = &in_one.tests[0].problems[0].text;
+        assert!(problem.starts_with("two snapshots are named \"a > 1\""), "{problem}");
+        let in_two = follow(&[&start, &taken("t"), &end, &start, &taken("u"), &end, done], &End::Code(0));
+        assert_eq!((in_two.tests[0].problems.len(), in_two.tests[1].problems.len()), (0, 1));
     }
 
     #[test]
