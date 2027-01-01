@@ -8,7 +8,10 @@ function shown(cookies: Cookies): string {
 export function run(): string {
   const answer = new Headers({ "set-cookie": "other=1" });
   const cookies = Cookies.of(new Headers({ cookie: 'id=1; id=2; theme="a%20b"' }), answer);
-  const out = [shown(cookies), `${cookies.get("id")} ${cookies.get("theme")} ${cookies.get("none")}`];
+  const out = [
+    shown(cookies),
+    `${cookies.get("id")} ${cookies.get("theme")} ${cookies.get("none")}`,
+  ];
   const pairs = cookies.getAll();
   pairs.pop();
   out.push(`${cookies.getAll().length}`);
@@ -20,6 +23,10 @@ export function run(): string {
 
   cookies.delete("id", { path: "/shop" });
   cookies.delete("theme", { domain: "example.com" });
+  cookies.delete("__Host-a");
+  cookies.delete("b", { sameSite: "none" });
+  cookies.set("c", "7");
+  cookies.delete("c", { partitioned: true });
   out.push(`${shown(cookies)}.`, `${cookies.get("id")}`, ...answer.getSetCookie());
 
   try {

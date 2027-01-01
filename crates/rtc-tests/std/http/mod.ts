@@ -128,7 +128,7 @@ export declare class Cookies {
   get(name: string): string | undefined;
   getAll(): [string, string][];
   set(name: string, value: string, options?: CookieOptions): void;
-  delete(name: string, options?: { path?: string; domain?: string }): void;
+  delete(name: string, options?: Pick<CookieOptions, "domain" | "partitioned" | "path" | "sameSite">): void;
 }
 
 export declare class HttpClient {

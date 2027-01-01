@@ -155,7 +155,7 @@ fn a_handler_answers_and_the_settings_protect_it() {
     let expected = [
         "theme=dark%20blue; Path=/; HttpOnly; Secure; SameSite=Lax",
         "seen=1; Path=/cookies; Secure; SameSite=Strict",
-        "old=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; Secure; SameSite=Lax",
+        "old=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Lax",
     ];
     assert_eq!(values(&cookies, "set-cookie"), expected);
     assert_eq!(server.stop().code, Some(0));

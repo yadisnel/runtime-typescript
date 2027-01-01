@@ -42,15 +42,17 @@ set(name: string, value: string, options?: CookieOptions): void;
 ```
 
 Defaults `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/` (principle VI). The one set before with the same name, path and domain is
-replaced. It refuses what `serializeCookie` does.
+replaced, unless only one of the two is `partitioned`. It refuses what `serializeCookie` does.
 
 ### `Cookies.prototype.delete`
 
 ```ts
-delete(name: string, options?: { path?: string; domain?: string }): void;
+delete(name: string, options?: Pick<CookieOptions, "domain" | "partitioned" | "path" | "sameSite">): void;
 ```
 
-The answer tells the browser to delete the one it keeps with that path and that domain.
+The answer tells the browser to delete the one it keeps with that path and that domain, apart from the others when it is
+`partitioned`. `sameSite: "none"` is for a page inside of another site, where the browser takes no other cookie. The line
+has `Secure` only for those two and for a name with a prefix: over HTTP a browser does not take a cookie with that word.
 
 ### `parseCookie`
 

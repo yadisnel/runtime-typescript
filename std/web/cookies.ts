@@ -188,11 +188,29 @@ export function parseCookie(header: string): [string, string][] {
   return found;
 }
 
-/** Which cookie of the browser one is: it has another for each path and each domain. */
+/** What a browser tells a cookie by, and where it takes it. */
+type CookiePlace = Pick<CookieOptions, "domain" | "partitioned" | "path" | "sameSite">;
+
+/**
+ * The line that deletes a cookie. It is `Secure` only when it has to be: over HTTP a browser takes no cookie with that
+ * word, and over HTTPS one without it also takes the place of a secure one.
+ */
+function deletion(name: string, place: CookiePlace): string {
+  const prefix = name.toLowerCase();
+  const secure =
+    prefix.startsWith(HOST_PREFIX) ||
+    prefix.startsWith(SECURE_PREFIX) ||
+    place.sameSite === "none" ||
+    place.partitioned === true;
+  return serializeCookie(name, "", { ...place, secure, expires: new Date(0) });
+}
+
+/** Which cookie of the browser one is: it has another for each path and each domain, and keeps the partitioned apart. */
 interface Written {
   readonly name: string;
   readonly path: string;
   readonly domain: string | undefined;
+  readonly partitioned: boolean;
   readonly line: string;
 }
 
@@ -238,20 +256,27 @@ export class Cookies {
 
   /** The browser deletes the one of the path `/`, which this request still reads. */
   forget$(name: string): void {
-    this.write(name, serializeCookie(name, "", { expires: new Date(0) }), {});
+    this.write(name, deletion(name, {}), {});
   }
 
-  /** The browser deletes the one that has the same path and domain it was set with. */
-  delete(name: string, options: { path?: string; domain?: string } = {}): void {
-    this.write(name, serializeCookie(name, "", { ...options, expires: new Date(0) }), options);
+  /**
+   * The browser deletes the one that has the same path and domain it was set with, and is `partitioned` if that one was. In
+   * a page inside of another site it needs the `sameSite: "none"` that it was set with.
+   */
+  delete(name: string, options: CookiePlace = {}): void {
+    this.write(name, deletion(name, options), options);
     this.pairs = this.pairs.filter((pair) => pair[0] !== name);
   }
 
   /** Puts `line` in the answer, in the place of the one it had for the same cookie. */
-  private write(name: string, line: string, options: { path?: string; domain?: string }): void {
+  private write(name: string, line: string, options: CookiePlace): void {
     const path = options.path ?? ROOT;
+    const partitioned = options.partitioned ?? false;
     const isSame = (one: Written): boolean =>
-      one.name === name && one.path === path && one.domain === options.domain;
+      one.name === name &&
+      one.path === path &&
+      one.domain === options.domain &&
+      one.partitioned === partitioned;
     const before = this.written.find(isSame);
     if (before !== undefined) {
       const lines = this.answer.getSetCookie();
@@ -265,7 +290,7 @@ export class Cookies {
     this.answer.append("set-cookie", line);
     this.written = [
       ...this.written.filter((one) => !isSame(one)),
-      { name, path, domain: options.domain, line },
+      { name, path, domain: options.domain, partitioned, line },
     ];
   }
 }
