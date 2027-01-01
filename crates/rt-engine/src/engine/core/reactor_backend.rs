@@ -2905,7 +2905,8 @@ impl ReactorBackendEpoll {
         unsafe { (*this)._task_quota_timer_thread = Some(handle) };
         // SAFETY: `_r` is the reactor that owns this backend; a short read.
         if sched_ok != 0 && unsafe { (*r)._id } == 0 {
-            engine_logger().warn(FormatInfo::new("Unable to set SCHED_FIFO scheduling policy for timer thread; latency impact possible. Try adding CAP_SYS_NICE"), format_args!(
+            // What a process without privileges gets, in most containers too.
+            engine_logger().debug(FormatInfo::new("Unable to set SCHED_FIFO scheduling policy for timer thread; latency impact possible. Try adding CAP_SYS_NICE"), format_args!(
                 "Unable to set SCHED_FIFO scheduling policy for timer thread; latency impact possible. Try adding CAP_SYS_NICE"
             ));
         }
