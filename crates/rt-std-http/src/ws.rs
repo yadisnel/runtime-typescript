@@ -101,7 +101,7 @@ pub enum SendError {
     Closed,
     /// A ping, a pong or a reason of more than 125 bytes with its code.
     TooLong,
-    /// A code that an end cannot give.
+    /// A code that an end cannot give, or a reason without a code.
     Code,
 }
 
@@ -110,7 +110,7 @@ impl fmt::Display for SendError {
         f.write_str(match self {
             Self::Closed => "the WebSocket is closed",
             Self::TooLong => "a control frame of a WebSocket has 125 bytes at most",
-            Self::Code => "a WebSocket is closed with the code 1000 or one from 3000 to 4999",
+            Self::Code => "a WebSocket does not end with that code, nor with a reason alone",
         })
     }
 }

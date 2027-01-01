@@ -112,6 +112,7 @@ fn messages_go_and_come_until_this_side_ends() {
     run(socket.send(&text("two"))).expect("an open connection");
     assert_eq!(run(socket.next()), Ok(text("first")));
     assert_eq!(run(socket.close(Some(9), "")).expect_err("a wrong code").code, "ERR_WS_ARGUMENT");
+    assert_eq!(run(socket.close(Some(1001), "")).expect_err("a code of the protocol").code, "ERR_WS_ARGUMENT");
     // The server answers with the code and without words.
     let end = End { code: 1000, reason: String::new() };
     assert_eq!(run(socket.close(Some(1000), "done")).as_ref(), Ok(&end));

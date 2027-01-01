@@ -286,6 +286,10 @@ impl Socket {
     ///
     /// `ERR_WS_ARGUMENT` for a code or a reason that an end cannot have.
     pub async fn close(&self, code: Option<u16>, reason: &str) -> Result<End, NetError> {
+        // The other codes are of the protocol (RFC 6455, section 7.4.2).
+        if code.is_some_and(|code| code != close::NORMAL && !(3000..=4999).contains(&code)) {
+            return Err(unsent(SendError::Code));
+        }
         self.conn.borrow_mut().close(code, reason).map_err(unsent)?;
         let ended = async {
             // The next read finds the end of a connection that takes no more.
