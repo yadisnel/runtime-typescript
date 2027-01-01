@@ -2,7 +2,7 @@
 //! the content that it says.
 
 use std::path::{Path, PathBuf};
-use std::{fs, io};
+use std::{fs, io, process};
 
 use rtc_diag::Code;
 
@@ -221,20 +221,32 @@ impl Session {
             return Err(Trouble::Missing(format!("`{}` {message}", folder.display())));
         }
         lock.packages.iter().try_for_each(|package| self.bring(package))?;
-        let new = folder.with_extension("new");
+        let name = folder.file_name().unwrap_or_default().to_string_lossy();
+        let new = folder.with_file_name(format!(".{name}.{}", process::id()));
         let written = |error: io::Error| unwritten(folder, &error);
-        remove(&new).map_err(written)?;
-        fs::create_dir_all(&new).map_err(written)?;
+        let names = self.fill(lock, &new).and_then(|names| {
+            remove(folder)?;
+            fs::rename(&new, folder)?;
+            Ok(names)
+        });
+        if names.is_err() {
+            remove(&new).map_err(written)?;
+        }
+        names.map_err(written)
+    }
+
+    /// Writes the packages of a lock in a new folder and gives their names.
+    fn fill(&self, lock: &Lock, new: &Path) -> io::Result<Vec<String>> {
+        fs::create_dir_all(new)?;
         let mut names = Vec::new();
         for package in &lock.packages {
             let Some(checksum) = &package.checksum else { continue };
-            let files = store::files(&store::folder(&self.options.cache, checksum)).map_err(written)?;
+            let files = store::files(&store::folder(&self.options.cache, checksum))?;
             let place = new.join(&package.name);
-            fs::create_dir_all(place.parent().unwrap_or(&new)).map_err(written)?;
-            store::put(&place, checksum, &files).map_err(written)?;
+            fs::create_dir_all(place.parent().unwrap_or(new))?;
+            store::put(&place, checksum, &files)?;
             names.push(package.name.clone());
         }
-        remove(folder).and_then(|()| fs::rename(&new, folder)).map_err(written)?;
         Ok(names)
     }
 

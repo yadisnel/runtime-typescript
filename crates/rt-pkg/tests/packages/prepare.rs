@@ -157,3 +157,16 @@ fn a_new_dependency_goes_to_the_folder_of_vendor() {
     assert!(folder.0.join("app/vendor/@acme/y/rt.toml").is_file() && !folder.0.join("app/vendor/x").exists());
     folder.session("app").ready().expect("nothing changes");
 }
+
+#[test]
+fn the_folder_of_vendor_leaves_those_at_its_side() {
+    let registry = Registry::new();
+    let folder = mixed(&registry);
+    folder.write("app/lib.new/mine.ts", "mine");
+    folder.session("app").vendor(&folder.0.join("app/lib.v1")).expect("the folder");
+    assert_eq!(folder.read("app/lib.new/mine.ts"), "mine");
+    let names = fs::read_dir(folder.0.join("app")).expect("the folder").flatten();
+    let mut names: Vec<String> = names.map(|entry| entry.file_name().to_string_lossy().into_owned()).collect();
+    names.sort();
+    assert_eq!(names, ["lib.new", "lib.v1", "rt.lock", "rt.toml"]);
+}
