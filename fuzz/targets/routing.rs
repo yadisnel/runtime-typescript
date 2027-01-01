@@ -22,7 +22,7 @@ pub fn fuzz(data: &[u8]) {
         _ => None,
     });
     let mut request = Request::new("GET", &format!("{base}/{path}"));
-    let answer = match routing.apply(&mut request) {
+    let answer = match routing.apply(&mut request, None) {
         Found::Program => return assert!(request.target.starts_with('/'), "{:?}", request.target),
         Found::Elsewhere(target) => panic!("no rule goes to another server: {target:?}"),
         Found::Answer(answer) => answer,
