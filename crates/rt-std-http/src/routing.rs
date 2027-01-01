@@ -138,8 +138,14 @@ impl Routing {
             let location = with_query(&format!("{}{canonical}", self.base_path), query);
             return Found::Answer(redirect(PERMANENT, &location));
         }
-        let found = self.rules.iter().find_map(|rule| Some((rule, rule.fits(own, query, (request, host))?)));
-        let Some((rule, values)) = found else {
+        let found = self.rules.iter().find_map(|rule| {
+            let values = rule.fits(own, query, (request, host))?;
+            let destination = filled(&rule.destination, &values);
+            // A redirect to the path that the client has asked for would never end.
+            let is_endless = rule.status.is_some() && destination.split(['?', '#']).next() == Some(own);
+            (!is_endless).then_some((rule, values, destination))
+        });
+        let Some((rule, values, destination)) = found else {
             request.target = with_query(own, query);
             return Found::Program;
         };
@@ -148,7 +154,7 @@ impl Routing {
             let target = Target::of(&rule.destination, &values, query);
             return target.map_or_else(|| Found::Answer(Response::problem(BAD_REQUEST)), Found::Elsewhere);
         }
-        let destination = with_query(&filled(&rule.destination, &values), query);
+        let destination = with_query(&destination, query);
         let Some(status) = rule.status else {
             request.target = destination;
             return Found::Program;
@@ -328,10 +334,11 @@ fn host_of(host: &str) -> &str {
     }
 }
 
-/// The parameters of `pattern` in `path`, when it serves it.
+/// The parameters of `pattern` in `path`, when it serves it. A bar at the end of one of them changes nothing.
 fn matched<'r>(pattern: &'r str, path: &str) -> Option<Vec<Value<'r>>> {
     let mut values = Vec::new();
     let mut given = path.split('/').skip(1);
+    let pattern = pattern.strip_suffix('/').filter(|rest| !rest.is_empty()).unwrap_or(pattern);
     for segment in pattern.split('/').skip(1) {
         let Some(name) = segment.strip_prefix(':') else {
             if given.next()? != segment {
@@ -346,7 +353,7 @@ fn matched<'r>(pattern: &'r str, path: &str) -> Option<Vec<Value<'r>>> {
         }
         values.push((name, given.next().filter(|value| !value.is_empty())?.to_owned()));
     }
-    given.next().is_none().then_some(values)
+    matches!((given.next(), given.next()), (None, _) | (Some(""), None)).then_some(values)
 }
 
 /// `destination` with the values of its parameters. One of the application itself never becomes that of another host.

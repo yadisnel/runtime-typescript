@@ -9,6 +9,8 @@ const RULES: &str = "permanent\u{1f}/blog/:slug\u{1f}/posts/:slug\u{1f}host\u{1d
                      temporary\u{1f}/shop\u{1f}/new-shop\u{1f}cookie\u{1d}beta\u{1d}1\u{1f}query\u{1d}v\u{1e}\
                      temporary\u{1f}/page\u{1f}/mobile\u{1f}header\u{1d}X-Device\u{1d}phone\u{1f}header\u{1d}Accept\u{1e}\
                      rewrite\u{1f}/api/:version/users\u{1f}/users?api=:version\u{1e}\
+                     temporary\u{1f}/slash\u{1f}/slash/\u{1e}\
+                     temporary\u{1f}/folder/\u{1f}/other\u{1e}\
                      wrong\u{1f}/a\u{1f}/b";
 
 fn routing(base_path: &str, trailing_slash: &str) -> Routing {
@@ -76,6 +78,20 @@ fn a_parameter_of_the_path_is_one_value_of_the_query() {
     assert_eq!(to("/api/a&admin=1/users"), "/users?api=a%26admin=1");
     assert_eq!(to("/api/a+b%20c/users?q=1"), "/users?api=a%2Bb%20c&q=1");
     assert_eq!(to("/docs/a&b"), "307 https://docs.example.com/a&b?from=a%26b#top");
+}
+
+#[test]
+fn a_rule_takes_the_path_with_a_bar_at_its_end_and_without_it() {
+    let any = routing("", "");
+    let to = |target| found(&any, target, &[]);
+    assert_eq!([to("/api/v1/users/"), to("/api/v1/users//")], ["/users?api=v1", "/api/v1/users//"]);
+    assert_eq!([to("/folder"), to("/folder/")], ["307 /other"; 2]);
+    assert_eq!(to("/docs/a/"), "307 https://docs.example.com/a/?from=a/#top");
+    // Its destination fits its source too, and the client goes there only once.
+    assert_eq!([to("/slash"), to("/slash/"), to("/slash/?x=1")], ["307 /slash/", "/slash/", "/slash/?x=1"]);
+    let old = [("Host", "old.example.com")];
+    assert_eq!(found(&routing("", "always"), "/blog/one/", &old), "308 /posts/one");
+    assert_eq!(found(&routing("", "never"), "/folder", &[]), "307 /other");
 }
 
 #[test]
