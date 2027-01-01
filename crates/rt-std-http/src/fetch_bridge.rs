@@ -404,7 +404,7 @@ async fn made(
 ) -> (Answered, Option<String>) {
     let Shared { options, host, .. } = &**shared;
     if !health::is_own(&request.method) {
-        match options.routing.apply(&mut request) {
+        match options.routing.apply(&mut request, client.host.as_deref()) {
             Found::Program => {}
             Found::Answer(found) => return (without_program(found), None),
             Found::Elsewhere(target) => {

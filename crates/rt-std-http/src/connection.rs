@@ -181,7 +181,7 @@ pub(crate) async fn serve(mut stream: TcpStream, (peer, entered): (IpAddr, Enter
         return;
     };
     let connection = Connection {
-        protocol: RefCell::new(shared.speak(shared.options.protocol)),
+        protocol: RefCell::new(shared.speak(shared.options.protocol, peer)),
         tls: tls.map(RefCell::new),
         is_cut: Cell::new(false),
         shared,
@@ -209,13 +209,16 @@ pub(crate) async fn serve(mut stream: TcpStream, (peer, entered): (IpAddr, Enter
 }
 
 impl Shared {
-    /// A new connection that speaks `protocol`. A request for another server comes before its body, which goes on as it
-    /// comes.
-    fn speak(self: &Rc<Self>, protocol: Option<Protocol>) -> Conn {
+    /// A new connection with `peer` that speaks `protocol`. A request for another server comes before its body, which goes
+    /// on as it comes.
+    fn speak(self: &Rc<Self>, protocol: Option<Protocol>, peer: IpAddr) -> Conn {
         let mut conn = Conn::new(protocol, self.options.limits.connections, self.now_ms());
         if self.options.routing.has_elsewhere() {
             let shared = Rc::clone(self);
-            conn.hand_early(Early::new(move |request| shared.options.routing.is_elsewhere(request)));
+            conn.hand_early(Early::new(move |request| {
+                let Options { routing, proxies, .. } = &shared.options;
+                routing.is_elsewhere(request, proxies.client(peer, request).host.as_deref())
+            }));
         }
         conn
     }
@@ -391,7 +394,7 @@ impl Connection {
         self.has_moved.set(true);
         match opened.agreed {
             Some(Agreed::Http(protocol)) => {
-                self.protocol.replace(self.shared.speak(Some(protocol)));
+                self.protocol.replace(self.shared.speak(Some(protocol), self.peer));
             }
             Some(Agreed::Proof) => self.is_cut.set(true),
             None => {}

@@ -23,9 +23,14 @@ fn routing(base_path: &str, trailing_slash: &str) -> Routing {
 
 /// What a request finds: `status location`, the URL in another server, or the target that the program gets.
 fn found(routing: &Routing, target: &str, headers: &[(&str, &str)]) -> String {
+    found_at(routing, target, headers, None)
+}
+
+/// The same when a trusted proxy says the host `host`.
+fn found_at(routing: &Routing, target: &str, headers: &[(&str, &str)], host: Option<&str>) -> String {
     let mut request =
         headers.iter().fold(Request::new("GET", target), |request, (name, value)| request.header(name, value));
-    match routing.apply(&mut request) {
+    match routing.apply(&mut request, host) {
         Found::Answer(answer) => {
             let location = answer.headers.iter().find(|(name, _)| name == "Location");
             format!("{} {}", answer.status, location.map_or("", |(_, value)| value))
@@ -71,6 +76,15 @@ fn a_parameter_of_the_path_is_one_value_of_the_query() {
     assert_eq!(to("/api/a&admin=1/users"), "/users?api=a%26admin=1");
     assert_eq!(to("/api/a+b%20c/users?q=1"), "/users?api=a%2Bb%20c&q=1");
     assert_eq!(to("/docs/a&b"), "307 https://docs.example.com/a&b?from=a%26b#top");
+}
+
+#[test]
+fn a_condition_reads_the_host_that_a_trusted_proxy_says() {
+    let routing = routing("", "");
+    let to = |own, said| found_at(&routing, "/blog/one", &[("Host", own)], said);
+    assert_eq!(to("10.0.0.1:3000", Some("old.example.com:443")), "308 /posts/one");
+    assert_eq!(to("old.example.com", Some("example.com")), "/blog/one");
+    assert_eq!(to("old.example.com", None), "308 /posts/one");
 }
 
 #[test]
@@ -142,13 +156,18 @@ fn a_rewrite_sends_a_request_to_another_server() {
     assert_eq!(to("/six?x"), "http [::1] 81 /?x");
     assert_eq!([to("/own/1"), to("/other")], ["/items/1", "/other"]);
     assert!(routing.has_elsewhere() && !elsewhere(&[["/a", "/b"]]).has_elsewhere());
-    assert!(routing.is_elsewhere(&Request::new("POST", "/api/7")));
-    assert!(!routing.is_elsewhere(&Request::new("POST", "/own/7")));
+    assert!(routing.is_elsewhere(&Request::new("POST", "/api/7"), None));
+    assert!(!routing.is_elsewhere(&Request::new("POST", "/own/7"), None));
     // It comes before the target takes the form that the rules see.
-    assert!(routing.is_elsewhere(&Request::new("POST", "/own/../api/7")));
-    assert!(routing.is_elsewhere(&Request::new("POST", "http://a.test/api/7")));
-    assert!(!routing.is_elsewhere(&Request::new("POST", "/docs/../own/7")));
+    assert!(routing.is_elsewhere(&Request::new("POST", "/own/../api/7"), None));
+    assert!(routing.is_elsewhere(&Request::new("POST", "http://a.test/api/7"), None));
+    assert!(!routing.is_elsewhere(&Request::new("POST", "/docs/../own/7"), None));
     assert_eq!(routing.denied.len(), 2);
+    let of_host = Routing::of(|key| {
+        (key == "routing.rules").then_some("rewrite\u{1f}/a\u{1f}http://b.test/\u{1f}host\u{1d}a.test")
+    });
+    assert!(of_host.is_elsewhere(&Request::new("POST", "/a"), Some("a.test")));
+    assert!(!of_host.is_elsewhere(&Request::new("POST", "/a").header("Host", "a.test"), Some("c.test")));
 }
 
 #[test]

@@ -166,7 +166,7 @@ async fn elsewhere(mut given: Arguments) -> Answer {
     let mut request = request_of(&mut given);
     request.body = given.data();
     let sent = match own() {
-        Some(own) => match own.routing.apply(&mut request) {
+        Some(own) => match own.routing.apply(&mut request, None) {
             Found::Elsewhere(target) => sent(&own, &target, request).await,
             Found::Program | Found::Answer(_) => Err(BAD_GATEWAY),
         },
@@ -204,7 +204,7 @@ async fn more(place: i64) -> Ended {
 fn answer(asked: Asked) -> Answer {
     let Some(own) = own() else { return Answer::default() };
     let mut request = request_of(&mut asked.arguments());
-    let found = found(&own, &request).map_or_else(|| own.routing.apply(&mut request), Found::Answer);
+    let found = found(&own, &request).map_or_else(|| own.routing.apply(&mut request, None), Found::Answer);
     let response = match found {
         Found::Answer(response) => response,
         Found::Program => {

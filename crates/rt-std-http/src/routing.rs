@@ -117,15 +117,17 @@ impl Routing {
         self.rules.iter().any(Rule::is_elsewhere)
     }
 
-    /// Whether `request`, which has no body yet and has the target that its client wrote, is for another server.
+    /// Whether `request`, which has no body yet and has the target that its client wrote, is for another server. `host`
+    /// is as in [`Routing::apply`].
     #[must_use]
-    pub fn is_elsewhere(&self, request: &Request) -> bool {
+    pub fn is_elsewhere(&self, request: &Request, host: Option<&str>) -> bool {
         let mut request = request.clone();
-        settle(&mut request).is_ok() && matches!(self.apply(&mut request), Found::Elsewhere(_))
+        settle(&mut request).is_ok() && matches!(self.apply(&mut request, host), Found::Elsewhere(_))
     }
 
-    /// What `request` finds. The target that it has then is the one that the program gets.
-    pub fn apply(&self, request: &mut Request) -> Found {
+    /// What `request` finds. The target that it has then is the one that the program gets. `host` is the one that a
+    /// trusted proxy says, in place of that of the request.
+    pub fn apply(&self, request: &mut Request, host: Option<&str>) -> Found {
         // A target that is no path has no route: `*`, or a whole URL.
         if !request.target.starts_with('/') {
             return Found::Program;
@@ -136,7 +138,7 @@ impl Routing {
             let location = with_query(&format!("{}{canonical}", self.base_path), query);
             return Found::Answer(redirect(PERMANENT, &location));
         }
-        let found = self.rules.iter().find_map(|rule| Some((rule, rule.fits(own, query, request)?)));
+        let found = self.rules.iter().find_map(|rule| Some((rule, rule.fits(own, query, (request, host))?)));
         let Some((rule, values)) = found else {
             request.target = with_query(own, query);
             return Found::Program;
@@ -209,9 +211,9 @@ impl Rule {
     }
 
     /// The parameters of a request that this rule is for.
-    fn fits(&self, path: &str, query: Option<&str>, request: &Request) -> Option<Vec<Value<'_>>> {
+    fn fits(&self, path: &str, query: Option<&str>, asked: (&Request, Option<&str>)) -> Option<Vec<Value<'_>>> {
         let values = matched(&self.source, path)?;
-        self.has.iter().all(|condition| condition.holds(query, request)).then_some(values)
+        self.has.iter().all(|condition| condition.holds(query, asked)).then_some(values)
     }
 }
 
@@ -293,10 +295,13 @@ impl Condition {
         }
     }
 
-    fn holds(&self, query: Option<&str>, request: &Request) -> bool {
+    fn holds(&self, query: Option<&str>, (request, host): (&Request, Option<&str>)) -> bool {
         let is_it = |wanted: &Option<String>, given: &str| wanted.as_ref().is_none_or(|wanted| wanted == given);
         match self {
-            Self::Host(host) => header(request, "host").any(|given| host_of(given).eq_ignore_ascii_case(host)),
+            Self::Host(wanted) => {
+                let is_wanted = |given: &str| host_of(given).eq_ignore_ascii_case(wanted);
+                host.map_or_else(|| header(request, "host").any(is_wanted), is_wanted)
+            }
             Self::Header(name, value) => header(request, name).any(|given| is_it(value, given)),
             Self::Cookie(name, value) => header(request, "cookie")
                 .flat_map(|cookies| cookies.split(';'))
