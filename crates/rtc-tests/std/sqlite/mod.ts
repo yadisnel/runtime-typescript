@@ -1,4 +1,4 @@
-// The exports of `rt:sqlite` as its contracts declare them, for the programs of the suites until `std/sqlite` exists.
+// The exports of `rt:sqlite` as its contracts declare them, for the programs of the suites that have no `std`.
 
 import type { HashMap } from "rt:collections";
 import type { Database } from "rt:sql";

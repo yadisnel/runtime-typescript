@@ -1,4 +1,4 @@
-// The exports of `rt:num` as its contracts declare them, for the programs of the suites until `std/num` exists.
+// The exports of `rt:num` as its contracts declare them, for the programs of the suites that have no `std`.
 
 import type { Result } from "rt:result";
 

@@ -1,4 +1,4 @@
-// The exports of `rt:text` as its contracts declare them, for the programs of the suites until `std/text` exists.
+// The exports of `rt:text` as its contracts declare them, for the programs of the suites that have no `std`.
 
 export declare function format(template: string, ...args: Formattable[]): string;
 

@@ -1,4 +1,4 @@
-// The exports of `rt:json` as its contracts declare them, for the programs of the suites until `std/json` exists.
+// The exports of `rt:json` as its contracts declare them, for the programs of the suites that have no `std`.
 
 import type { Bytes } from "rt:bytes";
 import type { Result } from "rt:result";

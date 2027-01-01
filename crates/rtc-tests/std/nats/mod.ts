@@ -1,4 +1,4 @@
-// The exports of `rt:nats` as its contracts declare them, for the programs of the suites until `std/nats` exists.
+// The exports of `rt:nats` as its contracts declare them, for the programs of the suites that have no `std`.
 
 import type { Bytes } from "rt:bytes";
 import type { ChannelBackend } from "rt:core";

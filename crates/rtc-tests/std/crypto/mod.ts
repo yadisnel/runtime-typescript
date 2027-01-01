@@ -1,4 +1,4 @@
-// The exports of `rt:crypto` as its contracts declare them, for the programs of the suites until `std/crypto` exists.
+// The exports of `rt:crypto` as its contracts declare them, for the programs of the suites that have no `std`.
 
 import type { Bytes } from "rt:bytes";
 

@@ -1,4 +1,4 @@
-// The exports of `rt:metrics` as its contracts declare them, for the programs of the suites until `std/metrics` exists.
+// The exports of `rt:metrics` as its contracts declare them, for the programs of the suites that have no `std`.
 
 import type { HashMap } from "rt:collections";
 

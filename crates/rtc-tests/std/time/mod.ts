@@ -1,4 +1,4 @@
-// The exports of `rt:time` as its contracts declare them, for the programs of the suites until `std/time` exists.
+// The exports of `rt:time` as its contracts declare them, for the programs of the suites that have no `std`.
 
 export declare function parseHttpDate(s: string): Timestamp;
 

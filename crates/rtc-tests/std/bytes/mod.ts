@@ -1,4 +1,4 @@
-// The exports of `rt:bytes` as its contracts declare them, for the programs of the suites until `std/bytes` exists.
+// The exports of `rt:bytes` as its contracts declare them, for the programs of the suites that have no `std`.
 
 export declare function constantTimeEquals(a: Bytes | Uint8Array, b: Bytes | Uint8Array): boolean;
 

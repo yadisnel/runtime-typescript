@@ -1,4 +1,4 @@
-// The exports of `rt:sse` as its contracts declare them, for the programs of the suites until `std/sse` exists.
+// The exports of `rt:sse` as its contracts declare them, for the programs of the suites that have no `std`.
 
 import type { Ctx } from "rt:http";
 import type { Duration } from "rt:time";

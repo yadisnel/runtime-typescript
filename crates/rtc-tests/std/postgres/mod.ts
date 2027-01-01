@@ -1,4 +1,4 @@
-// The exports of `rt:postgres` as its contracts declare them, for the programs of the suites until `std/postgres` exists.
+// The exports of `rt:postgres` as its contracts declare them, for the programs of the suites that have no `std`.
 
 import type { TlsClientOptions } from "rt:net";
 import type { Database, SqlQuery, SqlValue } from "rt:sql";

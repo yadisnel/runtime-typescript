@@ -1,4 +1,4 @@
-// The exports of `rt:auth` as its contracts declare them, for the programs of the suites until `std/auth` exists.
+// The exports of `rt:auth` as its contracts declare them, for the programs of the suites that have no `std`.
 
 import type { Bytes } from "rt:bytes";
 import type { Ctx, Middleware, RedisBackend } from "rt:http";

@@ -1,4 +1,4 @@
-// The exports of `rt:sync` as its contracts declare them, for the programs of the suites until `std/sync` exists.
+// The exports of `rt:sync` as its contracts declare them, for the programs of the suites that have no `std`.
 
 export declare function select<T extends { [K in keyof T]: Promise<unknown> }>(branches: T, signal?: AbortSignal): Promise<SelectResult<T>>;
 

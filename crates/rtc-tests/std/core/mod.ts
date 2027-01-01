@@ -1,4 +1,4 @@
-// The exports of `rt:core` as its contracts declare them, for the programs of the suites until `std/core` exists.
+// The exports of `rt:core` as its contracts declare them, for the programs of the suites that have no `std`.
 
 import type { Bytes } from "rt:bytes";
 import type { HashMap, Vec } from "rt:collections";

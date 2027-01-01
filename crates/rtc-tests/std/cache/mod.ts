@@ -1,4 +1,4 @@
-// The exports of `rt:cache` as its contracts declare them, for the programs of the suites until `std/cache` exists.
+// The exports of `rt:cache` as its contracts declare them, for the programs of the suites that have no `std`.
 
 import type { Ctx } from "rt:http";
 import type { Duration } from "rt:time";

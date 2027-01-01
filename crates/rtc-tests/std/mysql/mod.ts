@@ -1,4 +1,4 @@
-// The exports of `rt:mysql` as its contracts declare them, for the programs of the suites until `std/mysql` exists.
+// The exports of `rt:mysql` as its contracts declare them, for the programs of the suites that have no `std`.
 
 import type { TlsClientOptions } from "rt:net";
 import type { Database } from "rt:sql";

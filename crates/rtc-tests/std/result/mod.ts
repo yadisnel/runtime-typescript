@@ -1,4 +1,4 @@
-// The exports of `rt:result` as its contracts declare them, for the programs of the suites until `std/result` exists.
+// The exports of `rt:result` as its contracts declare them, for the programs of the suites that have no `std`.
 
 export declare function ok(): Result<void, never>;
 export declare function ok<T>(value: T): Result<T, never>;

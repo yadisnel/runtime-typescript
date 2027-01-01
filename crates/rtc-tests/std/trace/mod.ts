@@ -1,4 +1,4 @@
-// The exports of `rt:trace` as its contracts declare them, for the programs of the suites until `std/trace` exists.
+// The exports of `rt:trace` as its contracts declare them, for the programs of the suites that have no `std`.
 
 import type { HashMap } from "rt:collections";
 import type { Duration } from "rt:time";

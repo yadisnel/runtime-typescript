@@ -1,4 +1,4 @@
-// The exports of `rt:mail` as its contracts declare them, for the programs of the type suites.
+// The exports of `rt:mail` as its contracts declare them, for the programs of the suites that have no `std`.
 
 import type { HashMap } from "rt:collections";
 import type { Bytes } from "rt:bytes";

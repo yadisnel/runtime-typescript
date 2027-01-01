@@ -1,4 +1,4 @@
-// The exports of `rt:timer` as its contracts declare them, for the programs of the suites until `std/timer` exists.
+// The exports of `rt:timer` as its contracts declare them, for the programs of the suites that have no `std`.
 
 import type { Duration } from "rt:time";
 

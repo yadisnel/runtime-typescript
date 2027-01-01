@@ -1,4 +1,4 @@
-// The exports of `rt:ui` as its contracts declare them, for the programs of the suites until `std/ui` exists.
+// The exports of `rt:ui` as its contracts declare them, for the programs of the suites that have no `std`.
 
 import type { HashMap } from "rt:collections";
 import type { JSX } from "rt:ui/jsx-runtime";
