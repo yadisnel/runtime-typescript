@@ -32,12 +32,12 @@ impl<'a> Visit<'a> for Names {
 }
 
 /// Whether the code of `program`, whose files have the texts of `text_of`, names the global. The comments of the library
-/// name it too.
+/// name it too. The module of the application, which the checker adds, has a call of its own that is right.
 pub(crate) fn is_named(program: &Program, text_of: TextOf<'_>) -> bool {
     program.modules.iter().any(|module| {
         let may_name = |text: &str| text.contains(COMPTIME) || text.contains(ESCAPE);
         let mut names = Names(false);
-        if text_of(module.file).is_none_or(may_name) {
+        if text_of(module.file).is_some_and(may_name) {
             walk_module(&mut names, &module.ast);
         }
         names.0
