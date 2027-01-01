@@ -43,13 +43,12 @@ built-ins/Array/fromAsync/sync-iterable-input-with-thenable
 built-ins/Array/fromAsync/sync-iterable-iteration-err
 built-ins/Array/fromAsync/sync-iterable-with-thenable-async-mapped-callback-err
 built-ins/Array/fromAsync/sync-iterable-with-thenable-sync-mapped-callback-err
-built-ins/Array/isArray/	13 left out	2 TS2554, 2 harness propertyHelper.js, 2 strict::proxy, 1 TS7009, 1 TS7034, 1 harness isConstructor.js, 1 strict::array-holes, 1 strict::free-this, 1 strict::function-constant, 1 strict::prototype
+built-ins/Array/isArray/	15 left out	2 TS2554, 2 harness propertyHelper.js, 2 strict::global-object, 2 strict::proxy, 1 TS7009, 1 TS7034, 1 harness isConstructor.js, 1 strict::array-holes, 1 strict::free-this, 1 strict::function-constant, 1 strict::prototype
 built-ins/Array/isArray/15.4.3.2-0-1
 built-ins/Array/isArray/15.4.3.2-0-3
 built-ins/Array/isArray/15.4.3.2-0-4
 built-ins/Array/isArray/15.4.3.2-0-7
 built-ins/Array/isArray/15.4.3.2-1-1
-built-ins/Array/isArray/15.4.3.2-1-11
 built-ins/Array/isArray/15.4.3.2-1-12
 built-ins/Array/isArray/15.4.3.2-1-2
 built-ins/Array/isArray/15.4.3.2-1-3
@@ -57,16 +56,11 @@ built-ins/Array/isArray/15.4.3.2-1-4
 built-ins/Array/isArray/15.4.3.2-1-5
 built-ins/Array/isArray/15.4.3.2-1-6
 built-ins/Array/isArray/15.4.3.2-1-7
-built-ins/Array/isArray/15.4.3.2-1-8
 built-ins/Array/isArray/15.4.3.2-1-9
 built-ins/Array/isArray/15.4.3.2-2-3
 built-ins/Array/length/	34 left out	34 Array.length is not in the contracts
-built-ins/Array/of/	11 left out	4 harness propertyHelper.js, 3 Object.defineProperty is not in the contracts, 1 Object.getPrototypeOf is not in the contracts, 1 Object.preventExtensions is not in the contracts, 1 harness isConstructor.js, 1 strict::proxy
-built-ins/Array/of/construct-this-with-the-number-of-arguments	length: number
+built-ins/Array/of/	15 left out	4 harness propertyHelper.js, 4 strict::detached-method, 3 Object.defineProperty is not in the contracts, 1 Object.getPrototypeOf is not in the contracts, 1 Object.preventExtensions is not in the contracts, 1 harness isConstructor.js, 1 strict::proxy
 built-ins/Array/of/creates-a-new-array-from-arguments
-built-ins/Array/of/return-a-custom-instance
-built-ins/Array/of/return-a-new-array-object
-built-ins/Array/of/return-abrupt-from-contructor
 built-ins/Array/prototype/	7 left out	4 harness propertyHelper.js, 1 Object.getPrototypeOf is not in the contracts, 1 Symbol.isConcatSpreadable is not in the contracts, 1 strict::prototype
 built-ins/Array/prototype/Symbol.iterator/	1 left out	1 harness isConstructor.js
 built-ins/Array/prototype/Symbol.unscopables/	5 left out	5 harness propertyHelper.js
@@ -85,7 +79,7 @@ built-ins/Array/prototype/copyWithin/non-negative-target-and-start
 built-ins/Array/prototype/copyWithin/non-negative-target-start-and-end
 built-ins/Array/prototype/copyWithin/undefined-end
 built-ins/Array/prototype/entries/	12 left out	3 harness propertyHelper.js, 3 harness resizableArrayBufferUtils.js, 2 Object.getPrototypeOf is not in the contracts, 1 TS18048, 1 TS7034, 1 harness isConstructor.js, 1 strict::detached-method
-built-ins/Array/prototype/every/	185 left out	50 Object.defineProperty is not in the contracts, 42 strict::detached-method, 22 TS2683, 12 TS7009, 9 TS2554, 7 TS2339, 5 TS2769, 5 TS7053, 5 strict::arguments, 4 strict::prototype, 3 TS7034, 3 flag noStrict, 3 harness propertyHelper.js, 3 harness resizableArrayBufferUtils.js, 3 strict::array-holes, 2 strict::delete, 1 JSON.length is not in the contracts, 1 Math.length is not in the contracts, 1 TS2367, 1 TS2542, 1 TS7015, 1 harness isConstructor.js, 1 strict::free-this
+built-ins/Array/prototype/every/	187 left out	50 Object.defineProperty is not in the contracts, 42 strict::detached-method, 22 TS2683, 12 TS7009, 9 TS2554, 7 TS2339, 5 TS2769, 5 TS7053, 5 strict::arguments, 4 strict::prototype, 3 TS7034, 3 flag noStrict, 3 harness propertyHelper.js, 3 harness resizableArrayBufferUtils.js, 3 strict::array-holes, 2 strict::delete, 2 strict::global-object, 1 JSON.length is not in the contracts, 1 Math.length is not in the contracts, 1 TS2367, 1 TS2542, 1 TS7015, 1 harness isConstructor.js, 1 strict::free-this
 built-ins/Array/prototype/every/15.4.4.16-4-12	idx: number, obj: readonly number[], val: number
 built-ins/Array/prototype/every/15.4.4.16-7-2	Idx: number, obj: readonly number[], val: number
 built-ins/Array/prototype/every/15.4.4.16-7-4	Idx: number, obj: readonly number[], val: number
@@ -106,9 +100,7 @@ built-ins/Array/prototype/every/15.4.4.16-7-c-iii-16	idx: number, obj: readonly 
 built-ins/Array/prototype/every/15.4.4.16-7-c-iii-17	idx: number, obj: readonly unknown[], val: unknown
 built-ins/Array/prototype/every/15.4.4.16-7-c-iii-18	idx: number, obj: readonly unknown[], val: unknown
 built-ins/Array/prototype/every/15.4.4.16-7-c-iii-19	idx: number, obj: readonly unknown[], val: unknown
-built-ins/Array/prototype/every/15.4.4.16-7-c-iii-20	idx: number, obj: readonly unknown[], val: unknown
 built-ins/Array/prototype/every/15.4.4.16-7-c-iii-21	idx: number, obj: readonly unknown[], val: unknown
-built-ins/Array/prototype/every/15.4.4.16-7-c-iii-23	idx: number, obj: readonly unknown[], val: unknown
 built-ins/Array/prototype/every/15.4.4.16-7-c-iii-24	idx: number, obj: readonly unknown[], val: unknown
 built-ins/Array/prototype/every/15.4.4.16-7-c-iii-29	idx: number, obj: readonly unknown[], val: unknown
 built-ins/Array/prototype/every/15.4.4.16-7-c-iii-5	idx: number, obj: readonly unknown[], val: unknown
@@ -122,7 +114,7 @@ built-ins/Array/prototype/every/15.4.4.16-8-12	idx: number, obj: readonly unknow
 built-ins/Array/prototype/fill/	20 left out	6 TS2345, 3 harness propertyHelper.js, 2 Object.defineProperty is not in the contracts, 2 harness resizableArrayBufferUtils.js, 1 TS2339, 1 TS2554, 1 TS7034, 1 TS7053, 1 harness isConstructor.js, 1 strict::array-holes, 1 strict::detached-method
 built-ins/Array/prototype/fill/fill-values-relative-end
 built-ins/Array/prototype/fill/fill-values-relative-start
-built-ins/Array/prototype/filter/	206 left out	54 Object.defineProperty is not in the contracts, 46 strict::detached-method, 23 TS2683, 13 TS7009, 9 TS2554, 7 TS2339, 6 Symbol.species is not in the contracts, 5 TS2769, 5 TS7053, 4 TS7034, 4 flag noStrict, 4 harness propertyHelper.js, 4 strict::arguments, 4 strict::array-holes, 3 harness resizableArrayBufferUtils.js, 3 strict::prototype, 2 harness isConstructor.js, 2 strict::delete, 1 JSON.length is not in the contracts, 1 Math.length is not in the contracts, 1 Object.getOwnPropertyDescriptor is not in the contracts, 1 Object.preventExtensions is not in the contracts, 1 TS2304, 1 TS2367, 1 TS7015, 1 strict::free-this
+built-ins/Array/prototype/filter/	208 left out	54 Object.defineProperty is not in the contracts, 46 strict::detached-method, 23 TS2683, 13 TS7009, 9 TS2554, 7 TS2339, 6 Symbol.species is not in the contracts, 5 TS2769, 5 TS7053, 4 TS7034, 4 flag noStrict, 4 harness propertyHelper.js, 4 strict::arguments, 4 strict::array-holes, 3 harness resizableArrayBufferUtils.js, 3 strict::prototype, 2 harness isConstructor.js, 2 strict::delete, 2 strict::global-object, 1 JSON.length is not in the contracts, 1 Math.length is not in the contracts, 1 Object.getOwnPropertyDescriptor is not in the contracts, 1 Object.preventExtensions is not in the contracts, 1 TS2304, 1 TS2367, 1 TS7015, 1 strict::free-this
 built-ins/Array/prototype/filter/15.4.4.20-10-1	idx: number, obj: readonly unknown[], val: unknown
 built-ins/Array/prototype/filter/15.4.4.20-10-2	idx: number, obj: readonly number[], val: number
 built-ins/Array/prototype/filter/15.4.4.20-2-2	idx: number, obj: readonly unknown[], val: unknown
@@ -150,9 +142,7 @@ built-ins/Array/prototype/filter/15.4.4.20-9-c-iii-16	idx: number, obj: readonly
 built-ins/Array/prototype/filter/15.4.4.20-9-c-iii-18	idx: number, obj: readonly unknown[], val: unknown
 built-ins/Array/prototype/filter/15.4.4.20-9-c-iii-19	idx: number, obj: readonly unknown[], val: unknown
 built-ins/Array/prototype/filter/15.4.4.20-9-c-iii-20	idx: number, obj: readonly unknown[], val: unknown
-built-ins/Array/prototype/filter/15.4.4.20-9-c-iii-21	idx: number, obj: readonly unknown[], val: unknown
 built-ins/Array/prototype/filter/15.4.4.20-9-c-iii-22	idx: number, obj: readonly unknown[], val: unknown
-built-ins/Array/prototype/filter/15.4.4.20-9-c-iii-24	idx: number, obj: readonly unknown[], val: unknown
 built-ins/Array/prototype/filter/15.4.4.20-9-c-iii-25	idx: number, obj: readonly unknown[], val: unknown
 built-ins/Array/prototype/filter/15.4.4.20-9-c-iii-30	idx: number, obj: readonly unknown[], val: unknown
 built-ins/Array/prototype/filter/15.4.4.20-9-c-iii-6	idx: number, obj: readonly unknown[], val: unknown
@@ -175,8 +165,7 @@ built-ins/Array/prototype/findLastIndex/	21 left out	4 TS7034, 3 harness propert
 built-ins/Array/prototype/findLastIndex/predicate-not-called-on-empty-array
 built-ins/Array/prototype/findLastIndex/return-abrupt-from-predicate-call
 built-ins/Array/prototype/findLastIndex/return-negative-one-if-predicate-returns-false-value
-built-ins/Array/prototype/flat/	14 left out	4 harness propertyHelper.js, 2 TS7034, 1 Object.create is not in the contracts, 1 Object.defineProperty is not in the contracts, 1 Object.preventExtensions is not in the contracts, 1 TS2345, 1 TS2554, 1 TS2555, 1 harness isConstructor.js, 1 strict::detached-method
-built-ins/Array/prototype/flat/bound-function-call
+built-ins/Array/prototype/flat/	15 left out	4 harness propertyHelper.js, 2 TS7034, 2 strict::detached-method, 1 Object.create is not in the contracts, 1 Object.defineProperty is not in the contracts, 1 Object.preventExtensions is not in the contracts, 1 TS2345, 1 TS2554, 1 TS2555, 1 harness isConstructor.js
 built-ins/Array/prototype/flat/empty-array-elements
 built-ins/Array/prototype/flat/empty-object-elements
 built-ins/Array/prototype/flat/null-undefined-elements
@@ -203,7 +192,7 @@ built-ins/Array/prototype/includes/fromIndex-equal-or-greater-length-returns-fal
 built-ins/Array/prototype/includes/fromIndex-infinity
 built-ins/Array/prototype/includes/fromIndex-minus-zero
 built-ins/Array/prototype/includes/using-fromindex
-built-ins/Array/prototype/indexOf/	161 left out	49 Object.defineProperty is not in the contracts, 38 strict::detached-method, 27 TS2345, 9 TS2554, 9 TS7053, 4 TS7009, 4 TS7034, 4 harness resizableArrayBufferUtils.js, 3 TS2339, 3 harness propertyHelper.js, 2 strict::prototype, 1 JSON.length is not in the contracts, 1 Math.length is not in the contracts, 1 TS2322, 1 TS2542, 1 TS2790, 1 flag noStrict, 1 harness isConstructor.js, 1 harness proxyTrapsHelper.js, 1 strict::arguments
+built-ins/Array/prototype/indexOf/	162 left out	49 Object.defineProperty is not in the contracts, 38 strict::detached-method, 27 TS2345, 9 TS2554, 9 TS7053, 4 TS7009, 4 TS7034, 4 harness resizableArrayBufferUtils.js, 3 TS2339, 3 harness propertyHelper.js, 2 strict::prototype, 1 JSON.length is not in the contracts, 1 Math.length is not in the contracts, 1 TS2322, 1 TS2542, 1 TS2790, 1 flag noStrict, 1 harness isConstructor.js, 1 harness proxyTrapsHelper.js, 1 strict::arguments, 1 strict::array-holes
 built-ins/Array/prototype/indexOf/15.4.4.14-10-1
 built-ins/Array/prototype/indexOf/15.4.4.14-5-10
 built-ins/Array/prototype/indexOf/15.4.4.14-5-11
@@ -231,7 +220,6 @@ built-ins/Array/prototype/indexOf/15.4.4.14-9-1
 built-ins/Array/prototype/indexOf/15.4.4.14-9-3
 built-ins/Array/prototype/indexOf/15.4.4.14-9-5
 built-ins/Array/prototype/indexOf/15.4.4.14-9-9
-built-ins/Array/prototype/indexOf/15.4.4.14-9-b-1
 built-ins/Array/prototype/indexOf/15.4.4.14-9-b-i-2
 built-ins/Array/prototype/indexOf/15.4.4.14-9-b-ii-10
 built-ins/Array/prototype/indexOf/15.4.4.14-9-b-ii-11
@@ -251,7 +239,7 @@ built-ins/Array/prototype/join/S15.4.4.5_A1.2_T2
 built-ins/Array/prototype/join/S15.4.4.5_A1.3_T1
 built-ins/Array/prototype/keys/	11 left out	3 harness propertyHelper.js, 3 harness resizableArrayBufferUtils.js, 2 Object.getPrototypeOf is not in the contracts, 1 TS7034, 1 harness isConstructor.js, 1 strict::detached-method
 built-ins/Array/prototype/keys/iteration
-built-ins/Array/prototype/lastIndexOf/	158 left out	49 Object.defineProperty is not in the contracts, 33 strict::detached-method, 26 TS2345, 8 TS2554, 8 TS7053, 6 TS7009, 5 TS2339, 4 TS7034, 3 harness propertyHelper.js, 3 harness resizableArrayBufferUtils.js, 2 strict::free-this, 2 strict::prototype, 1 JSON.length is not in the contracts, 1 Math.length is not in the contracts, 1 TS2322, 1 TS2542, 1 TS2790, 1 flag noStrict, 1 harness isConstructor.js, 1 harness proxyTrapsHelper.js, 1 strict::arguments
+built-ins/Array/prototype/lastIndexOf/	159 left out	49 Object.defineProperty is not in the contracts, 33 strict::detached-method, 26 TS2345, 8 TS2554, 8 TS7053, 6 TS7009, 5 TS2339, 4 TS7034, 3 harness propertyHelper.js, 3 harness resizableArrayBufferUtils.js, 2 strict::free-this, 2 strict::prototype, 1 JSON.length is not in the contracts, 1 Math.length is not in the contracts, 1 TS2322, 1 TS2542, 1 TS2790, 1 flag noStrict, 1 harness isConstructor.js, 1 harness proxyTrapsHelper.js, 1 strict::arguments, 1 strict::array-holes
 built-ins/Array/prototype/lastIndexOf/15.4.4.15-5-10
 built-ins/Array/prototype/lastIndexOf/15.4.4.15-5-11
 built-ins/Array/prototype/lastIndexOf/15.4.4.15-5-12
@@ -278,7 +266,6 @@ built-ins/Array/prototype/lastIndexOf/15.4.4.15-7-4
 built-ins/Array/prototype/lastIndexOf/15.4.4.15-8-3
 built-ins/Array/prototype/lastIndexOf/15.4.4.15-8-5
 built-ins/Array/prototype/lastIndexOf/15.4.4.15-8-9
-built-ins/Array/prototype/lastIndexOf/15.4.4.15-8-b-1
 built-ins/Array/prototype/lastIndexOf/15.4.4.15-8-b-i-2
 built-ins/Array/prototype/lastIndexOf/15.4.4.15-8-b-ii-10
 built-ins/Array/prototype/lastIndexOf/15.4.4.15-8-b-ii-11
@@ -311,7 +298,7 @@ built-ins/Array/prototype/map/15.4.4.19-9-2	idx: number, obj: readonly number[],
 built-ins/Array/prototype/pop/	23 left out	8 TS2339, 4 TS2451, 3 Object.defineProperty is not in the contracts, 3 harness propertyHelper.js, 3 strict::detached-method, 1 TS7034, 1 harness isConstructor.js
 built-ins/Array/prototype/push/	24 left out	7 TS2339, 4 Object.defineProperty is not in the contracts, 3 harness propertyHelper.js, 2 TS2451, 2 strict::detached-method, 1 Object.preventExtensions is not in the contracts, 1 TS2367, 1 TS2551, 1 TS7034, 1 TS7053, 1 harness isConstructor.js
 built-ins/Array/prototype/push/S15.4.4.7_A3
-built-ins/Array/prototype/reduce/	246 left out	94 Object.defineProperty is not in the contracts, 45 strict::detached-method, 26 TS7009, 18 TS2345, 14 TS2554, 6 TS7053, 6 strict::array-holes, 5 TS2339, 5 TS2769, 4 strict::arguments, 3 flag noStrict, 3 harness propertyHelper.js, 3 harness resizableArrayBufferUtils.js, 3 strict::prototype, 2 TS18046, 2 TS7034, 1 JSON.length is not in the contracts, 1 Math.length is not in the contracts, 1 TS2304, 1 TS2542, 1 TS7015, 1 harness isConstructor.js, 1 strict::free-this
+built-ins/Array/prototype/reduce/	246 left out	94 Object.defineProperty is not in the contracts, 43 strict::detached-method, 26 TS7009, 18 TS2345, 14 TS2554, 6 TS7053, 6 strict::array-holes, 5 TS2339, 5 TS2769, 4 strict::arguments, 3 flag noStrict, 3 harness propertyHelper.js, 3 harness resizableArrayBufferUtils.js, 3 strict::prototype, 2 TS18046, 2 TS7034, 2 strict::global-object, 1 JSON.length is not in the contracts, 1 Math.length is not in the contracts, 1 TS2304, 1 TS2542, 1 TS7015, 1 harness isConstructor.js, 1 strict::free-this
 built-ins/Array/prototype/reduce/15.4.4.21-10-1	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
 built-ins/Array/prototype/reduce/15.4.4.21-10-2	curVal: string, idx: number, obj: readonly string[], prevVal: string
 built-ins/Array/prototype/reduce/15.4.4.21-10-5	curVal: string, idx: number, obj: readonly string[], prevVal: string
@@ -326,7 +313,7 @@ built-ins/Array/prototype/reduce/15.4.4.21-9-c-ii-13	curVal: unknown, idx: numbe
 built-ins/Array/prototype/reduce/15.4.4.21-9-c-ii-17	curVal: number, idx: number, obj: readonly number[], prevVal: number
 built-ins/Array/prototype/reduce/15.4.4.21-9-c-ii-2	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
 built-ins/Array/prototype/reduce/15.4.4.21-9-c-ii-4	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
-built-ins/Array/prototype/reduceRight/	246 left out	95 Object.defineProperty is not in the contracts, 42 strict::detached-method, 25 TS7009, 21 TS2345, 14 TS2554, 7 TS7053, 5 TS2339, 5 TS2769, 5 strict::array-holes, 4 TS18046, 3 TS7034, 3 flag noStrict, 3 harness propertyHelper.js, 3 harness resizableArrayBufferUtils.js, 2 TS2542, 2 strict::prototype, 1 JSON.length is not in the contracts, 1 Math.length is not in the contracts, 1 TS2304, 1 TS7015, 1 harness isConstructor.js, 1 strict::arguments, 1 strict::free-this
+built-ins/Array/prototype/reduceRight/	246 left out	95 Object.defineProperty is not in the contracts, 40 strict::detached-method, 25 TS7009, 21 TS2345, 14 TS2554, 7 TS7053, 5 TS2339, 5 TS2769, 5 strict::array-holes, 4 TS18046, 3 TS7034, 3 flag noStrict, 3 harness propertyHelper.js, 3 harness resizableArrayBufferUtils.js, 2 TS2542, 2 strict::global-object, 2 strict::prototype, 1 JSON.length is not in the contracts, 1 Math.length is not in the contracts, 1 TS2304, 1 TS7015, 1 harness isConstructor.js, 1 strict::arguments, 1 strict::free-this
 built-ins/Array/prototype/reduceRight/15.4.4.22-10-1	curVal: unknown, idx: number, obj: readonly unknown[], prevVal: unknown
 built-ins/Array/prototype/reduceRight/15.4.4.22-10-2	curVal: string, idx: number, obj: readonly string[], prevVal: string
 built-ins/Array/prototype/reduceRight/15.4.4.22-10-5	curVal: string, idx: number, obj: readonly string[], prevVal: string
@@ -345,7 +332,7 @@ built-ins/Array/prototype/reverse/	17 left out	4 TS2339, 3 harness propertyHelpe
 built-ins/Array/prototype/reverse/array-has-one-entry
 built-ins/Array/prototype/shift/	20 left out	5 TS2339, 4 Object.defineProperty is not in the contracts, 4 TS2451, 3 harness propertyHelper.js, 1 TS7034, 1 TS7053, 1 harness isConstructor.js, 1 strict::detached-method
 built-ins/Array/prototype/slice/	71 left out	38 TS2339, 8 Object.defineProperty is not in the contracts, 7 Symbol.species is not in the contracts, 4 harness propertyHelper.js, 3 TS7034, 3 harness resizableArrayBufferUtils.js, 2 TS2345, 2 harness isConstructor.js, 1 Object.preventExtensions is not in the contracts, 1 TS2451, 1 strict::detached-method, 1 strict::prototype
-built-ins/Array/prototype/some/	187 left out	49 Object.defineProperty is not in the contracts, 42 strict::detached-method, 22 TS2683, 13 TS7009, 9 TS2554, 6 TS2339, 5 TS2345, 5 strict::arguments, 4 TS7053, 4 flag noStrict, 4 strict::array-holes, 4 strict::prototype, 3 TS7034, 3 harness propertyHelper.js, 3 harness resizableArrayBufferUtils.js, 2 TS2542, 2 strict::delete, 1 JSON.length is not in the contracts, 1 Math.length is not in the contracts, 1 TS2304, 1 TS2367, 1 TS7015, 1 harness isConstructor.js, 1 strict::free-this
+built-ins/Array/prototype/some/	189 left out	49 Object.defineProperty is not in the contracts, 42 strict::detached-method, 22 TS2683, 13 TS7009, 9 TS2554, 6 TS2339, 5 TS2345, 5 strict::arguments, 4 TS7053, 4 flag noStrict, 4 strict::array-holes, 4 strict::prototype, 3 TS7034, 3 harness propertyHelper.js, 3 harness resizableArrayBufferUtils.js, 2 TS2542, 2 strict::delete, 2 strict::global-object, 1 JSON.length is not in the contracts, 1 Math.length is not in the contracts, 1 TS2304, 1 TS2367, 1 TS7015, 1 harness isConstructor.js, 1 strict::free-this
 built-ins/Array/prototype/some/15.4.4.17-4-12	idx: number, obj: readonly number[], val: number
 built-ins/Array/prototype/some/15.4.4.17-7-2	idx: number, obj: readonly number[], val: number
 built-ins/Array/prototype/some/15.4.4.17-7-4	idx: number, obj: readonly number[], val: number
@@ -365,9 +352,7 @@ built-ins/Array/prototype/some/15.4.4.17-7-c-iii-15	idx: number, obj: readonly u
 built-ins/Array/prototype/some/15.4.4.17-7-c-iii-17	idx: number, obj: readonly unknown[], val: unknown
 built-ins/Array/prototype/some/15.4.4.17-7-c-iii-18	idx: number, obj: readonly unknown[], val: unknown
 built-ins/Array/prototype/some/15.4.4.17-7-c-iii-19	idx: number, obj: readonly unknown[], val: unknown
-built-ins/Array/prototype/some/15.4.4.17-7-c-iii-20	idx: number, obj: readonly unknown[], val: unknown
 built-ins/Array/prototype/some/15.4.4.17-7-c-iii-21	idx: number, obj: readonly unknown[], val: unknown
-built-ins/Array/prototype/some/15.4.4.17-7-c-iii-23	idx: number, obj: readonly unknown[], val: unknown
 built-ins/Array/prototype/some/15.4.4.17-7-c-iii-24	idx: number, obj: readonly unknown[], val: unknown
 built-ins/Array/prototype/some/15.4.4.17-7-c-iii-29
 built-ins/Array/prototype/some/15.4.4.17-7-c-iii-5	idx: number, obj: readonly unknown[], val: unknown
@@ -457,7 +442,7 @@ built-ins/ArrayBuffer/prototype/maxByteLength/return-maxbytelength-resizable
 built-ins/ArrayBuffer/prototype/resizable/	8 left out	4 Object.getOwnPropertyDescriptor is not in the contracts, 3 harness propertyHelper.js, 1 strict::prototype
 built-ins/ArrayBuffer/prototype/resizable/detached-buffer
 built-ins/ArrayBuffer/prototype/resizable/return-resizable
-built-ins/ArrayBuffer/prototype/resize/	13 left out	4 strict::prototype, 3 TS7034, 3 harness propertyHelper.js, 1 Object.isExtensible is not in the contracts, 1 TS2345, 1 harness isConstructor.js
+built-ins/ArrayBuffer/prototype/resize/	13 left out	3 TS7034, 3 harness propertyHelper.js, 3 strict::prototype, 1 Object.isExtensible is not in the contracts, 1 TS2345, 1 harness isConstructor.js, 1 strict::missing-library
 built-ins/ArrayBuffer/prototype/resize/new-length-excessive
 built-ins/ArrayBuffer/prototype/resize/new-length-negative
 built-ins/ArrayBuffer/prototype/resize/resize-grow
@@ -467,14 +452,14 @@ built-ins/ArrayBuffer/prototype/resize/resize-same-size-zero-implicit
 built-ins/ArrayBuffer/prototype/resize/resize-shrink
 built-ins/ArrayBuffer/prototype/resize/resize-shrink-zero-explicit
 built-ins/ArrayBuffer/prototype/resize/resize-shrink-zero-implicit
-built-ins/ArrayBuffer/prototype/slice/	28 left out	10 Symbol.species is not in the contracts, 6 TS2451, 3 harness propertyHelper.js, 3 strict::prototype, 2 harness isConstructor.js, 1 Object.getPrototypeOf is not in the contracts, 1 Object.isExtensible is not in the contracts, 1 TS2322, 1 TS2345
+built-ins/ArrayBuffer/prototype/slice/	28 left out	10 Symbol.species is not in the contracts, 6 TS2451, 3 harness propertyHelper.js, 2 harness isConstructor.js, 2 strict::prototype, 1 Object.getPrototypeOf is not in the contracts, 1 Object.isExtensible is not in the contracts, 1 TS2322, 1 TS2345, 1 strict::missing-library
 built-ins/ArrayBuffer/prototype/slice/end-default-if-absent
 built-ins/ArrayBuffer/prototype/slice/end-default-if-undefined
 built-ins/ArrayBuffer/prototype/slice/start-default-if-absent
 built-ins/ArrayBuffer/prototype/slice/start-default-if-undefined
 built-ins/ArrayBuffer/prototype/slice/start-exceeds-end
 built-ins/ArrayBuffer/prototype/sliceToImmutable/	11 left out	11 ArrayBuffer.prototype.sliceToImmutable is not in the contracts
-built-ins/ArrayBuffer/prototype/transfer/	11 left out	4 strict::prototype, 3 harness propertyHelper.js, 2 TS7034, 1 Object.isExtensible is not in the contracts, 1 harness isConstructor.js
+built-ins/ArrayBuffer/prototype/transfer/	11 left out	3 harness propertyHelper.js, 3 strict::prototype, 2 TS7034, 1 Object.isExtensible is not in the contracts, 1 harness isConstructor.js, 1 strict::missing-library
 built-ins/ArrayBuffer/prototype/transfer/from-fixed-to-larger
 built-ins/ArrayBuffer/prototype/transfer/from-fixed-to-larger-no-resizable
 built-ins/ArrayBuffer/prototype/transfer/from-fixed-to-same
@@ -488,7 +473,7 @@ built-ins/ArrayBuffer/prototype/transfer/from-resizable-to-same
 built-ins/ArrayBuffer/prototype/transfer/from-resizable-to-smaller
 built-ins/ArrayBuffer/prototype/transfer/from-resizable-to-zero
 built-ins/ArrayBuffer/prototype/transfer/new-length-excessive
-built-ins/ArrayBuffer/prototype/transferToFixedLength/	11 left out	4 strict::prototype, 3 harness propertyHelper.js, 2 TS7034, 1 Object.isExtensible is not in the contracts, 1 harness isConstructor.js
+built-ins/ArrayBuffer/prototype/transferToFixedLength/	11 left out	3 harness propertyHelper.js, 3 strict::prototype, 2 TS7034, 1 Object.isExtensible is not in the contracts, 1 harness isConstructor.js, 1 strict::missing-library
 built-ins/ArrayBuffer/prototype/transferToFixedLength/from-fixed-to-larger
 built-ins/ArrayBuffer/prototype/transferToFixedLength/from-fixed-to-larger-no-resizable
 built-ins/ArrayBuffer/prototype/transferToFixedLength/from-fixed-to-same
@@ -543,20 +528,14 @@ built-ins/Boolean/prototype/	5 left out	2 harness propertyHelper.js, 1 Boolean.p
 built-ins/Boolean/prototype/constructor/	1 left out	1 Boolean.prototype.constructor is not in the contracts
 built-ins/Boolean/prototype/toString/	10 left out	3 TS2551, 2 harness propertyHelper.js, 1 Object.defineProperty is not in the contracts, 1 TS2339, 1 TS2554, 1 harness isConstructor.js, 1 strict::prototype
 built-ins/Boolean/prototype/valueOf/	10 left out	3 TS2322, 2 harness propertyHelper.js, 1 TS2339, 1 TS2551, 1 TS2554, 1 harness isConstructor.js, 1 strict::prototype
-built-ins/DataView/	49 left out	16 TS2345, 15 Object.getPrototypeOf is not in the contracts, 8 Object.defineProperty is not in the contracts, 6 harness propertyHelper.js, 2 TS2348, 1 Object.isExtensible is not in the contracts, 1 harness isConstructor.js
+built-ins/DataView/	55 left out	16 TS2345, 15 Object.getPrototypeOf is not in the contracts, 8 Object.defineProperty is not in the contracts, 6 harness propertyHelper.js, 6 strict::missing-library, 2 TS2348, 1 Object.isExtensible is not in the contracts, 1 harness isConstructor.js
 built-ins/DataView/buffer-reference
-built-ins/DataView/buffer-reference-sab
 built-ins/DataView/byteoffset-is-negative-throws
-built-ins/DataView/byteoffset-is-negative-throws-sab
 built-ins/DataView/constructor
 built-ins/DataView/excessive-bytelength-throws
-built-ins/DataView/excessive-bytelength-throws-sab
 built-ins/DataView/excessive-byteoffset-throws
-built-ins/DataView/excessive-byteoffset-throws-sab
 built-ins/DataView/negative-bytelength-throws
-built-ins/DataView/negative-bytelength-throws-sab
 built-ins/DataView/negative-byteoffset-throws
-built-ins/DataView/negative-byteoffset-throws-sab
 built-ins/DataView/prototype/	1 left out	1 harness propertyHelper.js
 built-ins/DataView/prototype/buffer/	11 left out	11 DataView.prototype.buffer is not in the contracts
 built-ins/DataView/prototype/byteLength/	13 left out	13 DataView.prototype.byteLength is not in the contracts
@@ -618,18 +597,14 @@ built-ins/DataView/prototype/getInt16/negative-byteoffset-throws
 built-ins/DataView/prototype/getInt16/return-value-clean-arraybuffer
 built-ins/DataView/prototype/getInt16/return-values
 built-ins/DataView/prototype/getInt16/return-values-custom-offset
-built-ins/DataView/prototype/getInt32/	17 left out	9 TS2345, 3 TS2554, 2 TS7034, 2 harness propertyHelper.js, 1 harness isConstructor.js
+built-ins/DataView/prototype/getInt32/	21 left out	9 TS2345, 4 strict::missing-library, 3 TS2554, 2 TS7034, 2 harness propertyHelper.js, 1 harness isConstructor.js
 built-ins/DataView/prototype/getInt32/detached-buffer
 built-ins/DataView/prototype/getInt32/detached-buffer-after-toindex-byteoffset
 built-ins/DataView/prototype/getInt32/detached-buffer-before-outofrange-byteoffset
 built-ins/DataView/prototype/getInt32/negative-byteoffset-throws
-built-ins/DataView/prototype/getInt32/negative-byteoffset-throws-sab
 built-ins/DataView/prototype/getInt32/return-value-clean-arraybuffer
-built-ins/DataView/prototype/getInt32/return-value-clean-arraybuffer-sab
 built-ins/DataView/prototype/getInt32/return-values
 built-ins/DataView/prototype/getInt32/return-values-custom-offset
-built-ins/DataView/prototype/getInt32/return-values-custom-offset-sab
-built-ins/DataView/prototype/getInt32/return-values-sab
 built-ins/DataView/prototype/getInt8/	10 left out	4 TS2345, 2 TS2554, 2 harness propertyHelper.js, 1 TS7034, 1 harness isConstructor.js
 built-ins/DataView/prototype/getInt8/detached-buffer
 built-ins/DataView/prototype/getInt8/detached-buffer-after-toindex-byteoffset
@@ -719,7 +694,7 @@ built-ins/DataView/prototype/setUint8/detached-buffer
 built-ins/DataView/prototype/setUint8/detached-buffer-after-toindex-byteoffset
 built-ins/DataView/prototype/setUint8/detached-buffer-before-outofrange-byteoffset
 built-ins/DataView/prototype/setUint8/negative-byteoffset-throws
-built-ins/Date/	54 left out	15 strict::prototype, 9 Symbol.toPrimitive is not in the contracts, 7 TS2554, 7 TS2683, 4 Date.hasOwnProperty is not in the contracts, 4 Object.getPrototypeOf is not in the contracts, 3 harness propertyHelper.js, 2 Object.defineProperty is not in the contracts, 2 TS2345, 1 harness isConstructor.js
+built-ins/Date/	55 left out	15 strict::prototype, 9 Symbol.toPrimitive is not in the contracts, 7 TS2554, 7 TS2683, 4 Date.hasOwnProperty is not in the contracts, 4 Object.getPrototypeOf is not in the contracts, 3 harness propertyHelper.js, 2 Object.defineProperty is not in the contracts, 2 TS2345, 1 harness isConstructor.js, 1 strict::method-write
 built-ins/Date/15.9.1.15-1
 built-ins/Date/S15.9.3.1_A1_T1
 built-ins/Date/S15.9.3.1_A1_T2
@@ -742,7 +717,6 @@ built-ins/Date/S15.9.3.1_A5_T6
 built-ins/Date/S15.9.3.2_A1_T1
 built-ins/Date/S15.9.3.2_A3_T1.1
 built-ins/Date/TimeClip_negative_zero
-built-ins/Date/construct_with_date
 built-ins/Date/makedate-float-arithmetic
 built-ins/Date/year-zero
 built-ins/Date/UTC/	7 left out	3 harness propertyHelper.js, 2 TS2769, 1 TS2554, 1 harness isConstructor.js
@@ -765,7 +739,7 @@ built-ins/Date/parse/time-value-maximum-range
 built-ins/Date/parse/without-utc-offset
 built-ins/Date/parse/year-zero
 built-ins/Date/parse/zero
-built-ins/Date/prototype/	44 left out	42 strict::any, 1 harness propertyHelper.js, 1 strict::prototype
+built-ins/Date/prototype/	44 left out	43 strict::prototype, 1 harness propertyHelper.js
 built-ins/Date/prototype/Symbol.toPrimitive/	18 left out	14 Symbol.toPrimitive is not in the contracts, 3 harness propertyHelper.js, 1 Object.defineProperty is not in the contracts
 built-ins/Date/prototype/constructor/	1 left out	1 Date.prototype.constructor is not in the contracts
 built-ins/Date/prototype/getDate/	6 left out	3 harness propertyHelper.js, 2 strict::prototype, 1 harness isConstructor.js
@@ -918,21 +892,7 @@ built-ins/FinalizationRegistry/prototype/register/unregisterToken-same-as-holdin
 built-ins/FinalizationRegistry/prototype/register/unregisterToken-same-as-holdings-and-target
 built-ins/FinalizationRegistry/prototype/register/unregisterToken-same-as-target
 built-ins/FinalizationRegistry/prototype/unregister/	10 left out	3 harness propertyHelper.js, 2 TS2554, 2 strict::prototype, 1 TS2345, 1 harness isConstructor.js, 1 strict::detached-method
-built-ins/Function/	165 left out	78 flag noStrict, 23 TS2345, 20 strict::function-constructor, 12 TS2304, 8 Function.call is not in the contracts, 4 TS7009, 2 Function.hasOwnProperty is not in the contracts, 2 Object.defineProperty is not in the contracts, 2 Object.getPrototypeOf is not in the contracts, 2 TS2351, 2 harness propertyHelper.js, 2 strict::eval, 1 Function.indicator is not in the contracts, 1 Object.getOwnPropertyNames is not in the contracts, 1 TS2378, 1 TS2532, 1 TS2740, 1 TS7032, 1 harness isConstructor.js, 1 strict::prototype
-built-ins/Function/15.3.5-1gs
-built-ins/Function/15.3.5-2gs
-built-ins/Function/15.3.5.4_2-1gs
-built-ins/Function/15.3.5.4_2-21gs
-built-ins/Function/15.3.5.4_2-22gs
-built-ins/Function/15.3.5.4_2-23gs
-built-ins/Function/15.3.5.4_2-24gs
-built-ins/Function/15.3.5.4_2-25gs
-built-ins/Function/15.3.5.4_2-26gs
-built-ins/Function/15.3.5.4_2-27gs
-built-ins/Function/15.3.5.4_2-28gs
-built-ins/Function/15.3.5.4_2-29gs
-built-ins/Function/15.3.5.4_2-3gs
-built-ins/Function/15.3.5.4_2-5gs
+built-ins/Function/	179 left out	78 flag noStrict, 23 TS2345, 20 strict::function-constructor, 14 strict::arguments, 12 TS2304, 8 Function.call is not in the contracts, 4 TS7009, 2 Function.hasOwnProperty is not in the contracts, 2 Object.defineProperty is not in the contracts, 2 Object.getPrototypeOf is not in the contracts, 2 TS2351, 2 harness propertyHelper.js, 2 strict::eval, 1 Function.indicator is not in the contracts, 1 Object.getOwnPropertyNames is not in the contracts, 1 TS2378, 1 TS2532, 1 TS2740, 1 TS7032, 1 harness isConstructor.js, 1 strict::prototype
 built-ins/Function/internals/Call/	2 left out	2 Function.internals is not in the contracts
 built-ins/Function/internals/Construct/	6 left out	6 Function.internals is not in the contracts
 built-ins/Function/length/	13 left out	13 Function.length is not in the contracts
@@ -940,15 +900,11 @@ built-ins/Function/prototype/	17 left out	6 harness propertyHelper.js, 3 strict:
 built-ins/Function/prototype/Symbol.hasInstance/	11 left out	3 Object.create is not in the contracts, 3 harness propertyHelper.js, 1 Object.getOwnPropertyDescriptor is not in the contracts, 1 TS2554, 1 TS2555, 1 TS7009, 1 strict::dynamic-key
 built-ins/Function/prototype/apply/	48 left out	7 TS2532, 7 TS2554, 7 TS2683, 6 TS2345, 5 flag noStrict, 4 TS2339, 4 TS7009, 2 TS2304, 2 harness propertyHelper.js, 1 Function.apply is not in the contracts, 1 harness isConstructor.js, 1 harness resizableArrayBufferUtils.js, 1 strict::prototype
 built-ins/Function/prototype/arguments/	1 left out	1 Function.prototype.arguments is not in the contracts
-built-ins/Function/prototype/bind/	92 left out	12 Object.defineProperty is not in the contracts, 11 TS2555, 11 TS2683, 10 strict::arguments, 9 TS2339, 8 Object.getPrototypeOf is not in the contracts, 6 harness propertyHelper.js, 5 strict::prototype, 3 TS2345, 3 TS2740, 2 TS2554, 2 TS7009, 1 Array.bind is not in the contracts, 1 Boolean.bind is not in the contracts, 1 Date.bind is not in the contracts, 1 JSON.bind is not in the contracts, 1 Number.bind is not in the contracts, 1 Object.bind is not in the contracts, 1 Object.isExtensible is not in the contracts, 1 String.bind is not in the contracts, 1 TS2322, 1 harness isConstructor.js
+built-ins/Function/prototype/bind/	96 left out	14 strict::arguments, 12 Object.defineProperty is not in the contracts, 11 TS2555, 11 TS2683, 9 TS2339, 8 Object.getPrototypeOf is not in the contracts, 6 harness propertyHelper.js, 5 strict::prototype, 3 TS2345, 3 TS2740, 2 TS2554, 2 TS7009, 1 Array.bind is not in the contracts, 1 Boolean.bind is not in the contracts, 1 Date.bind is not in the contracts, 1 JSON.bind is not in the contracts, 1 Number.bind is not in the contracts, 1 Object.bind is not in the contracts, 1 Object.isExtensible is not in the contracts, 1 String.bind is not in the contracts, 1 TS2322, 1 harness isConstructor.js
 built-ins/Function/prototype/bind/15.3.4.5-10-1
-built-ins/Function/prototype/bind/15.3.4.5-20-2
-built-ins/Function/prototype/bind/15.3.4.5-21-2
 built-ins/Function/prototype/bind/15.3.4.5-21-3
 built-ins/Function/prototype/bind/15.3.4.5-8-1
 built-ins/Function/prototype/bind/15.3.4.5-8-2
-built-ins/Function/prototype/bind/S15.3.4.5_A1
-built-ins/Function/prototype/bind/S15.3.4.5_A2
 built-ins/Function/prototype/call/	49 left out	7 TS2532, 7 TS2683, 5 TS2555, 5 flag noStrict, 4 TS2339, 4 TS2345, 4 TS7009, 3 strict::prototype, 2 TS2554, 2 TS2740, 2 harness propertyHelper.js, 1 Function.call is not in the contracts, 1 TS2704, 1 harness isConstructor.js, 1 strict::function-constructor
 built-ins/Function/prototype/caller/	1 left out	1 Function.prototype.caller is not in the contracts
 built-ins/Function/prototype/caller-arguments/	1 left out	1 Function.prototype.caller-arguments is not in the contracts
@@ -957,8 +913,7 @@ built-ins/Function/prototype/toString/	80 left out	80 Function.prototype.toStrin
 built-ins/Iterator/	7 left out	3 harness propertyHelper.js, 2 Object.getPrototypeOf is not in the contracts, 1 TS2348, 1 TS2508
 built-ins/Iterator/constructor
 built-ins/Iterator/concat/	40 left out	40 Iterator.concat is not in the contracts
-built-ins/Iterator/from/	15 left out	3 TS2345, 3 harness propertyHelper.js, 3 harness temporalHelpers.js, 2 Object.getPrototypeOf is not in the contracts, 1 Object.defineProperty is not in the contracts, 1 TS2322, 1 TS2339, 1 TS2554
-built-ins/Iterator/from/callable
+built-ins/Iterator/from/	16 left out	3 TS2345, 3 harness propertyHelper.js, 3 harness temporalHelpers.js, 2 Object.getPrototypeOf is not in the contracts, 1 Object.defineProperty is not in the contracts, 1 TS2322, 1 TS2339, 1 TS2554, 1 strict::generic-member
 built-ins/Iterator/from/is-function
 built-ins/Iterator/from/supports-iterable
 built-ins/Iterator/from/supports-iterator
@@ -1000,13 +955,12 @@ built-ins/Iterator/prototype/find/predicate-returns-falsey
 built-ins/Iterator/prototype/find/predicate-returns-falsey-then-truthy
 built-ins/Iterator/prototype/find/predicate-returns-non-boolean
 built-ins/Iterator/prototype/find/predicate-returns-truthy
-built-ins/Iterator/prototype/flatMap/	36 left out	17 TS2508, 4 TS2322, 3 harness propertyHelper.js, 3 strict::prototype, 2 TS2345, 1 Object.defineProperty is not in the contracts, 1 Object.getPrototypeOf is not in the contracts, 1 TS2339, 1 TS2554, 1 TS2683, 1 TS7034, 1 TS7053
+built-ins/Iterator/prototype/flatMap/	37 left out	17 TS2508, 4 TS2322, 3 harness propertyHelper.js, 3 strict::prototype, 2 TS2345, 1 Object.defineProperty is not in the contracts, 1 Object.getPrototypeOf is not in the contracts, 1 TS2339, 1 TS2554, 1 TS2683, 1 TS7034, 1 TS7053, 1 strict::method-write
 built-ins/Iterator/prototype/flatMap/flattens-iterable
 built-ins/Iterator/prototype/flatMap/flattens-iterator
 built-ins/Iterator/prototype/flatMap/flattens-only-depth-1
 built-ins/Iterator/prototype/flatMap/iterable-to-iterator-fallback
 built-ins/Iterator/prototype/flatMap/mapper-args
-built-ins/Iterator/prototype/flatMap/mapper-returns-closed-iterator
 built-ins/Iterator/prototype/flatMap/result-is-iterator
 built-ins/Iterator/prototype/flatMap/strings-are-not-flattened
 built-ins/Iterator/prototype/flatMap/underlying-iterator-advanced-in-parallel
@@ -1052,10 +1006,9 @@ built-ins/Iterator/prototype/toArray/iterator-already-exhausted
 built-ins/Iterator/prototype/windows/	42 left out	42 Iterator.prototype.windows is not in the contracts
 built-ins/Iterator/zip/	38 left out	38 Iterator.zip is not in the contracts
 built-ins/Iterator/zipKeyed/	44 left out	44 Iterator.zipKeyed is not in the contracts
-built-ins/JSON/	5 left out	2 harness propertyHelper.js, 1 TS2349, 1 TS2351, 1 strict::for-in
-built-ins/JSON/15.12-0-1
+built-ins/JSON/	6 left out	2 harness propertyHelper.js, 2 strict::global-object, 1 TS2349, 1 TS2351
 built-ins/JSON/isRawJSON/	6 left out	6 JSON.isRawJSON is not in the contracts
-built-ins/JSON/parse/	31 left out	7 harness propertyHelper.js, 5 Object.defineProperty is not in the contracts, 5 strict::proxy, 3 TS2345, 2 TS2339, 2 TS7034, 2 strict::unknown-use, 1 Object.getOwnPropertyNames is not in the contracts, 1 Object.getPrototypeOf is not in the contracts, 1 Object.isExtensible is not in the contracts, 1 TS2554, 1 harness isConstructor.js
+built-ins/JSON/parse/	44 left out	10 strict::for-in, 8 strict::proxy, 7 harness propertyHelper.js, 5 Object.defineProperty is not in the contracts, 3 TS2345, 2 TS2339, 2 TS7034, 2 strict::unknown-use, 1 Object.getOwnPropertyNames is not in the contracts, 1 Object.getPrototypeOf is not in the contracts, 1 Object.isExtensible is not in the contracts, 1 TS2554, 1 harness isConstructor.js
 built-ins/JSON/parse/15.12.1.1-0-1
 built-ins/JSON/parse/15.12.1.1-0-2
 built-ins/JSON/parse/15.12.1.1-0-3
@@ -1087,20 +1040,7 @@ built-ins/JSON/parse/15.12.1.1-g6-4
 built-ins/JSON/parse/15.12.1.1-g6-5
 built-ins/JSON/parse/15.12.1.1-g6-6
 built-ins/JSON/parse/15.12.1.1-g6-7
-built-ins/JSON/parse/15.12.2-2-1
-built-ins/JSON/parse/15.12.2-2-10
-built-ins/JSON/parse/15.12.2-2-2
-built-ins/JSON/parse/15.12.2-2-3
-built-ins/JSON/parse/15.12.2-2-4
-built-ins/JSON/parse/15.12.2-2-5
-built-ins/JSON/parse/15.12.2-2-6
-built-ins/JSON/parse/15.12.2-2-7
-built-ins/JSON/parse/15.12.2-2-8
-built-ins/JSON/parse/15.12.2-2-9
 built-ins/JSON/parse/invalid-whitespace
-built-ins/JSON/parse/reviver-array-define-prop-err
-built-ins/JSON/parse/reviver-array-length-coerce-err
-built-ins/JSON/parse/reviver-array-length-get-err
 built-ins/JSON/parse/reviver-call-err
 built-ins/JSON/rawJSON/	10 left out	10 JSON.rawJSON is not in the contracts
 built-ins/JSON/stringify/	45 left out	12 TS2769, 6 strict::proxy, 4 Object.defineProperty is not in the contracts, 4 TS2339, 4 harness propertyHelper.js, 3 TS7034, 2 TS2304, 2 TS7053, 1 Object.isExtensible is not in the contracts, 1 TS18046, 1 TS2532, 1 TS2790, 1 TS7006, 1 harness isConstructor.js, 1 strict::free-this, 1 strict::shared-mutation
@@ -1343,7 +1283,7 @@ built-ins/Math/trunc/Math.trunc_Success
 built-ins/Math/trunc/Math.trunc_Zero
 built-ins/Math/trunc/trunc-sampleTests
 built-ins/Math/trunc/trunc-specialVals
-built-ins/Number/	31 left out	10 strict::prototype, 7 Number.hasOwnProperty is not in the contracts, 7 harness propertyHelper.js, 3 Object.getPrototypeOf is not in the contracts, 1 TS2451, 1 TS2790, 1 harness isConstructor.js, 1 strict::symbol
+built-ins/Number/	31 left out	7 Number.hasOwnProperty is not in the contracts, 7 harness propertyHelper.js, 7 strict::inherited-member, 3 Object.getPrototypeOf is not in the contracts, 3 strict::prototype, 1 TS2451, 1 TS2790, 1 harness isConstructor.js, 1 strict::symbol
 built-ins/Number/S15.7.1.1_A1
 built-ins/Number/S15.7.1.1_A2
 built-ins/Number/S15.7.2.1_A1
@@ -1463,14 +1403,14 @@ built-ins/Number/isSafeInteger/not-safe-integer
 built-ins/Number/isSafeInteger/safe-integers
 built-ins/Number/parseFloat/	1 left out	1 harness isConstructor.js
 built-ins/Number/parseInt/	1 left out	1 harness isConstructor.js
-built-ins/Number/prototype/	15 left out	7 strict::any, 3 strict::prototype, 2 TS2790, 2 harness propertyHelper.js, 1 Object.getPrototypeOf is not in the contracts
+built-ins/Number/prototype/	15 left out	10 strict::prototype, 2 TS2790, 2 harness propertyHelper.js, 1 Object.getPrototypeOf is not in the contracts
 built-ins/Number/prototype/toExponential/	10 left out	3 TS2345, 3 harness propertyHelper.js, 2 strict::prototype, 1 TS2451, 1 harness isConstructor.js
 built-ins/Number/prototype/toExponential/nan
 built-ins/Number/prototype/toExponential/range
 built-ins/Number/prototype/toExponential/return-values
 built-ins/Number/prototype/toExponential/this-is-0-fractiondigits-is-not-0
 built-ins/Number/prototype/toExponential/undefined-fractiondigits
-built-ins/Number/prototype/toFixed/	13 left out	8 TS2345, 3 harness propertyHelper.js, 1 harness isConstructor.js, 1 strict::function-constant
+built-ins/Number/prototype/toFixed/	13 left out	8 TS2345, 3 harness propertyHelper.js, 1 harness isConstructor.js, 1 strict::prototype
 built-ins/Number/prototype/toFixed/exactness
 built-ins/Number/prototype/toFixed/range
 built-ins/Number/prototype/toFixed/return-type
@@ -1520,18 +1460,16 @@ built-ins/Number/prototype/toString/numeric-literal-tostring-radix-7
 built-ins/Number/prototype/toString/numeric-literal-tostring-radix-8
 built-ins/Number/prototype/toString/numeric-literal-tostring-radix-9
 built-ins/Number/prototype/valueOf/	11 left out	3 harness propertyHelper.js, 2 TS2322, 1 Object.defineProperty is not in the contracts, 1 TS2339, 1 TS2551, 1 TS2554, 1 harness isConstructor.js, 1 strict::prototype
-built-ins/Object/	61 left out	28 strict::any, 5 TS2339, 4 TS2554, 4 strict::prototype, 2 Object.getPrototypeOf is not in the contracts, 2 TS2304, 2 TS2349, 2 TS2448, 2 TS2695, 2 TS7053, 1 Object.getOwnPropertyNames is not in the contracts, 1 Object.hasOwnProperty is not in the contracts, 1 Object.length is not in the contracts, 1 TS2532, 1 TS2683, 1 harness isConstructor.js, 1 harness propertyHelper.js, 1 strict::symbol
+built-ins/Object/	61 left out	24 strict::any, 5 TS2339, 4 TS2554, 4 strict::global-object, 4 strict::prototype, 2 Object.getPrototypeOf is not in the contracts, 2 TS2304, 2 TS2349, 2 TS2448, 2 TS2695, 2 TS7053, 1 Object.getOwnPropertyNames is not in the contracts, 1 Object.hasOwnProperty is not in the contracts, 1 Object.length is not in the contracts, 1 TS2532, 1 TS2683, 1 harness isConstructor.js, 1 harness propertyHelper.js, 1 strict::symbol
 built-ins/Object/assign/	38 left out	38 Object.assign is not in the contracts
 built-ins/Object/create/	320 left out	320 Object.create is not in the contracts
 built-ins/Object/defineProperties/	632 left out	632 Object.defineProperties is not in the contracts
 built-ins/Object/defineProperty/	1131 left out	1131 Object.defineProperty is not in the contracts
-built-ins/Object/entries/	17 left out	5 Object.defineProperty is not in the contracts, 3 harness propertyHelper.js, 1 TS2322, 1 TS2339, 1 TS2532, 1 TS2769, 1 TS2790, 1 TS7009, 1 harness isConstructor.js, 1 harness proxyTrapsHelper.js, 1 strict::function-constructor
+built-ins/Object/entries/	18 left out	5 Object.defineProperty is not in the contracts, 3 harness propertyHelper.js, 1 TS2322, 1 TS2339, 1 TS2532, 1 TS2769, 1 TS2790, 1 TS7009, 1 harness isConstructor.js, 1 harness proxyTrapsHelper.js, 1 strict::function-constructor, 1 strict::symbol
 built-ins/Object/entries/exception-during-enumeration
 built-ins/Object/entries/primitive-booleans
 built-ins/Object/entries/primitive-numbers
-built-ins/Object/entries/primitive-symbols
-built-ins/Object/freeze/	40 left out	22 harness propertyHelper.js, 2 Object.defineProperty is not in the contracts, 2 Object.isExtensible is not in the contracts, 2 TS7053, 2 strict::proxy, 1 Object.preventExtensions is not in the contracts, 1 Object.seal is not in the contracts, 1 TS2339, 1 TS2378, 1 TS2554, 1 flag noStrict, 1 harness isConstructor.js, 1 harness resizableArrayBufferUtils.js, 1 strict::arguments, 1 strict::function-constant
-built-ins/Object/freeze/15.2.3.9-0-1
+built-ins/Object/freeze/	41 left out	22 harness propertyHelper.js, 2 Object.defineProperty is not in the contracts, 2 Object.isExtensible is not in the contracts, 2 TS7053, 2 strict::proxy, 1 Object.preventExtensions is not in the contracts, 1 Object.seal is not in the contracts, 1 TS2339, 1 TS2378, 1 TS2554, 1 flag noStrict, 1 harness isConstructor.js, 1 harness resizableArrayBufferUtils.js, 1 strict::arguments, 1 strict::function-constant, 1 strict::generic-member
 built-ins/Object/freeze/15.2.3.9-1
 built-ins/Object/freeze/15.2.3.9-1-1
 built-ins/Object/freeze/15.2.3.9-1-2
@@ -1551,8 +1489,7 @@ built-ins/Object/getOwnPropertyNames/	45 left out	45 Object.getOwnPropertyNames 
 built-ins/Object/getOwnPropertySymbols/	12 left out	12 Object.getOwnPropertySymbols is not in the contracts
 built-ins/Object/getPrototypeOf/	39 left out	39 Object.getPrototypeOf is not in the contracts
 built-ins/Object/groupBy/	14 left out	14 Object.groupBy is not in the contracts
-built-ins/Object/hasOwn/	57 left out	40 Object.defineProperty is not in the contracts, 4 Object.create is not in the contracts, 3 TS7053, 3 harness propertyHelper.js, 2 Symbol.toPrimitive is not in the contracts, 2 TS2345, 1 TS7032, 1 harness isConstructor.js, 1 strict::prototype
-built-ins/Object/hasOwn/hasown
+built-ins/Object/hasOwn/	58 left out	40 Object.defineProperty is not in the contracts, 4 Object.create is not in the contracts, 3 TS7053, 3 harness propertyHelper.js, 2 Symbol.toPrimitive is not in the contracts, 2 TS2345, 1 TS7032, 1 harness isConstructor.js, 1 strict::global-object, 1 strict::prototype
 built-ins/Object/hasOwn/hasown_nonexistent
 built-ins/Object/hasOwn/hasown_own_getter
 built-ins/Object/hasOwn/hasown_own_getter_and_setter
@@ -1569,7 +1506,7 @@ built-ins/Object/is/same-value-x-y-null
 built-ins/Object/is/same-value-x-y-number
 built-ins/Object/is/same-value-x-y-string
 built-ins/Object/isExtensible/	38 left out	38 Object.isExtensible is not in the contracts
-built-ins/Object/isFrozen/	34 left out	15 Object.defineProperty is not in the contracts, 9 strict::prototype, 3 Object.preventExtensions is not in the contracts, 1 TS4104, 1 TS7053, 1 harness isConstructor.js, 1 harness propertyHelper.js, 1 strict::free-this, 1 strict::function-constant, 1 strict::function-constructor
+built-ins/Object/isFrozen/	38 left out	15 Object.defineProperty is not in the contracts, 9 strict::prototype, 4 strict::global-object, 3 Object.preventExtensions is not in the contracts, 1 TS4104, 1 TS7053, 1 harness isConstructor.js, 1 harness propertyHelper.js, 1 strict::free-this, 1 strict::function-constant, 1 strict::function-constructor
 built-ins/Object/isFrozen/15.2.3.12-0-1
 built-ins/Object/isFrozen/15.2.3.12-1
 built-ins/Object/isFrozen/15.2.3.12-1-1
@@ -1580,23 +1517,19 @@ built-ins/Object/isFrozen/15.2.3.12-1-5
 built-ins/Object/isFrozen/15.2.3.12-1-7
 built-ins/Object/isFrozen/15.2.3.12-3-10
 built-ins/Object/isFrozen/15.2.3.12-3-12
-built-ins/Object/isFrozen/15.2.3.12-3-14
 built-ins/Object/isFrozen/15.2.3.12-3-15
 built-ins/Object/isFrozen/15.2.3.12-3-17
 built-ins/Object/isFrozen/15.2.3.12-3-19
-built-ins/Object/isFrozen/15.2.3.12-3-2
 built-ins/Object/isFrozen/15.2.3.12-3-21
 built-ins/Object/isFrozen/15.2.3.12-3-22
 built-ins/Object/isFrozen/15.2.3.12-3-23
 built-ins/Object/isFrozen/15.2.3.12-3-24
 built-ins/Object/isFrozen/15.2.3.12-3-25
 built-ins/Object/isFrozen/15.2.3.12-3-26
-built-ins/Object/isFrozen/15.2.3.12-3-27
-built-ins/Object/isFrozen/15.2.3.12-3-6
 built-ins/Object/isFrozen/15.2.3.12-3-8
 built-ins/Object/isFrozen/15.2.3.12-4-1
 built-ins/Object/isSealed/	33 left out	33 Object.isSealed is not in the contracts
-built-ins/Object/keys/	45 left out	24 Object.defineProperty is not in the contracts, 4 Object.getOwnPropertyDescriptor is not in the contracts, 3 strict::for-in, 2 TS2339, 2 TS2769, 2 TS7034, 1 Object.isExtensible is not in the contracts, 1 Object.isSealed is not in the contracts, 1 TS2532, 1 harness isConstructor.js, 1 harness propertyHelper.js, 1 strict::arguments, 1 strict::array-holes, 1 strict::function-constant
+built-ins/Object/keys/	46 left out	24 Object.defineProperty is not in the contracts, 4 Object.getOwnPropertyDescriptor is not in the contracts, 4 strict::for-in, 2 TS2339, 2 TS2769, 2 TS7034, 1 Object.isExtensible is not in the contracts, 1 Object.isSealed is not in the contracts, 1 TS2532, 1 harness isConstructor.js, 1 harness propertyHelper.js, 1 strict::arguments, 1 strict::array-holes, 1 strict::function-constant
 built-ins/Object/keys/15.2.3.14-0-1
 built-ins/Object/keys/15.2.3.14-1-1
 built-ins/Object/keys/15.2.3.14-1-2
@@ -1610,7 +1543,6 @@ built-ins/Object/keys/15.2.3.14-3-2
 built-ins/Object/keys/15.2.3.14-3-3
 built-ins/Object/keys/15.2.3.14-3-5
 built-ins/Object/keys/15.2.3.14-3-6
-built-ins/Object/keys/15.2.3.14-5-11
 built-ins/Object/preventExtensions/	40 left out	40 Object.preventExtensions is not in the contracts
 built-ins/Object/prototype/	15 left out	4 Object.setPrototypeOf is not in the contracts, 2 harness propertyHelper.js, 1 Object.getOwnPropertyDescriptor is not in the contracts, 1 Object.getPrototypeOf is not in the contracts, 1 Object.isExtensible is not in the contracts, 1 Object.propertyIsEnumerable is not in the contracts, 1 TS2339, 1 TS2349, 1 TS2351, 1 TS2790, 1 strict::prototype
 built-ins/Object/prototype/__defineGetter__/	11 left out	11 Object.prototype.__defineGetter__ is not in the contracts
@@ -1627,12 +1559,11 @@ built-ins/Object/prototype/toString/	41 left out	41 Object.prototype.toString is
 built-ins/Object/prototype/valueOf/	20 left out	20 Object.prototype.valueOf is not in the contracts
 built-ins/Object/seal/	94 left out	94 Object.seal is not in the contracts
 built-ins/Object/setPrototypeOf/	12 left out	12 Object.setPrototypeOf is not in the contracts
-built-ins/Object/values/	15 left out	4 Object.defineProperty is not in the contracts, 3 harness propertyHelper.js, 1 TS2322, 1 TS2339, 1 TS2769, 1 TS2790, 1 TS7009, 1 harness isConstructor.js, 1 harness proxyTrapsHelper.js, 1 strict::function-constructor
+built-ins/Object/values/	16 left out	4 Object.defineProperty is not in the contracts, 3 harness propertyHelper.js, 1 TS2322, 1 TS2339, 1 TS2769, 1 TS2790, 1 TS7009, 1 harness isConstructor.js, 1 harness proxyTrapsHelper.js, 1 strict::function-constructor, 1 strict::symbol
 built-ins/Object/values/exception-during-enumeration
 built-ins/Object/values/primitive-booleans
 built-ins/Object/values/primitive-numbers
 built-ins/Object/values/primitive-strings
-built-ins/Object/values/primitive-symbols
 built-ins/Promise/	52 left out	9 harness propertyHelper.js, 8 TS2722, 5 TS2794, 4 Object.defineProperty is not in the contracts, 4 Object.getOwnPropertyNames is not in the contracts, 4 Object.getPrototypeOf is not in the contracts, 4 TS18046, 4 harness isConstructor.js, 3 Object.isExtensible is not in the contracts, 2 strict::throw-non-error, 1 Promise.call is not in the contracts, 1 TS2345, 1 TS2454, 1 TS2683, 1 flag noStrict
 built-ins/Promise/constructor
 built-ins/Promise/reject-via-fn-immed
@@ -1641,19 +1572,15 @@ built-ins/Promise/resolve-non-obj-immed
 built-ins/Promise/resolve-non-thenable-immed
 built-ins/Promise/resolve-thenable-immed
 built-ins/Promise/Symbol.species/	5 left out	3 harness propertyHelper.js, 2 Object.getOwnPropertyDescriptor is not in the contracts
-built-ins/Promise/all/	90 left out	22 TS2769, 18 Object.defineProperty is not in the contracts, 8 TS7006, 5 TS18046, 5 TS2349, 5 harness propertyHelper.js, 4 TS2322, 3 TS2554, 3 TS7034, 3 TS7053, 2 TS2508, 2 TS2722, 2 TS7019, 1 Object.getOwnPropertyNames is not in the contracts, 1 Object.getPrototypeOf is not in the contracts, 1 Object.isExtensible is not in the contracts, 1 TS2339, 1 TS2794, 1 harness isConstructor.js, 1 strict::prototype, 1 strict::symbol
+built-ins/Promise/all/	92 left out	22 TS2769, 18 Object.defineProperty is not in the contracts, 8 TS7006, 5 TS18046, 5 TS2349, 5 harness propertyHelper.js, 4 TS2322, 3 TS2554, 3 TS7034, 3 TS7053, 2 TS2508, 2 TS2722, 2 TS7019, 2 strict::detached-method, 1 Object.getOwnPropertyNames is not in the contracts, 1 Object.getPrototypeOf is not in the contracts, 1 Object.isExtensible is not in the contracts, 1 TS2339, 1 TS2794, 1 harness isConstructor.js, 1 strict::method-write, 1 strict::prototype
 built-ins/Promise/all/S25.4.4.1_A1.1_T1
 built-ins/Promise/all/S25.4.4.1_A2.1_T1
 built-ins/Promise/all/S25.4.4.1_A2.2_T1
-built-ins/Promise/all/S25.4.4.1_A4.1_T1
 built-ins/Promise/all/S25.4.4.1_A7.1_T1
 built-ins/Promise/all/S25.4.4.1_A7.2_T1
 built-ins/Promise/all/S25.4.4.1_A8.1_T1
-built-ins/Promise/all/invoke-resolve-error-reject
 built-ins/Promise/allKeyed/	45 left out	45 Promise.allKeyed is not in the contracts
-built-ins/Promise/allSettled/	92 left out	24 Object.getPrototypeOf is not in the contracts, 16 Object.defineProperty is not in the contracts, 12 TS7006, 7 harness propertyHelper.js, 6 TS2345, 4 TS18046, 4 TS2322, 4 TS7053, 2 Object.getOwnPropertyNames is not in the contracts, 2 Object.isExtensible is not in the contracts, 2 TS2508, 2 TS2554, 2 TS7019, 1 TS2339, 1 TS7034, 1 harness isConstructor.js, 1 strict::symbol, 1 strict::throw-non-error
-built-ins/Promise/allSettled/invoke-resolve-error-reject
-built-ins/Promise/allSettled/invoke-then-error-reject
+built-ins/Promise/allSettled/	94 left out	24 Object.getPrototypeOf is not in the contracts, 16 Object.defineProperty is not in the contracts, 12 TS7006, 7 harness propertyHelper.js, 6 TS2345, 4 TS18046, 4 TS2322, 4 TS7053, 2 Object.getOwnPropertyNames is not in the contracts, 2 Object.isExtensible is not in the contracts, 2 TS2508, 2 TS2554, 2 TS7019, 2 strict::method-write, 1 TS2339, 1 TS7034, 1 harness isConstructor.js, 1 strict::detached-method, 1 strict::throw-non-error
 built-ins/Promise/allSettled/is-function
 built-ins/Promise/allSettled/resolve-non-thenable
 built-ins/Promise/allSettled/resolved-all-fulfilled
@@ -1665,9 +1592,7 @@ built-ins/Promise/allSettled/resolved-sequence-extra-ticks
 built-ins/Promise/allSettled/resolved-sequence-mixed
 built-ins/Promise/allSettled/resolved-sequence-with-rejections
 built-ins/Promise/allSettledKeyed/	44 left out	44 Promise.allSettledKeyed is not in the contracts
-built-ins/Promise/any/	84 left out	17 Object.getPrototypeOf is not in the contracts, 16 TS7006, 12 Object.defineProperty is not in the contracts, 10 TS2769, 5 harness propertyHelper.js, 4 TS18046, 3 TS2508, 3 TS7019, 2 Object.defineProperties is not in the contracts, 2 TS2322, 2 TS2554, 1 Object.getOwnPropertyNames is not in the contracts, 1 Object.isExtensible is not in the contracts, 1 TS18049, 1 TS7034, 1 harness isConstructor.js, 1 strict::any, 1 strict::free-this, 1 strict::symbol
-built-ins/Promise/any/invoke-resolve-error-reject
-built-ins/Promise/any/invoke-then-error-reject
+built-ins/Promise/any/	87 left out	17 Object.getPrototypeOf is not in the contracts, 16 TS7006, 12 Object.defineProperty is not in the contracts, 10 TS2769, 5 harness propertyHelper.js, 4 TS18046, 3 TS2508, 3 TS7019, 2 Object.defineProperties is not in the contracts, 2 TS2322, 2 TS2554, 2 strict::any, 2 strict::method-write, 1 Object.getOwnPropertyNames is not in the contracts, 1 Object.isExtensible is not in the contracts, 1 TS18049, 1 TS7034, 1 harness isConstructor.js, 1 strict::detached-method, 1 strict::free-this
 built-ins/Promise/any/is-function
 built-ins/Promise/any/resolve-from-reject-catch
 built-ins/Promise/any/resolve-from-resolve-reject-catch
@@ -1675,12 +1600,11 @@ built-ins/Promise/any/resolve-non-thenable
 built-ins/Promise/any/resolved-sequence
 built-ins/Promise/any/resolved-sequence-extra-ticks
 built-ins/Promise/any/resolved-sequence-mixed
-built-ins/Promise/any/resolved-sequence-with-rejections
 built-ins/Promise/prototype/	6 left out	2 harness propertyHelper.js, 2 strict::prototype, 1 Object.getPrototypeOf is not in the contracts, 1 strict::detached-method
 built-ins/Promise/prototype/catch/	12 left out	4 strict::detached-method, 3 harness propertyHelper.js, 2 TS2339, 1 Object.defineProperty is not in the contracts, 1 harness isConstructor.js, 1 strict::symbol
 built-ins/Promise/prototype/catch/S25.4.5.1_A3.1_T1
 built-ins/Promise/prototype/catch/S25.4.5.1_A3.1_T2
-built-ins/Promise/prototype/finally/	29 left out	5 TS2508, 5 TS7034, 4 harness isConstructor.js, 4 strict::detached-method, 3 TS2322, 3 harness propertyHelper.js, 2 Symbol.species is not in the contracts, 1 Object.defineProperty is not in the contracts, 1 TS7009, 1 strict::prototype
+built-ins/Promise/prototype/finally/	29 left out	5 TS2508, 5 TS7034, 4 harness isConstructor.js, 3 TS2322, 3 harness propertyHelper.js, 3 strict::detached-method, 2 Symbol.species is not in the contracts, 1 Object.defineProperty is not in the contracts, 1 TS7009, 1 strict::method-write, 1 strict::prototype
 built-ins/Promise/prototype/then/	64 left out	16 TS2794, 10 TS2722, 9 TS7034, 6 Object.defineProperty is not in the contracts, 4 strict::detached-method, 3 harness propertyHelper.js, 2 TS2345, 2 TS2508, 2 TS2683, 2 flag noStrict, 1 Object.getOwnPropertyDescriptor is not in the contracts, 1 Promise.then is not in the contracts, 1 Symbol.species is not in the contracts, 1 TS2322, 1 TS2790, 1 harness isConstructor.js, 1 strict::any, 1 strict::throw-non-error
 built-ins/Promise/prototype/then/S25.4.5.3_A4.1_T1
 built-ins/Promise/prototype/then/S25.4.5.3_A4.1_T2
@@ -1693,10 +1617,9 @@ built-ins/Promise/prototype/then/rxn-handler-identity
 built-ins/Promise/prototype/then/rxn-handler-rejected-next
 built-ins/Promise/prototype/then/rxn-handler-rejected-next-abrupt
 built-ins/Promise/prototype/then/rxn-handler-rejected-return-normal
-built-ins/Promise/race/	81 left out	22 TS2769, 15 Object.defineProperty is not in the contracts, 11 TS7006, 6 TS18046, 4 TS2322, 3 TS7053, 3 harness propertyHelper.js, 2 TS2508, 2 TS2554, 2 TS2722, 2 TS7019, 2 TS7034, 2 the rewrite changes it, 1 TS2345, 1 TS2451, 1 TS2794, 1 harness isConstructor.js, 1 strict::symbol
+built-ins/Promise/race/	83 left out	22 TS2769, 15 Object.defineProperty is not in the contracts, 11 TS7006, 6 TS18046, 4 TS2322, 3 TS7053, 3 harness propertyHelper.js, 2 TS2508, 2 TS2554, 2 TS2722, 2 TS7019, 2 TS7034, 2 strict::detached-method, 2 the rewrite changes it, 1 TS2345, 1 TS2451, 1 TS2794, 1 harness isConstructor.js, 1 strict::method-write
 built-ins/Promise/race/S25.4.4.3_A1.1_T1
 built-ins/Promise/race/S25.4.4.3_A2.1_T1
-built-ins/Promise/race/S25.4.4.3_A3.1_T1
 built-ins/Promise/race/S25.4.4.3_A5.1_T1
 built-ins/Promise/race/S25.4.4.3_A6.1_T1
 built-ins/Promise/race/S25.4.4.3_A6.2_T1
@@ -1704,26 +1627,22 @@ built-ins/Promise/race/S25.4.4.3_A7.1_T1
 built-ins/Promise/race/S25.4.4.3_A7.1_T2
 built-ins/Promise/race/S25.4.4.3_A7.1_T3
 built-ins/Promise/race/S25.4.4.3_A7.2_T1
-built-ins/Promise/race/invoke-then-error-reject
 built-ins/Promise/race/resolved-sequence-extra-ticks
 built-ins/Promise/race/resolved-sequence-mixed
-built-ins/Promise/reject/	11 left out	3 harness propertyHelper.js, 2 TS2451, 1 TS2508, 1 TS2683, 1 TS7006, 1 harness isConstructor.js, 1 strict::eval, 1 strict::symbol
+built-ins/Promise/reject/	13 left out	4 strict::detached-method, 3 harness propertyHelper.js, 2 TS2451, 1 TS2508, 1 TS2683, 1 TS7006, 1 harness isConstructor.js
 built-ins/Promise/reject/S25.4.4.4_A1.1_T1
 built-ins/Promise/reject/S25.4.4.4_A2.1_T1
-built-ins/Promise/reject/S25.4.4.4_A3.1_T1
-built-ins/Promise/reject/ctx-ctor-throws
-built-ins/Promise/resolve/	25 left out	3 TS18046, 3 TS2722, 3 harness propertyHelper.js, 2 Object.defineProperty is not in the contracts, 2 TS2322, 2 TS2451, 2 TS2554, 2 TS7006, 1 TS2508, 1 TS2683, 1 TS2794, 1 TS7034, 1 harness isConstructor.js, 1 strict::symbol
+built-ins/Promise/resolve/	25 left out	3 TS18046, 3 TS2722, 3 harness propertyHelper.js, 2 Object.defineProperty is not in the contracts, 2 TS2322, 2 TS2451, 2 TS2554, 2 TS7006, 1 TS2508, 1 TS2683, 1 TS2794, 1 TS7034, 1 harness isConstructor.js, 1 strict::detached-method
 built-ins/Promise/resolve/S25.4.4.5_A1.1_T1
 built-ins/Promise/resolve/S25.4.4.5_A2.1_T1
 built-ins/Promise/resolve/arg-non-thenable
 built-ins/Promise/resolve/resolve-non-obj
 built-ins/Promise/resolve/resolve-non-thenable
-built-ins/Promise/try/	11 left out	3 TS2508, 3 harness propertyHelper.js, 2 TS2555, 1 TS2554, 1 harness isConstructor.js, 1 strict::prototype
+built-ins/Promise/try/	12 left out	3 TS2508, 3 harness propertyHelper.js, 2 TS2555, 1 TS2554, 1 harness isConstructor.js, 1 strict::detached-method, 1 strict::prototype
 built-ins/Promise/try/avoids-wrap
-built-ins/Promise/try/ctx-ctor-throws
 built-ins/Promise/try/return-value
 built-ins/Promise/try/throws
-built-ins/Promise/withResolvers/	6 left out	1 TS2508, 1 harness propertyHelper.js, 1 strict::eval, 1 strict::function-constant, 1 strict::prototype, 1 strict::symbol
+built-ins/Promise/withResolvers/	6 left out	2 strict::detached-method, 1 TS2508, 1 harness propertyHelper.js, 1 strict::function-constant, 1 strict::prototype
 built-ins/RegExp/	273 left out	193 TS2551, 26 TS2769, 11 TS2451, 10 TS2554, 4 Object.defineProperty is not in the contracts, 4 Symbol.match is not in the contracts, 3 TS2339, 3 strict::prototype, 2 TS18047, 2 TS2304, 2 TS2349, 2 TS2351, 2 TS2448, 2 harness propertyHelper.js, 1 Object.getPrototypeOf is not in the contracts, 1 RegExp.indicator is not in the contracts, 1 RegExp.length is not in the contracts, 1 TS2322, 1 TS2345, 1 harness isConstructor.js, 1 strict::eval
 built-ins/RegExp/15.10.2.15-6-1
 built-ins/RegExp/15.10.2.5-3-1
@@ -2418,7 +2337,7 @@ built-ins/RegExp/prototype/Symbol.search/	23 left out	23 RegExp.prototype.Symbol
 built-ins/RegExp/prototype/Symbol.split/	44 left out	44 RegExp.prototype.Symbol.split is not in the contracts
 built-ins/RegExp/prototype/dotAll/	7 left out	4 Object.getOwnPropertyDescriptor is not in the contracts, 3 harness propertyHelper.js
 built-ins/RegExp/prototype/dotAll/this-val-regexp
-built-ins/RegExp/prototype/exec/	66 left out	17 TS2345, 14 TS2551, 8 TS2339, 5 TS18047, 5 TS2322, 4 strict::prototype, 3 TS2531, 2 harness propertyHelper.js, 1 Math.NaN is not in the contracts, 1 Object.defineProperty is not in the contracts, 1 TS2300, 1 TS2554, 1 TS2704, 1 TS7006, 1 harness isConstructor.js, 1 strict::for-in
+built-ins/RegExp/prototype/exec/	66 left out	17 TS2345, 14 TS2551, 8 TS2339, 5 TS18047, 5 TS2322, 5 strict::prototype, 3 TS2531, 2 harness propertyHelper.js, 1 Math.NaN is not in the contracts, 1 Object.defineProperty is not in the contracts, 1 TS2300, 1 TS2554, 1 TS2704, 1 TS7006, 1 harness isConstructor.js
 built-ins/RegExp/prototype/exec/S15.10.6.2_A3_T1
 built-ins/RegExp/prototype/exec/S15.10.6.2_A3_T2
 built-ins/RegExp/prototype/exec/S15.10.6.2_A3_T3
@@ -2443,7 +2362,7 @@ built-ins/RegExp/prototype/multiline/	10 left out	5 Object.getOwnPropertyDescrip
 built-ins/RegExp/prototype/source/	12 left out	5 strict::eval, 4 Object.getOwnPropertyDescriptor is not in the contracts, 3 harness propertyHelper.js
 built-ins/RegExp/prototype/sticky/	7 left out	5 Object.getOwnPropertyDescriptor is not in the contracts, 2 harness propertyHelper.js
 built-ins/RegExp/prototype/sticky/this-val-regexp
-built-ins/RegExp/prototype/test/	38 left out	17 TS2345, 8 TS2339, 4 strict::prototype, 2 TS2554, 2 harness propertyHelper.js, 1 Object.defineProperty is not in the contracts, 1 TS2300, 1 TS2704, 1 harness isConstructor.js, 1 strict::for-in
+built-ins/RegExp/prototype/test/	38 left out	17 TS2345, 8 TS2339, 5 strict::prototype, 2 TS2554, 2 harness propertyHelper.js, 1 Object.defineProperty is not in the contracts, 1 TS2300, 1 TS2704, 1 harness isConstructor.js
 built-ins/RegExp/prototype/test/S15.10.6.3_A1_T1
 built-ins/RegExp/prototype/test/S15.10.6.3_A1_T22
 built-ins/RegExp/prototype/test/S15.10.6.3_A1_T6
@@ -2451,7 +2370,7 @@ built-ins/RegExp/prototype/test/y-fail-lastindex
 built-ins/RegExp/prototype/test/y-fail-return
 built-ins/RegExp/prototype/test/y-init-lastindex
 built-ins/RegExp/prototype/test/y-set-lastindex
-built-ins/RegExp/prototype/toString/	9 left out	3 harness isConstructor.js, 2 harness propertyHelper.js, 1 Object.defineProperty is not in the contracts, 1 TS2704, 1 strict::for-in, 1 strict::prototype
+built-ins/RegExp/prototype/toString/	9 left out	3 harness isConstructor.js, 2 harness propertyHelper.js, 2 strict::prototype, 1 Object.defineProperty is not in the contracts, 1 TS2704
 built-ins/RegExp/prototype/unicode/	7 left out	5 Object.getOwnPropertyDescriptor is not in the contracts, 2 harness propertyHelper.js
 built-ins/RegExp/prototype/unicode/this-val-regexp
 built-ins/RegExp/prototype/unicodeSets/	36 left out	29 negative, 4 Object.getOwnPropertyDescriptor is not in the contracts, 3 harness propertyHelper.js
@@ -2767,7 +2686,10 @@ built-ins/Set/prototype/values/	15 left out	11 strict::prototype, 3 harness prop
 built-ins/Set/prototype/values/returns-iterator
 built-ins/Set/prototype/values/returns-iterator-empty
 built-ins/Set/prototype/values/values-iteration-mutable
-built-ins/String/	53 left out	15 strict::prototype, 5 harness propertyHelper.js, 4 TS7015, 3 strict::dynamic-key, 2 TS2349, 2 TS2351, 2 TS2363, 2 strict::symbol, 2 strict::throw-non-error, 1 Object.getPrototypeOf is not in the contracts, 1 String.indicator is not in the contracts, 1 String.length is not in the contracts, 1 TS2339, 1 TS2448, 1 TS2451, 1 TS2554, 1 TS7009, 1 flag noStrict, 1 harness isConstructor.js, 1 strict::any, 1 strict::detached-method, 1 strict::eval, 1 strict::for-in, 1 strict::free-this, 1 the rewrite changes it
+built-ins/String/	50 left out	15 strict::prototype, 5 harness propertyHelper.js, 4 TS7015, 2 TS2349, 2 TS2351, 2 TS2363, 2 strict::symbol, 1 Object.getPrototypeOf is not in the contracts, 1 String.indicator is not in the contracts, 1 String.length is not in the contracts, 1 TS2339, 1 TS2448, 1 TS2451, 1 TS2554, 1 TS7009, 1 flag noStrict, 1 harness isConstructor.js, 1 strict::any, 1 strict::detached-method, 1 strict::eval, 1 strict::free-this, 1 strict::inherited-member, 1 strict::method-write, 1 strict::throw-non-error, 1 the rewrite changes it
+built-ins/String/15.5.5.5.2-3-3
+built-ins/String/15.5.5.5.2-3-4
+built-ins/String/15.5.5.5.2-3-5
 built-ins/String/15.5.5.5.2-3-6
 built-ins/String/15.5.5.5.2-3-7
 built-ins/String/15.5.5.5.2-3-8
@@ -2821,14 +2743,14 @@ built-ins/String/fromCodePoint/return-string-value
 built-ins/String/prototype/	7 left out	2 String.hasOwnProperty is not in the contracts, 2 TS2790, 2 harness propertyHelper.js, 1 strict::prototype
 built-ins/String/prototype/Symbol.iterator/	6 left out	3 harness propertyHelper.js, 2 strict::prototype, 1 harness isConstructor.js
 built-ins/String/prototype/at/	11 left out	4 strict::prototype, 3 TS2345, 3 harness propertyHelper.js, 1 TS2554
-built-ins/String/prototype/charAt/	24 left out	8 TS2345, 3 TS2554, 2 TS2339, 2 harness propertyHelper.js, 2 strict::prototype, 1 Object.create is not in the contracts, 1 TS2683, 1 TS2704, 1 TS7009, 1 harness isConstructor.js, 1 strict::for-in, 1 strict::function-constant
+built-ins/String/prototype/charAt/	24 left out	8 TS2345, 4 strict::prototype, 3 TS2554, 2 TS2339, 2 harness propertyHelper.js, 1 Object.create is not in the contracts, 1 TS2683, 1 TS2704, 1 TS7009, 1 harness isConstructor.js
 built-ins/String/prototype/charAt/S15.5.4.4_A3
 built-ins/String/prototype/charAt/S15.5.4.4_A4_T1
 built-ins/String/prototype/charAt/S15.5.4.4_A4_T2
 built-ins/String/prototype/charAt/S15.5.4.4_A4_T3
 built-ins/String/prototype/charAt/S9.4_A2
 built-ins/String/prototype/charAt/pos-rounding
-built-ins/String/prototype/charCodeAt/	23 left out	7 TS2345, 3 TS2554, 2 TS2339, 2 harness propertyHelper.js, 2 strict::prototype, 1 Object.create is not in the contracts, 1 TS2683, 1 TS2704, 1 TS7009, 1 harness isConstructor.js, 1 strict::for-in, 1 strict::function-constant
+built-ins/String/prototype/charCodeAt/	23 left out	7 TS2345, 4 strict::prototype, 3 TS2554, 2 TS2339, 2 harness propertyHelper.js, 1 Object.create is not in the contracts, 1 TS2683, 1 TS2704, 1 TS7009, 1 harness isConstructor.js
 built-ins/String/prototype/charCodeAt/S15.5.4.5_A3
 built-ins/String/prototype/charCodeAt/pos-rounding
 built-ins/String/prototype/codePointAt/	11 left out	3 TS2345, 3 harness propertyHelper.js, 3 strict::prototype, 1 harness isConstructor.js, 1 strict::symbol
@@ -2837,7 +2759,7 @@ built-ins/String/prototype/codePointAt/return-single-code-unit
 built-ins/String/prototype/codePointAt/return-utf16-decode
 built-ins/String/prototype/codePointAt/returns-undefined-on-position-equal-or-more-than-size
 built-ins/String/prototype/codePointAt/returns-undefined-on-position-less-than-zero
-built-ins/String/prototype/concat/	21 left out	6 TS2345, 5 TS2339, 2 harness propertyHelper.js, 2 strict::prototype, 1 TS2704, 1 TS7009, 1 harness isConstructor.js, 1 strict::for-in, 1 strict::function-constant, 1 the rewrite changes it
+built-ins/String/prototype/concat/	21 left out	6 TS2345, 5 TS2339, 4 strict::prototype, 2 harness propertyHelper.js, 1 TS2704, 1 TS7009, 1 harness isConstructor.js, 1 the rewrite changes it
 built-ins/String/prototype/concat/S15.5.4.6_A1_T4
 built-ins/String/prototype/constructor/	2 left out	2 String.prototype.constructor is not in the contracts
 built-ins/String/prototype/endsWith/	15 left out	6 TS2345, 3 harness propertyHelper.js, 3 strict::prototype, 1 Object.defineProperty is not in the contracts, 1 harness isConstructor.js, 1 strict::symbol
@@ -2865,7 +2787,7 @@ built-ins/String/prototype/includes/searchstring-found-with-position
 built-ins/String/prototype/includes/searchstring-found-without-position
 built-ins/String/prototype/includes/searchstring-not-found-with-position
 built-ins/String/prototype/includes/searchstring-not-found-without-position
-built-ins/String/prototype/indexOf/	34 left out	11 TS2345, 8 Symbol.toPrimitive is not in the contracts, 3 TS2339, 2 TS2554, 2 harness propertyHelper.js, 2 strict::prototype, 1 TS2704, 1 TS7009, 1 harness isConstructor.js, 1 strict::eval, 1 strict::for-in, 1 strict::function-constant
+built-ins/String/prototype/indexOf/	34 left out	11 TS2345, 8 Symbol.toPrimitive is not in the contracts, 4 strict::prototype, 3 TS2339, 2 TS2554, 2 harness propertyHelper.js, 1 TS2704, 1 TS7009, 1 harness isConstructor.js, 1 strict::eval
 built-ins/String/prototype/indexOf/S15.5.4.7_A1_T12
 built-ins/String/prototype/indexOf/S15.5.4.7_A2_T1
 built-ins/String/prototype/indexOf/S15.5.4.7_A2_T2
@@ -2880,12 +2802,12 @@ built-ins/String/prototype/indexOf/S15.5.4.7_A5_T4
 built-ins/String/prototype/indexOf/S15.5.4.7_A5_T5
 built-ins/String/prototype/indexOf/S15.5.4.7_A5_T6
 built-ins/String/prototype/isWellFormed/	8 left out	3 harness propertyHelper.js, 3 strict::prototype, 1 TS18048, 1 harness isConstructor.js
-built-ins/String/prototype/lastIndexOf/	23 left out	9 TS2345, 3 TS2339, 2 TS2554, 2 harness propertyHelper.js, 2 strict::prototype, 1 TS2704, 1 TS7009, 1 harness isConstructor.js, 1 strict::for-in, 1 strict::function-constant
+built-ins/String/prototype/lastIndexOf/	23 left out	9 TS2345, 4 strict::prototype, 3 TS2339, 2 TS2554, 2 harness propertyHelper.js, 1 TS2704, 1 TS7009, 1 harness isConstructor.js
 built-ins/String/prototype/lastIndexOf/S15.5.4.8_A1_T12
 built-ins/String/prototype/lastIndexOf/not-a-substring
-built-ins/String/prototype/localeCompare/	12 left out	2 TS18048, 2 harness propertyHelper.js, 2 strict::prototype, 1 TS2451, 1 TS2554, 1 TS2704, 1 harness isConstructor.js, 1 strict::for-in, 1 strict::function-constant
+built-ins/String/prototype/localeCompare/	12 left out	4 strict::prototype, 2 TS18048, 2 harness propertyHelper.js, 1 TS2451, 1 TS2554, 1 TS2704, 1 harness isConstructor.js
 built-ins/String/prototype/localeCompare/S15.5.4.9_A1_T2
-built-ins/String/prototype/match/	51 left out	20 TS2531, 5 Object.defineProperty is not in the contracts, 5 TS2769, 4 Symbol.match is not in the contracts, 4 TS2339, 2 TS18047, 2 TS2554, 2 harness propertyHelper.js, 2 strict::prototype, 1 TS2448, 1 TS2532, 1 TS2704, 1 harness isConstructor.js, 1 strict::for-in
+built-ins/String/prototype/match/	51 left out	20 TS2531, 5 Object.defineProperty is not in the contracts, 5 TS2769, 4 Symbol.match is not in the contracts, 4 TS2339, 3 strict::prototype, 2 TS18047, 2 TS2554, 2 harness propertyHelper.js, 1 TS2448, 1 TS2532, 1 TS2704, 1 harness isConstructor.js
 built-ins/String/prototype/matchAll/	25 left out	9 Symbol.matchAll is not in the contracts, 8 Object.defineProperty is not in the contracts, 3 harness propertyHelper.js, 2 TS2345, 1 Symbol.toPrimitive is not in the contracts, 1 TS2554, 1 harness isConstructor.js
 built-ins/String/prototype/normalize/	12 left out	4 TS2769, 3 harness propertyHelper.js, 3 strict::prototype, 1 harness isConstructor.js, 1 strict::symbol
 built-ins/String/prototype/normalize/return-normalized-string
@@ -2929,7 +2851,7 @@ built-ins/String/prototype/replaceAll/getSubstitution-0x0024-0x0060
 built-ins/String/prototype/replaceAll/replaceValue-value-replaces-string
 built-ins/String/prototype/replaceAll/searchValue-empty-string
 built-ins/String/prototype/replaceAll/searchValue-empty-string-this-empty-string
-built-ins/String/prototype/search/	33 left out	8 TS2769, 6 Symbol.search is not in the contracts, 5 Object.defineProperty is not in the contracts, 3 TS2554, 2 TS2339, 2 harness propertyHelper.js, 2 strict::prototype, 1 TS2448, 1 TS2704, 1 harness isConstructor.js, 1 strict::for-in, 1 strict::function-constant
+built-ins/String/prototype/search/	33 left out	8 TS2769, 6 Symbol.search is not in the contracts, 5 Object.defineProperty is not in the contracts, 4 strict::prototype, 3 TS2554, 2 TS2339, 2 harness propertyHelper.js, 1 TS2448, 1 TS2704, 1 harness isConstructor.js
 built-ins/String/prototype/search/S15.5.4.12_A1_T14
 built-ins/String/prototype/search/S15.5.4.12_A2_T1
 built-ins/String/prototype/search/S15.5.4.12_A2_T2
@@ -2940,7 +2862,7 @@ built-ins/String/prototype/search/S15.5.4.12_A2_T6
 built-ins/String/prototype/search/S15.5.4.12_A2_T7
 built-ins/String/prototype/search/S15.5.4.12_A3_T1
 built-ins/String/prototype/search/S15.5.4.12_A3_T2
-built-ins/String/prototype/slice/	27 left out	7 TS2339, 7 TS2345, 4 strict::prototype, 2 TS7009, 2 harness propertyHelper.js, 1 TS2448, 1 TS2704, 1 harness isConstructor.js, 1 strict::for-in, 1 strict::function-constant
+built-ins/String/prototype/slice/	27 left out	7 TS2339, 7 TS2345, 6 strict::prototype, 2 TS7009, 2 harness propertyHelper.js, 1 TS2448, 1 TS2704, 1 harness isConstructor.js
 built-ins/String/prototype/slice/S15.5.4.13_A1_T14
 built-ins/String/prototype/slice/S15.5.4.13_A1_T8
 built-ins/String/prototype/slice/S15.5.4.13_A2_T1
@@ -2952,7 +2874,7 @@ built-ins/String/prototype/slice/S15.5.4.13_A2_T6
 built-ins/String/prototype/slice/S15.5.4.13_A2_T7
 built-ins/String/prototype/slice/S15.5.4.13_A2_T8
 built-ins/String/prototype/slice/S15.5.4.13_A2_T9
-built-ins/String/prototype/split/	120 left out	42 strict::prototype, 23 TS2339, 17 TS2769, 16 TS2554, 5 Object.defineProperty is not in the contracts, 3 Symbol.split is not in the contracts, 2 TS2683, 2 TS7034, 2 harness propertyHelper.js, 1 Symbol.toPrimitive is not in the contracts, 1 TS1532, 1 TS2345, 1 TS2630, 1 TS2704, 1 harness isConstructor.js, 1 strict::for-in, 1 strict::function-constant
+built-ins/String/prototype/split/	120 left out	44 strict::prototype, 23 TS2339, 17 TS2769, 16 TS2554, 5 Object.defineProperty is not in the contracts, 3 Symbol.split is not in the contracts, 2 TS2683, 2 TS7034, 2 harness propertyHelper.js, 1 Symbol.toPrimitive is not in the contracts, 1 TS1532, 1 TS2345, 1 TS2630, 1 TS2704, 1 harness isConstructor.js
 built-ins/String/prototype/startsWith/	15 left out	6 TS2345, 3 harness propertyHelper.js, 3 strict::prototype, 1 Object.defineProperty is not in the contracts, 1 harness isConstructor.js, 1 strict::symbol
 built-ins/String/prototype/startsWith/out-of-bounds-position
 built-ins/String/prototype/startsWith/return-true-if-searchstring-is-empty
@@ -2960,7 +2882,7 @@ built-ins/String/prototype/startsWith/searchstring-found-with-position
 built-ins/String/prototype/startsWith/searchstring-found-without-position
 built-ins/String/prototype/startsWith/searchstring-not-found-with-position
 built-ins/String/prototype/startsWith/searchstring-not-found-without-position
-built-ins/String/prototype/substring/	36 left out	14 TS2339, 9 TS2345, 4 TS2554, 2 harness propertyHelper.js, 2 strict::prototype, 1 TS2704, 1 TS7009, 1 harness isConstructor.js, 1 strict::for-in, 1 strict::function-constant
+built-ins/String/prototype/substring/	36 left out	14 TS2339, 9 TS2345, 4 TS2554, 4 strict::prototype, 2 harness propertyHelper.js, 1 TS2704, 1 TS7009, 1 harness isConstructor.js
 built-ins/String/prototype/substring/S15.5.4.15_A1_T8
 built-ins/String/prototype/substring/S15.5.4.15_A2_T10
 built-ins/String/prototype/substring/S15.5.4.15_A2_T2
@@ -2971,19 +2893,19 @@ built-ins/String/prototype/substring/S15.5.4.15_A2_T6
 built-ins/String/prototype/substring/S15.5.4.15_A2_T7
 built-ins/String/prototype/substring/S15.5.4.15_A2_T8
 built-ins/String/prototype/substring/S15.5.4.15_A2_T9
-built-ins/String/prototype/toLocaleLowerCase/	22 left out	10 TS2339, 2 TS2551, 2 harness propertyHelper.js, 2 strict::prototype, 1 TS2704, 1 TS7009, 1 harness isConstructor.js, 1 strict::eval, 1 strict::for-in, 1 strict::function-constant
+built-ins/String/prototype/toLocaleLowerCase/	22 left out	10 TS2339, 4 strict::prototype, 2 TS2551, 2 harness propertyHelper.js, 1 TS2704, 1 TS7009, 1 harness isConstructor.js, 1 strict::eval
 built-ins/String/prototype/toLocaleLowerCase/Final_Sigma_U180E
 built-ins/String/prototype/toLocaleLowerCase/S15.5.4.17_A1_T5
 built-ins/String/prototype/toLocaleLowerCase/S15.5.4.17_A2_T1
 built-ins/String/prototype/toLocaleLowerCase/special_casing
 built-ins/String/prototype/toLocaleLowerCase/special_casing_conditional
 built-ins/String/prototype/toLocaleLowerCase/supplementary_plane
-built-ins/String/prototype/toLocaleUpperCase/	22 left out	10 TS2339, 2 TS2551, 2 harness propertyHelper.js, 2 strict::prototype, 1 TS2704, 1 TS7009, 1 harness isConstructor.js, 1 strict::eval, 1 strict::for-in, 1 strict::function-constant
+built-ins/String/prototype/toLocaleUpperCase/	22 left out	10 TS2339, 4 strict::prototype, 2 TS2551, 2 harness propertyHelper.js, 1 TS2704, 1 TS7009, 1 harness isConstructor.js, 1 strict::eval
 built-ins/String/prototype/toLocaleUpperCase/S15.5.4.19_A1_T5
 built-ins/String/prototype/toLocaleUpperCase/S15.5.4.19_A2_T1
 built-ins/String/prototype/toLocaleUpperCase/special_casing
 built-ins/String/prototype/toLocaleUpperCase/supplementary_plane
-built-ins/String/prototype/toLowerCase/	24 left out	10 TS2339, 4 strict::prototype, 2 TS2551, 2 harness propertyHelper.js, 1 TS2704, 1 TS7009, 1 harness isConstructor.js, 1 strict::eval, 1 strict::for-in, 1 strict::function-constant
+built-ins/String/prototype/toLowerCase/	24 left out	10 TS2339, 6 strict::prototype, 2 TS2551, 2 harness propertyHelper.js, 1 TS2704, 1 TS7009, 1 harness isConstructor.js, 1 strict::eval
 built-ins/String/prototype/toLowerCase/Final_Sigma_U180E
 built-ins/String/prototype/toLowerCase/S15.5.4.16_A1_T5
 built-ins/String/prototype/toLowerCase/S15.5.4.16_A2_T1
@@ -2991,7 +2913,7 @@ built-ins/String/prototype/toLowerCase/special_casing
 built-ins/String/prototype/toLowerCase/special_casing_conditional
 built-ins/String/prototype/toLowerCase/supplementary_plane
 built-ins/String/prototype/toString/	7 left out	2 harness propertyHelper.js, 2 strict::prototype, 1 TS2304, 1 TS2555, 1 harness isConstructor.js
-built-ins/String/prototype/toUpperCase/	22 left out	10 TS2339, 2 TS2551, 2 harness propertyHelper.js, 2 strict::prototype, 1 TS2704, 1 TS7009, 1 harness isConstructor.js, 1 strict::eval, 1 strict::for-in, 1 strict::function-constant
+built-ins/String/prototype/toUpperCase/	22 left out	10 TS2339, 4 strict::prototype, 2 TS2551, 2 harness propertyHelper.js, 1 TS2704, 1 TS7009, 1 harness isConstructor.js, 1 strict::eval
 built-ins/String/prototype/toUpperCase/S15.5.4.18_A1_T5
 built-ins/String/prototype/toUpperCase/S15.5.4.18_A2_T1
 built-ins/String/prototype/toUpperCase/special_casing
@@ -3368,7 +3290,7 @@ built-ins/TypedArray/prototype/set/array-arg-set-values
 built-ins/TypedArray/prototype/set/typedarray-arg-negative-integer-offset-throws
 built-ins/TypedArray/prototype/set/typedarray-arg-set-values-diff-buffer-same-type
 built-ins/TypedArray/prototype/set/typedarray-arg-set-values-same-buffer-same-type
-built-ins/TypedArray/prototype/set/BigInt/	41 left out	16 TS2345, 10 Object.defineProperty is not in the contracts, 9 TS2322, 3 TS2304, 1 TS2367, 1 TS2769, 1 TS7034
+built-ins/TypedArray/prototype/set/BigInt/	42 left out	16 TS2345, 10 Object.defineProperty is not in the contracts, 9 TS2322, 3 TS2304, 1 TS2367, 1 TS2769, 1 TS7034, 1 strict::missing-library
 built-ins/TypedArray/prototype/set/BigInt/array-arg-negative-integer-offset-throws
 built-ins/TypedArray/prototype/set/BigInt/array-arg-set-values
 built-ins/TypedArray/prototype/set/BigInt/bigint-tobigint64
@@ -3376,7 +3298,6 @@ built-ins/TypedArray/prototype/set/BigInt/bigint-tobiguint64
 built-ins/TypedArray/prototype/set/BigInt/typedarray-arg-negative-integer-offset-throws
 built-ins/TypedArray/prototype/set/BigInt/typedarray-arg-set-values-diff-buffer-same-type
 built-ins/TypedArray/prototype/set/BigInt/typedarray-arg-set-values-same-buffer-same-type
-built-ins/TypedArray/prototype/set/BigInt/typedarray-arg-set-values-same-buffer-same-type-sab
 built-ins/TypedArray/prototype/slice/	52 left out	16 Symbol.species is not in the contracts, 9 Object.defineProperty is not in the contracts, 8 TS2345, 6 TS2304, 4 harness resizableArrayBufferUtils.js, 3 harness propertyHelper.js, 2 TS7006, 1 Object.getPrototypeOf is not in the contracts, 1 TS2322, 1 TS2339, 1 harness isConstructor.js
 built-ins/TypedArray/prototype/slice/infinity
 built-ins/TypedArray/prototype/slice/minus-zero
@@ -3481,24 +3402,16 @@ built-ins/TypedArrayConstructors/Uint8ClampedArray/	6 left out	4 harness propert
 built-ins/TypedArrayConstructors/Uint8ClampedArray/constructor
 built-ins/TypedArrayConstructors/Uint8ClampedArray/prototype/	4 left out	2 harness propertyHelper.js, 1 Object.getPrototypeOf is not in the contracts, 1 strict::prototype
 built-ins/TypedArrayConstructors/ctors/	1 left out	1 Symbol.species is not in the contracts
-built-ins/TypedArrayConstructors/ctors-bigint/buffer-arg/	35 left out	18 Object.getPrototypeOf is not in the contracts, 10 TS2769, 2 Object.defineProperty is not in the contracts, 2 Object.isExtensible is not in the contracts, 2 TS2348, 1 TS2304
+built-ins/TypedArrayConstructors/ctors-bigint/buffer-arg/	43 left out	18 Object.getPrototypeOf is not in the contracts, 10 TS2769, 8 strict::missing-library, 2 Object.defineProperty is not in the contracts, 2 Object.isExtensible is not in the contracts, 2 TS2348, 1 TS2304
 built-ins/TypedArrayConstructors/ctors-bigint/buffer-arg/bufferbyteoffset-throws-from-modulo-element-size
-built-ins/TypedArrayConstructors/ctors-bigint/buffer-arg/bufferbyteoffset-throws-from-modulo-element-size-sab
 built-ins/TypedArrayConstructors/ctors-bigint/buffer-arg/byteoffset-is-negative-throws
-built-ins/TypedArrayConstructors/ctors-bigint/buffer-arg/byteoffset-is-negative-throws-sab
 built-ins/TypedArrayConstructors/ctors-bigint/buffer-arg/byteoffset-is-negative-zero
-built-ins/TypedArrayConstructors/ctors-bigint/buffer-arg/byteoffset-is-negative-zero-sab
 built-ins/TypedArrayConstructors/ctors-bigint/buffer-arg/byteoffset-throws-from-modulo-element-size
-built-ins/TypedArrayConstructors/ctors-bigint/buffer-arg/byteoffset-throws-from-modulo-element-size-sab
 built-ins/TypedArrayConstructors/ctors-bigint/buffer-arg/defined-negative-length
-built-ins/TypedArrayConstructors/ctors-bigint/buffer-arg/defined-negative-length-sab
 built-ins/TypedArrayConstructors/ctors-bigint/buffer-arg/detachedbuffer
 built-ins/TypedArrayConstructors/ctors-bigint/buffer-arg/excessive-length-throws
-built-ins/TypedArrayConstructors/ctors-bigint/buffer-arg/excessive-length-throws-sab
 built-ins/TypedArrayConstructors/ctors-bigint/buffer-arg/excessive-offset-throws
-built-ins/TypedArrayConstructors/ctors-bigint/buffer-arg/excessive-offset-throws-sab
 built-ins/TypedArrayConstructors/ctors-bigint/buffer-arg/is-referenced
-built-ins/TypedArrayConstructors/ctors-bigint/buffer-arg/is-referenced-sab
 built-ins/TypedArrayConstructors/ctors-bigint/length-arg/	9 left out	5 Object.getPrototypeOf is not in the contracts, 1 Object.defineProperty is not in the contracts, 1 Object.isExtensible is not in the contracts, 1 TS2348, 1 TS2769
 built-ins/TypedArrayConstructors/ctors-bigint/length-arg/init-zeros
 built-ins/TypedArrayConstructors/ctors-bigint/length-arg/is-infinity-throws-rangeerror
@@ -3509,25 +3422,17 @@ built-ins/TypedArrayConstructors/ctors-bigint/object-arg/bigint-tobigint64
 built-ins/TypedArrayConstructors/ctors-bigint/object-arg/bigint-tobiguint64
 built-ins/TypedArrayConstructors/ctors-bigint/object-arg/length-excessive-throws
 built-ins/TypedArrayConstructors/ctors-bigint/typedarray-arg/	11 left out	4 Symbol.species is not in the contracts, 3 Object.getPrototypeOf is not in the contracts, 1 Object.defineProperty is not in the contracts, 1 Object.preventExtensions is not in the contracts, 1 TS2304, 1 TS2348
-built-ins/TypedArrayConstructors/ctors/buffer-arg/	36 left out	18 Object.getPrototypeOf is not in the contracts, 10 TS2769, 2 Object.defineProperty is not in the contracts, 2 Object.isExtensible is not in the contracts, 2 TS2348, 1 TS2304, 1 harness resizableArrayBufferUtils.js
+built-ins/TypedArrayConstructors/ctors/buffer-arg/	44 left out	18 Object.getPrototypeOf is not in the contracts, 10 TS2769, 8 strict::missing-library, 2 Object.defineProperty is not in the contracts, 2 Object.isExtensible is not in the contracts, 2 TS2348, 1 TS2304, 1 harness resizableArrayBufferUtils.js
 built-ins/TypedArrayConstructors/ctors/buffer-arg/bufferbyteoffset-throws-from-modulo-element-size
-built-ins/TypedArrayConstructors/ctors/buffer-arg/bufferbyteoffset-throws-from-modulo-element-size-sab
 built-ins/TypedArrayConstructors/ctors/buffer-arg/byteoffset-is-negative-throws
-built-ins/TypedArrayConstructors/ctors/buffer-arg/byteoffset-is-negative-throws-sab
 built-ins/TypedArrayConstructors/ctors/buffer-arg/byteoffset-is-negative-zero
-built-ins/TypedArrayConstructors/ctors/buffer-arg/byteoffset-is-negative-zero-sab
 built-ins/TypedArrayConstructors/ctors/buffer-arg/byteoffset-throws-from-modulo-element-size
-built-ins/TypedArrayConstructors/ctors/buffer-arg/byteoffset-throws-from-modulo-element-size-sab
 built-ins/TypedArrayConstructors/ctors/buffer-arg/defined-negative-length
-built-ins/TypedArrayConstructors/ctors/buffer-arg/defined-negative-length-sab
 built-ins/TypedArrayConstructors/ctors/buffer-arg/detachedbuffer
 built-ins/TypedArrayConstructors/ctors/buffer-arg/excessive-length-throws
-built-ins/TypedArrayConstructors/ctors/buffer-arg/excessive-length-throws-sab
 built-ins/TypedArrayConstructors/ctors/buffer-arg/excessive-offset-throws
 built-ins/TypedArrayConstructors/ctors/buffer-arg/excessive-offset-throws-resizable-ab
-built-ins/TypedArrayConstructors/ctors/buffer-arg/excessive-offset-throws-sab
 built-ins/TypedArrayConstructors/ctors/buffer-arg/is-referenced
-built-ins/TypedArrayConstructors/ctors/buffer-arg/is-referenced-sab
 built-ins/TypedArrayConstructors/ctors/length-arg/	9 left out	5 Object.getPrototypeOf is not in the contracts, 1 Object.defineProperty is not in the contracts, 1 Object.isExtensible is not in the contracts, 1 TS2348, 1 TS2769
 built-ins/TypedArrayConstructors/ctors/length-arg/init-zeros
 built-ins/TypedArrayConstructors/ctors/length-arg/is-infinity-throws-rangeerror
@@ -3537,18 +3442,10 @@ built-ins/TypedArrayConstructors/ctors/object-arg/	26 left out	7 Object.getProto
 built-ins/TypedArrayConstructors/ctors/object-arg/iterating-throws
 built-ins/TypedArrayConstructors/ctors/object-arg/length-excessive-throws
 built-ins/TypedArrayConstructors/ctors/typedarray-arg/	14 left out	6 Object.getPrototypeOf is not in the contracts, 2 Object.defineProperty is not in the contracts, 2 Symbol.species is not in the contracts, 1 Object.preventExtensions is not in the contracts, 1 TS2304, 1 TS2348, 1 harness resizableArrayBufferUtils.js
-built-ins/TypedArrayConstructors/from/	26 left out	8 Object.getPrototypeOf is not in the contracts, 6 Object.defineProperty is not in the contracts, 3 TS7034, 2 TS2304, 2 TS7053, 1 TS2741, 1 TS2769, 1 TS7006, 1 flag noStrict, 1 strict::symbol
-built-ins/TypedArrayConstructors/from/custom-ctor
-built-ins/TypedArrayConstructors/from/custom-ctor-does-not-instantiate-ta-throws
-built-ins/TypedArrayConstructors/from/invoked-as-func
+built-ins/TypedArrayConstructors/from/	30 left out	8 Object.getPrototypeOf is not in the contracts, 6 Object.defineProperty is not in the contracts, 4 strict::detached-method, 3 TS7034, 2 TS2304, 2 TS7053, 1 TS2741, 1 TS2769, 1 TS7006, 1 flag noStrict, 1 strict::symbol
 built-ins/TypedArrayConstructors/from/mapfn-abrupt-completion
-built-ins/TypedArrayConstructors/from/this-is-not-constructor
-built-ins/TypedArrayConstructors/from/BigInt/	23 left out	5 Object.defineProperty is not in the contracts, 5 Object.getPrototypeOf is not in the contracts, 3 TS7034, 2 TS2304, 2 TS7053, 1 TS2741, 1 TS2769, 1 TS7006, 1 flag noStrict, 1 strict::array-holes, 1 strict::symbol
-built-ins/TypedArrayConstructors/from/BigInt/custom-ctor
-built-ins/TypedArrayConstructors/from/BigInt/custom-ctor-does-not-instantiate-ta-throws
-built-ins/TypedArrayConstructors/from/BigInt/invoked-as-func
+built-ins/TypedArrayConstructors/from/BigInt/	27 left out	5 Object.defineProperty is not in the contracts, 5 Object.getPrototypeOf is not in the contracts, 4 strict::detached-method, 3 TS7034, 2 TS2304, 2 TS7053, 1 TS2741, 1 TS2769, 1 TS7006, 1 flag noStrict, 1 strict::array-holes, 1 strict::symbol
 built-ins/TypedArrayConstructors/from/BigInt/mapfn-abrupt-completion
-built-ins/TypedArrayConstructors/from/BigInt/this-is-not-constructor
 built-ins/TypedArrayConstructors/internals/DefineOwnProperty/	29 left out	10 strict::proxy, 7 Object.defineProperty is not in the contracts, 4 Object.getOwnPropertyDescriptor is not in the contracts, 4 harness propertyHelper.js, 2 Object.preventExtensions is not in the contracts, 1 TS7015, 1 harness deepEqual.js
 built-ins/TypedArrayConstructors/internals/DefineOwnProperty/BigInt/	26 left out	10 strict::proxy, 5 Object.defineProperty is not in the contracts, 4 Object.getOwnPropertyDescriptor is not in the contracts, 4 harness propertyHelper.js, 2 Object.preventExtensions is not in the contracts, 1 TS7015
 built-ins/TypedArrayConstructors/internals/Delete/	20 left out	6 flag noStrict, 5 Object.defineProperty is not in the contracts, 3 Object.defineProperties is not in the contracts, 3 TS7015, 1 TS2304, 1 TS2551, 1 strict::delete
@@ -3565,45 +3462,38 @@ built-ins/TypedArrayConstructors/internals/OwnPropertyKeys/	6 left out	2 TS2304,
 built-ins/TypedArrayConstructors/internals/OwnPropertyKeys/BigInt/	4 left out	2 TS2304, 1 Object.defineProperty is not in the contracts, 1 strict::proxy
 built-ins/TypedArrayConstructors/internals/Set/	30 left out	9 Object.defineProperty is not in the contracts, 6 strict::proxy, 3 TS2304, 3 TS2322, 2 Object.create is not in the contracts, 2 TS7015, 2 flag noStrict, 1 TS18046, 1 TS2339, 1 TS7053
 built-ins/TypedArrayConstructors/internals/Set/BigInt/	27 left out	10 TS2322, 9 Object.defineProperty is not in the contracts, 4 strict::proxy, 2 TS7015, 1 TS2304, 1 TS2339
-built-ins/TypedArrayConstructors/of/	12 left out	4 Object.getPrototypeOf is not in the contracts, 4 TS2304, 3 TS2345, 1 strict::arguments
-built-ins/TypedArrayConstructors/of/custom-ctor
-built-ins/TypedArrayConstructors/of/custom-ctor-does-not-instantiate-ta-throws
-built-ins/TypedArrayConstructors/of/invoked-as-func
-built-ins/TypedArrayConstructors/of/BigInt/	8 left out	3 TS2304, 2 Object.getPrototypeOf is not in the contracts, 1 TS2322, 1 TS2345, 1 strict::arguments
-built-ins/TypedArrayConstructors/of/BigInt/custom-ctor
-built-ins/TypedArrayConstructors/of/BigInt/custom-ctor-does-not-instantiate-ta-throws
-built-ins/TypedArrayConstructors/of/BigInt/invoked-as-func
-built-ins/TypedArrayConstructors/of/BigInt/this-is-not-constructor
-built-ins/TypedArrayConstructors/prototype/	2 left out	2 strict::any
-built-ins/TypedArrayConstructors/prototype/Symbol.toStringTag/	2 left out	2 strict::any
-built-ins/TypedArrayConstructors/prototype/buffer/	2 left out	2 strict::any
-built-ins/TypedArrayConstructors/prototype/byteLength/	2 left out	2 strict::any
-built-ins/TypedArrayConstructors/prototype/byteOffset/	2 left out	2 strict::any
-built-ins/TypedArrayConstructors/prototype/copyWithin/	2 left out	2 strict::any
-built-ins/TypedArrayConstructors/prototype/entries/	2 left out	2 strict::any
-built-ins/TypedArrayConstructors/prototype/every/	2 left out	2 strict::any
-built-ins/TypedArrayConstructors/prototype/fill/	2 left out	2 strict::any
-built-ins/TypedArrayConstructors/prototype/filter/	2 left out	2 strict::any
-built-ins/TypedArrayConstructors/prototype/find/	2 left out	2 strict::any
-built-ins/TypedArrayConstructors/prototype/findIndex/	2 left out	2 strict::any
-built-ins/TypedArrayConstructors/prototype/forEach/	2 left out	2 strict::any
-built-ins/TypedArrayConstructors/prototype/indexOf/	2 left out	2 strict::any
-built-ins/TypedArrayConstructors/prototype/join/	2 left out	2 strict::any
-built-ins/TypedArrayConstructors/prototype/keys/	2 left out	2 strict::any
-built-ins/TypedArrayConstructors/prototype/lastIndexOf/	2 left out	2 strict::any
-built-ins/TypedArrayConstructors/prototype/length/	2 left out	2 strict::any
-built-ins/TypedArrayConstructors/prototype/map/	2 left out	2 strict::any
-built-ins/TypedArrayConstructors/prototype/reduce/	2 left out	2 strict::any
-built-ins/TypedArrayConstructors/prototype/reduceRight/	2 left out	2 strict::any
-built-ins/TypedArrayConstructors/prototype/reverse/	2 left out	2 strict::any
-built-ins/TypedArrayConstructors/prototype/set/	2 left out	2 strict::any
-built-ins/TypedArrayConstructors/prototype/slice/	2 left out	2 strict::any
-built-ins/TypedArrayConstructors/prototype/some/	2 left out	2 strict::any
-built-ins/TypedArrayConstructors/prototype/sort/	2 left out	2 strict::any
-built-ins/TypedArrayConstructors/prototype/subarray/	2 left out	2 strict::any
-built-ins/TypedArrayConstructors/prototype/toLocaleString/	2 left out	2 strict::any
-built-ins/TypedArrayConstructors/prototype/toString/	2 left out	2 strict::any
-built-ins/TypedArrayConstructors/prototype/values/	2 left out	2 strict::any
+built-ins/TypedArrayConstructors/of/	15 left out	4 Object.getPrototypeOf is not in the contracts, 4 TS2304, 3 TS2345, 3 strict::detached-method, 1 strict::arguments
+built-ins/TypedArrayConstructors/of/BigInt/	12 left out	4 strict::detached-method, 3 TS2304, 2 Object.getPrototypeOf is not in the contracts, 1 TS2322, 1 TS2345, 1 strict::arguments
+built-ins/TypedArrayConstructors/prototype/	2 left out	2 strict::prototype
+built-ins/TypedArrayConstructors/prototype/Symbol.toStringTag/	2 left out	2 strict::prototype
+built-ins/TypedArrayConstructors/prototype/buffer/	2 left out	2 strict::prototype
+built-ins/TypedArrayConstructors/prototype/byteLength/	2 left out	2 strict::prototype
+built-ins/TypedArrayConstructors/prototype/byteOffset/	2 left out	2 strict::prototype
+built-ins/TypedArrayConstructors/prototype/copyWithin/	2 left out	2 strict::prototype
+built-ins/TypedArrayConstructors/prototype/entries/	2 left out	2 strict::prototype
+built-ins/TypedArrayConstructors/prototype/every/	2 left out	2 strict::prototype
+built-ins/TypedArrayConstructors/prototype/fill/	2 left out	2 strict::prototype
+built-ins/TypedArrayConstructors/prototype/filter/	2 left out	2 strict::prototype
+built-ins/TypedArrayConstructors/prototype/find/	2 left out	2 strict::prototype
+built-ins/TypedArrayConstructors/prototype/findIndex/	2 left out	2 strict::prototype
+built-ins/TypedArrayConstructors/prototype/forEach/	2 left out	2 strict::prototype
+built-ins/TypedArrayConstructors/prototype/indexOf/	2 left out	2 strict::prototype
+built-ins/TypedArrayConstructors/prototype/join/	2 left out	2 strict::prototype
+built-ins/TypedArrayConstructors/prototype/keys/	2 left out	2 strict::prototype
+built-ins/TypedArrayConstructors/prototype/lastIndexOf/	2 left out	2 strict::prototype
+built-ins/TypedArrayConstructors/prototype/length/	2 left out	2 strict::prototype
+built-ins/TypedArrayConstructors/prototype/map/	2 left out	2 strict::prototype
+built-ins/TypedArrayConstructors/prototype/reduce/	2 left out	2 strict::prototype
+built-ins/TypedArrayConstructors/prototype/reduceRight/	2 left out	2 strict::prototype
+built-ins/TypedArrayConstructors/prototype/reverse/	2 left out	2 strict::prototype
+built-ins/TypedArrayConstructors/prototype/set/	2 left out	2 strict::prototype
+built-ins/TypedArrayConstructors/prototype/slice/	2 left out	2 strict::prototype
+built-ins/TypedArrayConstructors/prototype/some/	2 left out	2 strict::prototype
+built-ins/TypedArrayConstructors/prototype/sort/	2 left out	2 strict::prototype
+built-ins/TypedArrayConstructors/prototype/subarray/	2 left out	2 strict::prototype
+built-ins/TypedArrayConstructors/prototype/toLocaleString/	2 left out	2 strict::prototype
+built-ins/TypedArrayConstructors/prototype/toString/	2 left out	2 strict::prototype
+built-ins/TypedArrayConstructors/prototype/values/	2 left out	2 strict::prototype
 built-ins/Uint8Array/fromBase64/	9 left out	3 harness propertyHelper.js, 2 Object.defineProperty is not in the contracts, 2 Object.getPrototypeOf is not in the contracts, 1 TS2345, 1 harness isConstructor.js
 built-ins/Uint8Array/fromBase64/alphabet
 built-ins/Uint8Array/fromBase64/illegal-characters
@@ -3665,7 +3555,7 @@ built-ins/WeakSet/prototype/delete/returns-false-when-delete-is-noop
 built-ins/WeakSet/prototype/has/	18 left out	11 strict::detached-method, 3 harness propertyHelper.js, 2 strict::symbol, 1 TS2345, 1 harness isConstructor.js
 built-ins/WeakSet/prototype/has/returns-false-when-object-value-not-present
 built-ins/WeakSet/prototype/has/returns-true-when-object-value-present
-built-ins/decodeURI/	47 left out	27 TS18048, 9 TS2532, 3 harness propertyHelper.js, 1 TS2304, 1 TS2451, 1 TS2554, 1 TS2704, 1 harness isConstructor.js, 1 strict::for-in, 1 strict::function-constant, 1 strict::prototype
+built-ins/decodeURI/	47 left out	27 TS18048, 9 TS2532, 3 harness propertyHelper.js, 1 TS2304, 1 TS2451, 1 TS2554, 1 TS2704, 1 harness isConstructor.js, 1 strict::function-constant, 1 strict::inherited-member, 1 strict::prototype
 built-ins/decodeURI/S15.1.3.1_A1.1_T1
 built-ins/decodeURI/S15.1.3.1_A3_T1
 built-ins/decodeURI/S15.1.3.1_A3_T2
@@ -3674,7 +3564,7 @@ built-ins/decodeURI/S15.1.3.1_A4_T1
 built-ins/decodeURI/S15.1.3.1_A4_T2
 built-ins/decodeURI/S15.1.3.1_A4_T3
 built-ins/decodeURI/S15.1.3.1_A4_T4
-built-ins/decodeURIComponent/	47 left out	27 TS18048, 9 TS2532, 3 harness propertyHelper.js, 1 TS2304, 1 TS2451, 1 TS2554, 1 TS2704, 1 harness isConstructor.js, 1 strict::for-in, 1 strict::function-constant, 1 strict::prototype
+built-ins/decodeURIComponent/	47 left out	27 TS18048, 9 TS2532, 3 harness propertyHelper.js, 1 TS2304, 1 TS2451, 1 TS2554, 1 TS2704, 1 harness isConstructor.js, 1 strict::function-constant, 1 strict::inherited-member, 1 strict::prototype
 built-ins/decodeURIComponent/S15.1.3.2_A1.1_T1
 built-ins/decodeURIComponent/S15.1.3.2_A3_T1
 built-ins/decodeURIComponent/S15.1.3.2_A3_T2
@@ -3684,13 +3574,13 @@ built-ins/decodeURIComponent/S15.1.3.2_A4_T2
 built-ins/decodeURIComponent/S15.1.3.2_A4_T3
 built-ins/decodeURIComponent/S15.1.3.2_A4_T4
 built-ins/decodeURIComponent/throw-URIError
-built-ins/encodeURI/	26 left out	7 TS18048, 5 TS2345, 3 TS2532, 3 harness propertyHelper.js, 1 TS2451, 1 TS2552, 1 TS2554, 1 TS2704, 1 harness isConstructor.js, 1 strict::for-in, 1 strict::function-constant, 1 strict::prototype
+built-ins/encodeURI/	26 left out	7 TS18048, 5 TS2345, 3 TS2532, 3 harness propertyHelper.js, 1 TS2451, 1 TS2552, 1 TS2554, 1 TS2704, 1 harness isConstructor.js, 1 strict::function-constant, 1 strict::inherited-member, 1 strict::prototype
 built-ins/encodeURI/S15.1.3.3_A3.3_T1
 built-ins/encodeURI/S15.1.3.3_A4_T1
 built-ins/encodeURI/S15.1.3.3_A4_T2
 built-ins/encodeURI/S15.1.3.3_A4_T3
 built-ins/encodeURI/S15.1.3.3_A4_T4
-built-ins/encodeURIComponent/	26 left out	8 TS18048, 5 TS2345, 3 TS2532, 3 harness propertyHelper.js, 1 TS2451, 1 TS2554, 1 TS2704, 1 harness isConstructor.js, 1 strict::for-in, 1 strict::function-constant, 1 strict::prototype
+built-ins/encodeURIComponent/	26 left out	8 TS18048, 5 TS2345, 3 TS2532, 3 harness propertyHelper.js, 1 TS2451, 1 TS2554, 1 TS2704, 1 harness isConstructor.js, 1 strict::function-constant, 1 strict::inherited-member, 1 strict::prototype
 built-ins/encodeURIComponent/S15.1.3.4_A3.3_T1
 built-ins/encodeURIComponent/S15.1.3.4_A4_T1
 built-ins/encodeURIComponent/S15.1.3.4_A4_T2
@@ -3743,7 +3633,7 @@ built-ins/parseFloat/tonumber-numeric-separator-literal-nzd-nsl-dd
 built-ins/parseFloat/tonumber-numeric-separator-literal-nzd-nsl-dd-one-of
 built-ins/parseFloat/tonumber-numeric-separator-literal-nzd-nsl-dds
 built-ins/parseFloat/tonumber-numeric-separator-literal-sign-plus-dds-nsl-dd
-built-ins/parseInt/	22 left out	12 TS2345, 4 TS2532, 2 TS2451, 1 TS18048, 1 harness isConstructor.js, 1 harness propertyHelper.js, 1 strict::any
+built-ins/parseInt/	21 left out	12 TS2345, 4 TS2532, 2 TS2451, 1 TS18048, 1 harness isConstructor.js, 1 harness propertyHelper.js
 built-ins/parseInt/15.1.2.2-2-1
 built-ins/parseInt/S15.1.2.2_A2_T1
 built-ins/parseInt/S15.1.2.2_A2_T10_U180E
@@ -3777,6 +3667,7 @@ built-ins/parseInt/S15.1.2.2_A7.2_T3
 built-ins/parseInt/S15.1.2.2_A7.3_T1
 built-ins/parseInt/S15.1.2.2_A7.3_T2
 built-ins/parseInt/S15.1.2.2_A7.3_T3
+built-ins/parseInt/S15.1.2.2_A9.6
 intl402/	22 left out	22 harness testIntl.js
 intl402/Array/prototype/toLocaleString/	1 left out	1 TS2556
 intl402/Array/prototype/toLocaleString/calls-toLocaleString-number-elements
@@ -3792,11 +3683,11 @@ intl402/Collator/prototype/compare/ignorePunctuation
 intl402/Collator/prototype/compare/non-normative-basic
 intl402/Collator/prototype/compare/non-normative-phonebook
 intl402/Collator/prototype/constructor/	2 left out	2 Intl.Collator.prototype.constructor is not in the contracts
-intl402/Collator/prototype/resolvedOptions/	9 left out	3 harness propertyHelper.js, 2 TS2769, 1 Object.getOwnPropertyNames is not in the contracts, 1 harness isConstructor.js, 1 harness testIntl.js, 1 strict::any
+intl402/Collator/prototype/resolvedOptions/	9 left out	3 harness propertyHelper.js, 2 TS2769, 1 Object.getOwnPropertyNames is not in the contracts, 1 harness isConstructor.js, 1 harness testIntl.js, 1 strict::inherited-member
 intl402/Collator/prototype/resolvedOptions/ignorePunctuation-default
 intl402/Collator/prototype/resolvedOptions/ignorePunctuation-not-default
 intl402/Collator/prototype/toStringTag/	4 left out	4 Intl.Collator.prototype.toStringTag is not in the contracts
-intl402/Collator/supportedLocalesOf/	6 left out	3 harness propertyHelper.js, 1 harness isConstructor.js, 1 harness testIntl.js, 1 strict::any
+intl402/Collator/supportedLocalesOf/	6 left out	3 harness propertyHelper.js, 1 harness isConstructor.js, 1 harness testIntl.js, 1 strict::inherited-member
 intl402/Date/prototype/	5 left out	4 Object.getOwnPropertyNames is not in the contracts, 1 harness testIntl.js
 intl402/Date/prototype/toLocaleDateString/	2 left out	1 harness isConstructor.js, 1 harness propertyHelper.js
 intl402/Date/prototype/toLocaleString/	3 left out	1 TS2339, 1 harness isConstructor.js, 1 harness propertyHelper.js
@@ -3814,8 +3705,7 @@ intl402/DateTimeFormat/timezone-case-insensitive
 intl402/DateTimeFormat/timezone-invalid
 intl402/DateTimeFormat/timezone-legacy-non-iana
 intl402/DateTimeFormat/timezone-utc
-intl402/DateTimeFormat/prototype/	3 left out	1 Object.getOwnPropertyDescriptor is not in the contracts, 1 Object.isExtensible is not in the contracts, 1 harness propertyHelper.js
-intl402/DateTimeFormat/prototype/this-value-datetimeformat-prototype
+intl402/DateTimeFormat/prototype/	4 left out	1 Object.getOwnPropertyDescriptor is not in the contracts, 1 Object.isExtensible is not in the contracts, 1 harness propertyHelper.js, 1 strict::prototype
 intl402/DateTimeFormat/prototype/constructor/	2 left out	2 Intl.DateTimeFormat.prototype.constructor is not in the contracts
 intl402/DateTimeFormat/prototype/format/	37 left out	18 TS2304, 5 harness propertyHelper.js, 3 TS7006, 2 Object.create is not in the contracts, 2 TS2345, 2 TS2532, 2 harness isConstructor.js, 1 Object.getOwnPropertyNames is not in the contracts, 1 TS2769, 1 harness testIntl.js
 intl402/DateTimeFormat/prototype/format/fractionalSecondDigits
@@ -3826,21 +3716,20 @@ intl402/DateTimeFormat/prototype/format/related-year-zh
 intl402/DateTimeFormat/prototype/format/throws-value-non-finite
 intl402/DateTimeFormat/prototype/format/time-clip-near-time-boundaries
 intl402/DateTimeFormat/prototype/format/time-clip-to-integer
-intl402/DateTimeFormat/prototype/formatRange/	26 left out	14 TS2304, 3 TS2532, 3 harness propertyHelper.js, 2 TS2345, 2 TS2554, 1 harness isConstructor.js, 1 strict::symbol
+intl402/DateTimeFormat/prototype/formatRange/	26 left out	14 TS2304, 3 TS2532, 3 harness propertyHelper.js, 2 TS2345, 2 TS2554, 1 harness isConstructor.js, 1 strict::prototype
 intl402/DateTimeFormat/prototype/formatRange/argument-near-time-boundaries
 intl402/DateTimeFormat/prototype/formatRange/argument-to-integer
 intl402/DateTimeFormat/prototype/formatRange/date-is-infinity-throws
 intl402/DateTimeFormat/prototype/formatRange/date-is-nan-throws
 intl402/DateTimeFormat/prototype/formatRange/date-same-returns-single-date
 intl402/DateTimeFormat/prototype/formatRange/date-x-greater-than-y-not-throws
-intl402/DateTimeFormat/prototype/formatRangeToParts/	32 left out	13 TS2304, 3 TS7006, 3 harness propertyHelper.js, 2 TS18048, 2 TS2345, 2 TS2532, 2 TS2554, 1 TS18046, 1 harness deepEqual.js, 1 harness isConstructor.js, 1 harness testIntl.js, 1 strict::symbol
+intl402/DateTimeFormat/prototype/formatRangeToParts/	32 left out	13 TS2304, 3 TS7006, 3 harness propertyHelper.js, 2 TS18048, 2 TS2345, 2 TS2532, 2 TS2554, 1 TS18046, 1 harness deepEqual.js, 1 harness isConstructor.js, 1 harness testIntl.js, 1 strict::prototype
 intl402/DateTimeFormat/prototype/formatRangeToParts/argument-near-time-boundaries
 intl402/DateTimeFormat/prototype/formatRangeToParts/date-is-infinity-throws
 intl402/DateTimeFormat/prototype/formatRangeToParts/date-is-nan-throws
 intl402/DateTimeFormat/prototype/formatRangeToParts/date-x-greater-than-y-not-throws
-intl402/DateTimeFormat/prototype/formatToParts/	35 left out	10 TS2304, 9 TS7006, 5 TS2345, 3 harness propertyHelper.js, 2 TS18046, 1 TS2339, 1 TS2367, 1 TS2532, 1 harness deepEqual.js, 1 harness testIntl.js, 1 strict::symbol
+intl402/DateTimeFormat/prototype/formatToParts/	36 left out	10 TS2304, 9 TS7006, 5 TS2345, 3 harness propertyHelper.js, 2 TS18046, 2 strict::prototype, 1 TS2339, 1 TS2367, 1 TS2532, 1 harness deepEqual.js, 1 harness testIntl.js
 intl402/DateTimeFormat/prototype/formatToParts/date-is-infinity-throws
-intl402/DateTimeFormat/prototype/formatToParts/this-has-not-internal-throws
 intl402/DateTimeFormat/prototype/formatToParts/time-clip-near-time-boundaries
 intl402/DateTimeFormat/prototype/resolvedOptions/	16 left out	5 harness propertyHelper.js, 4 Object.getOwnPropertyNames is not in the contracts, 2 TS2769, 2 harness testIntl.js, 1 Object.create is not in the contracts, 1 TS7053, 1 harness isConstructor.js
 intl402/DateTimeFormat/prototype/resolvedOptions/calendar
@@ -3859,8 +3748,7 @@ intl402/DisplayNames/prototype/of/type-datetimefield-invalid
 intl402/DisplayNames/prototype/of/type-datetimefield-valid
 intl402/DisplayNames/prototype/of/type-language-invalid
 intl402/DisplayNames/prototype/of/type-region-invalid
-intl402/DisplayNames/prototype/resolvedOptions/	10 left out	9 harness propertyHelper.js, 1 strict::symbol
-intl402/DisplayNames/prototype/resolvedOptions/this-object-lacks-internal-throws
+intl402/DisplayNames/prototype/resolvedOptions/	11 left out	9 harness propertyHelper.js, 2 strict::prototype
 intl402/Intl/	1 left out	1 Object.isExtensible is not in the contracts
 intl402/Intl/getCanonicalLocales/	32 left out	17 harness testIntl.js, 5 harness propertyHelper.js, 3 TS2345, 2 Object.defineProperty is not in the contracts, 1 Intl.Locale is not in the contracts, 1 Object.getPrototypeOf is not in the contracts, 1 TS2322, 1 TS7053, 1 strict::prototype
 intl402/Intl/getCanonicalLocales/canonicalized-unicode-ext-seq
@@ -3882,7 +3770,7 @@ intl402/ListFormat/prototype/	1 left out	1 harness propertyHelper.js
 intl402/ListFormat/prototype/constructor/	1 left out	1 Intl.ListFormat.prototype.constructor is not in the contracts
 intl402/ListFormat/prototype/format/	19 left out	8 TS2683, 4 TS2345, 3 TS7009, 3 harness propertyHelper.js, 1 TS2554
 intl402/ListFormat/prototype/formatToParts/	19 left out	8 TS7006, 4 TS2345, 3 TS7009, 3 harness propertyHelper.js, 1 TS2554
-intl402/ListFormat/prototype/resolvedOptions/	6 left out	4 harness propertyHelper.js, 1 Object.getOwnPropertyNames is not in the contracts, 1 strict::symbol
+intl402/ListFormat/prototype/resolvedOptions/	6 left out	4 harness propertyHelper.js, 1 Object.getOwnPropertyNames is not in the contracts, 1 strict::prototype
 intl402/ListFormat/prototype/resolvedOptions/caching
 intl402/ListFormat/prototype/toStringTag/	2 left out	2 Intl.ListFormat.prototype.toStringTag is not in the contracts
 intl402/Number/prototype/toLocaleString/	7 left out	2 TS2769, 1 TS2339, 1 harness isConstructor.js, 1 harness propertyHelper.js, 1 harness testIntl.js, 1 strict::prototype
@@ -3898,8 +3786,7 @@ intl402/NumberFormat/throws-for-maximumFractionDigits-over-limit
 intl402/NumberFormat/throws-for-maximumFractionDigits-under-limit
 intl402/NumberFormat/throws-for-minimumFractionDigits-over-limit
 intl402/NumberFormat/throws-for-minimumFractionDigits-under-limit
-intl402/NumberFormat/prototype/	2 left out	1 Object.isExtensible is not in the contracts, 1 harness propertyHelper.js
-intl402/NumberFormat/prototype/this-value-numberformat-prototype
+intl402/NumberFormat/prototype/	3 left out	1 Object.isExtensible is not in the contracts, 1 harness propertyHelper.js, 1 strict::prototype
 intl402/NumberFormat/prototype/constructor/	2 left out	2 Intl.NumberFormat.prototype.constructor is not in the contracts
 intl402/NumberFormat/prototype/format/	69 left out	35 harness testIntl.js, 19 TS2769, 5 harness propertyHelper.js, 2 harness isConstructor.js, 2 harness testIntlNumberFormat.js, 1 Object.create is not in the contracts, 1 Object.getOwnPropertyDescriptor is not in the contracts, 1 Object.getOwnPropertyNames is not in the contracts, 1 Symbol.toPrimitive is not in the contracts, 1 TS18049, 1 TS2554
 intl402/NumberFormat/prototype/format/format-negative-numbers
@@ -3944,7 +3831,7 @@ intl402/NumberFormat/prototype/resolvedOptions/	10 left out	3 harness propertyHe
 intl402/NumberFormat/prototype/resolvedOptions/resolved-numbering-system-unicode-extensions-and-options
 intl402/NumberFormat/prototype/resolvedOptions/roundingMode
 intl402/NumberFormat/prototype/toStringTag/	2 left out	2 Intl.NumberFormat.prototype.toStringTag is not in the contracts
-intl402/NumberFormat/supportedLocalesOf/	6 left out	3 harness propertyHelper.js, 1 harness isConstructor.js, 1 harness testIntl.js, 1 strict::any
+intl402/NumberFormat/supportedLocalesOf/	6 left out	3 harness propertyHelper.js, 1 harness isConstructor.js, 1 harness testIntl.js, 1 strict::inherited-member
 intl402/PluralRules/	13 left out	3 harness propertyHelper.js, 2 Object.getPrototypeOf is not in the contracts, 2 TS2769, 1 Object.isExtensible is not in the contracts, 1 TS2339, 1 TS2345, 1 TS7006, 1 harness temporalHelpers.js, 1 harness testIntl.js
 intl402/PluralRules/prototype/	4 left out	1 Object.getOwnPropertyNames is not in the contracts, 1 Object.isExtensible is not in the contracts, 1 harness propertyHelper.js, 1 strict::any
 intl402/PluralRules/prototype/constructor/	2 left out	2 Intl.PluralRules.prototype.constructor is not in the contracts
@@ -3954,7 +3841,7 @@ intl402/PluralRules/prototype/select/	5 left out	3 harness propertyHelper.js, 1 
 intl402/PluralRules/prototype/select/non-finite
 intl402/PluralRules/prototype/selectRange/	9 left out	5 TS2339, 3 harness propertyHelper.js, 1 TS7053
 intl402/PluralRules/prototype/toStringTag/	4 left out	4 Intl.PluralRules.prototype.toStringTag is not in the contracts
-intl402/PluralRules/supportedLocalesOf/	6 left out	3 harness propertyHelper.js, 1 harness isConstructor.js, 1 harness testIntl.js, 1 strict::any
+intl402/PluralRules/supportedLocalesOf/	6 left out	3 harness propertyHelper.js, 1 harness isConstructor.js, 1 harness testIntl.js, 1 strict::inherited-member
 intl402/RelativeTimeFormat/constructor/	4 left out	4 Intl.RelativeTimeFormat.constructor is not in the contracts
 intl402/RelativeTimeFormat/constructor/constructor/	19 left out	19 Intl.RelativeTimeFormat.constructor is not in the contracts
 intl402/RelativeTimeFormat/constructor/supportedLocalesOf/	11 left out	11 Intl.RelativeTimeFormat.constructor is not in the contracts
@@ -3974,7 +3861,7 @@ intl402/Segmenter/constructor/supportedLocalesOf/	13 left out	13 Intl.Segmenter.
 intl402/Segmenter/instance/	2 left out	2 Intl.Segmenter.instance is not in the contracts
 intl402/Segmenter/prototype/	2 left out	2 harness propertyHelper.js
 intl402/Segmenter/prototype/constructor/	1 left out	1 Intl.Segmenter.prototype.constructor is not in the contracts
-intl402/Segmenter/prototype/resolvedOptions/	6 left out	4 harness propertyHelper.js, 1 Object.getOwnPropertyNames is not in the contracts, 1 strict::symbol
+intl402/Segmenter/prototype/resolvedOptions/	6 left out	4 harness propertyHelper.js, 1 Object.getOwnPropertyNames is not in the contracts, 1 strict::prototype
 intl402/Segmenter/prototype/resolvedOptions/caching
 intl402/Segmenter/prototype/segment/	10 left out	3 Object.getOwnPropertyNames is not in the contracts, 3 harness propertyHelper.js, 1 TS18048, 1 TS2554, 1 TS2556, 1 strict::function-constant
 intl402/Segmenter/prototype/segment/nested-next

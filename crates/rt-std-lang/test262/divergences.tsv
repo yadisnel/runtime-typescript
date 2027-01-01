@@ -1,0 +1,101 @@
+built-ins/Array/15.4.5.1-5-1	JD-006: it writes past the end of an array
+built-ins/Array/S15.4.5.2_A1_T1	JD-006: it writes past the end of an array
+built-ins/Array/S15.4.5.2_A1_T2	JD-006: it writes past the end of an array
+built-ins/Array/S15.4.5.2_A2_T1	JD-006: it writes past the end of an array
+built-ins/Array/S15.4.5.2_A3_T1	JD-006: it writes past the end of an array
+built-ins/Array/S15.4.5.2_A3_T3	JD-006: it writes past the end of an array
+built-ins/Array/property-cast-nan-infinity	JD-006: it writes past the end of an array
+built-ins/Array/property-cast-number	JD-006: it writes past the end of an array
+built-ins/Array/prototype/every/15.4.4.16-7-c-iii-17	JD-138: rt has no objects that wrap a value
+built-ins/Array/prototype/every/15.4.4.16-7-c-iii-18	JD-138: rt has no objects that wrap a value
+built-ins/Array/prototype/every/15.4.4.16-7-c-iii-19	JD-138: rt has no objects that wrap a value
+built-ins/Array/prototype/every/15.4.4.16-7-c-iii-29	JD-138: rt has no objects that wrap a value
+built-ins/Array/prototype/filter/15.4.4.20-9-c-ii-1	JD-006: it writes past the end of an array
+built-ins/Array/prototype/filter/15.4.4.20-9-c-iii-18	JD-138: rt has no objects that wrap a value
+built-ins/Array/prototype/filter/15.4.4.20-9-c-iii-19	JD-138: rt has no objects that wrap a value
+built-ins/Array/prototype/filter/15.4.4.20-9-c-iii-20	JD-138: rt has no objects that wrap a value
+built-ins/Array/prototype/filter/15.4.4.20-9-c-iii-30	JD-138: rt has no objects that wrap a value
+built-ins/Array/prototype/forEach/15.4.4.18-7-c-ii-1	JD-006: it writes past the end of an array
+built-ins/Array/prototype/indexOf/15.4.4.14-10-1	JD-006: it writes past the end of an array
+built-ins/Array/prototype/indexOf/15.4.4.14-5-12	JD-006: it writes past the end of an array
+built-ins/Array/prototype/indexOf/15.4.4.14-9-9	JD-006: it writes past the end of an array
+built-ins/Array/prototype/join/S15.4.4.5_A1.2_T1	JD-006: it writes past the end of an array
+built-ins/Array/prototype/join/S15.4.4.5_A1.2_T2	JD-006: it writes past the end of an array
+built-ins/Array/prototype/lastIndexOf/15.4.4.15-5-12	JD-006: it writes past the end of an array
+built-ins/Array/prototype/lastIndexOf/15.4.4.15-8-9	JD-006: it writes past the end of an array
+built-ins/Array/prototype/lastIndexOf/15.4.4.15-9-1	JD-006: it writes past the end of an array
+built-ins/Array/prototype/map/15.4.4.19-8-4	JD-151: the function of `map` makes the array shorter
+built-ins/Array/prototype/map/15.4.4.19-8-c-ii-1	JD-006: it writes past the end of an array
+built-ins/Array/prototype/push/S15.4.4.7_A3	JD-006: it writes past the end of an array
+built-ins/Array/prototype/some/15.4.4.17-7-c-iii-17	JD-138: rt has no objects that wrap a value
+built-ins/Array/prototype/some/15.4.4.17-7-c-iii-18	JD-138: rt has no objects that wrap a value
+built-ins/Array/prototype/some/15.4.4.17-7-c-iii-19	JD-138: rt has no objects that wrap a value
+built-ins/Array/prototype/some/15.4.4.17-7-c-iii-29	JD-138: rt has no objects that wrap a value
+built-ins/Boolean/S15.6.2.1_A1	JD-138: rt has no objects that wrap a value
+built-ins/Iterator/prototype/flatMap/iterable-to-iterator-fallback	JD-143: an object with a `[Symbol.iterator]` that is no function is no iterator
+built-ins/Iterator/prototype/flatMap/strings-are-not-flattened	JD-138: rt has no objects that wrap a value
+built-ins/JSON/stringify/replacer-function-result-undefined	JD-048: JSON.stringify of a value without a text throws
+built-ins/JSON/stringify/replacer-function-tojson	JD-150: rt has a type where TypeScript has `any`
+built-ins/JSON/stringify/value-function	JD-048: JSON.stringify of a value without a text throws
+built-ins/JSON/stringify/value-number-object	JD-138: rt has no objects that wrap a value
+built-ins/JSON/stringify/value-primitive-top-level	JD-048: JSON.stringify of a value without a text throws
+built-ins/JSON/stringify/value-string-object	JD-138: rt has no objects that wrap a value
+built-ins/Math/atan2/S15.8.2.5_A4	JD-006: it writes past the end of an array
+built-ins/Math/pow/applying-the-exp-operator_A15	JD-006: it writes past the end of an array
+built-ins/Math/pow/applying-the-exp-operator_A16	JD-006: it writes past the end of an array
+built-ins/Math/pow/applying-the-exp-operator_A17	JD-006: it writes past the end of an array
+built-ins/Number/S15.7.2.1_A1	JD-138: rt has no objects that wrap a value
+built-ins/Object/is/not-same-value-x-y-object	JD-138: rt has no objects that wrap a value
+built-ins/Object/isFrozen/15.2.3.12-3-10	JD-028: a function is frozen
+built-ins/Object/isFrozen/15.2.3.12-3-12	JD-028: a function is frozen
+built-ins/Object/isFrozen/15.2.3.12-3-15	JD-028: a function is frozen
+built-ins/Object/isFrozen/15.2.3.12-3-17	JD-028: a function is frozen
+built-ins/Object/isFrozen/15.2.3.12-3-19	JD-028: a function is frozen
+built-ins/Object/isFrozen/15.2.3.12-3-21	JD-028: a function is frozen
+built-ins/Object/isFrozen/15.2.3.12-3-22	JD-028: a function is frozen
+built-ins/Object/isFrozen/15.2.3.12-3-23	JD-028: a function is frozen
+built-ins/Object/isFrozen/15.2.3.12-3-24	JD-028: a function is frozen
+built-ins/Object/isFrozen/15.2.3.12-3-25	JD-028: a function is frozen
+built-ins/Object/isFrozen/15.2.3.12-3-26	JD-028: a function is frozen
+built-ins/Object/isFrozen/15.2.3.12-3-8	JD-028: a function is frozen
+built-ins/Promise/allSettled/resolved-all-mixed	JD-004: it rejects a promise with a value that is no Error
+built-ins/Promise/allSettled/resolved-all-rejected	JD-004: it rejects a promise with a value that is no Error
+built-ins/Promise/any/resolve-from-reject-catch	JD-004: it rejects a promise with a value that is no Error
+built-ins/Promise/any/resolve-from-resolve-reject-catch	JD-004: it rejects a promise with a value that is no Error
+built-ins/Promise/prototype/catch/S25.4.5.1_A3.1_T2	JD-004: it rejects a promise with a value that is no Error
+built-ins/Promise/prototype/then/S25.4.5.3_A4.1_T2	JD-004: it rejects a promise with a value that is no Error
+built-ins/Promise/prototype/then/prfm-rejected	JD-004: it rejects a promise with a value that is no Error
+built-ins/Promise/race/S25.4.4.3_A7.2_T1	JD-004: it rejects a promise with a value that is no Error
+built-ins/Promise/reject-via-fn-immed	JD-004: it rejects a promise with a value that is no Error
+built-ins/Promise/reject-via-fn-immed-queue	JD-004: it rejects a promise with a value that is no Error
+built-ins/Promise/reject/S25.4.4.4_A2.1_T1	JD-004: it rejects a promise with a value that is no Error
+built-ins/RegExp/named-groups/duplicate-names-split	JD-140: a group that took no part gives an empty text
+built-ins/Set/prototype/difference/set-like-class-mutation	JD-139: a getter of the other set changes this one
+built-ins/Set/prototype/intersection/set-like-class-mutation	JD-139: a getter of the other set changes this one
+built-ins/Set/prototype/symmetricDifference/set-like-class-mutation	JD-139: a getter of the other set changes this one
+built-ins/Set/prototype/union/set-like-class-mutation	JD-139: a getter of the other set changes this one
+built-ins/String/prototype/toLocaleLowerCase/S15.5.4.17_A2_T1	JD-138: rt has no objects that wrap a value
+built-ins/String/prototype/toLocaleUpperCase/S15.5.4.19_A2_T1	JD-138: rt has no objects that wrap a value
+built-ins/String/prototype/toLowerCase/S15.5.4.16_A2_T1	JD-138: rt has no objects that wrap a value
+built-ins/String/prototype/toUpperCase/S15.5.4.18_A2_T1	JD-138: rt has no objects that wrap a value
+built-ins/TypedArray/prototype/every/BigInt/callbackfn-detachbuffer	JD-146: the callback is not called for the elements that are gone
+built-ins/TypedArray/prototype/every/callbackfn-detachbuffer	JD-146: the callback is not called for the elements that are gone
+built-ins/TypedArray/prototype/filter/BigInt/callbackfn-detachbuffer	JD-146: the callback is not called for the elements that are gone
+built-ins/TypedArray/prototype/filter/BigInt/callbackfn-detachbuffer-kept-undefined	JD-146: the callback is not called for the elements that are gone
+built-ins/TypedArray/prototype/filter/BigInt/callbackfn-shrink-kept-undefined	JD-146: the callback is not called for the elements that are gone
+built-ins/TypedArray/prototype/findLast/BigInt/predicate-call-changes-value	JD-150: rt has a type where TypeScript has `any`
+built-ins/TypedArray/prototype/findLast/BigInt/predicate-may-detach-buffer	JD-146: the callback is not called for the elements that are gone
+built-ins/TypedArray/prototype/findLast/predicate-call-changes-value	JD-150: rt has a type where TypeScript has `any`
+built-ins/TypedArray/prototype/findLast/predicate-may-detach-buffer	JD-146: the callback is not called for the elements that are gone
+built-ins/TypedArray/prototype/findLastIndex/BigInt/predicate-call-changes-value	JD-150: rt has a type where TypeScript has `any`
+built-ins/TypedArray/prototype/findLastIndex/BigInt/predicate-may-detach-buffer	JD-146: the callback is not called for the elements that are gone
+built-ins/TypedArray/prototype/findLastIndex/predicate-call-changes-value	JD-150: rt has a type where TypeScript has `any`
+built-ins/TypedArray/prototype/findLastIndex/predicate-may-detach-buffer	JD-146: the callback is not called for the elements that are gone
+built-ins/TypedArray/prototype/forEach/BigInt/callbackfn-detachbuffer	JD-146: the callback is not called for the elements that are gone
+built-ins/TypedArray/prototype/forEach/callbackfn-detachbuffer	JD-146: the callback is not called for the elements that are gone
+built-ins/TypedArray/prototype/some/BigInt/callbackfn-detachbuffer	JD-146: the callback is not called for the elements that are gone
+built-ins/TypedArray/prototype/some/callbackfn-detachbuffer	JD-146: the callback is not called for the elements that are gone
+intl402/DateTimeFormat/canonicalize-timezone	JD-142: a time zone has its main name
+intl402/DateTimeFormat/canonicalize-utc-timezone	JD-142: a time zone has its main name
+intl402/DateTimeFormat/prototype/resolvedOptions/hourCycle-default	JD-141: Japanese without a region has the hours of V8
+intl402/DateTimeFormat/timezone-case-insensitive	JD-142: a time zone has its main name
