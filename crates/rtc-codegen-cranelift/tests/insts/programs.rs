@@ -13,7 +13,10 @@ use rtc_analysis::escape::ops::AllocationKind;
 use rtc_analysis::parallel::Here;
 use rtc_ir::Program;
 use rtc_ir::printer::print;
-use rtc_lower::{Options, async_sm, frames, inline, lower, preempt, stack_check};
+use rtc_lower::{
+    Lowered as Lowering, Options, async_sm, frames, inline, lower, module_functions, module_numbers, preempt,
+    stack_check, unread,
+};
 use rtc_resolve::entries::{Entries, Entry, EntryKind};
 use rtc_resolve::graph::{GraphModule, build};
 use rtc_resolve::provider::MemoryProvider;
@@ -93,13 +96,16 @@ impl Build {
 }
 
 /// The builds of the program at `path`: both for one of `overflow`, for one with an output of its own in a release build
-/// and for one with a `debugger`, and every one for a program of numbers. The others have the `usual` one, which takes
+/// or unlike that of JavaScript, and for one with a `debugger`, and every one for a program of numbers. The others have the `usual` one, which takes
 /// the place of the development one in them all.
 pub fn builds(path: &Path, usual: Build) -> Vec<Build> {
     let is_in = |name: &str| path.parent().is_some_and(|folder| folder.ends_with(name));
     let mut builds = if is_in("numbers") {
         Build::ALL.to_vec()
-    } else if is_in("overflow") || path.with_extension("release.out").is_file() || super::scripts::has_debugger(path) {
+    } else if is_in("overflow")
+        || ["release.out", "rt.out"].iter().any(|own| path.with_extension(own).is_file())
+        || super::scripts::has_debugger(path)
+    {
         vec![Build::Development, Build::Release]
     } else {
         vec![Build::Development]
@@ -288,16 +294,29 @@ pub fn lowered(text: &str, build: Build, kind: Kind) -> Result<Lowered, Vec<Stri
     if !unsupported.is_empty() {
         return Err(unsupported);
     }
-    let mut program = lowered.program;
-    has_what_it_says(text, &program);
-    inline::run(&mut program, &lowered.inlined);
+    has_what_it_says(text, &lowered.program);
+    let mut program = staged(lowered, release);
+    let main = program.modules.iter().find_map(|module| module.signature_of("main.ts#run")).expect("a `run`");
+    program.modules.push(cases::runner(&main.ret, &program.initializers));
+    Ok((program, places))
+}
+
+/// The program of `lowered` after the steps of a build, in the order that `rtc-driver` gives them.
+fn staged(lowered: Lowering, release: bool) -> Program {
+    let (mut program, mut inlined) = (lowered.program, lowered.inlined);
+    if release {
+        module_functions::run(&mut program, &mut inlined);
+    }
+    inline::run(&mut program, &inlined);
+    if release {
+        module_numbers::run(&mut program);
+        unread::run(&mut program);
+    }
     frames::run(&mut program);
     async_sm::split(&mut program);
     preempt::add(&mut program);
     stack_check::add(&mut program);
-    let main = program.modules.iter().find_map(|module| module.signature_of("main.ts#run")).expect("a `run`");
-    program.modules.push(cases::runner(&main.ret, &program.initializers));
-    Ok((program, places))
+    program
 }
 
 /// What the program gives, or how it ends.

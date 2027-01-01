@@ -89,7 +89,7 @@ struct Sweep<'f> {
 
 /// What stays of `function`, of `module`, whose caller reads the fields `result` of what it gives.
 pub(super) fn sweep(effects: &mut Effects<'_>, module: &Module, function: &Function, result: Fields) -> Kept {
-    let scope = Scope::new(module, function, &[]);
+    let scope = effects.scope(module, function, &[]);
     let kinds = function.blocks.iter().map(|block| {
         let of_inst = |inst: &Inst| kind(effects, &scope, inst);
         block.insts.iter().map(of_inst).collect()
@@ -115,6 +115,7 @@ pub(super) fn sweep(effects: &mut Effects<'_>, module: &Module, function: &Funct
 
 fn kind(effects: &mut Effects<'_>, scope: &Scope<'_>, inst: &Inst) -> Kind {
     match &inst.op {
+        Op::StoreField { object, .. } if scope.may_refuse(*object) => Kind::Stays,
         Op::StoreField { object, field, .. } => Kind::Writes(vec![(*object, Some(*field))]),
         Op::Call { args, .. } | Op::CallRuntime { args, .. } => match effects.of_call(&inst.op, scope) {
             Some(written) => Kind::Writes(objects(&written, args)),

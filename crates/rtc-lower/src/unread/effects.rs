@@ -4,9 +4,12 @@
 use std::collections::{BTreeSet, HashMap};
 
 use rtc_ir::inst::{ConvertOp, IntCond, Region, UnaryOp};
-use rtc_ir::{Edge, Function, Module, Op, Program, Type, Value};
+use rtc_ir::{Edge, Function, Inst, Module, Op, Program, Type, Value};
 
 use super::values::Values;
+use crate::async_sm::types_of;
+use crate::shown::{Text, conversions};
+use crate::tuple_reads::SHOWS;
 
 /// The runtime functions that only make values or read them.
 const PURE: [&str; 6] = [
@@ -31,6 +34,8 @@ pub(super) type Written = BTreeSet<usize>;
 /// What the calls of a program do.
 pub(super) struct Effects<'p> {
     program: &'p Program,
+    /// The types of tuple that others are shown as. A write to one of them may throw, as `array_reads` makes it.
+    shown: BTreeSet<Text>,
     places: HashMap<&'p str, (usize, usize)>,
     /// What each function writes to; none for one that does anything else, or that calls itself.
     known: HashMap<(String, Members), Option<Written>>,
@@ -48,7 +53,19 @@ impl<'p> Effects<'p> {
         let functions = program.modules.iter().enumerate().flat_map(|(module, data)| {
             data.functions.iter().enumerate().map(move |(at, function)| (&*function.name, (module, at)))
         });
-        Self { program, places: functions.collect(), known: HashMap::new() }
+        let shown = conversions(program, SHOWS).into_keys().collect();
+        Self { program, shown, places: functions.collect(), known: HashMap::new() }
+    }
+
+    /// What is known of the values of `function`, of `module`, in a call whose arguments hold `members`.
+    pub fn scope<'f>(&self, module: &'f Module, function: &'f Function, members: &'f [Option<u32>]) -> Scope<'f> {
+        let mut scope = Scope::new(module, function, members);
+        let is_shown = |ty: &Type| matches!(ty, Type::Struct(_)) && self.shown.contains(&module.identity(ty));
+        let writes = |inst: &Inst| matches!(inst.op, Op::StoreField { .. });
+        if !self.shown.is_empty() && function.blocks.iter().flat_map(|block| &block.insts).any(writes) {
+            scope.shown = types_of(module, function).iter().map(is_shown).collect();
+        }
+        scope
     }
 
     /// The function `name` and its module.
@@ -77,7 +94,7 @@ impl<'p> Effects<'p> {
         }
         self.known.insert(key.clone(), None);
         let (module, function) = self.function(name)?;
-        let scope = Scope::new(&self.program.modules[module], function, &key.1);
+        let scope = self.scope(&self.program.modules[module], function, &key.1);
         let written = self.of_body(function, &scope);
         self.known.insert(key, written.clone());
         written
@@ -92,6 +109,7 @@ impl<'p> Effects<'p> {
         for block in reached(function, scope)? {
             for inst in &function.blocks[block].insts {
                 match &inst.op {
+                    Op::StoreField { object, .. } if scope.may_refuse(*object) => return None,
                     Op::StoreField { object, .. } => written.extend(scope.written(*object)?),
                     Op::Call { args, .. } | Op::CallRuntime { args, .. } => {
                         for param in self.of_call(&inst.op, scope)? {
@@ -195,11 +213,13 @@ pub(super) struct Scope<'f> {
     module: &'f Module,
     members: &'f [Option<u32>],
     values: Values<Source<'f>>,
+    /// Whether each value is a tuple of a type that others are shown as; empty when the program has none.
+    shown: Vec<bool>,
 }
 
 impl<'f> Scope<'f> {
     /// The values of `function`, of `module`, in a call whose arguments hold `members`.
-    pub fn new(module: &'f Module, function: &'f Function, members: &'f [Option<u32>]) -> Self {
+    fn new(module: &'f Module, function: &'f Function, members: &'f [Option<u32>]) -> Self {
         let mut values = Values::new(function);
         for (at, param) in function.params.iter().enumerate() {
             *values.of_mut(param.value) = Source::Param(at);
@@ -209,7 +229,13 @@ impl<'f> Scope<'f> {
                 *values.of_mut(result) = Source::Made(&inst.op);
             }
         }
-        Self { module, members, values }
+        Self { module, members, values, shown: Vec::new() }
+    }
+
+    /// Whether a write to `object` may throw: it is shown as a tuple of another type, and may have no room for the value.
+    pub fn may_refuse(&self, object: Value) -> bool {
+        self.shown.get(object.0 as usize).is_some_and(|is_shown| *is_shown)
+            && !matches!(self.made(object), Some(Op::Alloc { .. }))
     }
 
     /// The instruction that gives `value`.

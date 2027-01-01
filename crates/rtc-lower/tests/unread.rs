@@ -7,7 +7,7 @@ use rtc_analysis::parallel::Here;
 use rtc_ir::printer::print;
 use rtc_ir::verify::verify;
 use rtc_ir::{Function, Op, Program};
-use rtc_lower::{Options, frames, inline, lower, unread};
+use rtc_lower::{Options, async_sm, frames, inline, lower, unread};
 use rtc_types::{File, check};
 use support::Machine;
 
@@ -228,4 +228,40 @@ function ending(n: number): Outcome {{ while (n < 9) {{ n = n * 2; }}{} return n
         long()
     );
     assert_eq!(dropped(&text, "").len(), 2);
+}
+
+/// What `run` gives in the program of `text` without what nothing reads, when a write to a tuple looks at what it was made as.
+fn checked_writes(text: &str) -> Result<String, (String, String)> {
+    let (_, mut program) = programs(text);
+    async_sm::split(&mut program);
+    Machine::new(&program).run("main.ts#run")
+}
+
+#[test]
+fn a_write_that_a_tuple_may_have_no_room_for_stays() {
+    let text = "export function run(): string {
+  const made: { pair: [string, number] } = { pair: [\"a\", 1] };
+  const open: { pair: [string | number, unknown] } = made;
+  open.pair[0] = 1;
+  return `${made.pair.length}`;
+}
+";
+    let given = checked_writes(text);
+    assert_eq!(given, Err(("rt_cast_fail".to_owned(), "string".to_owned())));
+}
+
+#[test]
+fn a_call_that_writes_to_such_a_tuple_stays() {
+    let text = format!(
+        "function write(n: number): void {{
+  const made: {{ pair: [string, number] }} = {{ pair: [\"a\", 1] }};
+  const open: {{ pair: [string | number, unknown] }} = made;{}
+  open.pair[0] = n;
+}}
+export function run(): string {{ write(1); return \"written\"; }}
+",
+        long()
+    );
+    let given = checked_writes(&text);
+    assert_eq!(given, Err(("rt_cast_fail".to_owned(), "string".to_owned())));
 }
