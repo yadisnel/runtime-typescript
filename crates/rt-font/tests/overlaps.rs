@@ -63,7 +63,7 @@ fn numbered(place: usize) -> [u8; 4] {
 fn tables_with_the_same_bytes_are_not_copied_without_end() {
     let table = vec![0; 1 << 20];
     assert!(Font::read(&with(20, &table, numbered)).is_ok());
-    assert_eq!(Font::read(&with(300, &table, numbered)), Err(FontError::Broken(*b"sfnt")));
+    assert_eq!(Font::read(&with(300, &table, numbered)).err(), Some(FontError::Broken(*b"sfnt")));
 }
 
 /// A WOFF with the tables that every font needs, and then `count` that are the same piece of zlib.
@@ -90,8 +90,8 @@ fn packed(count: usize, whole: usize, said: usize) -> Vec<u8> {
 #[test]
 fn a_woff_does_not_unpack_the_same_bytes_without_end() {
     assert!(Font::read(&packed(20, 1 << 20, 1 << 20)).is_ok());
-    assert_eq!(Font::read(&packed(300, 1 << 20, 1 << 20)), Err(FontError::Broken(*b"wOFF")));
-    assert_eq!(Font::read(&packed(1, 1 << 20, 1 << 19)), Err(FontError::Broken(*b"wOFF")));
+    assert_eq!(Font::read(&packed(300, 1 << 20, 1 << 20)).err(), Some(FontError::Broken(*b"wOFF")));
+    assert_eq!(Font::read(&packed(1, 1 << 20, 1 << 19)).err(), Some(FontError::Broken(*b"wOFF")));
 }
 
 /// A list of `count` lookups that are the same one, with `count` parts that are the same one and cover nothing.

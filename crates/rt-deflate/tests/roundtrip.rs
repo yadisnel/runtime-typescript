@@ -38,14 +38,12 @@ fn all_levels_round_trip() {
     for data in samples(&mut rng) {
         for level in 0..=9 {
             let c = deflate(&data, level);
-            assert_eq!(
-                inflate(&c).expect("inflate succeeds"),
-                data,
-                "level {level}, {} bytes",
-                data.len()
-            );
+            let plain = inflate(&c).expect("inflate succeeds");
+            assert!(plain == data, "level {level}, {} bytes", data.len());
             let z = zlib::compress(&data, level);
-            assert_eq!(zlib::decompress(&z).expect("decompress succeeds"), (data.clone(), z.len()));
+            let (plain, used) = zlib::decompress(&z).expect("decompress succeeds");
+            assert!(plain == data, "level {level}, {} bytes of zlib", data.len());
+            assert_eq!(used, z.len());
         }
     }
 }
@@ -83,7 +81,7 @@ fn chunked_input_and_output() {
         let trailing = inf.take_trailing();
         let rest = [&trailing[..], &stream[pos..]].concat();
         assert_eq!(rest, tail, "what follows the stream is not counted as its own");
-        assert_eq!(out, data);
+        assert!(out == data, "{} bytes in pieces", data.len());
     }
 }
 
@@ -141,7 +139,7 @@ fn inflater_fed_in_small_pieces_with_trailing_bytes() {
                 rest = &rest[n..];
             }
             assert!(done && inf.is_done());
-            assert_eq!(out, data);
+            assert!(out == data, "level {level}, pieces of {piece}");
             // Nothing more to read: it stays finished.
             assert_eq!(inf.feed(&[], &mut out).expect("feed succeeds"), (0, Status::Done));
         }
@@ -207,7 +205,7 @@ fn a_decoder_gives_all_the_input_before_a_flush() {
                 deflater.flush(&mut out);
                 let before = plain.len();
                 inflater.feed(&out, &mut plain).expect("valid bytes");
-                assert_eq!(plain[before..], *piece, "level {level}");
+                assert!(plain[before..] == *piece, "level {level}");
             }
             let mut out = Vec::new();
             deflater.finish(&mut out);

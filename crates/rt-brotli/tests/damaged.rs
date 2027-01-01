@@ -70,8 +70,8 @@ fn padding_bits_that_are_not_zero_are_refused() {
 
 #[test]
 fn a_command_past_the_end_of_its_metablock_is_refused() {
-    assert_eq!(decompress(OVERRUN, LIMIT), Err(BrotliError::Corrupt));
-    assert_eq!(decompress(OVERSHOOT, LIMIT), Err(BrotliError::Corrupt));
+    assert_eq!(decompress(OVERRUN, LIMIT).err(), Some(BrotliError::Corrupt));
+    assert_eq!(decompress(OVERSHOOT, LIMIT).err(), Some(BrotliError::Corrupt));
 }
 
 #[test]

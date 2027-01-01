@@ -73,7 +73,7 @@ fn a_size_changes_as_the_formula_says() {
             assert!(own.iter().zip(other).all(|(a, b)| a.abs_diff(*b) <= most), "{width}x{height}: {own:?} {other:?}");
         }
     }
-    assert_eq!(resized(&source, 90, 70), source);
+    assert!(resized(&source, 90, 70) == source, "another image of the same size");
     assert_eq!(resized(&source, 0, 0).pixels().len(), 4);
 }
 
@@ -179,7 +179,7 @@ fn a_side_has_a_most_length() {
         png::decode(&made(&[(b"IHDR", &header), (b"IDAT", &data), (b"IEND", b"")]), MOST)
     };
     assert_eq!(decode(65_535).map(|image| image.width()), Ok(65_535));
-    assert_eq!(decode(65_536), Err(Error::TooLarge));
+    assert_eq!(decode(65_536).err(), Some(Error::TooLarge));
 }
 
 #[test]
@@ -441,6 +441,6 @@ fn a_png_that_somebody_waits_for_has_filters_only_when_they_make_it_smaller() {
     });
     let repeated = Image::new(200, 100, moved.collect()).expect("an image");
     let soon = png::encode_soon(&repeated);
-    assert_eq!(png::decode(&soon, MOST).as_ref(), Ok(&repeated));
+    assert!(png::decode(&soon, MOST).as_ref() == Ok(&repeated), "another image is read");
     assert!(filters(&soon, 200).iter().all(|filter| *filter == 0));
 }

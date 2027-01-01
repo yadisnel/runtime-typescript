@@ -36,7 +36,7 @@ fn git_objects_both_ways() {
     assert_eq!(used, loose.len());
     let header = format!("blob {}\0", content.len());
     assert_eq!(&raw[..header.len()], header.as_bytes());
-    assert_eq!(&raw[header.len()..], &content[..]);
+    assert!(raw[header.len()..] == content[..], "another content than that of git");
     // Our objects → git, at every level.
     for level in [0u8, 1, 6, 9] {
         let body = format!("object written by rt-deflate at level {level}\n").repeat(100);

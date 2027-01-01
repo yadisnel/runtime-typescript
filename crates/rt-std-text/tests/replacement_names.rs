@@ -13,5 +13,5 @@ fn names_that_do_not_end_are_text() {
     assert_eq!(replaced("$<word>$<word"), b"a$<word");
     assert_eq!(replaced(">$<word"), b">$<word");
     let open = "$<".repeat(NAMES);
-    assert_eq!(replaced(&open), open.as_bytes());
+    assert!(replaced(&open) == open.as_bytes(), "another text for {NAMES} names");
 }

@@ -677,7 +677,7 @@ mod tests {
             let fresh = compressed_after(0, level, &data);
             // The stream crosses 2^32 in the middle of the data.
             let late = compressed_after((1 << 32) - 100_000, level, &data);
-            assert_eq!(crate::inflate(&late).expect("inflates"), data);
+            assert!(crate::inflate(&late).expect("inflates") == data, "level {level}");
             assert!(
                 late.len() <= fresh.len() + 16,
                 "level {level}: {} bytes after 4 GiB, {} from the start",

@@ -17,9 +17,9 @@ fn the_searches_of_an_operation_share_their_steps() {
     for source in ["a(?=[^b]*(?:b|$))", "a[^b]*b|a"] {
         let regex = regex(source);
         assert!(regex.matches(text.as_bytes(), 0, 1, false).is_ok_and(|found| found.len() == 1), "{source}");
-        assert_eq!(regex.matches(text.as_bytes(), 0, usize::MAX, false), Err(Failure::Steps), "{source}");
-        assert_eq!(regex.replace(text.as_bytes(), b"b", 0, usize::MAX), Err(Failure::Steps), "{source}");
-        assert_eq!(regex.split(text.as_bytes(), usize::MAX), Err(Failure::Steps), "{source}");
+        assert_eq!(regex.matches(text.as_bytes(), 0, usize::MAX, false).err(), Some(Failure::Steps), "{source}");
+        assert_eq!(regex.replace(text.as_bytes(), b"b", 0, usize::MAX).err(), Some(Failure::Steps), "{source}");
+        assert_eq!(regex.split(text.as_bytes(), usize::MAX).err(), Some(Failure::Steps), "{source}");
     }
 }
 
