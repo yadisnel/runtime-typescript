@@ -38,7 +38,7 @@ A WebSocket that `ws.upgrade` accepted. `ServerSocket<D>` has a value of the pro
 send(data: string | Bytes | Uint8Array): void;
 ```
 
-Queued with backpressure: `bufferedAmount` grows; over `maxBuffered` (an option of `ws.upgrade`, 4 MiB by default) the socket is closed with 1009. After the end of the WebSocket the message goes to nobody, as with `WebSocket`.
+Queued with backpressure: `bufferedAmount` grows; over `maxBuffered` (an option of `ws.upgrade`, 4 MiB by default) the socket is closed with 1009. The answers to the pings of the client count too. After the end of the WebSocket the message goes to nobody, as with `WebSocket`.
 
 ### `ServerSocket.prototype.close`
 
