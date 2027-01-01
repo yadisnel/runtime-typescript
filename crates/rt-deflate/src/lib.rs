@@ -21,6 +21,7 @@ pub mod gzip;
 mod gzip_header;
 mod huffman;
 mod inflate;
+mod window;
 pub mod zlib;
 
 pub use deflate::{Deflater, deflate};

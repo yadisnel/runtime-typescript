@@ -10,6 +10,7 @@ use std::fmt;
 use std::sync::{Arc, LazyLock};
 
 use crate::huffman::{Decoder, TableError};
+use crate::window::Window;
 
 /// DEFLATE window.
 pub const WINDOW: usize = 32 * 1024;
@@ -156,8 +157,8 @@ pub struct Inflater {
     cnt: u32,
     lit: Option<Arc<Decoder>>,
     dist: Option<Arc<Decoder>>,
-    /// History (at least the window) and the output not yet delivered.
-    hist: Vec<u8>,
+    /// What the distances reach, and the output not yet delivered.
+    window: Window,
     total_out: u64,
     limit: u64,
     trailing: Vec<u8>,
@@ -198,7 +199,7 @@ impl Inflater {
             cnt: 0,
             lit: None,
             dist: None,
-            hist: Vec::new(),
+            window: Window::default(),
             total_out: 0,
             limit,
             trailing: Vec::new(),
@@ -269,14 +270,8 @@ impl Inflater {
         out: &mut Vec<u8>,
     ) -> Result<(usize, Status), InflateError> {
         let mut bits = Bits { input, pos: 0, buf: self.buf, cnt: self.cnt };
-        let start_len = self.hist.len();
-        let result = self.run(&mut bits);
-        out.extend_from_slice(&self.hist[start_len..]);
-        // Only the window is kept.
-        if self.hist.len() > 2 * WINDOW {
-            let cut = self.hist.len() - WINDOW;
-            self.hist.drain(..cut);
-        }
+        let result = self.run(&mut bits, out);
+        self.window.give(out);
         let status = result?;
         let mut consumed = bits.pos;
         if status == Status::Done {
@@ -302,16 +297,16 @@ impl Inflater {
         Ok((consumed, status))
     }
 
-    fn push(&mut self, b: u8) -> Result<(), InflateError> {
+    fn push(&mut self, b: u8, out: &mut Vec<u8>) -> Result<(), InflateError> {
         if self.total_out >= self.limit {
             return Err(InflateError::TooLarge);
         }
-        self.hist.push(b);
+        self.window.push(b, out);
         self.total_out += 1;
         Ok(())
     }
 
-    fn run(&mut self, bits: &mut Bits<'_>) -> Result<Status, InflateError> {
+    fn run(&mut self, bits: &mut Bits<'_>, out: &mut Vec<u8>) -> Result<Status, InflateError> {
         loop {
             match self.state {
                 State::Done => return Ok(Status::Done),
@@ -326,16 +321,18 @@ impl Inflater {
                     // First the whole bytes left in the bit buffer, then the input.
                     while left > 0 && bits.cnt >= 8 {
                         let b = bits.take(8).to_le_bytes()[0];
-                        self.push(b)?;
+                        self.push(b, out)?;
                         left -= 1;
                     }
                     let avail = (bits.input.len() - bits.pos).min(left);
                     if self.total_out + avail as u64 > self.limit {
                         return Err(InflateError::TooLarge);
                     }
-                    self.hist.extend_from_slice(&bits.input[bits.pos..bits.pos + avail]);
+                    let end = bits.pos + avail;
+                    while bits.pos < end {
+                        bits.pos += self.window.extend(&bits.input[bits.pos..end], out);
+                    }
                     self.total_out += avail as u64;
-                    bits.pos += avail;
                     left -= avail;
                     if left > 0 {
                         self.state = State::Stored(left);
@@ -344,7 +341,7 @@ impl Inflater {
                     self.end_block();
                 }
                 State::Codes => {
-                    if !self.codes(bits)? {
+                    if !self.codes(bits, out)? {
                         return Ok(Status::NeedInput);
                     }
                     self.end_block();
@@ -464,10 +461,10 @@ impl Inflater {
     }
 
     /// Symbols of a compressed block up to its end. `Ok(false)` if input is missing.
-    fn codes(&mut self, bits: &mut Bits<'_>) -> Result<bool, InflateError> {
+    fn codes(&mut self, bits: &mut Bits<'_>, out: &mut Vec<u8>) -> Result<bool, InflateError> {
         let lit = self.lit.take().expect("block tables");
         let dist = self.dist.take().expect("block tables");
-        let r = self.codes_with(bits, &lit, &dist);
+        let r = self.codes_with(bits, out, &lit, &dist);
         self.lit = Some(lit);
         self.dist = Some(dist);
         r
@@ -476,6 +473,7 @@ impl Inflater {
     fn codes_with(
         &mut self,
         bits: &mut Bits<'_>,
+        out: &mut Vec<u8>,
         lit: &Decoder,
         dist: &Decoder,
     ) -> Result<bool, InflateError> {
@@ -490,7 +488,7 @@ impl Inflater {
             };
             bits.take(len);
             if sym < 256 {
-                self.push(sym.to_le_bytes()[0])?;
+                self.push(sym.to_le_bytes()[0], out)?;
                 continue;
             }
             if sym == 256 {
@@ -523,21 +521,13 @@ impl Inflater {
                 return Ok(false);
             }
             let distance = usize::from(DIST_BASE[dsym as usize]) + bits.take(dextra) as usize;
-            if distance as u64 > self.total_out || distance > self.hist.len() {
+            if distance > self.window.len() {
                 return Err(InflateError::Distance);
             }
             if self.total_out + length as u64 > self.limit {
                 return Err(InflateError::TooLarge);
             }
-            let from = self.hist.len() - distance;
-            if distance >= length {
-                self.hist.extend_from_within(from..from + length);
-            } else {
-                for k in 0..length {
-                    let b = self.hist[from + k];
-                    self.hist.push(b);
-                }
-            }
+            self.window.repeat(distance, length, out);
             self.total_out += length as u64;
         }
     }
