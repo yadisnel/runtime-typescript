@@ -88,7 +88,7 @@ Marks the code after it as request-time work, so it is never placed in the stati
 
 Configuration: per-core memory limit with LRU eviction, the invalidation backend, and named profiles.
 
-With `redis` or `nats`, the processes tell each other the tags that change through the channel `rt.cache.tags` of the server of `REDIS_URL` or `NATS_URL`, or of the local one when the variable is not set. The change of the process that makes it does not wait for the others: each one applies it when the message comes. One that loses its connection takes all its results with a tag as stale and every path as changed, because it does not know what it missed. A server that cannot be told goes to the log, and `revalidateTag` and `updateTag` do not fail for it.
+With `redis` or `nats`, the processes tell each other the tags that change through the channel `rt.cache.tags` of the server of `REDIS_URL` or `NATS_URL`, or of the local one when the variable is not set. The change of the process that makes it does not wait for the others: each one applies it when the message comes. One that loses its connection takes all its results with a tag as stale and every path as changed, because it does not know what it missed. A server that cannot be told goes to the log, and `revalidateTag` and `updateTag` do not fail for it. What a script changes gets to the others too, and to the URL of `cdn_purge`. What the program of `rt test` changes stays in it.
 
 ### `partial prerendering`
 

@@ -62,36 +62,47 @@ pub fn imports(module: &Module) -> Vec<Import> {
 const HTTP: &str = "rt:http";
 const SERVE: &str = "serve";
 const SCHEDULE: &str = "schedule";
+/// The module with the functions that make the results of the cache old, and their names.
+const CACHE: &str = "rt:cache";
+const CHANGES: [&str; 3] = ["revalidatePath", "revalidateTag", "updateTag"];
 
 /// Whether a module may start servers in its code: it imports `serve` of `rt:http`, or everything that it has.
 #[must_use]
 pub fn starts_servers(module: &Module) -> bool {
-    may_call(module, SERVE)
+    may_call(module, HTTP, &[SERVE])
 }
 
 /// Whether a module may schedule jobs: it imports `schedule` of `rt:http`, or everything that it has.
 #[must_use]
 pub fn schedules_jobs(module: &Module) -> bool {
-    may_call(module, SCHEDULE)
+    may_call(module, HTTP, &[SCHEDULE])
 }
 
-/// Whether a module imports a function of `rt:http`, or everything that it has.
-fn may_call(module: &Module, function: &str) -> bool {
+/// Whether a module may make results of the cache old: it imports one of the functions of `rt:cache` that do, or
+/// everything that it has.
+#[must_use]
+pub fn changes_cache(module: &Module) -> bool {
+    may_call(module, CACHE, &CHANGES)
+}
+
+/// Whether a module imports one of these functions of `library`, or everything that it has.
+fn may_call(module: &Module, library: &str, functions: &[&str]) -> bool {
+    let is_one = |name: &str| functions.contains(&name);
     let brings = |specifier: &ImportSpecifier| match specifier {
         ImportSpecifier::Named(named) => {
             let name = match &named.imported {
                 Some(ModuleExportName::Ident(name)) => &*name.sym,
-                Some(ModuleExportName::Str(name)) => return name.value.as_str() == Some(function),
+                Some(ModuleExportName::Str(name)) => return name.value.as_str().is_some_and(is_one),
                 None => &*named.local.sym,
             };
-            !named.is_type_only && name == function
+            !named.is_type_only && is_one(name)
         }
         ImportSpecifier::Namespace(_) => true,
         ImportSpecifier::Default(_) => false,
     };
     module.body.iter().any(|item| {
         matches!(item, ModuleItem::ModuleDecl(ModuleDecl::Import(import))
-            if !import.type_only && import.src.value.as_str() == Some(HTTP) && import.specifiers.iter().any(brings))
+            if !import.type_only && import.src.value.as_str() == Some(library) && import.specifiers.iter().any(brings))
     })
 }
 

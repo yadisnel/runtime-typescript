@@ -47,6 +47,13 @@ impl Manifest {
         &self.root
     }
 
+    /// The manifest without the value of a path of keys.
+    #[must_use]
+    pub fn without(&self, path: &str) -> Self {
+        let path: Vec<&str> = path.split('.').collect();
+        Self { root: self.root.without(&path), packages: self.packages.clone() }
+    }
+
     /// The value of a path of keys (`build.deny_warnings`).
     #[must_use]
     pub fn get(&self, path: &str) -> Option<&Value> {

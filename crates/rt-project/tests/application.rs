@@ -26,6 +26,16 @@ const ASKED: [(&str, &[&str]); 12] = [
 ];
 
 #[test]
+fn the_tests_of_a_project_tell_nobody_of_their_cache() {
+    let cache = "[cache]\nbackend = \"redis\"\ncdn_purge = \"https://cdn.example\"\nmax_bytes = \"1MiB\"\n";
+    let text = format!("{PACKAGE}{cache}[jobs]\nleader = \"redis\"\n");
+    let alone = Project::of(Path::new("/app/rt.toml"), &text).expect("a project").alone();
+    let modules = alone.context().expect("its modules").of_application;
+    assert_eq!(modules, ["rt:metrics", "rt:trace/server", "rt:http/jobs_redis"]);
+    assert_eq!(rt_project::settings::of(&alone.manifest), "cache.max_bytes=1048576\njobs.leader=redis\n");
+}
+
+#[test]
 fn the_settings_bring_modules_that_the_library_has() {
     let toolchain = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let from = ModuleRef { root: Root::Project, path: "src/main.ts".to_owned() };

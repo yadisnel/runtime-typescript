@@ -3,7 +3,7 @@
 
 use rtc_swc::ast::Module;
 use rtc_syntax::imports::ImportKind::{Lazy, Type, Value};
-use rtc_syntax::imports::{Import, ImportKind, imports, schedules_jobs, starts_servers};
+use rtc_syntax::imports::{Import, ImportKind, changes_cache, imports, schedules_jobs, starts_servers};
 use rtc_syntax::parse::{FileKind, PARSER_STACK, parse_file};
 
 fn of(src: &'static str) -> Vec<Import> {
@@ -128,6 +128,16 @@ fn a_module_that_brings_schedule_may_schedule_jobs() {
     assert!(schedules("import * as http from \"rt:http\";\n"));
     assert!(!schedules("import { serve, type schedule } from \"rt:http\";\n"));
     assert!(!starts("import { schedule } from \"rt:http\";\n"));
+}
+
+#[test]
+fn a_module_that_brings_what_makes_a_result_old_may_change_the_cache() {
+    let changes = |src| read(src, changes_cache);
+    assert!(changes("import { cached, revalidateTag } from \"rt:cache\";\n"));
+    assert!(changes("import { updateTag as update } from \"rt:cache\";\n"));
+    assert!(changes("import { revalidatePath } from \"rt:cache\";\n"));
+    assert!(!changes("import { cached, cacheTag } from \"rt:cache\";\n"));
+    assert!(!changes("import { revalidateTag } from \"rt:http\";\n"));
 }
 
 #[test]

@@ -113,6 +113,28 @@ impl Table {
         self.entries.iter().map(|(key, item)| (key, item))
     }
 
+    /// The table without what is at the end of a path of keys.
+    #[must_use]
+    pub fn without(&self, path: &[&str]) -> Self {
+        let Some((first, rest)) = path.split_first() else {
+            return self.clone();
+        };
+        let left = |(key, item): &(Key, Item)| match &item.value {
+            _ if key.name != *first => Some((key.clone(), item.clone())),
+            Value::Table(table) if !rest.is_empty() => {
+                let value = Value::Table(table.without(rest));
+                let span = item.span.clone();
+                Some((key.clone(), Item { value, span }))
+            }
+            _ if rest.is_empty() => None,
+            _ => Some((key.clone(), item.clone())),
+        };
+        Self {
+            entries: self.entries.iter().filter_map(left).collect(),
+            origin: self.origin,
+        }
+    }
+
     /// Whether the table has no entries.
     #[must_use]
     pub fn is_empty(&self) -> bool {

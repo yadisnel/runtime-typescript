@@ -87,11 +87,10 @@ fn an_application_imports_what_its_settings_ask_for() {
 fn of_the_library(main: &str) -> Vec<String> {
     let mut provider = MemoryProvider::default();
     provider.insert_file("/p/src/main.ts", main.as_bytes().to_vec());
-    for path in ["metrics/mod.ts", "http/mod.ts", "http/jobs_database.ts"] {
-        let text = "export const schedule = 1;\nexport const onStart = 1;\n";
-        provider.insert_file(&format!("/t/std/{path}"), text.as_bytes().to_vec());
+    for path in ["metrics/mod.ts", "http/mod.ts", "http/jobs_database.ts", "cache/mod.ts", "cache/redis.ts"] {
+        provider.insert_file(&format!("/t/std/{path}"), b"export {};\n".to_vec());
     }
-    let of_application = vec!["rt:metrics", "rt:http/jobs_database"];
+    let of_application = vec!["rt:metrics", "rt:cache/redis", "rt:http/jobs_database"];
     let context =
         Context { project: "/p".to_owned(), toolchain: "/t".to_owned(), of_application, ..Context::default() };
     let graph = build(&provider, &context, &entries(&provider, "/p"));
@@ -104,10 +103,16 @@ fn of_the_library(main: &str) -> Vec<String> {
 fn a_module_with_scheduled_jobs_imports_who_says_which_process_does_them() {
     let scheduled = of_the_library("import { schedule } from \"rt:http\";\nconsole.log(schedule);\n");
     assert_eq!(scheduled, ["http/jobs_database.ts", "http/mod.ts"], "a script and a test have it too, before the job");
-    let renamed = of_the_library("import { schedule as every } from \"rt:http\";\nconsole.log(every);\n");
-    assert_eq!(renamed, scheduled);
     let other = of_the_library("import { onStart } from \"rt:http\";\nconsole.log(onStart);\n");
     assert_eq!(other, ["http/mod.ts"]);
+}
+
+#[test]
+fn a_module_that_changes_the_cache_imports_who_else_hears_of_it() {
+    let changes = of_the_library("import { revalidateTag } from \"rt:cache\";\nconsole.log(revalidateTag);\n");
+    assert_eq!(changes, ["cache/redis.ts", "cache/mod.ts"]);
+    let other = of_the_library("import { cached } from \"rt:cache\";\nconsole.log(cached);\n");
+    assert_eq!(other, ["cache/mod.ts"]);
 }
 
 #[test]

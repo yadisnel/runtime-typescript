@@ -128,7 +128,7 @@ pub fn program(invocation: &Invocation, project: &Project, kind: Kind) -> Result
         settings.places = Some(settings.out.join(PLACES));
     }
     let places = settings.places.clone();
-    let (executable, said) = executable_of(invocation, project, &folder.join(MAIN), settings)?;
+    let (executable, said) = executable_of(invocation, &project.alone(), &folder.join(MAIN), settings)?;
     Ok((Program { executable, files, places }, said))
 }
 
@@ -151,7 +151,7 @@ pub fn route_program(invocation: &Invocation, project: &Project) -> Result<PathB
     })?;
     let runtime = Kind::Tests.runtime();
     let settings = Settings { out: folder.clone(), runtime, ..settings(invocation, project) };
-    executable_of(invocation, project, &folder.join(MAIN), settings).map(|(executable, _)| executable)
+    executable_of(invocation, &project.alone(), &folder.join(MAIN), settings).map(|(executable, _)| executable)
 }
 
 /// The modules of the program that calls a route, with the `application` of the project.

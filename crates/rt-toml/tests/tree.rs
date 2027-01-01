@@ -17,6 +17,25 @@ fn only(text: &str) -> (String, &str) {
 }
 
 #[test]
+fn a_table_is_given_without_one_of_its_values() {
+    let root = parse("a = 1\n[b]\nc = 2\nd = 3\n").expect("a document");
+    let names = |path: &[&str]| {
+        let left = root.without(path);
+        let has_a = left.get("a").is_some();
+        let Some(Value::Table(b)) = left.get("b").map(|item| item.value.clone()) else {
+            return (has_a, Vec::new());
+        };
+        (has_a, b.iter().map(|(key, _)| key.name.clone()).collect())
+    };
+    assert_eq!(names(&["b", "c"]), (true, vec!["d".to_owned()]));
+    assert_eq!(names(&["b"]), (true, Vec::new()));
+    assert_eq!(names(&["a"]), (false, vec!["c".to_owned(), "d".to_owned()]));
+    for nothing in [&["a", "c"][..], &["c"], &["b", "e"], &[]] {
+        assert_eq!(root.without(nothing), root, "{nothing:?}");
+    }
+}
+
+#[test]
 fn keys_and_values_know_where_they_are() {
     let text = "[server]\n\"port\" = 80 # http\nhosts = [\n  \"a\",\n]\n";
     let root = parse(text).expect("a document");

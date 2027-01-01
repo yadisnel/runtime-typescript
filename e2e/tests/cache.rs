@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 use rt_e2e::client::{Answer, Client};
 use rt_e2e::collector::Collector;
 use rt_e2e::server::Server;
-use rt_e2e::toolchain::Toolchain;
+use rt_e2e::toolchain::{Toolchain, done};
 
 const TRIALS: usize = 1000;
 /// The results that are more than a core may keep.
@@ -270,6 +270,13 @@ fn what_changes_in_a_process_changes_in_the_others() {
         one.wait_for("a", "by the other");
         one.write_for("/value/a", "by a path");
         other.wait_for("a", "by a path");
+
+        fs::write(source, "by a script").expect("the file of the program");
+        let project = Path::new(source).parent().expect("the folder of the program");
+        let mut script = Toolchain::install(Path::new(env!("CARGO_TARGET_TMPDIR"))).rt();
+        done(script.args(["run", "scripts/refresh.ts"]).current_dir(project).envs(variables));
+        one.wait_for("a", "by a script");
+        other.wait_for("a", "by a script");
         assert_eq!([one.server.stop().code, other.server.stop().code], [Some(0), Some(0)], "{url}");
     }
 }

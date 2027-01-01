@@ -137,6 +137,14 @@ impl Project {
         public.chain(self.manifest.names("crates").into_iter().map(str::to_owned)).collect()
     }
 
+    /// The project for the program of its tests, whose cache nobody else hears of: neither the processes that share a
+    /// server nor the CDN.
+    #[must_use]
+    pub fn alone(&self) -> Self {
+        let manifest = self.manifest.without("cache.backend").without("cache.cdn_purge");
+        Self { folder: self.folder.clone(), manifest }
+    }
+
     /// What the module graph needs to know of the project.
     ///
     /// # Errors
