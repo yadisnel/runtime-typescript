@@ -5,7 +5,7 @@ import { type Logger, logger } from "../log/mod.ts";
 import { Duration } from "../time/duration.ts";
 import { Timestamp } from "../time/timestamp.ts";
 import { pause } from "../timer/pause.ts";
-import { sleep, withTimeout } from "../timer/sleep.ts";
+import { withTimeout } from "../timer/sleep.ts";
 import type { Cron } from "./cron.ts";
 import type { Leader } from "./leader.ts";
 import { coreId, detached } from "./native.ts";
@@ -63,7 +63,10 @@ export class Job {
   #running: i32 = 0;
   /** The run that another process does and this one waits for. */
   #awaited: i64 | undefined = undefined;
-  /** Aborted when the process ends: no run begins, and none waits for its next attempt or for another process. */
+  /**
+   * Aborted when the process ends: no run begins, and none waits for its time, for its next attempt or for another
+   * process.
+   */
   readonly #closing = new AbortController();
   /** Aborted when the process waits for the runs no more. */
   readonly #ending = new AbortController();
@@ -112,7 +115,7 @@ export class Job {
       } else {
         const wait = now.until(Timestamp.fromEpochSeconds(next));
         const most = Duration.seconds(LATE);
-        await sleep(wait.compare(most) < 0 ? wait : most);
+        await pause(wait.compare(most) < 0 ? wait : most, this.#closing.signal);
       }
     }
   }

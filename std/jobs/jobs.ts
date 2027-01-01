@@ -3,7 +3,7 @@
 import { submitTo } from "../core/smp.ts";
 import { onStop } from "../http/lifecycle.ts";
 import { logger } from "../log/mod.ts";
-import { sleep } from "../timer/sleep.ts";
+import { pause } from "../timer/pause.ts";
 import { scrape } from "../web/scrape.ts";
 import { openConsole } from "./console.ts";
 import { timeForRuns } from "./drain.ts";
@@ -55,7 +55,9 @@ async function open(storage: string): Promise<void> {
 async function stop(): Promise<void> {
   const all = [...jobs.values()];
   const ended = Promise.all(all.map((job) => job.close()));
-  await Promise.race([ended, sleep(timeForRuns())]);
+  const waiting = new AbortController();
+  await Promise.race([ended, pause(timeForRuns(), waiting.signal)]);
+  waiting.abort();
   for (const job of all) {
     job.abort();
   }
