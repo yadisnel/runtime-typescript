@@ -1,4 +1,4 @@
-// The exports of `rt:i18n` as its contracts declare them, for the programs of the suites until `std/i18n` exists.
+// The exports of `rt:i18n` as its contracts declare them, for the programs of the suites that have no `std`.
 
 import type { Ctx } from "rt:http";
 import type { decimal } from "rt:num";
