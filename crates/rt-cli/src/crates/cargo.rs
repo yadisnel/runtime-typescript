@@ -26,6 +26,8 @@ pub(super) struct Package {
     pub manifest: PathBuf,
     /// Whether it is of the registry of Rust.
     pub is_public: bool,
+    /// Whether the project names it. The graph may have other versions of it, which the crates need.
+    is_direct: bool,
     pub license: String,
 }
 
@@ -105,8 +107,9 @@ impl Cargo {
             return Err(failed(&output));
         }
         let all = rt_json_core::parse(&output.stdout).ok();
+        let direct = all.as_ref().and_then(direct).unwrap_or_default();
         let all = all.as_ref().and_then(|all| all.get("packages")).and_then(Value::as_array).unwrap_or_default();
-        Ok(Self { folder, target, packages: all.iter().filter_map(package).collect() })
+        Ok(Self { folder, target, packages: all.iter().filter_map(|one| package(one, &direct)).collect() })
     }
 
     /// Moves the crates that `update` names to their highest versions that fit.
@@ -128,7 +131,7 @@ impl Cargo {
 
     /// The crate that the project names.
     pub fn direct(&self, name: &str) -> Option<&Package> {
-        self.packages.iter().find(|package| package.name == name)
+        self.packages.iter().find(|package| package.is_direct && package.name == name)
     }
 
     /// The folder of the records.
@@ -201,13 +204,22 @@ fn text<'v>(value: &'v Value, key: &str) -> &'v str {
     value.get(key).and_then(Value::as_str).unwrap_or_default()
 }
 
-fn package(value: &Value) -> Option<Package> {
+/// The ids of the crates that the one of the build needs by itself.
+fn direct(metadata: &Value) -> Option<Vec<&str>> {
+    let resolve = metadata.get("resolve")?;
+    let root = text(resolve, "root");
+    let own = resolve.get("nodes")?.as_array()?.iter().find(|node| text(node, "id") == root)?;
+    Some(own.get("dependencies")?.as_array()?.iter().filter_map(Value::as_str).collect())
+}
+
+fn package(value: &Value, direct: &[&str]) -> Option<Package> {
     let source = value.get("source").and_then(Value::as_str);
     Some(Package {
         name: value.get("name")?.as_str()?.to_owned(),
         version: value.get("version")?.as_str()?.to_owned(),
         manifest: value.get("manifest_path")?.as_str()?.into(),
         is_public: source.is_some_and(|source| source.starts_with("registry+")),
+        is_direct: direct.contains(&text(value, "id")),
         license: text(value, "license").to_owned(),
     })
 }

@@ -366,3 +366,20 @@ fn a_program_calls_a_c_library() {
     let ran = project.rt("check --offline");
     assert!(ran.code == 1 && ran.err.contains("ffi::declaration"), "{}", ran.err);
 }
+
+#[test]
+fn a_crate_is_the_one_that_the_project_names() {
+    let main = "import { size_of } from \"crate:image-tools\";\n\nexport default {\n  async fetch(): Promise<Response> {\n    \
+        return new Response(`${size_of(new Uint8Array([1])).width}`);\n  },\n};\n";
+    let project = app(main, LIBRARY);
+    // Another version of it, which the crate needs for itself.
+    let old = CRATE.replace("0.1.0", "0.0.1");
+    project.write("native/old/Cargo.toml", old.as_bytes());
+    project.write("native/old/src/lib.rs", b"#[rt::export]\npub fn old_size() -> u32 {\n    1\n}\n");
+    let own = format!("{CRATE}old = {{ package = \"image-tools\", path = \"../old\" }}\n");
+    project.write("native/image/Cargo.toml", own.as_bytes());
+    let ran = project.rt("check --offline");
+    assert_eq!(ran.code, 0, "{}", ran.err);
+    let module = read(&project, ".rt/types/crate/image-tools.ts");
+    assert!(module.contains("function size_of(") && !module.contains("old_size"), "{module}");
+}
