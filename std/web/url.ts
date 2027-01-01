@@ -204,6 +204,11 @@ export class URL {
   }
 }
 
+/** `text` as the parameters keep it. */
+function wellFormed(text: string | undefined): string | undefined {
+  return text === undefined ? undefined : stringToWellFormed(text);
+}
+
 /** Goes over the parameters, those added on the way included. */
 abstract class Params<T> extends Iterator<T> {
   private place = 0;
@@ -300,9 +305,11 @@ export class URLSearchParams {
   }
 
   delete(name: string, value?: string): void {
+    const key = stringToWellFormed(name);
+    const only = wellFormed(value);
     const kept: string[] = [];
     for (let place = 0; place < this.#pairs.length; place += 2) {
-      if (!this.#is(place, name, value)) {
+      if (!this.#is(place, key, only)) {
         kept.push(elementAt(this.#pairs, place), elementAt(this.#pairs, place + 1));
       }
     }
@@ -316,9 +323,10 @@ export class URLSearchParams {
   }
 
   getAll(name: string): string[] {
+    const key = stringToWellFormed(name);
     const values: string[] = [];
     for (let place = 0; place < this.#pairs.length; place += 2) {
-      if (this.#is(place, name, undefined)) {
+      if (this.#is(place, key, undefined)) {
         values.push(elementAt(this.#pairs, place + 1));
       }
     }
@@ -335,11 +343,12 @@ export class URLSearchParams {
       this.append(name, value);
       return;
     }
+    const key = elementAt(this.#pairs, first);
     const kept: string[] = [];
     for (let place = 0; place < this.#pairs.length; place += 2) {
       if (place === first) {
         kept.push(elementAt(this.#pairs, place), stringToWellFormed(value));
-      } else if (!this.#is(place, name, undefined)) {
+      } else if (!this.#is(place, key, undefined)) {
         kept.push(elementAt(this.#pairs, place), elementAt(this.#pairs, place + 1));
       }
     }
@@ -420,8 +429,10 @@ export class URLSearchParams {
   }
 
   #placeOf(name: string, value: string | undefined): number {
+    const key = stringToWellFormed(name);
+    const only = wellFormed(value);
     for (let place = 0; place < this.#pairs.length; place += 2) {
-      if (this.#is(place, name, value)) {
+      if (this.#is(place, key, only)) {
         return place;
       }
     }

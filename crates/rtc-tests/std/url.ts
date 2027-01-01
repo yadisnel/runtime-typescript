@@ -5,7 +5,9 @@ function fails(run: () => unknown): string {
     run();
     return "nothing";
   } catch (error) {
-    return error instanceof TypeError ? `${error.name} ${error.message} ${error.code ?? ""}` : "another";
+    return error instanceof TypeError
+      ? `${error.name} ${error.message} ${error.code ?? ""}`
+      : "another";
   }
 }
 
@@ -96,7 +98,9 @@ function together(): string[] {
 function searching(): string[] {
   const params = new URLSearchParams("?a=1&b=2&a=3&&c&=d&e=%zz%C3%B1");
   const seen = [params.toString(), `${params.size}`];
-  seen.push(`${params.getAll("a").join()} ${params.getAll("no").length} ${params.has("a", "3")} ${params.has("a", "4")}`);
+  seen.push(
+    `${params.getAll("a").join()} ${params.getAll("no").length} ${params.has("a", "3")} ${params.has("a", "4")}`,
+  );
   params.set("a", "9");
   params.set("new", "n");
   params.delete("b", "7");
@@ -105,7 +109,11 @@ function searching(): string[] {
   for (const [name, value] of params) {
     seen.push(`${name}=>${value}`);
   }
-  seen.push([...params.keys()].join(), [...params.values()].join(), `${[...params.entries()].length}`);
+  seen.push(
+    [...params.keys()].join(),
+    [...params.values()].join(),
+    `${[...params.entries()].length}`,
+  );
   params.forEach((value, name, parent) => {
     seen.push(`${name}:${value}:${parent === params}`);
   });
@@ -132,6 +140,25 @@ function making(): string[] {
   ];
 }
 
+/** Half of a pair of surrogates is the same name when it is written and when it is asked for. */
+function halves(): string[] {
+  const params = new URLSearchParams();
+  params.append("\ud83d", "one");
+  params.append("\ud83d", "\udc00");
+  const seen = [
+    `${params.get("\ud83d")} ${params.getAll("\ud83d").length} ${params.has("\ud83d", "\udc00")}`,
+  ];
+  params.delete("\ud83d", "\udc00");
+  seen.push(params.toString());
+  params.set("\ud83d", "two");
+  seen.push(params.toString());
+  params.delete("\ud83d");
+  seen.push(`${params.size}`);
+  return seen;
+}
+
 export function run(): string {
-  return [...reading(), ...writing(), ...together(), ...searching(), ...making()].join("\n");
+  return [...reading(), ...writing(), ...together(), ...searching(), ...making(), ...halves()].join(
+    "\n",
+  );
 }
