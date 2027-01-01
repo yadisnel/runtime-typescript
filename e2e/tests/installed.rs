@@ -26,9 +26,9 @@ const STEP: Duration = Duration::from_millis(10);
 fn refuse_until(address: SocketAddr, last: &str) {
     let listener = TcpListener::bind(address).expect("the port of the server that stopped");
     listener.set_nonblocking(true).expect("a listener that never waits");
-    let start = Instant::now();
+    let (start, mut asked) = (Instant::now(), Vec::new());
     loop {
-        assert!(start.elapsed() < LIMIT, "nobody asks for {last}");
+        assert!(start.elapsed() < LIMIT, "nobody asks for {last}, but for {asked:#?}");
         let Ok((stream, _)) = listener.accept() else {
             thread::sleep(STEP);
             continue;
@@ -41,6 +41,7 @@ fn refuse_until(address: SocketAddr, last: &str) {
         if is_asked && line.starts_with(&format!("GET {last} ")) {
             return;
         }
+        asked.push(line);
     }
 }
 
