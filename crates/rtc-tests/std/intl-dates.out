@@ -17,3 +17,4 @@ full short h23 false false
 numeric numeric numeric UTC false
 ca
 string
+h12 UTC,America/Edmonton

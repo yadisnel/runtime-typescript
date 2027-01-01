@@ -35,5 +35,11 @@ export function run(): string {
   out.push(`${usual.year} ${usual.month} ${usual.day} ${usual.timeZone} ${"hourCycle" in usual}`);
   out.push(Intl.DateTimeFormat.supportedLocalesOf(["ca", "xx-invalid"]).join());
   out.push(typeof Intl.DateTimeFormat("es").format());
+  // JD-141 and JD-142: the answers of the reference engine, which are not those of the standard.
+  const hours = new Intl.DateTimeFormat("ja", { hour: "numeric", hour12: true }).resolvedOptions();
+  const zones = ["Etc/GMT", "America/Yellowknife"].map(
+    (timeZone) => new Intl.DateTimeFormat("en", { timeZone }).resolvedOptions().timeZone,
+  );
+  out.push(`${hours.hourCycle} ${zones.join()}`);
   return out.join("\n");
 }
