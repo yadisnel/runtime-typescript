@@ -68,6 +68,7 @@ export async function startWith(
 ): Promise<void> {
   result = undefined;
   failure = undefined;
+  drafts.mark = BUILD_MARK;
   try {
     if (period !== null) {
       nanosOf(period);

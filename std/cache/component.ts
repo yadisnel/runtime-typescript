@@ -3,6 +3,7 @@ import { within } from "../ui/around.ts";
 import { writeComponent } from "../ui/component.ts";
 import type { Component } from "../ui/control.ts";
 import { type Child, type Element, Html, Output, Page, waiting } from "../ui/html.ts";
+import { drafts } from "../web/drafts.ts";
 import { cached, type Serializable } from "./data.ts";
 import type { CacheLife } from "./life.ts";
 
@@ -25,7 +26,7 @@ const ALONE = { choice: null, boundary: null };
 
 /** Its page is one of its own: what is around the component is not among its props, so it does not see it. */
 async function rendered(component: () => Child): Promise<Written> {
-  const mark = crypto.randomUUID();
+  const mark = drafts.mark ?? crypto.randomUUID();
   const page = new Page(true, null, mark);
   const output = new Output(page, ALONE);
   within(null, () => writeComponent(output, () => waiting(component())));

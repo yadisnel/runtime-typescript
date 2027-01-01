@@ -50,6 +50,13 @@ interface Drafts {
   isOn: (() => boolean) | undefined;
   /** Whether the running code makes a page for no request. */
   isStill: (() => boolean) | undefined;
+  /** What stands for the nonce of a page in what the build makes, which has to be the same in each build. */
+  mark: string | undefined;
 }
 
-export const drafts: Drafts = { begin: undefined, isOn: undefined, isStill: undefined };
+export const drafts: Drafts = {
+  begin: undefined,
+  isOn: undefined,
+  isStill: undefined,
+  mark: undefined,
+};
