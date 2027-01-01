@@ -77,3 +77,9 @@ fn a_page_asked_for_before_the_machine_slept_is_not_used() {
     let steps = ["hover /a", "sleep 30000", "click /a"];
     assert_eq!(printed("slept", &steps), ["asks for /a", "asks for /a", "/a of request 2"]);
 }
+
+#[test]
+fn a_link_that_the_server_sends_to_another_page_keeps_its_place_and_its_query() {
+    let expected = ["asks for /old", "asks for /new", "/new of request 2", "at https://site.example/new?q=a%20b#part"];
+    assert_eq!(printed("moved", &["click /old?q=a%20b#part"]), expected);
+}

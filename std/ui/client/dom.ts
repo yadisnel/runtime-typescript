@@ -8,6 +8,7 @@ export interface DomNode extends EventTarget {
   readonly firstChild: DomNode | null;
   readonly lastChild: DomNode | null;
   readonly parentNode: DomNode | null;
+  readonly isConnected: boolean;
   textContent: string | null;
   insertBefore(node: DomNode, child: DomNode | null): DomNode;
   removeChild(child: DomNode): DomNode;

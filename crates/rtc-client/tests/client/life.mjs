@@ -1,8 +1,9 @@
 // Runs the island of `life.rs`, and prints the page before and after each step.
 //
-// Usage: node life.mjs <name of the island in main.js> <new | written> <step>…
+// Usage: node life.mjs <name of the island in main.js> <new | written | gone> <step>…
 //
-// The page of a `written` island has what the server wrote. A step is `click <n>`, the button with that place, or
+// The page of a `written` island has what the server wrote. One that is `gone` leaves the page before the browser is idle,
+// which it waits for. A step is `click <n>`, the button with that place, or
 // `type <text>`, what a person writes in the first `textarea`, or `choose <value>`, in the first `select`.
 
 import { Element, made, Node, show } from "./page.mjs";
@@ -39,6 +40,16 @@ function shown(node) {
 const turn = () => new Promise((done) => setTimeout(done, 20));
 const first = root.childNodes[0];
 const tell = () => console.log(root.childNodes.map(shown).join(""));
+
+if (start === "gone") {
+  root.setAttribute("data-l", "idle");
+  root.isConnected = false;
+  globalThis.requestIdleCallback = (run) => setTimeout(run);
+  await import("./rt.js");
+  await turn();
+  tell();
+  process.exit();
+}
 
 const isReady = new Promise((done) => root.addEventListener("rt:ready", done));
 await import("./rt.js");

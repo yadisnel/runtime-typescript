@@ -4,6 +4,7 @@ import { ELEMENT } from "./elements.ts";
 import { onScreen } from "./marks.ts";
 
 /** The nonce of the scripts and the styles of an answer, in its policy. */
+const SEGMENTS = /[?&]_rt_segments=[^&]*/;
 const NONCE = /nonce-([^\x27]+)/;
 /** How long the page of a link waits for its click. */
 const FRESH_MILLIS = 30_000;
@@ -33,7 +34,8 @@ export class Answer {
     this.nonce = NONCE.exec(headers.get("content-security-policy") ?? "")?.[1] ?? "";
     this.over = headers.get("rt-over") ?? "";
     this.hasTransition = headers.has("rt-transition");
-    this.moved = redirected ? url : "";
+    // The server keeps the query of the address that it was asked for.
+    this.moved = redirected ? url.replace(SEGMENTS, "") : "";
   }
 
   /** Reads the page without running anything of it. */

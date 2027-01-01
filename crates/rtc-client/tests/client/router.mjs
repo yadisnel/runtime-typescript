@@ -3,7 +3,7 @@
 //
 // Usage: node router.mjs <step>…
 //
-// A step is `hover <path>` or `click <path>`, on the link that goes there, `pass <milliseconds>`, or
+// The server sends `/old` to `/new`. A step is `hover <path>` or `click <path>`, on the link that goes there, `pass <milliseconds>`, or
 // `sleep <milliseconds>`, the time of a machine that sleeps: its clock goes on and its timers do not.
 
 import { Element, Node } from "./page.mjs";
@@ -122,7 +122,7 @@ function ring() {
 }
 
 const body = new Tag("body");
-const links = ["/a", "/b", "/late"].map((path) => `<a href="${path}" data-rt-link="hover">${path}</a>`).join("");
+const links = ["/a", "/b", "/late", "/old?q=a%20b#part"].map((path) => `<a href="${path}" data-rt-link="hover">${path}</a>`).join("");
 parse(`<nav>${links}</nav><!--rt-s:root--><main>home</main><!--/rt-s:root-->`, body);
 
 const page = new Tag("html");
@@ -187,7 +187,12 @@ const own = {
     const { pathname } = new URL(url);
     asked += 1;
     console.log(`asks for ${pathname}`);
-    return new Response(serverOf(pathname), { headers: { "rt-segment": "root" } });
+    const answer = new Response(serverOf(pathname), { headers: { "rt-segment": "root" } });
+    const isMoved = pathname === "/old";
+    return Object.defineProperties(answer, {
+      redirected: { value: isMoved },
+      url: { value: isMoved ? url.replace("/old", "/new") : url },
+    });
   },
 };
 for (const [name, value] of Object.entries(own)) {
@@ -219,5 +224,8 @@ for (const step of process.argv.slice(2)) {
   await settled();
   if (kind === "click") {
     console.log(page.querySelector("main").childNodes.map(shown).join(""));
+    if (address.search !== "") {
+      console.log(`at ${address.href}`);
+    }
   }
 }

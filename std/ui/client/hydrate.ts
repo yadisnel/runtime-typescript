@@ -263,7 +263,12 @@ export function scan(inside: DomElement): void {
     } else if (load === "interaction") {
       whenTouched(node);
     } else if (load === "idle" && requestIdleCallback !== undefined) {
-      requestIdleCallback(() => run(node));
+      requestIdleCallback(() => {
+        // The person may be on another page by then.
+        if (node.isConnected) {
+          run(node);
+        }
+      });
     } else {
       run(node);
     }

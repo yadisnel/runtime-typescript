@@ -205,6 +205,7 @@ function flush(): void {
   isScheduled = true;
   try {
     let rounds: i32 = 0;
+    let failure: { thrown: unknown } | null = null;
     while (waiting.length > 0) {
       rounds += 1;
       if (rounds > MAX_ROUNDS) {
@@ -214,8 +215,16 @@ function flush(): void {
       const now = waiting;
       waiting = [];
       for (const effect of now) {
-        effect.refresh();
+        try {
+          effect.refresh();
+        } catch (thrown) {
+          // The effects after this one still run.
+          failure ??= { thrown };
+        }
       }
+    }
+    if (failure !== null) {
+      throw failure.thrown;
     }
   } finally {
     isScheduled = false;

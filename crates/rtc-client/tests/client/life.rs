@@ -258,3 +258,38 @@ fn a_store_tells_of_a_shorter_list_and_a_new_property_and_a_batch_ends_with_the_
     ];
     assert_eq!(printed("store", STORE, &["new", "click 0", "click 1", "click 2"]), expected);
 }
+
+#[test]
+fn an_island_that_leaves_the_page_before_the_browser_is_idle_does_not_begin() {
+    assert_eq!(printed("gone", STORE, &["gone"]), [""]);
+}
+
+const BROKEN: &str = r#"import { batch, effect, type JSX, signal } from "rt:ui";
+
+const [count, setCount] = signal(0);
+effect(() => {
+  if (count() === 1) {
+    throw new Error("one");
+  }
+});
+effect(() => console.log(`seen ${count()}`));
+
+function add(): void {
+  try {
+    batch(() => setCount((before) => before + 1));
+  } catch {
+    console.log("caught");
+  }
+}
+
+export function Part(): JSX.Element {
+  return <button onClick={add}>{count()}</button>;
+}
+"#;
+
+#[test]
+fn an_effect_that_fails_does_not_stop_the_ones_after_it() {
+    let shown = |count: u8| format!("<button>{count}</>");
+    let expected = ["seen 0", &shown(0), &shown(0), "seen 1", "caught", &shown(1), "seen 2", &shown(2)];
+    assert_eq!(printed("broken", BROKEN, &["new", "click 0", "click 0"]), expected);
+}
