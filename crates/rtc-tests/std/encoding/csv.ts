@@ -69,6 +69,10 @@ const written = csv.stringify<Item>([
 console.log(JSON.stringify(written));
 console.log(csv.stringify<Item>(csv.parse<Item>(written)) === written);
 console.log(JSON.stringify(csv.stringify<Pair>([{ a: "1;", b: "2" }], { delimiter: ";", header: false, columns: ["b", "a"] })));
+// A first field with the sign of the mark of the order of bytes keeps it.
+const marked = csv.stringify<Pair>([{ a: "\ufeff1", b: "2" }], { header: false });
+console.log(JSON.stringify(marked));
+console.log(csv.parse<Pair>(marked, { header: false })[0]?.a.length);
 
 export function run(): string {
   return "";

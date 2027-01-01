@@ -2,7 +2,7 @@
 
 import type { Bytes } from "../bytes/bytes.ts";
 import { madeOfTexts, requiredNames, ValidationError } from "../web/texts.ts";
-import { cellOf, type Form, quoted } from "./csv_cells.ts";
+import { BYTE_ORDER_MARK, cellOf, type Form, quoted } from "./csv_cells.ts";
 import { type Part, type Row, RowReader } from "./csv_rows.ts";
 import { malformed } from "./errors.ts";
 import { fieldKeys, fieldValues } from "./native.ts";
@@ -20,8 +20,6 @@ export interface CsvOptions<T> {
   /** Whether the fields without quotes lose the white space at their ends. */
   trim?: boolean;
 }
-
-const BYTE_ORDER_MARK = 0xfeff;
 
 /** The place of the first row of a text. */
 function startOf(text: string): number {

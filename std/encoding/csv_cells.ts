@@ -2,6 +2,9 @@
 
 import { unfit } from "./errors.ts";
 
+/** The sign that says the order of the bytes at the start of a text, and is of no field there. */
+export const BYTE_ORDER_MARK = 0xfeff;
+
 /** How a text is written. */
 export interface Form {
   readonly delimiter: string;
@@ -16,6 +19,7 @@ export function quoted(text: string, { delimiter, quote, trim }: Form): string {
     !text.includes(quote) &&
     !text.includes("\n") &&
     !text.includes("\r") &&
+    text.charCodeAt(0) !== BYTE_ORDER_MARK &&
     (!trim || text === text.trim());
   return isPlain ? text : `${quote}${text.replaceAll(quote, quote + quote)}${quote}`;
 }

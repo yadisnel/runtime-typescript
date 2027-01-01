@@ -20,3 +20,5 @@ ERR_CSV: The delimiter and the quote are the same character
 "id,name,price,active\r\n1,Ana,2.5,true\r\n2,\"B, \"\"C\"\"\n\",,\r\n3,,,\r\n"
 true
 "2;\"1;\"\r\n"
+"\"﻿1\",2\r\n"
+2
