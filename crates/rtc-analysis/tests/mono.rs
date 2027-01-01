@@ -334,3 +334,16 @@ fn a_method_is_not_of_the_objects_that_its_this_parameter_leaves_out() {
     assert_eq!(instances(text, "run"), ["T=() => number =0"]);
     assert_eq!(instances(text, "kept").len(), 2);
 }
+
+#[test]
+fn a_call_that_only_an_instantiation_makes_reaches_the_methods_seen_before() {
+    let text = concat!(
+        "class Box { static of<S>(value: S): S { return value; } keep<K>(value: K): K { return value; }\n",
+        "  next<N>(value: N): N[] { Box.of([value]); return [this.keep([value])[0]!]; } }\n",
+        "class Late<L> { last(box: Box, value: L): void { box.next(value); } }\n",
+        "const box = new Box();\nbox.keep(1);\nbox.next(true);\nnew Late<string>().last(box, 'a');\n",
+    );
+    assert_eq!(instances(text, "next"), ["N=boolean =0", "N=string =1"]);
+    assert_eq!(instances(text, "keep"), ["K=number =0", "K=boolean[] =1", "K=string[] =1"]);
+    assert_eq!(instances(text, "of"), ["S=boolean[] =0", "S=string[] =0"]);
+}

@@ -2,23 +2,24 @@
 //! program reaches, and the merging of those whose code is the same. The bodies are not copied: an [`Instance`] is a
 //! function with the type arguments in force in it.
 
+mod methods;
+
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use rtc_swc::common::{Span, Spanned};
-use rtc_types::intern::{Interner, Signature, Type, TypeId, well_known};
+use rtc_types::intern::{Interner, Signature, TypeId, well_known};
 use rtc_types::ir::SymbolId;
 use rtc_types::lang_kinds::KindCall;
-use rtc_types::relate::Relations;
 
-use crate::called::{chosen, function_arguments, held_arguments, is_of_another, key_owners, method_arguments};
-use crate::compat::admits;
+use crate::called::{chosen, function_arguments, held_arguments, key_owners};
 use crate::inspect::inspected;
 use crate::model::{ClassId, FunctionId, FunctionKind, Model, Named, Node, callee_member, peel};
+use crate::mono::methods::Generic;
 use crate::parallel::{Workers, in_parallel};
 use crate::reach::Reach;
 use crate::repr::Repr;
 use crate::subst::{Env, apply, open, parts};
-use crate::uses::{CallSite, MemberUse, MemberUseKind, NameUse};
+use crate::uses::{CallSite, MemberUse, MemberUseKind, NameUse, Uses};
 
 /// How deep a type argument may nest (`strict::generic-depth`).
 pub const MAX_DEPTH: usize = 64;
@@ -72,14 +73,18 @@ pub fn monomorphize(model: &Model<'_>, reach: &Reach, workers: &dyn Workers) -> 
         edges: Vec::new(),
         guessed: Vec::new(),
         callers: Vec::new(),
+        bindings: used_bindings(model, reach),
         generic: generic_methods(model),
         methods: Vec::new(),
         seen: HashMap::new(),
+        called: HashMap::new(),
+        of_objects: (Vec::new(), 0),
+        of_classes: None,
         depths: HashMap::new(),
         reached: HashMap::new(),
     };
     if maker.is_adopted(THEN) {
-        maker.methods.push(MethodCall {
+        maker.add(MethodCall {
             name: THEN.to_owned(),
             arguments: Vec::new(),
             called: None,
@@ -213,12 +218,20 @@ struct Maker<'m, 'p> {
     edges: Vec<Vec<InstanceId>>,
     /// Those of `edges`, by the one they come from, that go to a generic function without its type arguments.
     guessed: Vec<(InstanceId, InstanceId)>,
+    /// What the initializers of the used bindings of each module use, by its file.
+    bindings: HashMap<usize, Vec<&'m Uses<'p>>>,
     /// The names of the generic methods of the program.
     generic: HashSet<String>,
     /// The calls of those names.
     methods: Vec<MethodCall>,
     /// The position of each one in `methods`.
     seen: HashMap<MethodCall, usize>,
+    /// The positions of those of each name.
+    called: HashMap<String, Vec<usize>>,
+    /// The generic methods of the objects, those of each class together, and how many classes have given theirs.
+    of_objects: (Vec<Generic>, usize),
+    /// The generic static methods of the classes that are not in generic code, once they are looked for.
+    of_classes: Option<Vec<Generic>>,
     /// The instantiations that make each of `methods`, by its position there.
     callers: Vec<(InstanceId, usize)>,
     depths: HashMap<TypeId, usize>,
@@ -263,10 +276,8 @@ impl Maker<'_, '_> {
         let own = std::iter::once(&model.uses[function]);
         // The initializers of the module's used bindings run with it.
         let is_module = model.functions[function].kind == FunctionKind::Module;
-        let bindings = model.binding_uses.iter().filter(|(symbol, _)| {
-            is_module && self.reach.bindings.contains(symbol) && model.program.symbols[**symbol].file == file
-        });
-        for uses in own.chain(bindings.map(|(_, uses)| uses)) {
+        let bindings = is_module.then(|| self.bindings.get(&file).cloned()).flatten().unwrap_or_default();
+        for uses in own.chain(bindings) {
             for call in &uses.calls {
                 self.call(id, file, call, &env);
             }
@@ -512,9 +523,14 @@ impl Maker<'_, '_> {
     fn note(&mut self, from: InstanceId, call: MethodCall) {
         let at = *self.seen.entry(call.clone()).or_insert(self.methods.len());
         if at == self.methods.len() {
-            self.methods.push(call);
+            self.add(call);
         }
         self.callers.push((from, at));
+    }
+
+    fn add(&mut self, call: MethodCall) {
+        self.called.entry(call.name.clone()).or_default().push(self.methods.len());
+        self.methods.push(call);
     }
 
     /// Notes the call at `span` of `callee`, a member of an object, when a class of the program has a generic method it may be.
@@ -555,10 +571,8 @@ impl Maker<'_, '_> {
             Receiver::Unknown => true,
             Receiver::This(own) => model.ancestry(class).contains(&own) || model.ancestry(own).contains(&class),
             Receiver::Of(receiver) => {
-                let types = &model.program.types;
-                let admitted = admits(types, receiver);
                 let mut heirs = (0..model.classes.len()).filter(|heir| model.ancestry(*heir).contains(&class));
-                heirs.any(|heir| admitted.object(types, model.properties_of(heir)))
+                heirs.any(|heir| model.admits_instance(receiver, heir))
             }
         })
     }
@@ -615,77 +629,6 @@ impl Maker<'_, '_> {
         }
     }
 
-    /// Instantiates the reached methods of every class, those with type parameters for each list given to a method
-    /// of their name.
-    fn class_methods(&mut self) {
-        let model = self.model;
-        for (class, env) in self.mono.classes.clone() {
-            let Some(info) = &model.classes[class] else { continue };
-            for method in &info.methods {
-                if !method.is_static && !self.fits_receiver(class, &method.name, &env) {
-                    continue;
-                }
-                let of = (!method.is_static).then_some(class);
-                let env = if method.is_static { outer(model, Some(info.parent), &env) } else { env.clone() };
-                self.method(method, of, env);
-            }
-        }
-        for class in &self.reach.classes {
-            let Some(info) = &model.classes[*class] else { continue };
-            if scope(model, info.parent).is_empty() {
-                info.methods.iter().filter(|m| m.is_static).for_each(|m| self.method(m, None, Vec::new()));
-            }
-        }
-    }
-
-    /// Whether an object of `class` with the type arguments `env` has the type that the `this` parameter of its method
-    /// `name` declares. No call reaches the method of another one, whose code may have no sense.
-    fn fits_receiver(&mut self, class: ClassId, name: &str, env: &Env) -> bool {
-        let types = &mut self.mono.types;
-        let instance = self.model.program.classes[class].instance;
-        let method = self.model.properties_of(class).iter().find(|property| property.name == name);
-        let Some(Type::Object { calls, .. }) = method.map(|method| types.get(method.ty)) else { return true };
-        let wanted: Vec<TypeId> = calls.iter().filter_map(|call| call.this).collect();
-        if wanted.is_empty() || wanted.len() < calls.len() {
-            return true;
-        }
-        let object = apply(types, instance, env);
-        // Nothing makes an object with a value of `never` in it.
-        if types.declared_properties(object).iter().any(|property| property.ty == well_known::NEVER) {
-            return false;
-        }
-        let mut relations = Relations::default();
-        wanted.into_iter().any(|this| {
-            let this = apply(types, this, env);
-            relations.would_fit(types, object, this)
-        })
-    }
-
-    /// The instantiations of `method`, one of the objects of the class `of` unless it is static.
-    fn method(&mut self, method: &crate::model::MethodInfo, of: Option<ClassId>, env: Env) {
-        let Some(function) = method.function.filter(|f| self.reach.functions.contains(f)) else { return };
-        let own = &self.model.functions[function].type_params;
-        if own.is_empty() {
-            self.instance(function, env);
-            return;
-        }
-        let mut calls = self.methods.iter().filter(|call| call.name == method.name).cloned().collect::<Vec<_>>();
-        calls.retain(|call| of.is_none_or(|class| self.reaches(call.receiver, class)));
-        let (model, types, mut made) = (self.model, &mut self.mono.types, Vec::<Env>::new());
-        for MethodCall { arguments, called, .. } in calls {
-            let call = (&*arguments, called.as_ref());
-            if of.is_some_and(|class| is_of_another(model, types, (class, &method.name, &env), call)) {
-                continue;
-            }
-            let arguments = method_arguments(model, types, (function, &env), call);
-            let own = own.iter().cloned().zip(arguments);
-            made.push(env.iter().cloned().chain(own).collect());
-        }
-        for env in made {
-            self.instance(function, env);
-        }
-    }
-
     /// The names of the member that a call in `file` may call.
     fn called_members(&self, file: usize, callee: &rtc_swc::ast::Expr) -> Vec<String> {
         match peel(callee) {
@@ -702,6 +645,15 @@ fn made_by(model: &Model<'_>, function: FunctionId) -> Option<ClassId> {
     let is_constructor =
         |class: &ClassId| model.classes[*class].as_ref().is_some_and(|info| info.constructor == function);
     (0..model.classes.len()).find(is_constructor)
+}
+
+/// What the initializers of the bindings that `reach` found use, by the file of their module.
+fn used_bindings<'m, 'p>(model: &'m Model<'p>, reach: &Reach) -> HashMap<usize, Vec<&'m Uses<'p>>> {
+    let mut out: HashMap<usize, Vec<&Uses<'_>>> = HashMap::new();
+    for (symbol, uses) in model.binding_uses.iter().filter(|(symbol, _)| reach.bindings.contains(symbol)) {
+        out.entry(model.program.symbols[*symbol].file).or_default().push(uses);
+    }
+    out
 }
 
 /// The names of the generic methods of the classes of `model`.
