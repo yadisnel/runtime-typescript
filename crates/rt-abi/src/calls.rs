@@ -7,7 +7,7 @@
 //! As in [`crate::entry`].
 
 use std::cell::{Cell, RefCell};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::future::poll_fn;
 use std::pin::{Pin, pin};
 use std::ptr::NonNull;
@@ -208,6 +208,8 @@ struct Call {
 struct Calls {
     /// In the order of their numbers.
     all: BTreeMap<i64, Call>,
+    /// Those of each request: one that ends looks at no other's.
+    owned: BTreeSet<(Owner, i64)>,
     /// How many have started and not ended.
     started: usize,
     /// Who waits for the last one to end.
@@ -215,36 +217,51 @@ struct Calls {
     /// The modules that the program has called.
     modules: Vec<&'static Module>,
     /// The requests that have no time for more operations, and why.
-    refused: Vec<(Owner, Left)>,
-    /// Who waits for the operations of a request.
-    settling: Vec<Waker>,
+    refused: BTreeMap<Owner, Left>,
+    /// Who waits for the operations of each request.
+    settling: BTreeMap<Owner, Waker>,
+    /// Who waits for the code of each request.
+    running: BTreeMap<Owner, Waker>,
 }
 
 impl Calls {
+    /// The numbers of the calls of the request `owner`.
+    fn of_request(&self, owner: Owner) -> Vec<i64> {
+        self.owned.range((owner, 0)..=(owner, i64::MAX)).map(|(_, id)| *id).collect()
+    }
+
+    /// Whether the request `owner` may not leave in the middle one of its operations that run.
+    fn holds(&self, owner: Owner) -> bool {
+        let is_held = |call: &Call| call.at_end != AtEnd::Stops && matches!(call.state, State::Started(..));
+        self.owned.range((owner, 0)..=(owner, i64::MAX)).any(|(_, id)| self.all.get(id).is_some_and(is_held))
+    }
+
     /// Ends the call `id`, when it has started, and gives its promise.
     fn end(&mut self, id: i64, ended: Ended) -> Option<RootHandle> {
         let call = self.all.get_mut(&id).filter(|call| matches!(call.state, State::Started(..)))?;
         let State::Started(promise, waker) = std::mem::replace(&mut call.state, State::Ended(ended)) else {
             return None;
         };
-        let is_work = call.is_work;
-        self.stopped(is_work, waker);
+        let (owner, is_work) = (call.owner, call.is_work);
+        self.stopped(owner, is_work, waker);
         Some(promise)
     }
 
-    /// Counts one started call less, and wakes its operation and who waits for the last one.
-    fn stopped(&mut self, is_work: bool, waker: Option<Waker>) {
+    /// Counts one started call of `owner` less, and wakes its operation and who waits for the last one.
+    fn stopped(&mut self, owner: Owner, is_work: bool, waker: Option<Waker>) {
         self.started -= usize::from(is_work);
         waker.into_iter().for_each(Waker::wake);
-        self.settling.drain(..).for_each(Waker::wake);
+        self.settling.remove(&owner).into_iter().for_each(Waker::wake);
         if self.started == 0 {
             self.idle.drain(..).for_each(Waker::wake);
         }
     }
 
     fn remove(&mut self, id: i64) {
-        if let Some(Call { state: State::Started(_, waker), is_work, .. }) = self.all.remove(&id) {
-            self.stopped(is_work, waker);
+        let Some(Call { owner, state, is_work, .. }) = self.all.remove(&id) else { return };
+        self.owned.remove(&(owner, id));
+        if let State::Started(_, waker) = state {
+            self.stopped(owner, is_work, waker);
         }
     }
 }
@@ -332,8 +349,10 @@ pub fn set_aside(id: i64) {
     CALLS.with_borrow_mut(|calls| {
         let call = calls.all.get_mut(&id).filter(|call| call.is_work && matches!(call.state, State::Started(..)));
         if let Some(call) = call {
-            (call.owner, call.is_work) = (Owner::CORE, false);
-            calls.stopped(true, None);
+            let owner = std::mem::replace(&mut call.owner, Owner::CORE);
+            call.is_work = false;
+            calls.owned.remove(&(owner, id));
+            calls.stopped(owner, true, None);
         }
     });
 }
@@ -345,7 +364,8 @@ pub fn leave(owner: Owner, left: Left) {
         return;
     }
     CALLS.with_borrow_mut(|calls| {
-        for call in calls.all.values_mut().filter(|call| call.owner == owner && call.at_end == AtEnd::Follows) {
+        for id in calls.of_request(owner) {
+            let Some(call) = calls.all.get_mut(&id).filter(|call| call.at_end == AtEnd::Follows) else { continue };
             if let State::Started(_, waker) = &mut call.state {
                 call.left.get_or_insert(left);
                 waker.take().into_iter().for_each(Waker::wake);
@@ -357,27 +377,28 @@ pub fn leave(owner: Owner, left: Left) {
 /// The same, and the operations that the request starts from now on fail too, but those that give something back.
 pub fn refuse(owner: Owner, left: Left) {
     leave(owner, left);
-    CALLS.with_borrow_mut(|calls| calls.refused.push((owner, left)));
+    CALLS.with_borrow_mut(|calls| _ = calls.refused.entry(owner).or_insert(left));
 }
 
-/// Wakes who waits for the operations of a request: the code that went on after them has run.
+/// Wakes who waits for the code of a request, now that all that could run has run.
 pub(crate) fn code_ran() {
-    CALLS.with_borrow_mut(|calls| calls.settling.drain(..).for_each(Waker::wake));
+    CALLS.with_borrow_mut(|calls| std::mem::take(&mut calls.running).into_values().for_each(Waker::wake));
 }
 
 /// Waits until no operation of the request `owner` runs that it may not leave in the middle, and none of its code waits to
-/// run: after an operation it may start another one, or give something back.
+/// run: after an operation it may start another one, or give something back. One waits for each request.
 pub async fn settled(owner: Owner) {
     poll_fn(|context| {
         CALLS.with_borrow_mut(|calls| {
-            let is_held = |call: &Call| {
-                call.owner == owner && call.at_end != AtEnd::Stops && matches!(call.state, State::Started(..))
+            let waiting = if calls.holds(owner) {
+                &mut calls.settling
+            } else if microtasks::has_code_of(owner) {
+                &mut calls.running
+            } else {
+                return Poll::Ready(());
             };
-            if calls.all.values().any(is_held) || microtasks::has_code_of(owner) {
-                calls.settling.push(context.waker().clone());
-                return Poll::Pending;
-            }
-            Poll::Ready(())
+            waiting.insert(owner, context.waker().clone());
+            Poll::Pending
         })
     })
     .await;
@@ -386,11 +407,12 @@ pub async fn settled(owner: Owner) {
 /// Forgets the calls of `owner`, a request that has ended, and stops their operations.
 pub fn end_of(owner: Owner) {
     CALLS.with_borrow_mut(|calls| {
-        calls.refused.retain(|(refused, _)| *refused != owner);
-        let ids: Vec<i64> = calls.all.iter().filter(|(_, call)| call.owner == owner).map(|(id, _)| *id).collect();
-        for id in ids {
+        for id in calls.of_request(owner) {
             calls.remove(id);
         }
+        calls.refused.remove(&owner);
+        calls.settling.remove(&owner);
+        calls.running.remove(&owner);
     });
 }
 
@@ -504,7 +526,11 @@ pub unsafe extern "C" fn rt_call_new(module: i64, operation: i64) -> i64 {
         if !calls.modules.iter().any(|known| std::ptr::eq(*known, module)) {
             calls.modules.push(module);
         }
-        calls.all.insert(id, Call { owner: Owner::current(), state, is_work: true, at_end: AtEnd::Stops, left: None });
+        let owner = Owner::current();
+        if owner != Owner::CORE {
+            calls.owned.insert((owner, id));
+        }
+        calls.all.insert(id, Call { owner, state, is_work: true, at_end: AtEnd::Stops, left: None });
     });
     id
 }
@@ -568,7 +594,7 @@ fn ruled(id: i64, at_end: AtEnd) -> Option<Left> {
         call.at_end = at_end;
         let owner = call.owner;
         let may_run = matches!(at_end, AtEnd::Stops | AtEnd::Closes);
-        calls.refused.iter().find(|(refused, _)| !may_run && *refused == owner).map(|(_, left)| *left)
+        calls.refused.get(&owner).filter(|_| !may_run).copied()
     })
 }
 

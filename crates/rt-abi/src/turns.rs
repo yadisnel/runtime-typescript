@@ -15,7 +15,7 @@ use crate::stack;
 pub const MAX_PARKED: usize = 32;
 
 /// Who a turn belongs to: a request, or the core for the code of no request.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
 #[repr(transparent)]
 pub struct Owner(u64);
 

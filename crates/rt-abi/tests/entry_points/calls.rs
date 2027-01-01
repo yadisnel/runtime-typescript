@@ -7,6 +7,7 @@ use std::ptr::NonNull;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::task::{Context, Poll, Wake, Waker};
+use std::time::{Duration, Instant};
 
 use rt_abi::array::Array;
 use rt_abi::bytes_entry::rt_bytes_resize;
@@ -399,6 +400,35 @@ fn a_request_that_ends_waits_for_the_code_that_an_operation_lets_go_on() {
     assert!(calls::finish(UNDOES.get(), Ok(Answer::default())));
     microtasks::run();
     assert!(settled.poll(&mut context).is_ready());
+}
+
+#[test]
+fn the_end_of_a_request_asks_nothing_of_the_others() {
+    const REQUESTS: usize = 20_000;
+    let _core = start_calls();
+    let counts = [Arc::new(Count::default()), Arc::new(Count::default())];
+    let [one, other] = [Owner::request(), Owner::request()];
+    let [first, second] = [one, other].map(|owner| started_by(owner, FINISHES));
+    let wakers = counts.each_ref().map(|count| Waker::from(Arc::clone(count)));
+    let [mut waits, mut stays] = [one, other].map(|owner| Box::pin(calls::settled(owner)));
+    assert!(waits.as_mut().poll(&mut Context::from_waker(&wakers[0])).is_pending());
+    assert!(stays.as_mut().poll(&mut Context::from_waker(&wakers[1])).is_pending());
+    assert!(calls::finish(first, Ok(Answer::default())));
+    microtasks::run();
+    assert_eq!(counts.map(|count| count.0.load(Ordering::Relaxed)), [1, 0]);
+    assert!(waits.as_mut().poll(&mut Context::from_waker(Waker::noop())).is_ready());
+
+    let owners: Vec<Owner> = std::iter::repeat_with(Owner::request).take(REQUESTS).collect();
+    let all: Vec<i64> = owners.iter().map(|owner| started_by(*owner, FOLLOWS)).collect();
+    let start = Instant::now();
+    for owner in &owners {
+        calls::leave(*owner, Left::Client);
+        calls::end_of(*owner);
+    }
+    // With a look at every operation of the core, they take 400 million steps.
+    assert!(start.elapsed() < Duration::from_secs(5), "{:?}", start.elapsed());
+    assert!(all.iter().all(|id| !calls::finish(*id, Ok(Answer::default()))));
+    assert!(calls::finish(second, Ok(Answer::default())), "another request goes on");
 }
 
 #[test]
