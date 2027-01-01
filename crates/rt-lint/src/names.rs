@@ -85,7 +85,7 @@ pub struct Scope<'a> {
 enum Use {
     Value,
     Type,
-    /// `export { name }`, which may be both.
+    /// `export { name }` or `export default name`, which may be both.
     Both,
     Write,
 }
@@ -457,6 +457,11 @@ impl<'a> Visit<'a> for Walker<'a> {
                     }
                 }
             }
+            ModuleItem::ModuleDecl(ModuleDecl::ExportDefaultExpr(export)) => match export.expr.as_ref() {
+                // It may be a type.
+                Expr::Ident(ident) => self.refer(ident, Use::Both),
+                _ => walk::walk_item(self, item),
+            },
             ModuleItem::ModuleDecl(ModuleDecl::ExportDefaultDecl(export)) => {
                 if let DefaultDecl::TsInterfaceDecl(interface) = &export.decl {
                     self.interface(interface);

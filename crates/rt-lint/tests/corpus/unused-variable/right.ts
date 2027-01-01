@@ -38,3 +38,7 @@ export function once(): number {
     return 1;
   }
 }
+interface Shape {
+  side: number;
+}
+export default Shape;
