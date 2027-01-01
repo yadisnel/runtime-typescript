@@ -1,4 +1,4 @@
-// @throws: rt_cast_fail: Source
+// @throws: rt_property_type_fail: 
 // A field gets, through an alias of a wider type, an instance of a class whose `next` gives no promise: the call throws.
 interface Box {
   n: number;

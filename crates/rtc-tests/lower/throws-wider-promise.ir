@@ -583,7 +583,6 @@ shape 2 "@object.740e1269826cc913" { extra: f64 }
 shape 3 "@object.1fba7a890fc50fb4" { n: f64 }
 declare @"rt:lang/promise.ts#resolve<Box, Box>"(ptr) -> promise<ptr>
 runtime rt_property_type_fail(str) -> void safepoint
-runtime rt_cast_fail(str) -> void safepoint
 
 fn @main.ts#widen(v0: ptr, v1: ptr) -> void span(main.ts:20:1) {
     local of v0
@@ -638,15 +637,8 @@ block5:
     v15 = call @main.ts#Waits.next(v14)
     jump block4(v15)
 block6:
-    v16 = instance_of v7, struct<2>
-    branch v16, block7, block8
-block7:
-    v17 = strconst "Source"
-    call_runtime rt_cast_fail(v17)
-    unreachable
-block8:
-    v18 = strconst ""
-    call_runtime rt_property_type_fail(v18)
+    v16 = strconst ""
+    call_runtime rt_property_type_fail(v16)
     unreachable
 }
 
@@ -681,7 +673,7 @@ block1(v3: undefined):
 fn @main.ts#Now.next(v0: struct<2>) -> ptr span(main.ts:16:3) {
     local this v0
 block0:
-    v1 = alloc_arena struct<3> span(17:12)
+    v1 = alloc_heap struct<3> span(17:12)
     v2 = load_field v0, 0 span(17:22)
     jump block1(v2)
 block1(v3: f64):

@@ -16,6 +16,9 @@ use crate::natives;
 /// The method that gives the iterator of an object, the only property of an `Iterable`.
 const ITERATOR: &str = "[Symbol.iterator]";
 
+/// The end of the names of the members of `std/` that no program can name.
+const HIDDEN: char = '$';
+
 /// What values a type admits.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Admits {
@@ -208,6 +211,63 @@ fn parts(types: &Interner, ty: TypeId) -> Option<Vec<TypeId>> {
     Some(out)
 }
 
+/// The types that `ty` is a union of, with the instantiations followed; none when a value of it may have members that
+/// they do not say, as one of a type parameter or of an intersection.
+fn alternatives(types: &Interner, ty: TypeId) -> Option<Vec<TypeId>> {
+    let (mut out, mut pending) = (Vec::new(), vec![ty]);
+    for _ in 0..MAX_STEPS {
+        let Some(current) = pending.pop() else { return Some(out) };
+        match types.get(current) {
+            Type::Union(members) => pending.extend(members),
+            Type::Instance { generic, .. } => pending.push(types.generic_body(*generic)),
+            Type::Param(_) | Type::Intersection(_) | Type::Error | Type::Unknown | Type::Utility { .. } => return None,
+            _ => out.push(current),
+        }
+    }
+    None
+}
+
+/// Whether what a method takes or gives as the type `one` is not what another does as `other`, as their object types say
+/// it: none of them goes where the other is asked for. A field is not asked this, since the object that it holds may
+/// have more properties than its type says.
+fn is_apart(types: &Interner, one: TypeId, other: TypeId) -> bool {
+    let (Some(ones), Some(others)) = (alternatives(types, one), alternatives(types, other)) else { return false };
+    let properties = |ty: TypeId| match types.get(ty) {
+        Type::Object { properties, calls } if calls.is_empty() => Some(properties.as_slice()),
+        _ => None,
+    };
+    let is_pair_apart = |a: TypeId, b: TypeId| {
+        kind(types, a) & kind(types, b) == 0
+            || properties(a).zip(properties(b)).is_some_and(|(a, b)| are_apart(types, a, b))
+    };
+    ones.iter().all(|a| others.iter().all(|b| is_pair_apart(*a, *b)))
+}
+
+/// The same for two objects with the properties `one` and `other`.
+fn are_apart(types: &Interner, one: &[Property], other: &[Property]) -> bool {
+    let is_index = |p: &Property| [NUMBER_INDEX_KEY, STRING_INDEX_KEY].contains(&p.name.as_str());
+    if one.iter().chain(other).any(is_index) {
+        return false;
+    }
+    let find = |all: &[Property], name: &str| all.iter().position(|p| p.name == name);
+    // The classes of `std/` have members that their interfaces do not say.
+    let is_asked = |p: &&Property| p.access == Access::Public && !p.optional && !p.name.ends_with(HIDDEN);
+    let lacks = |has: &[Property], wanted: &[Property]| {
+        wanted.iter().filter(is_asked).any(|p| find(has, &p.name).is_none() && !is_inherited(&p.name))
+    };
+    let is_other_kind = |a: &Property| {
+        let b = find(other, &a.name).map(|at| &other[at]).filter(is_asked);
+        b.is_some_and(|b| match (alternatives(types, a.ty), alternatives(types, b.ty)) {
+            (Some(ones), Some(others)) => {
+                let kinds = |all: Vec<TypeId>| all.into_iter().fold(0, |kinds, ty| kinds | kind(types, ty));
+                kinds(ones) & kinds(others) == 0
+            }
+            _ => false,
+        })
+    };
+    (lacks(one, other) && lacks(other, one)) || one.iter().filter(is_asked).any(is_other_kind)
+}
+
 impl Admits {
     /// Whether an object whose properties only the running program knows may be of the type: it gets there from an
     /// `unknown` that the program narrowed, so that every property the type asks for is `unknown`, or it is the one with
@@ -328,6 +388,7 @@ fn takes_some(types: &Interner, given: TypeId, taken: TypeId, depth: usize) -> b
     let (Some(givens), Some(takens)) = (parts(types, given), parts(types, taken)) else { return true };
     overlap(types, (given, taken), Way::Shared, depth)
         && givens.iter().any(|a| takens.iter().any(|b| is_taken(types, (*a, *b), Way::Shared, depth)))
+        && !is_apart(types, given, taken)
 }
 
 fn overlap(types: &Interner, (one, other): (TypeId, TypeId), way: Way, depth: usize) -> bool {
@@ -340,6 +401,7 @@ fn overlap(types: &Interner, (one, other): (TypeId, TypeId), way: Way, depth: us
     }
     let (Some(ones), Some(others)) = (parts(types, one), parts(types, other)) else { return true };
     ones.iter().any(|a| others.iter().any(|b| parts_overlap(types, (*a, *b), way, depth)))
+        && !is_apart(types, one, other)
 }
 
 fn parts_overlap(types: &Interner, (one, other): (TypeId, TypeId), way: Way, depth: usize) -> bool {

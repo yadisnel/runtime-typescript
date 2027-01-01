@@ -235,3 +235,19 @@ fn a_method_that_takes_a_number_is_not_one_that_takes_an_integer_or_a_text() {
     assert_eq!(decision_in(&program, text, "mixed.put(").0, "by class Texts.put Small.put");
     assert_eq!(decision_in(&program, text, "whole.put(").0, "by class Numbers.put Small.put");
 }
+
+#[test]
+fn a_method_that_takes_an_object_is_not_one_that_takes_an_unlike_object() {
+    let text = concat!(
+        "interface Row { name: string; size?: number }\ninterface Wide { name: string; more: number }\ninterface Job { run(): void }\n",
+        "class Rows { put(v: Row): void {} }\nclass Wides { put(v: Wide): void {} }\nclass Jobs { put(v: Job): void {} }\n",
+        "class Ids { put(v: { name: number }): void {} }\nclass Anys { put(v: unknown): void {} }\n",
+        "class Boths { put(v: Job & { name: string }): void {} }\nclass Generic<T extends Job> { put(v: T): void {} }\n",
+        "interface Takes { put(v: Row): void }\nfunction f(into: Takes, row: Row): void { into.put(row); }\n",
+        "f(new Rows(), { name: \"a\" });\nnew Wides().put({ name: \"b\", more: 1 });\nnew Ids().put({ name: 1 });\nnew Anys().put(1);\n",
+        "const job = { name: \"\", run(): void {} };\nnew Jobs().put(job);\nnew Boths().put(job);\nnew Generic<Job>().put(job);\n",
+    );
+    // One with more properties is taken, and so is one whose type does not say all of them.
+    let all = "by class Rows.put Wides.put Anys.put Boths.put Generic.put";
+    assert_eq!(decision(text, "into.put(").0, all);
+}
