@@ -10,6 +10,7 @@ use std::fmt;
 use std::sync::{Arc, LazyLock};
 
 use crate::bits::Bits;
+use crate::entry::{DISTANCES, Entry, LITERALS, PLAIN};
 use crate::fast;
 use crate::huffman::{Decoder, TableError};
 use crate::window::Window;
@@ -17,20 +18,6 @@ use crate::window::Window;
 /// DEFLATE window.
 pub const WINDOW: usize = 32 * 1024;
 
-pub(crate) const LEN_BASE: [u16; 29] = [
-    3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131,
-    163, 195, 227, 258,
-];
-pub(crate) const LEN_EXTRA: [u8; 29] =
-    [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0];
-pub(crate) const DIST_BASE: [u16; 30] = [
-    1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537,
-    2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577,
-];
-pub(crate) const DIST_EXTRA: [u8; 30] = [
-    0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13,
-    13,
-];
 /// Order of the code-length code lengths (RFC 1951 §3.2.7).
 pub(crate) const CL_ORDER: [usize; 19] =
     [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
@@ -127,7 +114,9 @@ static FIXED: LazyLock<[Arc<Decoder>; 2]> = LazyLock::new(|| {
     lit[144..256].fill(9);
     lit[256..280].fill(7);
     // 32 codes of 5 bits: 30 and 31 exist but are not valid (RFC 1951 §3.2.6).
-    [&lit[..], &[5; 32]].map(|lengths| Arc::new(Decoder::new(lengths).expect("fixed table")))
+    let tables: [(&[u8], &[Entry]); 2] = [(&lit, &LITERALS), (&[5; 32], &DISTANCES)];
+    tables
+        .map(|(lengths, meanings)| Arc::new(Decoder::new(lengths, meanings).expect("fixed table")))
 });
 
 impl Inflater {
@@ -358,19 +347,19 @@ impl Inflater {
             }
             cl[i] = bits.take(3).to_le_bytes()[0];
         }
-        let cl_dec = Decoder::new(&cl)?;
+        let cl_dec = Decoder::new(&cl, &PLAIN)?;
         let mut lengths = vec![0u8; nlen + ndist];
         let mut i = 0;
         while i < lengths.len() {
             bits.fill();
-            let Some((sym, len)) =
+            let Some(entry) =
                 cl_dec.decode(bits.buf, bits.cnt).map_err(|()| InflateError::Symbol)?
             else {
                 return Ok(false);
             };
-            bits.take(len);
-            let (rep, val) = match sym {
-                0..=15 => (1, sym.to_le_bytes()[0]),
+            bits.skip(entry.length());
+            let (rep, val) = match entry.value() {
+                sym @ 0..=15 => (1, sym.to_le_bytes()[0]),
                 16 => {
                     if i == 0 {
                         return Err(InflateError::Header);
@@ -403,8 +392,8 @@ impl Inflater {
             // Without an end-of-block code the block cannot end.
             return Err(InflateError::Code);
         }
-        self.lit = Some(Arc::new(Decoder::new(&lengths[..nlen])?));
-        self.dist = Some(Arc::new(Decoder::new(&lengths[nlen..])?));
+        self.lit = Some(Arc::new(Decoder::new(&lengths[..nlen], &LITERALS)?));
+        self.dist = Some(Arc::new(Decoder::new(&lengths[nlen..], &DISTANCES)?));
         Ok(true)
     }
 
@@ -436,47 +425,26 @@ impl Inflater {
             // One unit near the end of the input, of the window or of the limit.
             let m = bits.mark();
             bits.fill();
-            let Some((sym, len)) =
-                lit.decode(bits.buf, bits.cnt).map_err(|()| InflateError::Symbol)?
+            let Some(entry) = lit.decode(bits.buf, bits.cnt).map_err(|()| InflateError::Symbol)?
             else {
                 bits.reset(m);
                 return Ok(false);
             };
-            bits.take(len);
-            if sym < 256 {
-                self.push(sym.to_le_bytes()[0], out)?;
+            bits.skip(entry.length());
+            if let Some(byte) = entry.literal() {
+                self.push(byte, out)?;
                 continue;
             }
-            if sym == 256 {
+            if entry.is_end() {
                 return Ok(true);
             }
-            let li = sym as usize - 257;
-            if li >= 29 {
+            if entry.is_wrong() {
                 return Err(InflateError::Symbol);
             }
-            let extra = u32::from(LEN_EXTRA[li]);
-            if !bits.need(extra) {
-                bits.reset(m);
-                return Ok(false);
-            }
-            let length = usize::from(LEN_BASE[li]) + bits.take(extra) as usize;
-            bits.fill();
-            let Some((dsym, dlen)) =
-                dist.decode(bits.buf, bits.cnt).map_err(|()| InflateError::Symbol)?
-            else {
+            let Some((distance, length)) = repetition(bits, entry, dist)? else {
                 bits.reset(m);
                 return Ok(false);
             };
-            bits.take(dlen);
-            if dsym >= 30 {
-                return Err(InflateError::Symbol);
-            }
-            let dextra = u32::from(DIST_EXTRA[dsym as usize]);
-            if !bits.need(dextra) {
-                bits.reset(m);
-                return Ok(false);
-            }
-            let distance = usize::from(DIST_BASE[dsym as usize]) + bits.take(dextra) as usize;
             if distance > self.window.len() {
                 return Err(InflateError::Distance);
             }
@@ -487,6 +455,31 @@ impl Inflater {
             self.total_out += length as u64;
         }
     }
+}
+
+/// The distance and the length of a repetition, after the code of its length. `None` if input is
+/// missing.
+fn repetition(
+    bits: &mut Bits<'_>,
+    entry: Entry,
+    dist: &Decoder,
+) -> Result<Option<(usize, usize)>, InflateError> {
+    if !bits.need(entry.extra()) {
+        return Ok(None);
+    }
+    let length = entry.value() + bits.take(entry.extra()) as usize;
+    bits.fill();
+    let Some(entry) = dist.decode(bits.buf, bits.cnt).map_err(|()| InflateError::Symbol)? else {
+        return Ok(None);
+    };
+    bits.skip(entry.length());
+    if entry.is_wrong() {
+        return Err(InflateError::Symbol);
+    }
+    if !bits.need(entry.extra()) {
+        return Ok(None);
+    }
+    Ok(Some((entry.value() + bits.take(entry.extra()) as usize, length)))
 }
 
 /// Decompresses a complete DEFLATE stream (whatever follows the end of the stream is ignored).

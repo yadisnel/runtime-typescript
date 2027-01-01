@@ -18,6 +18,7 @@
 
 mod bits;
 mod deflate;
+mod entry;
 mod fast;
 pub mod gzip;
 mod gzip_header;

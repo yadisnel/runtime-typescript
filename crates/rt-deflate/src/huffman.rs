@@ -1,22 +1,24 @@
 //! DEFLATE canonical Huffman codes: two-level decoding tables and length-limited construction for
 //! the compressor.
 
+use crate::entry::Entry;
+
 /// The most bits of the decoding table's first level.
 pub(crate) const FAST_BITS: u32 = 10;
 /// Maximum length of a DEFLATE code.
 pub(crate) const MAX_BITS: usize = 15;
 
-/// First-level entry: symbol in the low 16 bits and length in the high ones; 0 = the code is
-/// longer than `FAST_BITS` (second level) or does not exist.
+/// The codes of an alphabet with their meanings. In the first level [`Entry::NONE`] is a code longer than
+/// `FAST_BITS` (second level) or one that does not exist.
 #[derive(Clone, Debug)]
 pub(crate) struct Decoder {
     /// As many entries as the longest code needs, up to `FAST_BITS`: a block of a few bytes has its
     /// own tables, and large ones would take longer than what they decode.
-    fast: Vec<u32>,
-    /// Second level, as in `puff`: how many codes there are of each length and the symbols in
+    fast: Vec<Entry>,
+    /// Second level, as in `puff`: how many codes there are of each length and their entries in
     /// canonical order.
     count: [u16; MAX_BITS + 1],
-    symbols: Vec<u16>,
+    entries: Vec<Entry>,
     /// There is no code at all (e.g. a block without distances).
     empty: bool,
 }
@@ -36,12 +38,8 @@ pub(crate) fn reverse(code: u32, len: u32) -> u32 {
 }
 
 impl Decoder {
-    /// Builds the table from each symbol's length (0 = no code).
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "a code has at most 320 symbols, and a fast entry packs one with its length below 2^16"
-    )]
-    pub(crate) fn new(lengths: &[u8]) -> Result<Decoder, TableError> {
+    /// Builds the table from each symbol's length (0 = no code) and meaning.
+    pub(crate) fn new(lengths: &[u8], meanings: &[Entry]) -> Result<Decoder, TableError> {
         let mut count = [0u16; MAX_BITS + 1];
         for &l in lengths {
             count[l as usize] += 1;
@@ -70,45 +68,63 @@ impl Decoder {
             next[len] = code;
             offs[len + 1] = offs[len] + count[len];
         }
-        let mut symbols = vec![0u16; total as usize];
-        let mut fast = vec![0u32; 1 << max.min(FAST_BITS as usize)];
-        for (sym, &l) in lengths.iter().enumerate() {
+        let mut entries = vec![Entry::NONE; total as usize];
+        let mut fast = vec![Entry::NONE; 1 << max.min(FAST_BITS as usize)];
+        for (&l, meaning) in lengths.iter().zip(meanings) {
             if l == 0 {
                 continue;
             }
             let l = u32::from(l);
-            symbols[offs[l as usize] as usize] = sym as u16;
+            let entry = meaning.coded(l);
+            entries[offs[l as usize] as usize] = entry;
             offs[l as usize] += 1;
             let c = next[l as usize];
             next[l as usize] += 1;
             if l <= FAST_BITS {
                 let r = reverse(c, l);
-                let entry = sym as u32 | (l << 16);
                 for slot in fast.iter_mut().skip(r as usize).step_by(1 << l) {
                     *slot = entry;
                 }
             }
         }
-        Ok(Decoder { fast, count, symbols, empty: total == 0 })
+        Ok(Decoder { fast, count, entries, empty: total == 0 })
     }
 
-    /// Decodes a symbol with the available bits (`bits` with `avail` valid bits, the first one in
-    /// bit 0). Returns (symbol, length) or `None` if more bits are needed; `Err` if the code does
-    /// not exist.
+    /// The entry of the first level, [`Entry::NONE`] when it has none.
     #[inline]
-    pub(crate) fn decode(&self, bits: u64, avail: u32) -> Result<Option<(u16, u32)>, ()> {
+    fn first(&self, bits: u64) -> Entry {
         let [b0, b1, ..] = bits.to_le_bytes();
         // The length is a power of two.
-        let e = self.fast[usize::from(u16::from_le_bytes([b0, b1])) & (self.fast.len() - 1)];
-        if e != 0 {
-            let len = e >> 16;
-            let [lo, hi, ..] = e.to_le_bytes();
-            return Ok((len <= avail).then_some((u16::from_le_bytes([lo, hi]), len)));
+        self.fast[usize::from(u16::from_le_bytes([b0, b1])) & (self.fast.len() - 1)]
+    }
+
+    /// The code at the start of `bits`, which has all of its bits. One that does not exist is [`Entry::WRONG`].
+    #[inline]
+    pub(crate) fn entry(&self, bits: u64) -> Entry {
+        let entry = self.first(bits);
+        if entry == Entry::NONE { self.far(bits) } else { entry }
+    }
+
+    #[cold]
+    fn far(&self, bits: u64) -> Entry {
+        self.second(bits, u64::BITS).ok().flatten().unwrap_or(Entry::WRONG)
+    }
+
+    /// The code at the start of `bits`, of which `avail` are there, or `None` if more are needed; `Err` if it does not
+    /// exist.
+    pub(crate) fn decode(&self, bits: u64, avail: u32) -> Result<Option<Entry>, ()> {
+        let entry = self.first(bits);
+        if entry == Entry::NONE {
+            return self.second(bits, avail);
         }
+        Ok((entry.length() <= avail).then_some(entry))
+    }
+
+    /// Second level: canonical bit-by-bit decoding (codes longer than `FAST_BITS`).
+    fn second(&self, bits: u64, avail: u32) -> Result<Option<Entry>, ()> {
         if self.empty {
             return Err(());
         }
-        // Second level: canonical bit-by-bit decoding (codes longer than `FAST_BITS`).
         let (mut code, mut first, mut index) = (0i32, 0i32, 0i32);
         for len in (1u32..).take(MAX_BITS) {
             if len > avail {
@@ -118,7 +134,7 @@ impl Decoder {
             let count = i32::from(self.count[len as usize]);
             if code - count < first {
                 let at = usize::try_from(index + (code - first)).map_err(|_| ())?;
-                return Ok(Some((self.symbols[at], len)));
+                return Ok(Some(self.entries[at]));
             }
             index += count;
             first += count;
@@ -223,14 +239,21 @@ pub(crate) fn codes(lengths: &[u8]) -> Vec<u16> {
 mod tests {
     use super::*;
 
+    /// The table of some lengths, where each symbol is a value.
+    fn table(lengths: &[u8]) -> Result<Decoder, TableError> {
+        let meanings: Vec<Entry> = (0..320).map(|symbol| Entry::value_of(symbol, 0)).collect();
+        Decoder::new(lengths, &meanings)
+    }
+
     #[test]
     fn tables_validate_kraft() {
-        assert_eq!(Decoder::new(&[1, 1, 1]).expect_err("new fails"), TableError::Oversubscribed);
-        assert_eq!(Decoder::new(&[2, 2, 2]).expect_err("new fails"), TableError::Incomplete);
-        assert!(Decoder::new(&[1]).is_ok(), "a single 1-bit code");
-        assert!(Decoder::new(&[0, 0]).is_ok(), "no codes");
-        let d = Decoder::new(&[0, 0]).expect("new succeeds");
+        assert_eq!(table(&[1, 1, 1]).expect_err("new fails"), TableError::Oversubscribed);
+        assert_eq!(table(&[2, 2, 2]).expect_err("new fails"), TableError::Incomplete);
+        assert!(table(&[1]).is_ok(), "a single 1-bit code");
+        assert!(table(&[0, 0]).is_ok(), "no codes");
+        let d = table(&[0, 0]).expect("new succeeds");
         assert_eq!(d.decode(0, 64), Err(()));
+        assert!(d.entry(0).is_wrong());
     }
 
     #[test]
@@ -240,8 +263,8 @@ mod tests {
         for (lengths, entries) in
             [(&[0, 0][..], 1), (&[1], 2), (&[1, 1], 2), (&[1, 2, 3, 3], 8), (&long, 1 << FAST_BITS)]
         {
-            let table = Decoder::new(lengths).expect("a table");
-            assert_eq!(table.fast.len(), entries, "{lengths:?}");
+            let made = table(lengths).expect("a table");
+            assert_eq!(made.fast.len(), entries, "{lengths:?}");
         }
     }
 
@@ -250,14 +273,15 @@ mod tests {
         // Lengths 1..=15 and two of 15: a complete code with long codes.
         let mut lens: Vec<u8> = (1..=15).collect();
         lens.push(15);
-        let d = Decoder::new(&lens).expect("new succeeds");
+        let d = table(&lens).expect("new succeeds");
         let c = codes(&lens);
         for (sym, &l) in lens.iter().enumerate() {
             let got = d
                 .decode(u64::from(c[sym]), u32::from(l))
                 .expect("decode succeeds")
                 .expect("the value is present");
-            assert_eq!(got, (u16::try_from(sym).expect("few symbols"), u32::from(l)));
+            assert_eq!((got.value(), got.length()), (sym, u32::from(l)));
+            assert_eq!(d.entry(u64::from(c[sym])), got);
             if l > 1 {
                 assert_eq!(d.decode(u64::from(c[sym]), u32::from(l) - 1), Ok(None), "missing bits");
             }
@@ -277,7 +301,7 @@ mod tests {
             assert!(lens.iter().all(|&l| l >= 1 && u32::from(l) <= limit));
             let kraft: f64 = lens.iter().map(|&l| 2f64.powi(-i32::from(l))).sum();
             assert!((kraft - 1.0).abs() < 1e-12, "{kraft}");
-            assert!(Decoder::new(&lens).is_ok());
+            assert!(table(&lens).is_ok());
         }
         assert_eq!(code_lengths(&[0, 5, 0], 15), vec![0, 1, 0]);
         assert_eq!(code_lengths(&[0, 0], 15), vec![0, 0]);

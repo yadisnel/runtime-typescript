@@ -64,6 +64,13 @@ impl Bits<'_> {
         v
     }
 
+    /// Passes over `n` bits that are there, 15 at most.
+    #[inline]
+    pub(crate) fn skip(&mut self, n: u32) {
+        self.buf >>= n & 15;
+        self.cnt -= n;
+    }
+
     pub(crate) fn mark(&self) -> (usize, u64, u32) {
         (self.pos, self.buf, self.cnt)
     }

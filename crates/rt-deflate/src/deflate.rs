@@ -2,8 +2,9 @@
 //! with zlib's per-level parameters, and for each block the smallest of the three formats
 //! (dynamic, fixed or stored).
 
+use crate::entry::{DIST_BASE, DIST_EXTRA, LEN_BASE, LEN_EXTRA};
 use crate::huffman::{code_lengths, codes};
-use crate::inflate::{CL_ORDER, DIST_BASE, DIST_EXTRA, LEN_BASE, LEN_EXTRA, WINDOW};
+use crate::inflate::{CL_ORDER, WINDOW};
 
 const MIN_MATCH: usize = 3;
 const MAX_MATCH: usize = 258;
