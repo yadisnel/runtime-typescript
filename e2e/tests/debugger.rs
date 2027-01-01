@@ -71,7 +71,8 @@ fn debug(program: &Path, port: u16, options: &[&str], commands: &str) -> String 
     let output = debugger.wait_with_output().expect("its output");
     let texts = [output.stdout, output.stderr].map(|bytes| String::from_utf8_lossy(&bytes).into_owned());
     assert!(output.status.success(), "{}\n{}{}", output.status, texts[0], texts[1]);
-    texts.concat()
+    // The program writes to a terminal that lldb makes, where a line ends with two characters.
+    texts.concat().replace("\r\n", "\n")
 }
 
 fn has_all(session: &str, expected: &[&str]) {
@@ -82,7 +83,7 @@ fn has_all(session: &str, expected: &[&str]) {
 
 #[test]
 fn gdb_prints_the_variables_of_a_line_of_typescript() {
-    let commands = "set pagination off\nset confirm off\nbreak src/main.ts:12\nrun\nbt 2\np user.name\np user.id\np total\n\
+    let commands = "set pagination off\nset width 0\nset confirm off\nbreak src/main.ts:12\nrun\nbt 2\np user.name\np user.id\np total\n\
                     p user.tags\np *user\nkill\nquit\n";
     let session = session(&[], commands);
     has_all(
@@ -106,7 +107,7 @@ fn lldb_prints_the_variables_of_a_line_of_typescript() {
     // A container forbids what lldb does to give the program the same addresses each time.
     let commands = "script lldb.debugger.SetAsync(False)\nsettings set target.disable-aslr false\n\
                     breakpoint set --file src/main.ts --line 12\nrun\nbt 2\nv user->name\nv user->id\nv total\n\
-                    v user->tags\nv *user\nprocess kill\nquit\n";
+                    v user->tags\nv -P 1 user->tags\nv *user\nprocess kill\nquit\n";
     let session = session(&["--lldb"], commands);
     has_all(
         &session,
@@ -119,6 +120,7 @@ fn lldb_prints_the_variables_of_a_line_of_typescript() {
             "user->name = \"Ada\"\n",
             "user->id = 4503599627370497\n",
             "total = 9007199254740994\n",
+            "user->tags = length 2\n",
             "[0] = \"a\"\n",
             "[1] = \"b\"\n",
         ],
@@ -128,7 +130,7 @@ fn lldb_prints_the_variables_of_a_line_of_typescript() {
 #[test]
 fn gdb_reads_the_type_of_an_object_in_its_header() {
     // The parameter may have an object of any type with the members of the interface.
-    let commands = "set pagination off\nset confirm off\nbreak src/main.ts:25\nrun\nbt 1\np *someone\n\
+    let commands = "set pagination off\nset width 0\nset confirm off\nbreak src/main.ts:25\nrun\nbt 1\np *someone\n\
                     p $rt(someone).name\np $rt(someone).tags\nkill\nquit\n";
     let session = session(&[], commands);
     has_all(
@@ -156,7 +158,7 @@ fn lldb_reads_the_type_of_an_object_in_its_header() {
 
 #[test]
 fn gdb_stops_at_a_debugger_statement_and_goes_on() {
-    let commands = "set pagination off\nset confirm off\nrun\nbt 1\np total\ncontinue\nquit\n";
+    let commands = "set pagination off\nset width 0\nset confirm off\nrun\nbt 1\np total\ncontinue\nquit\n";
     let session = debug(&BUILT.2, free_port(), &[], commands);
     has_all(&session, &["SIGTRAP", "src/main.ts::sum (", "at ./src/main.ts:6", "$1 = 6\n", "the sum is 6\n"]);
 }

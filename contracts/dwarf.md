@@ -59,6 +59,6 @@ type and a zero byte after it. `string` is the key of a string, and `array<str>`
   structure. A module that makes no object has none.
 
 The scripts of `toolchain/debug` show an `object` with the fields that its header says. In `lldb`, `v user->name` reads
-one of them. In `gdb`, `$rt(user)` is the object as one of its own type, and `p $rt(user).name` reads the field. An array
+one of them, and `v -P 1 user->tags` the elements of an array. In `gdb`, `$rt(user)` is the object as one of its own type, and `p $rt(user).name` reads the field. An array
 that the runtime made with the number of the arrays of strings and whose elements are not pointers stays an `object`. The
 LLVM back end describes no variables, so it writes neither the enumeration nor the typedefs.

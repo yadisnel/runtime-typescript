@@ -241,8 +241,10 @@ def __lldb_init_module(debugger, _state):
         (CLOSURE, closure_summary),
     ]
     for pattern, summary in summaries:
+        # The address of a string or of an array says nothing that its text or its length does not.
+        options = "--no-value" if pattern in (STRING, ARRAY) else ""
         debugger.HandleCommand(
-            f'type summary add -w {CATEGORY} -e -x "{pattern}" -F {__name__}.{summary.__name__}'
+            f'type summary add -w {CATEGORY} -e {options} -x "{pattern}" -F {__name__}.{summary.__name__}'
         )
     for pattern, children in [(ARRAY, ArrayElements), (ANY_OBJECT, RealFields)]:
         debugger.HandleCommand(
