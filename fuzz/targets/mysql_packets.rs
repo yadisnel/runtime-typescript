@@ -15,6 +15,9 @@ pub fn fuzz(data: &[u8]) {
     if kinds & 1 != 0 {
         session.script("a; b");
     }
+    if kinds & 2 != 0 {
+        session.describe("a");
+    }
     session.query("a", vec![]);
     session.query("a", vec![Value::Int(1)]);
     let last = session.query("b", vec![Value::Text("c".into()), Value::Null]);
@@ -40,7 +43,7 @@ pub fn fuzz(data: &[u8]) {
                             let _ = decode(row.get(at), column);
                         }
                     }
-                    Event::Done { id, .. } | Event::Failed(id, _) => {
+                    Event::Done { id, .. } | Event::Failed(id, _) | Event::Described(id, ..) => {
                         assert!(id > ended && id <= last, "each query ends once and in order");
                         ended = id;
                     }

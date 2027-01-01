@@ -15,6 +15,9 @@ fn ask(session: &mut Session, kinds: u8) -> u64 {
     if kinds & 2 != 0 {
         session.start_copy("copy a from stdin");
     }
+    if kinds & 4 != 0 {
+        session.describe("a");
+    }
     session.query("a", vec![Value::Int(1)]);
     session.query("a", vec![Value::Array(vec![Value::Text("b".into())])])
 }
@@ -57,7 +60,7 @@ pub fn fuzz(data: &[u8]) {
                         copied.feed(&data);
                         while let Ok(Some(_)) = copied.next_row(&[23, 25]) {}
                     }
-                    Event::Done(id, _) | Event::Failed(id, _) => {
+                    Event::Done(id, _) | Event::Failed(id, _) | Event::Described(id, _) => {
                         assert!(id <= last && !ended.contains(&id), "each query ends once");
                         ended.push(id);
                     }

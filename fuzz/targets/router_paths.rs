@@ -4,8 +4,8 @@
 
 use rtc_resolve::route_tree::Tree;
 
-/// The segments of the patterns, by a byte of the input.
-const SEGMENTS: [&str; 8] = ["a", "b", ":x", ":y", "*z", "", "a%20b", "c"];
+/// The segments of the patterns, by a byte of the input. None is empty: the compiler refuses a pattern with one.
+const SEGMENTS: [&str; 8] = ["a", "b", ":x", ":y", "*z", "d", "a%20b", "c"];
 const MAX_ROUTES: usize = 32;
 
 /// The values that `pattern` takes from `path`, with the rank of each of its segments.
@@ -30,7 +30,15 @@ fn matched(pattern: &[&str], path: &[&str]) -> Option<(Vec<u8>, Vec<String>)> {
             return None;
         }
     }
-    (pattern.len() == path.len()).then_some((ranks, values))
+    // `/a/` is `/a`, before any catch-all that takes the empty segment.
+    match &path[pattern.len()..] {
+        [] => Some((ranks, values)),
+        [""] => {
+            ranks.push(0);
+            Some((ranks, values))
+        }
+        _ => None,
+    }
 }
 
 /// The segments of a pattern or of a path, as the tree has them.

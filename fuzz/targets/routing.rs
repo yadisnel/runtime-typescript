@@ -4,7 +4,7 @@
 //! sends to another host, and the target that the program gets is a path.
 
 use rt_http_proto::http1::Request;
-use rt_std_http::routing::Routing;
+use rt_std_http::routing::{Found, Routing};
 
 const RULES: &str = "permanent\u{1f}/a/:path*\u{1f}/:path*\u{1e}\
                      temporary\u{1f}/b/:name\u{1f}/:name/end\u{1e}\
@@ -18,12 +18,14 @@ pub fn fuzz(data: &[u8]) {
     let routing = Routing::of(|key| match key {
         "routing.base_path" => Some(base),
         "routing.trailing_slash" => Some(form),
-        _ => Some(RULES),
+        "routing.rules" => Some(RULES),
+        _ => None,
     });
     let mut request = Request::new("GET", &format!("{base}/{path}"));
-    let Some(answer) = routing.apply(&mut request) else {
-        assert!(request.target.starts_with('/'), "{:?}", request.target);
-        return;
+    let answer = match routing.apply(&mut request) {
+        Found::Program => return assert!(request.target.starts_with('/'), "{:?}", request.target),
+        Found::Elsewhere(target) => panic!("no rule goes to another server: {target:?}"),
+        Found::Answer(answer) => answer,
     };
     for (_, location) in answer.headers.iter().filter(|(name, _)| name == "Location") {
         let is_own = location.starts_with('/') && !location.starts_with("//") && !location.starts_with("/\\");

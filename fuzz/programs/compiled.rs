@@ -3,6 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
+use rt_abi::log_entry::Host;
 use rt_abi::time_entry::Clocks;
 use rtc_analysis::analyze;
 use rtc_analysis::parallel::Here;
@@ -67,7 +68,7 @@ fn lowered(source: &str) -> rtc_ir::Program {
     let main = inputs.iter().position(|file| file.name == "main.ts").expect("a main.ts");
     let handlers = vec![(main, "run".to_owned())];
     let analysis = analyze(&checked.program, &rtc_analysis::Options { handlers, ..Default::default() }, &Here);
-    let lowered = lower(analysis, &inputs, Options { release: false, coverage: false });
+    let lowered = lower(analysis, &inputs, Options::default());
     assert!(lowered.unsupported.is_empty(), "{:?}", lowered.unsupported);
     let mut program = lowered.program;
     inline::run(&mut program, &lowered.inlined);
@@ -82,9 +83,15 @@ fn lowered(source: &str) -> rtc_ir::Program {
 const NOW: i64 = 1_767_225_600_000;
 const NANOS: i64 = 1_000_000;
 
+/// The log goes nowhere, and no setting has a value.
+const LOG: Host =
+    Host { write: |_| {}, open: |_, _| Ok(()), end: |line| panic!("{line}"), setting: |_| None, dropped: || 0 };
+
 /// The program whose text is `source`, with clocks that stand still and every time zone. A process has one.
 pub fn compiled(source: &str) -> Program {
     rt_abi::date_entry::set_clock(|| NOW);
+    rt_abi::log_entry::set_host(LOG);
+    rtc_codegen_harness::use_cores();
     rt_abi::time_entry::set_clocks(Clocks { now: || NOW * NANOS, monotonic: || 0 });
     let zones: Vec<&str> = rt_tz::names().collect();
     rt_abi::time_entry::set_zones(rt_tz::pack(&zones).expect("the zones of the database").leak());
