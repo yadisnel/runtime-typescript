@@ -573,7 +573,7 @@ fn check_texts<'r>(
     checker.record_value_types();
     let late = between.map(|between| [between.file, between.caller]);
     let rows = environment.map(|(_, rows)| rows);
-    module_passes::check(&mut checker, &modules, late.as_ref().map_or(&[], |late| late), (library, rows));
+    let ruled = module_passes::check(&mut checker, &modules, late.as_ref().map_or(&[], |late| late), (library, rows));
     let functions = between.map(|own| check_functions(&mut checker, &mut files, &mut modules, own, &text_of_functions));
     checker.report_deferred_reads();
     checker.settle_elements();
@@ -604,7 +604,7 @@ fn check_texts<'r>(
     // The strict-mode rules come after the type errors, for the parts that type-check.
     let texts: Vec<&str> = files.iter().map(|f| f.text).collect();
     if is_strict {
-        let mut strict = strict_rules::check(&program, &texts, &diagnostics);
+        let mut strict = strict_rules::check(&program, &texts, &diagnostics, ruled.as_deref());
         any_use::keep_uses(&mut strict, &diagnostics, (&program, written), &checker.links);
         diagnostics.extend(strict);
     }

@@ -2,11 +2,13 @@
 //! program goes on from there when its library is the same, and the result is that of a whole check: it is the same walk,
 //! stopped after the library and gone on with.
 
+use std::collections::BTreeSet;
 use std::fmt;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use crate::binder::Checker;
+use crate::ir::Program;
 use crate::modules::ModuleInfo;
 
 /// What the last check left once the modules of the library were checked.
@@ -16,12 +18,45 @@ pub struct Library {
     uses: AtomicUsize,
 }
 
+/// What the strict rules said of the modules of a library.
+#[derive(Debug)]
+pub(crate) struct Ruled {
+    /// Which modules of the program are those of the library, and the one of the declarations of the environment.
+    is_in: Vec<bool>,
+    /// The classes of the library that those of the last program where it broke no rule extend: some rules ask whether a
+    /// class has any that extends it, and nothing else of the modules that the library does not import.
+    right_with: Mutex<Option<BTreeSet<usize>>>,
+}
+
+impl Ruled {
+    /// Whether the file `file` is of the library.
+    pub(crate) fn has(&self, file: usize) -> bool {
+        self.is_in.get(file).is_some_and(|is_in| *is_in)
+    }
+
+    /// Whether the library breaks no rule in `program`, as far as it is known.
+    pub(crate) fn is_right_in(&self, program: &Program) -> bool {
+        let right_with = self.right_with.lock().unwrap_or_else(PoisonError::into_inner);
+        right_with.as_ref().is_some_and(|classes| *classes == self.extended(program))
+    }
+
+    /// Notes that the library breaks no rule in `program`.
+    pub(crate) fn set_right_in(&self, program: &Program) {
+        *self.right_with.lock().unwrap_or_else(PoisonError::into_inner) = Some(self.extended(program));
+    }
+
+    /// The classes of the library that other classes of `program` extend.
+    fn extended(&self, program: &Program) -> BTreeSet<usize> {
+        let own = program.classes.iter().filter(|class| !self.has(class.file));
+        own.filter_map(|class| class.base).filter(|base| self.has(program.classes[*base].file)).collect()
+    }
+}
+
 struct State {
     checker: Checker,
     /// The modules of the library, in the groups and the order that they were checked in.
     groups: Vec<Vec<usize>>,
-    /// Which modules of the program those are, and the one of the declarations of the environment.
-    is_in: Vec<bool>,
+    ruled: Arc<Ruled>,
 }
 
 impl fmt::Debug for Library {
@@ -37,34 +72,37 @@ impl Library {
         self.uses.load(Ordering::Relaxed)
     }
 
-    /// Leaves `checker`, which has checked nothing yet, as it is after the modules of `groups`. `false`, and `checker` as
+    /// Leaves `checker`, which has checked nothing yet, as it is after the modules of `groups`. Nothing, and `checker` as
     /// it was, when what is kept is of other modules.
-    pub(crate) fn leaves(&self, checker: &mut Checker, groups: &[Vec<usize>]) -> bool {
+    pub(crate) fn leaves(&self, checker: &mut Checker, groups: &[Vec<usize>]) -> Option<Arc<Ruled>> {
         let kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
-        let Some(state) = kept.as_ref().filter(|state| state.is_of(checker, groups)) else { return false };
+        let state = kept.as_ref().filter(|state| state.is_of(checker, groups))?;
         let new = std::mem::replace(checker, state.checker.clone());
         checker.links = new.links;
-        for ((module, new), is_in) in checker.modules.iter_mut().zip(new.modules).zip(&state.is_in) {
+        for ((module, new), is_in) in checker.modules.iter_mut().zip(new.modules).zip(&state.ruled.is_in) {
             if !is_in {
                 *module = new;
             }
         }
         self.uses.fetch_add(1, Ordering::Relaxed);
-        true
+        Some(Arc::clone(&state.ruled))
     }
 
     /// Keeps `checker`, which has checked the modules of `groups` and no other one.
-    pub(crate) fn keep(&self, checker: &mut Checker, groups: Vec<Vec<usize>>) {
+    pub(crate) fn keep(&self, checker: &mut Checker, groups: Vec<Vec<usize>>) -> Option<Arc<Ruled>> {
         let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
         // The one that was there goes first, so there are never two.
         *kept = None;
         let mut is_in = vec![false; checker.modules.len()];
         groups.iter().flatten().chain(&checker.declared.environment).for_each(|index| is_in[*index] = true);
         let is_untouched = |(module, is_in): (&ModuleInfo, &bool)| *is_in || is_new(module);
-        if !checker.links.reports_missing() && checker.modules.iter().zip(&is_in).all(is_untouched) {
-            checker.types.freeze();
-            *kept = Some(State { checker: checker.clone(), groups, is_in });
+        if checker.links.reports_missing() || !checker.modules.iter().zip(&is_in).all(is_untouched) {
+            return None;
         }
+        checker.types.freeze();
+        let ruled = Arc::new(Ruled { is_in, right_with: Mutex::default() });
+        *kept = Some(State { checker: checker.clone(), groups, ruled: Arc::clone(&ruled) });
+        Some(ruled)
     }
 }
 
@@ -84,7 +122,7 @@ impl State {
             && old.modules.len() == new.modules.len()
             && old.declared.errors == new.declared.errors
             && old.declared.environment == new.declared.environment
-            && self.is_in.iter().enumerate().all(has_same)
+            && self.ruled.is_in.iter().enumerate().all(has_same)
     }
 }
 

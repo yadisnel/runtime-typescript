@@ -30,7 +30,7 @@ const TOTAL: &str = "export interface Kind { name: string }\n\
 type Change = (&'static str, &'static [(&'static str, Option<&'static str>)]);
 
 /// The changes, and whether the library that the build before left serves after each one.
-const CHANGES: [(Change, bool); 11] = [
+const CHANGES: [(Change, bool); 14] = [
     (
         (
             "a body",
@@ -159,6 +159,36 @@ const CHANGES: [(Change, bool); 11] = [
         ),
         true,
     ),
+    (
+        (
+            "a class that extends one of the library",
+            &[(
+                "shown.ts",
+                Some(
+                    "import { total } from \"./total.ts\";\nclass Late extends Headers {\n  get(name: string): string | null {\n    \
+                     return super.get(name) ?? \"none\";\n  }\n}\n\
+                     export function shown(list: number[]): string {\n  \
+                     return `${new Late().get(\"a\")} ${total(list)}`;\n}\n",
+                ),
+            )],
+        ),
+        true,
+    ),
+    (
+        (
+            "a strict rule that is broken",
+            &[(
+                "shown.ts",
+                Some(
+                    "import { total } from \"./total.ts\";\n\
+                     export function shown(list: number[]): string {\n  var all = total(list);\n  \
+                     for (const one of list) all += one;\n  return `${all}`;\n}\n",
+                ),
+            )],
+        ),
+        true,
+    ),
+    (("its own repair", &[("shown.ts", Some(SHOWN))]), true),
 ];
 
 /// No build came before.

@@ -1,21 +1,24 @@
 //! The passes of the check over the modules: the ones of the library go through all of them before the first one of the
 //! program, so nothing that the program writes changes what they leave.
 
+use std::sync::Arc;
+
 use rtc_swc::ast::Module;
 
 use crate::QueryRows;
 use crate::binder::Checker;
-use crate::kept_library::Library;
+use crate::kept_library::{Library, Ruled};
 use crate::module_cycles::{hoisting_groups, library_first};
 
 /// Hoists and checks the modules, except those of `late`; each comes after those it imports. What another check of the same
 /// library left in `kept` is taken, and then only the other modules are checked. The queries of the program have `rows`.
+/// Gives what the strict rules said of that library, when it is kept.
 pub(crate) fn check(
     checker: &mut Checker,
     modules: &[Option<Module>],
     late: &[usize],
     (kept, rows): (Option<&Library>, Option<&QueryRows>),
-) {
+) -> Option<Arc<Ruled>> {
     let mut groups = hoisting_groups(&checker.links, modules);
     groups.retain(|group| !group.iter().any(|index| late.contains(index)));
     let (mut library, own) = library_first(checker, modules, groups);
@@ -25,21 +28,21 @@ pub(crate) fn check(
         library.insert(0, vec![errors]);
     }
     let mut hoisted = vec![false; modules.len()];
-    if kept.is_some_and(|kept| kept.leaves(checker, &library)) {
+    let mut ruled = kept.and_then(|kept| kept.leaves(checker, &library));
+    if ruled.is_some() {
         library.iter().flatten().for_each(|index| hoisted[*index] = true);
     } else {
         let of_library = library.concat();
         checker.check_alias_cycles(modules, |index| of_library.contains(&index));
         check_groups(checker, modules, &library, &mut hoisted);
-        if let Some(kept) = kept {
-            kept.keep(checker, library);
-        }
+        ruled = kept.and_then(|kept| kept.keep(checker, library));
     }
     if let Some(rows) = rows {
         checker.declare_query_rows(rows);
     }
     checker.check_alias_cycles(modules, |_| true);
     check_groups(checker, modules, &own, &mut hoisted);
+    ruled
 }
 
 /// Hoists the modules of `groups` first, dependencies before the modules that import them, so the imports of a module are

@@ -14,19 +14,39 @@ use crate::Diagnostic;
 use crate::arities::Functions;
 use crate::binder::offset;
 use crate::intern::{Interner, Type, TypeId, well_known};
-use crate::ir::{ClassIr, Program};
+use crate::ir::{ClassIr, ModuleIr, Program};
+use crate::kept_library::Ruled;
 use crate::strict_this::{ThisContext, accessor};
 use crate::walk::{Visit, walk_class, walk_expr, walk_function, walk_module, walk_stmt, walk_type};
 
 /// The strict-mode diagnostics of a checked program: `texts` are the sources of its files, by index. A diagnostic
-/// inside a top-level item that has a type error among `type_errors` is dropped.
-pub(crate) fn check(program: &Program, texts: &[&str], type_errors: &[Diagnostic]) -> Vec<Diagnostic> {
-    let mut out = Vec::new();
-    let (mut scratch, functions) = (None, std::cell::OnceCell::new());
+/// inside a top-level item that has a type error among `type_errors` is dropped. The modules of a library that broke no
+/// rule in another program like this one are not walked again.
+pub(crate) fn check(
+    program: &Program,
+    texts: &[&str],
+    type_errors: &[Diagnostic],
+    library: Option<&Ruled>,
+) -> Vec<Diagnostic> {
     // A declaration file declares the library's types; the rules are for the program's code.
-    let modules: Vec<_> = program.modules.iter().filter(|m| !m.name.ends_with(".d.ts")).collect();
+    let modules = program.modules.iter().filter(|m| !m.name.ends_with(".d.ts"));
+    let (mut modules, own): (Vec<&ModuleIr>, Vec<&ModuleIr>) =
+        modules.partition(|module| library.is_some_and(|library| library.has(module.file)));
+    if library.is_some_and(|library| library.is_right_in(program)) {
+        modules.clear();
+    }
+    let of_library = modules.len();
+    modules.extend(own);
     let dotted: Vec<Option<Module>> = modules.iter().map(|m| crate::literal_members::dotted(&m.ast)).collect();
-    for (module, dotted) in modules.into_iter().zip(&dotted) {
+    let (mut out, mut scratch, functions) = (Vec::new(), None, std::cell::OnceCell::new());
+    for (at, (module, dotted)) in modules.into_iter().zip(&dotted).enumerate() {
+        // The functions of the program are those of its own modules too.
+        if at == of_library
+            && let Some(library) = library.filter(|_| at > 0 && out.is_empty() && functions.get().is_none())
+            && !type_errors.iter().any(|error| library.has(error.file))
+        {
+            library.set_right_in(program);
+        }
         let ast = dotted.as_ref().unwrap_or(&module.ast);
         let mut rules = Rules::new((program, &functions), module.file, &module.name, texts[module.file]);
         rules.scratch = scratch;
