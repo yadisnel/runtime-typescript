@@ -25,7 +25,8 @@ fn names(project: &Project, folder: &str) -> Vec<String> {
 #[test]
 fn the_pages_go_to_the_folder_that_is_asked_for() {
     let project = library();
-    assert_eq!(project.rt("doc").code, 0);
+    let ran = project.rt("doc");
+    assert!(ran.code == 0 && ran.err.starts_with("documentation of 1 module in "), "{}", ran.err);
     let pages = ["app.html", "index.html", "search.js", "style.css"];
     assert_eq!(names(&project, ".rt/doc"), pages);
     assert_eq!(project.rt("doc --out site").code, 0);

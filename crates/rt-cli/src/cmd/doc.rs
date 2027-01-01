@@ -86,7 +86,9 @@ fn made(invocation: &Invocation, project: &Project, package: &Package) -> Output
     if invocation.has("--open") && !opened(&first) {
         return Output::error(&format!("`{OPENER}` cannot open `{}`", first.display()), exit::ENVIRONMENT);
     }
-    Output::note(format!("documentation of {} modules in {}\n", package.modules.len(), first.display()))
+    let count = package.modules.len();
+    let noun = if count == 1 { "module" } else { "modules" };
+    Output::note(format!("documentation of {count} {noun} in {}\n", first.display()))
 }
 
 /// What the command writes, by its name in the folder; the first one is what somebody opens.
