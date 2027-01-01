@@ -293,6 +293,10 @@ name = "projects"
 path = "cli/projects.rs"
 
 [[test]]
+name = "documented"
+path = "examples/documented.rs"
+
+[[test]]
 name = "every_example"
 path = "examples/every_example.rs"
 
