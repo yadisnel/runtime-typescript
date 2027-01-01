@@ -10,7 +10,7 @@ use rt_std_net::link::{Limit, Link, random};
 use rt_std_net::wait::Waiters;
 use rt_std_net::{ClientOptions, NetError};
 
-use super::{HTTP1, MAX_CONNECT};
+use super::{HOST, HTTP1, MAX_CONNECT};
 use crate::ws::handshake::{Agreed, KEY, Request as Handshake};
 use crate::ws::{Conn, Event, SendError, Settings, Side, close};
 
@@ -110,10 +110,15 @@ fn unsent(why: SendError) -> NetError {
 async fn shake(link: &Link, target: &Target) -> Result<(Agreed, Vec<u8>), NetError> {
     let handshake = Handshake::new(random::<KEY>()?, target.protocols.clone(), target.compress);
     let usual = if target.is_tls { 443 } else { 80 };
-    let host = if target.port == usual { target.host.clone() } else { format!("{}:{}", target.host, target.port) };
+    let is_host = |(name, _): &&(String, String)| name.eq_ignore_ascii_case(HOST);
+    let host = match target.headers.iter().find(is_host) {
+        Some((_, host)) => host.clone(),
+        None if target.port == usual => target.host.clone(),
+        None => format!("{}:{}", target.host, target.port),
+    };
     let mut request = http1::Request::new("GET", &target.path).header("Host", &host);
     request.headers.extend(handshake.fields());
-    request.headers.extend(target.headers.iter().cloned());
+    request.headers.extend(target.headers.iter().filter(|field| !is_host(field)).cloned());
     link.write(request.encode().map_err(refused)?).await?;
     // The body of an answer that is no WebSocket is not for the program.
     let mut reader = ResponseReader::new(Limits { max_body: MAX_CONNECT, ..Limits::default() });

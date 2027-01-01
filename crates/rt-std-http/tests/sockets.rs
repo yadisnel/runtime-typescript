@@ -5,11 +5,15 @@ use std::net::{TcpListener, TcpStream};
 use std::pin::pin;
 use std::task::{Context, Poll, Waker};
 use std::thread::JoinHandle;
+use std::time::Duration;
 
 use rt_std_http::client::socket::{End, Message, Socket, Target};
 use rt_std_http::ws::{Conn, Event, MAX_MESSAGE, Settings, Side, handshake};
 use rt_std_net::NetError;
 use rt_std_net::link::Limit;
+
+/// The longest wait of a server for what its client writes.
+const LONG: Duration = Duration::from_secs(20);
 
 /// Runs a future that never waits.
 fn run<T>(future: impl Future<Output = T>) -> T {
@@ -23,7 +27,11 @@ fn run<T>(future: impl Future<Output = T>) -> T {
 fn server(serve: impl FnOnce(TcpStream) + Send + 'static) -> (u16, JoinHandle<()>) {
     let listener = TcpListener::bind("127.0.0.1:0").expect("a listener");
     let port = listener.local_addr().expect("an address").port();
-    let thread = std::thread::spawn(move || serve(listener.accept().expect("a connection").0));
+    let thread = std::thread::spawn(move || {
+        let (stream, _) = listener.accept().expect("a connection");
+        stream.set_read_timeout(Some(LONG)).expect("an open connection");
+        serve(stream);
+    });
     (port, thread)
 }
 
@@ -54,6 +62,7 @@ fn echo(mut stream: TcpStream, first: &str) {
     let mut block = [0; 4096];
     while !conn.is_closed() {
         let count = stream.read(&mut block).expect("the client writes");
+        assert!(count > 0, "the client left without an end");
         for event in conn.feed(&block[..count]) {
             match event {
                 Event::Text(text) if text == "end" => conn.close(Some(4000), "bye").expect("an end"),
@@ -120,6 +129,25 @@ fn the_other_side_ends_with_its_code_or_without_a_word() {
     run(socket.send(&text("end"))).expect("an open connection");
     assert_eq!(run(socket.next()), Err(End { code: 4000, reason: "bye".to_owned() }));
     thread.join().expect("a server that ends well");
+}
+
+#[test]
+fn the_program_may_say_the_host() {
+    let (port, thread) = server(|mut stream| {
+        let head = read_head(&mut stream);
+        let hosts: Vec<&str> = head.lines().filter(|line| line.to_ascii_lowercase().starts_with("host:")).collect();
+        assert_eq!(hosts, ["Host: other.test"]);
+    });
+    let target = Target {
+        host: "127.0.0.1".to_owned(),
+        port,
+        path: "/".to_owned(),
+        headers: vec![("host".to_owned(), "other.test".to_owned())],
+        ..Target::default()
+    };
+    // The server leaves without an answer.
+    assert!(run(Socket::connect(&target, MAX_MESSAGE, Limit::after(None))).is_err());
+    thread.join().expect("one host");
 }
 
 #[test]
