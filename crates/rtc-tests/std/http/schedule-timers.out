@@ -1,0 +1,6 @@
+
+rt-test {"kind":"start","name":"has a job that waits","timeout":15000}
+
+rt-test {"kind":"end","name":"has a job that waits","again":false,"ms":50,"problems":[]}
+
+rt-test {"kind":"done","cover":""}
