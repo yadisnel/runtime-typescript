@@ -13,7 +13,7 @@ use rtc_assets::image::Kept;
 use rtc_resolve::provider::MemoryProvider;
 use rtc_swc::ast::{Expr, Lit, Pat, VarDeclarator};
 use rtc_syntax::walk::{Visit, walk_decl, walk_expr, walk_module};
-use rtc_types::APPLICATION;
+use rtc_types::{APPLICATION, Library};
 
 const MANIFEST: &str = "[package]\nname = \"p\"\nversion = \"0.1.0\"\n";
 const GLOBAL: &str = "h1 { top: 1px } h2 { top: 2px } .btn-big { top: 3px } .btn { top: 4px } .late { top: 5px }";
@@ -282,7 +282,10 @@ fn the_pages_of_the_tests_have_the_sheets_that_they_have_in_the_server() {
 fn a_page_waits_for_its_sheets_under_rt_dev() {
     let page = "import \"./a.css\";\nexport default () => <h1>a</h1>;\n";
     let files = [("src/routes/index.tsx", page), ("src/routes/a.css", "h1 { top: 0 }")];
-    assert_eq!(lists(&files, Making::Whole { kept: &Nothing }), [[hint("a"), link("a"), String::new()]]);
+    assert_eq!(
+        lists(&files, Making::Whole { kept: &Nothing, library: &Library::default() }),
+        [[hint("a"), link("a"), String::new()]]
+    );
     assert_eq!(lists(&files, Making::Types), Vec::<Vec<String>>::new());
 }
 

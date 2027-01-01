@@ -22,6 +22,7 @@ use rtc_resolve::provider::SourceProvider;
 use rtc_resolve::rules::{Context, TargetKind, root_folder};
 use rtc_syntax::json::json_module_source;
 use rtc_syntax::parse::{FileKind, parse_file};
+use rtc_types::Library;
 
 use crate::hot::Islands;
 use crate::manifest::Manifest;
@@ -50,7 +51,19 @@ pub enum Making<'k> {
     Whole {
         /// The images of other builds.
         kept: &'k dyn Kept,
+        /// What the builds before left of the check of the standard library.
+        library: &'k Library,
     },
+}
+
+impl<'k> Making<'k> {
+    /// What the builds before left of the check of the standard library.
+    pub(crate) const fn library(self) -> Option<&'k Library> {
+        match self {
+            Self::Whole { library, .. } => Some(library),
+            Self::Types | Self::Files { .. } => None,
+        }
+    }
 }
 
 /// A style sheet of a program, for whoever changes it while the program runs.
@@ -308,7 +321,7 @@ impl Loader<'_> {
             let (kept, widths) = match self.making {
                 Making::Types => return Ok(ImageFacts { width, height, ..ImageFacts::default() }),
                 Making::Files { kept, .. } => (kept, self.uses.widths(id, (width, height))),
-                Making::Whole { kept } => (kept, Vec::new()),
+                Making::Whole { kept, .. } => (kept, Vec::new()),
             };
             let picture = picture(name, bytes, &widths, kept)?;
             let facts = ImageFacts::of(&picture, |name| self.address(name));

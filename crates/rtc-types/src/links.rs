@@ -53,6 +53,14 @@ impl Links {
         matches!(self, Self::Names(..))
     }
 
+    /// Where the specifiers of `file` lead, in a program that has a module graph.
+    pub fn of_file(&self, file: usize) -> Option<&HashMap<String, usize>> {
+        match self {
+            Self::Resolved(of_file, _) => of_file.get(file),
+            Self::Names(..) => None,
+        }
+    }
+
     /// The order in which the module graph says that the files run.
     pub fn order(&self) -> Option<&[usize]> {
         match self {

@@ -17,6 +17,7 @@ use rt_project::trace::Traced;
 use rt_std_http::address::{self, PORT_VARIABLE};
 use rtc_cache::Store;
 use rtc_diag::{Report, Severity, Source, json, terminal};
+use rtc_types::Library;
 
 use crate::args::{Invocation, UsageError};
 use crate::assets::{KeptImages, Placing};
@@ -101,7 +102,7 @@ fn framed(report: &Report, sources: &[Source]) -> Vec<Value> {
 
 /// Builds the project as it is now. The first build of a session is made again when nothing changed, to know what its
 /// pages have.
-fn made(invocation: &Invocation, is_first: bool) -> Result<Made, Wrong> {
+fn made(invocation: &Invocation, is_first: bool, library: &Library) -> Result<Made, Wrong> {
     let project = project(invocation).and_then(|project| ready(invocation, project));
     let project = project.map_err(|error| unread(invocation, error))?;
     let cache = project.root().join(PROJECT_CACHE);
@@ -112,7 +113,7 @@ fn made(invocation: &Invocation, is_first: bool) -> Result<Made, Wrong> {
     if let Some((executable, _)) = records.unchanged().filter(|_| !is_first) {
         return Ok(Made { executable, pages: None, output: Output::default() });
     }
-    deep(|| compiled(invocation, &project, &settings, &records))
+    deep(|| compiled(invocation, (&project, library), &settings, &records))
 }
 
 fn unread(invocation: &Invocation, error: ProjectError) -> Wrong {
@@ -122,11 +123,16 @@ fn unread(invocation: &Invocation, error: ProjectError) -> Wrong {
     }
 }
 
-fn compiled(invocation: &Invocation, project: &Project, settings: &Settings, records: &Records) -> Result<Made, Wrong> {
+fn compiled(
+    invocation: &Invocation,
+    (project, library): (&Project, &Library),
+    settings: &Settings,
+    records: &Records,
+) -> Result<Made, Wrong> {
     let files = Traced::new(&Disk, &records.written);
     let store = Store::new(settings.cache.clone());
     let kept = KeptImages(&store);
-    let making = Making::Whole { kept: &kept };
+    let making = Making::Whole { kept: &kept, library };
     let analysis = analyse_with(project, &[], (Threads::of(invocation.value("--jobs")), making), &files);
     let mut analysis = analysis.map_err(|error| unread(invocation, error))?;
     let report = Report::new(std::mem::take(&mut analysis.found));
@@ -179,6 +185,8 @@ struct Session<'a> {
     kept: Option<u32>,
     /// Whether no build was tried yet.
     is_first: bool,
+    /// What its builds left of the check of the standard library.
+    library: Library,
     /// Whether the page is still to be opened.
     opens: bool,
 }
@@ -205,6 +213,7 @@ impl<'a> Session<'a> {
             pending: Vec::new(),
             kept: None,
             is_first: true,
+            library: Library::default(),
             opens,
         })
     }
@@ -242,7 +251,7 @@ impl<'a> Session<'a> {
         self.hub.building();
         self.pending.extend_from_slice(changed);
         let is_first = std::mem::replace(&mut self.is_first, false);
-        let made = match made(self.invocation, is_first) {
+        let made = match made(self.invocation, is_first, &self.library) {
             Ok(made) => made,
             Err(wrong) => {
                 let _ = wrong.output.print();

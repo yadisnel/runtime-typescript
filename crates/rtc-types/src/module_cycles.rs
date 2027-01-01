@@ -2,7 +2,7 @@
 //! other. No order gives each of them the types of the others, so they are hoisted in rounds: each round reads what the
 //! one before it left, until a round changes nothing.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use rtc_swc::ast::{Decl, Module, ModuleDecl, ModuleItem, Stmt};
 use rtc_swc::common::{BytePos, Span};
@@ -195,25 +195,33 @@ fn imported(links: &Links, modules: &[Option<Module>], index: usize) -> Vec<usiz
     written.chain(types).collect()
 }
 
-/// The groups of the library that lead to nothing of the program, and then the other ones, both in the order of `groups`.
+/// The groups of the library that lead to nothing of the program, and then the other ones in the order of `groups`. The
+/// order of the first ones depends on nothing that the program has.
 pub(crate) fn library_first(
     checker: &Checker,
     modules: &[Option<Module>],
     groups: Vec<Vec<usize>>,
 ) -> (Vec<Vec<usize>>, Vec<Vec<usize>>) {
-    let mut of_library = HashSet::new();
-    groups.into_iter().partition(|group| {
+    let mut of_library: HashMap<usize, Vec<usize>> = HashMap::new();
+    let mut own = Vec::new();
+    for group in groups {
+        let imported = |index: &usize| imported(&checker.links, modules, *index);
+        let imports: Vec<(usize, Vec<usize>)> = group.iter().map(|index| (*index, imported(index))).collect();
         // Each group comes after those it imports.
-        let is_known = |index: &usize| group.contains(index) || of_library.contains(index);
-        let is_first = group.iter().all(|index| {
-            checker.modules[*index].name.starts_with(LIBRARY)
-                && imported(&checker.links, modules, *index).iter().all(is_known)
-        });
-        if is_first {
-            of_library.extend(group.iter().copied());
+        let is_known = |index: &usize| group.contains(index) || of_library.contains_key(index);
+        let is_first = |(index, imports): &(usize, Vec<usize>)| {
+            checker.modules[*index].name.starts_with(LIBRARY) && imports.iter().all(is_known)
+        };
+        if imports.iter().all(is_first) {
+            of_library.extend(imports);
+        } else {
+            own.push(group);
         }
-        is_first
-    })
+    }
+    let alone = (0..modules.len()).map(|index| of_library.get(&index).cloned().unwrap_or_default()).collect();
+    let mut library = groups_of(alone);
+    library.retain(|group| of_library.contains_key(&group[0]));
+    (library, own)
 }
 
 /// The groups of the modules that import each other, given what each one imports.

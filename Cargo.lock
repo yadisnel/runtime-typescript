@@ -435,6 +435,8 @@ dependencies = [
  "rtc-content",
  "rtc-diag",
  "rtc-hints",
+ "rtc-ir",
+ "rtc-lower",
  "rtc-resolve",
  "rtc-sql",
  "rtc-swc",

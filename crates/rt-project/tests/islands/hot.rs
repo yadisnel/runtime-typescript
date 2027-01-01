@@ -6,6 +6,7 @@ use rt_project::hot::{Islands, Place};
 use rt_project::pool::{Threads, deep};
 use rt_project::{manifest, project};
 use rtc_resolve::provider::MemoryProvider;
+use rtc_types::Library;
 
 use crate::{MANIFEST, Nothing, add_files, built, found, root};
 
@@ -41,7 +42,7 @@ fn hot(changed: &[(&str, &str)]) -> Analysis {
     add_files(&mut provider, &root().join("std"), &project::toolchain().join("std"));
     let manifest = manifest::read(MANIFEST, 0).expect("a right manifest");
     let project = project::Project { folder: "/p".into(), manifest };
-    let making = (Threads(2), Making::Whole { kept: &Nothing });
+    let making = (Threads(2), Making::Whole { kept: &Nothing, library: &Library::default() });
     let analysis = deep(|| analyse_with(&project, &[], making, &provider).expect("a project"));
     assert_eq!(found(&analysis), []);
     analysis

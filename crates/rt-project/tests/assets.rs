@@ -11,6 +11,7 @@ use rt_project::pool::{Threads, deep};
 use rt_project::project::Project;
 use rtc_assets::image::Kept;
 use rtc_diag::Code;
+use rtc_types::Library;
 
 const MANIFEST: &str = "[package]\nname = \"a\"\nversion = \"1.0.0\"\n";
 
@@ -392,7 +393,7 @@ fn rt_dev_serves_the_files_as_they_are() {
         ("src/card.module.css", b".card { top: 0 }"),
     ];
     let folder = Folder::new("whole", &files);
-    let built = folder.built_as(Making::Whole { kept: &Nothing });
+    let built = folder.built_as(Making::Whole { kept: &Nothing, library: &Library::default() });
     assert_eq!(told(&built), [""; 0]);
     let of = |name: &str| built.assets.outputs.iter().find(|output| output.name.starts_with(name)).expect("a file");
     assert_eq!((&of("logo.").plain, &of("font.").plain), (&logo, &font));

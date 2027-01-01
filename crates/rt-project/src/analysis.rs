@@ -20,7 +20,7 @@ use rtc_resolve::rules::{Context, Root, TargetKind};
 use rtc_resolve::scripts::misplaced;
 use rtc_resolve::still::StillRoute;
 use rtc_sql::records::Records;
-use rtc_types::{Checked, File, Linked, QueryRows, SCRIPT, check_queried};
+use rtc_types::{Checked, File, Library, Linked, QueryRows, SCRIPT, check_queried};
 
 use crate::assets::{self, Assets, Loaded, Making};
 use crate::content::{self, Content, Places};
@@ -222,7 +222,8 @@ pub(crate) fn built(
     let stills = router.as_ref().map(|router| router.still.clone()).unwrap_or_default();
     let rules = router.as_ref().and_then(|router| router.worker.clone());
     let records = records_of(project)?;
-    let (graph, Typed { mut checked, ids: typed, origins }) = with_rows(graph, &mut sources, router, &records);
+    let (graph, Typed { mut checked, ids: typed, origins }) =
+        with_rows(graph, &mut sources, router, (&records, making.library()));
     found.extend(of_checks(&mut checked, &typed, &origins, &broken));
     let text_of = |file: usize| Written { name: name(&graph, typed[file]), text: &sources[typed[file]].text };
     let own = own_files(&graph, &typed);
@@ -471,13 +472,18 @@ struct Typed {
 
 /// Checks the types of a program. The queries that write no type for their rows take that of their records, and which
 /// ones they are is known once the program has types, so a program with such a query is checked twice.
-fn with_rows(mut graph: Graph, sources: &mut Vec<Source>, router: Option<Router>, records: &Records) -> (Graph, Typed) {
+fn with_rows(
+    mut graph: Graph,
+    sources: &mut Vec<Source>,
+    router: Option<Router>,
+    (records, library): (&Records, Option<&Library>),
+) -> (Graph, Typed) {
     if records.is_empty() {
-        let typed = check(&mut graph, sources, router, &QueryRows::new());
+        let typed = check(&mut graph, sources, router, (&QueryRows::new(), library));
         return (graph, typed);
     }
     let before: Vec<_> = graph.modules.iter().map(|module| module.program.clone()).collect();
-    let Typed { checked, ids, origins } = check(&mut graph, sources, router.clone(), &QueryRows::new());
+    let Typed { checked, ids, origins } = check(&mut graph, sources, router.clone(), (&QueryRows::new(), library));
     let analysis = Analysis {
         found: Vec::new(),
         sources: std::mem::take(sources),
@@ -499,12 +505,17 @@ fn with_rows(mut graph: Graph, sources: &mut Vec<Source>, router: Option<Router>
     for (module, program) in graph.modules.iter_mut().zip(before) {
         module.program = program;
     }
-    let typed = check(&mut graph, sources, router, &rows);
+    let typed = check(&mut graph, sources, router, (&rows, library));
     (graph, typed)
 }
 
 /// Checks the modules the graph has parsed, with the types of the rows of the queries that write none.
-fn check(graph: &mut Graph, sources: &[Source], router: Option<Router>, rows: &QueryRows) -> Typed {
+fn check(
+    graph: &mut Graph,
+    sources: &[Source],
+    router: Option<Router>,
+    (rows, library): (&QueryRows, Option<&Library>),
+) -> Typed {
     let typed = |module: &GraphModule| {
         matches!(module.kind, TargetKind::Source | TargetKind::Declaration) || module.program.is_some()
     };
@@ -527,7 +538,7 @@ fn check(graph: &mut Graph, sources: &[Source], router: Option<Router>, rows: &Q
         .collect();
     let router = router.map(|router| typed_router(router, &place));
     let order = graph.order.iter().filter_map(|id| place.get(id).copied()).collect();
-    let mut checked = check_queried(program, RT_ENV, router.as_ref(), rows, order);
+    let mut checked = check_queried(program, RT_ENV, router.as_ref(), rows, order, library);
     // What comes after the checker says where a module is in the project.
     // The module of the error classes, which the checker adds after them, has its own name.
     for module in &mut checked.program.modules {

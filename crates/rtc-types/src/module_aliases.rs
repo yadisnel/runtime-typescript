@@ -90,9 +90,9 @@ impl Aliases {
 
 impl Checker {
     /// TS2303 at each import and each listed export whose name comes back to itself through the program's modules.
-    pub(crate) fn check_alias_cycles(&mut self, modules: &[Option<Module>]) {
+    pub(crate) fn check_alias_cycles(&mut self, modules: &[Option<Module>], is_checked: impl Fn(usize) -> bool) {
         let mut aliases = Aliases::default();
-        for (index, ast) in modules.iter().enumerate() {
+        for (index, ast) in modules.iter().enumerate().filter(|(index, _)| is_checked(*index)) {
             let Some(ast) = ast else { continue };
             aliases.collect(index, ast, |src| self.links.target(index, &src.value.to_string_lossy()));
         }
@@ -105,14 +105,14 @@ impl Checker {
                 self.declared.circular_aliases.insert((alias.module, at.lo));
             }
         }
-        self.check_alias_types(modules, &aliases);
+        self.check_alias_types(modules, &aliases, is_checked);
         self.file = file;
     }
 
     /// TS2456 at each type alias made of itself through the aliases of other modules.
-    fn check_alias_types(&mut self, modules: &[Option<Module>], aliases: &Aliases) {
+    fn check_alias_types(&mut self, modules: &[Option<Module>], aliases: &Aliases, is_checked: impl Fn(usize) -> bool) {
         let mut parts: HashMap<AliasName, (Span, Vec<AliasName>)> = HashMap::new();
-        for (module, ast) in modules.iter().enumerate() {
+        for (module, ast) in modules.iter().enumerate().filter(|(module, _)| is_checked(*module)) {
             for alias in ast.iter().flat_map(|ast| &ast.body).filter_map(type_alias) {
                 let mut names = Vec::new();
                 crate::circular::made_of(&alias.type_ann, &mut names);

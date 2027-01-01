@@ -13,6 +13,7 @@ use rtc_syntax::parse::{FileKind, parse_file};
 pub use application::{APPLICATION, HANDLE, Origin, Router, wrong_parameter};
 pub use enum_constants::{is_number_name, number_text};
 pub use functions::{ANSWERS, FUNCTIONS};
+pub use kept_library::Library;
 pub use lang::{text_of, written_text};
 pub use lang_classes::interfaces as library_interfaces;
 use library::ERRORS;
@@ -128,6 +129,7 @@ pub mod jsx;
 pub mod jsx_calls;
 pub mod jsx_html;
 mod jsx_tree;
+mod kept_library;
 mod kept_values;
 mod key_tests;
 mod keys;
@@ -172,6 +174,7 @@ mod method_writes;
 mod missing_names;
 mod module_aliases;
 mod module_cycles;
+mod module_passes;
 mod module_values;
 mod modules;
 mod namespaces;
@@ -340,7 +343,7 @@ pub fn check_linked(program: Vec<Linked<'_>>, environment: &str) -> Checked {
 /// When `environment` or the text of `router` does not parse.
 #[must_use]
 pub fn check_routed(program: Vec<Linked<'_>>, environment: &str, router: Option<&Router>) -> Checked {
-    check_in_order(program, environment, router, (&QueryRows::new(), None))
+    check_in_order(program, (environment, &QueryRows::new()), (router, None), None)
 }
 
 /// The types of the rows that a database gives to the queries that write none, by the file and the first byte of each
@@ -349,7 +352,7 @@ pub type QueryRows = HashMap<(usize, u32), String>;
 
 /// The same as [`check_routed`] with the types of the rows of the queries, for a program whose modules run in `order`,
 /// which is that of the module graph. It has the modules that the settings of the project bring too, which no text
-/// imports.
+/// imports. With `library`, what another check left there of the library is used when it is the same.
 ///
 /// # Panics
 ///
@@ -361,19 +364,24 @@ pub fn check_queried(
     router: Option<&Router>,
     rows: &QueryRows,
     order: Vec<usize>,
+    library: Option<&Library>,
 ) -> Checked {
-    check_in_order(program, environment, router, (rows, Some(order)))
+    check_in_order(program, (environment, rows), (router, library), Some(order))
 }
+
+/// What a program has around its modules: the declarations and the rows of its queries, its router and what other checks
+/// left of the library.
+type Around<'a, 'r> = (Option<(&'a str, &'a QueryRows)>, Option<&'r Router>, Option<&'a Library>);
 
 fn check_in_order(
     program: Vec<Linked<'_>>,
-    environment: &str,
-    router: Option<&Router>,
-    (rows, order): (&QueryRows, Option<Vec<usize>>),
+    environment: (&str, &QueryRows),
+    (router, library): (Option<&Router>, Option<&Library>),
+    order: Option<Vec<usize>>,
 ) -> Checked {
     let files: Vec<File<'_>> = program.iter().map(|linked| linked.file).collect();
     let (modules, imports) = program.into_iter().map(|linked| (linked.module, linked.imports)).unzip();
-    check_with_links(&files, modules, Links::Resolved(imports, order), (Some((environment, rows)), router))
+    check_with_links(&files, modules, Links::Resolved(imports, order), (Some(environment), router, library))
 }
 
 /// The module of a file: a declaration file for a name ending in `.d.ts`, TSX for `.tsx`; `None` with a syntax error.
@@ -407,49 +415,7 @@ fn unused_directives(written: &[File<'_>], found: &[Diagnostic]) -> Vec<Diagnost
 /// Checks the modules of a program already parsed, one per file.
 pub(crate) fn check_parsed(files: &[File<'_>], modules: Vec<Option<rtc_swc::ast::Module>>) -> Checked {
     let links = Links::of_names(files.iter().map(|file| file.name.replace('\\', "/")).collect());
-    check_with_links(files, modules, links, (None, None))
-}
-
-/// Hoists and checks the modules, except those of `late`; each comes after those it imports. Those of the library end
-/// before the first one of the program starts, so nothing that the program writes changes what they leave.
-fn check_modules(checker: &mut binder::Checker, modules: &[Option<rtc_swc::ast::Module>], late: &[usize]) {
-    // Hoisting first, dependencies before the modules that import them, so a module's imports are bound before
-    // its signatures name what they import.
-    checker.check_alias_cycles(modules);
-    let mut hoisted = vec![false; modules.len()];
-    let mut groups = module_cycles::hoisting_groups(&checker.links, modules);
-    // Any module may name the error classes, which name nothing of theirs.
-    if let Some(errors) = checker.declared.errors {
-        groups.retain(|group| *group != [errors]);
-        groups.insert(0, vec![errors]);
-    }
-    groups.retain(|group| !group.iter().any(|index| late.contains(index)));
-    let (library, own) = module_cycles::library_first(checker, modules, groups);
-    check_groups(checker, modules, &library, &mut hoisted);
-    check_groups(checker, modules, &own, &mut hoisted);
-}
-
-fn check_groups(
-    checker: &mut binder::Checker,
-    modules: &[Option<rtc_swc::ast::Module>],
-    groups: &[Vec<usize>],
-    hoisted: &mut [bool],
-) {
-    for group in groups {
-        checker.hoist_group(group, modules, hoisted);
-    }
-    let order: Vec<usize> = groups.concat();
-    // Every import is bound before the first module is checked, and each module comes after those it imports.
-    for pass in [binder::Checker::bind_other_imports, binder::Checker::check_module, binder::Checker::check_sent_values]
-    {
-        for index in order.iter().copied() {
-            checker.enter_module(index);
-            if let Some(module) = &modules[index] {
-                pass(checker, module);
-            }
-            checker.leave_module();
-        }
-    }
+    check_with_links(files, modules, links, (None, None, None))
 }
 
 /// Writes the module of the server functions, whose place is `late.functions`, and checks it and the application, which
@@ -472,7 +438,7 @@ fn check_functions<'t>(
     modules[functions] = parse(&files[functions]);
     // Every other module is hoisted by now.
     let mut hoisted: Vec<bool> = (0..modules.len()).map(|index| !late.contains(&index)).collect();
-    check_groups(checker, modules, &late.map(|index| vec![index]), &mut hoisted);
+    module_passes::check_groups(checker, modules, &late.map(|index| vec![index]), &mut hoisted);
     ir::ServerFunctions { text: text.clone(), all, forms }
 }
 
@@ -533,7 +499,7 @@ fn check_with_links(
     files: &[File<'_>],
     modules: Vec<Option<rtc_swc::ast::Module>>,
     links: Links,
-    around: (Option<(&str, &QueryRows)>, Option<&Router>),
+    around: Around<'_, '_>,
 ) -> Checked {
     let mut read = files.iter().zip(&modules).filter(|(file, _)| file.text.contains('@'));
     if !read.any(|(_, module)| module.as_ref().is_some_and(decorated::has_decorators)) {
@@ -551,7 +517,7 @@ fn check_with_links(
     }
     let modules = plain.iter().map(parse).collect();
     let rows = around.0.map_or_else(QueryRows::new, |(_, rows)| moved(rows, &rewritten));
-    let around = (around.0.map(|(environment, _)| (environment, &rows)), around.1);
+    let around = (around.0.map(|(environment, _)| (environment, &rows)), around.1, around.2);
     let mut again = check_texts(&plain, modules, links, around, false);
     if let Some(wrong) = again.diagnostics.first() {
         // The lowering names the decorators of a program that still has them, with this.
@@ -591,7 +557,7 @@ fn check_texts<'r>(
     files: &[File<'r>],
     mut modules: Vec<Option<rtc_swc::ast::Module>>,
     links: Links,
-    (environment, router): (Option<(&str, &QueryRows)>, Option<&'r Router>),
+    (environment, router, library): Around<'_, 'r>,
     is_strict: bool,
 ) -> Checked {
     let mut checker = binder::Checker::new(0);
@@ -601,13 +567,13 @@ fn check_texts<'r>(
     let written = files.len();
     let (application, between) = join_toolchain(&mut checker, &mut files, &mut modules, router);
     checker.modules = files.iter().map(module_info).collect();
-    if let Some((text, rows)) = environment {
+    if let Some((text, _)) = environment {
         checker.declare_environment(text);
-        checker.declare_query_rows(rows);
     }
     checker.record_value_types();
     let late = between.map(|between| [between.file, between.caller]);
-    check_modules(&mut checker, &modules, late.as_ref().map_or(&[], |late| late));
+    let rows = environment.map(|(_, rows)| rows);
+    module_passes::check(&mut checker, &modules, late.as_ref().map_or(&[], |late| late), (library, rows));
     let functions = between.map(|own| check_functions(&mut checker, &mut files, &mut modules, own, &text_of_functions));
     checker.report_deferred_reads();
     checker.settle_elements();
