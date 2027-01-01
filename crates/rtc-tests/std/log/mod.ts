@@ -1,4 +1,4 @@
-// The exports of `rt:log` as its contracts declare them, for the programs of the suites until `std/log` exists.
+// The exports of `rt:log` as its contracts declare them, for the programs of the type suites.
 
 export declare const log: Logger;
 
