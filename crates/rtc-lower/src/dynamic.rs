@@ -95,6 +95,17 @@ enum Key {
     Text(Value),
 }
 
+impl Key {
+    /// Whether a list may have an element with this key: a name that the program writes, as `"cause"`, is no index.
+    fn may_be_index(&self) -> bool {
+        match self {
+            Self::Written(name) => name.parse::<u32>().is_ok_and(|index| index.to_string() == *name),
+            Self::Text(_) => true,
+            Self::Symbol(_) => false,
+        }
+    }
+}
+
 impl ModuleCx<'_> {
     /// Whether an object that `JSON.parse` made may be of one of the types `receivers`.
     pub fn admits_dynamic(&self, receivers: &[TypeId]) -> bool {
@@ -455,15 +466,13 @@ impl FunctionCx<'_, '_> {
 
     /// Whether a list of `length` elements has `key`: the index of one, or a member of every array.
     fn has_index(&mut self, length: Value, key: &Key, span: Span) -> Lower<Value> {
+        if !key.may_be_index() {
+            return Ok(self.has_known_key(key, &OF_EVERY_ARRAY));
+        }
+        let Some(text) = self.text_of_key(key) else { return Ok(self.boolean(false)) };
         let (join, out) = self.join(Type::I1);
         self.known_keys(key, &OF_EVERY_ARRAY, join);
         self.known_keys(key, &OF_EVERY_OBJECT, join);
-        let Some(text) = self.text_of_key(key) else {
-            let none = self.boolean(false);
-            self.body.jump_with(join, none);
-            self.body.go_to(join);
-            return Ok(out);
-        };
         // An index is the text of a whole number below the length.
         let number = self.number_of(text, &[], span)?;
         let at = self.whole(number);
@@ -504,15 +513,27 @@ impl FunctionCx<'_, '_> {
             self.body.jump_with(join, found);
             self.body.go_to(other);
         }
-        // An object of no shape of the program: a list, or one of the library.
+        let found = self.library_object_has_key(object, key, of.1)?;
+        self.body.jump_with(join, found);
+        self.body.go_to(join);
+        Ok(out)
+    }
+
+    /// Whether `object`, of no shape of the program, has the property `key`: it is a list, or one of the library.
+    fn library_object_has_key(&mut self, object: Value, key: &Key, span: Span) -> Lower<Value> {
+        let (join, out) = self.join(Type::I1);
         let (list, other) = (self.body.block(), self.body.block());
         let is_list = self.is_list_object(object);
         self.body.branch(is_list, list, other);
         self.body.go_to(list);
-        let object = self.cast(object, &Type::Ptr);
-        let elements = self.unknown_list(object);
-        let length = self.length(elements);
-        let found = self.has_index(length, key, of.1)?;
+        let found = if key.may_be_index() {
+            let object = self.cast(object, &Type::Ptr);
+            let elements = self.unknown_list(object);
+            let length = self.length(elements);
+            self.has_index(length, key, span)?
+        } else {
+            self.has_known_key(key, &OF_EVERY_ARRAY)
+        };
         self.body.jump_with(join, found);
         self.body.go_to(other);
         let (promise, neither) = (self.body.block(), self.body.block());
