@@ -132,7 +132,9 @@ Checks that nothing follows the value.
 extern "C" fn rt_json_read_back(reader: *mut u8, mark: i64, depth: i64);
 ```
 
-Takes a reader back to where it had `mark` marks before it and `depth` arrays and objects open.
+Takes a reader back to where it had `mark` marks before it and `depth` arrays and objects open. Once it has read again
+256 times the bytes of the text, and 1 MiB at least, the next function that reads throws a `SyntaxError` with the code
+`ERR_JSON_UNION`.
 
 ### `rt_json_read_unknown`
 
@@ -150,7 +152,7 @@ extern "C-unwind" fn rt_json_read_paths(text: *mut u8, reader: *mut u8, places: 
 
 The JSON pointers (RFC 6901) of `places`, an array of strings. Each one has the digits of how many marks were before a
 value, the word 0 of `reader` before it was read, and the end that goes after its pointer. The result is an array of
-strings.
+strings. A key or a place that would make a pointer longer than 1,024 bytes is `…` in it.
 
 ### `rt_json_read_unique`
 

@@ -18,7 +18,8 @@ use crate::decimal::Decimal;
 use crate::decimal_entry;
 use crate::decimal_math::parse;
 use crate::entry::{DONE, EntryPoint, named, object, or_throw, thrown};
-use crate::fail::{memory_error, string_error};
+use crate::error::ErrorClass;
+use crate::fail::{error, memory_error, string_error};
 use crate::json_entry::{Failure, read_value, syntax_error};
 use crate::json_paths::{paths_of, without_repeated};
 use crate::object::kind;
@@ -28,11 +29,18 @@ use crate::unwind::{FAILED, Words, throwing};
 
 /// The elements of an array of `i64`.
 const LONGS: (u32, u32) = (kind::RAW, 8);
-/// The words of the state, of the last value read and of the number of marks. The marks go after them, two in a word.
+/// The words of the state, of the last value read, of the number of marks, of the bytes of the text and of how many of
+/// them were read again. The marks go after them, two in a word.
 const STATE: usize = size_of::<State>() / 8;
 const VALUE: usize = STATE;
 const COUNT: usize = STATE + 1;
-const MARKS: usize = STATE + 2;
+const LENGTH: usize = STATE + 2;
+const AGAIN: usize = STATE + 3;
+const MARKS: usize = STATE + 4;
+/// How many bytes of a text a decoder may read again to try the members of its unions: this many for each byte of the
+/// text, or [`LEAST_AGAIN`] for a short one. A union inside its own members doubles what is read at each level.
+const MOST_AGAIN: usize = 256;
+const LEAST_AGAIN: usize = 1 << 20;
 
 /// What a function that reads a scalar says of it.
 const THROWS: i64 = 0;
@@ -49,7 +57,24 @@ const NO_NAME: i64 = 1;
 struct Held<'a> {
     state: &'a mut State,
     value: &'a mut i64,
+    /// The bytes that were read again.
+    again: &'a mut i64,
+    /// The bytes of the text.
+    length: usize,
     marks: &'a [u32],
+}
+
+impl Held<'_> {
+    /// The byte where the value after `mark` marks starts.
+    fn byte_at(&self, mark: usize) -> usize {
+        self.marks.get(mark).map_or(self.length, |byte| *byte as usize)
+    }
+
+    /// Whether the decoder read the text again too many times.
+    fn is_tired(&self) -> bool {
+        let most = self.length.saturating_mul(MOST_AGAIN).max(LEAST_AGAIN);
+        usize::try_from(*self.again).is_ok_and(|again| again > most)
+    }
 }
 
 /// The reader that `array` holds.
@@ -67,6 +92,8 @@ unsafe fn held<'a>(array: *mut u8) -> Held<'a> {
         Held {
             state: &mut *words.cast::<State>(),
             value: &mut *words.add(VALUE),
+            again: &mut *words.add(AGAIN),
+            length: usize::try_from(words.add(LENGTH).read()).unwrap_or(0),
             marks: std::slice::from_raw_parts(words.add(MARKS).cast::<u32>(), count),
         }
     }
@@ -84,6 +111,11 @@ unsafe fn reading<'a, T>(
 ) -> T {
     // SAFETY: the caller's contract.
     let (text, held) = unsafe { (bytes(object(text)), held(array)) };
+    if held.is_tired() {
+        let message = "JSON: a union whose types no property tells apart reads the text too many times";
+        thrown(error(ErrorClass::Syntax, "ERR_JSON_UNION", message));
+        return failed;
+    }
     match read(&mut Reader::over(text, held.marks, held.state), held.value) {
         Ok(found) => found,
         Err(failure) => {
@@ -120,6 +152,7 @@ unsafe extern "C" fn open(text: *mut u8, array: *mut u8) -> usize {
         first.write_bytes(0, words);
         first.cast::<State>().write(State::default());
         first.add(COUNT).write(i64::try_from(marks.len()).unwrap_or(i64::MAX));
+        first.add(LENGTH).write(i64::try_from(text.len()).unwrap_or(i64::MAX));
         first.add(MARKS).cast::<u32>().copy_from_nonoverlapping(marks.as_ptr(), marks.len());
         array.length = length;
     }
@@ -357,7 +390,10 @@ fn decimal_of(reader: &mut Reader<'_, &mut State>) -> Result<Option<Decimal>, Sy
 pub unsafe extern "C" fn rt_json_read_back(reader: *mut u8, mark: i64, depth: i64) {
     // SAFETY: the contract of this function.
     let held = unsafe { held(reader) };
-    held.state.go_back(usize::try_from(mark).unwrap_or(0), usize::try_from(depth).unwrap_or(0));
+    let mark = usize::try_from(mark).unwrap_or(0);
+    let again = held.byte_at(held.state.mark()).saturating_sub(held.byte_at(mark));
+    *held.again = held.again.saturating_add(i64::try_from(again).unwrap_or(i64::MAX));
+    held.state.go_back(mark, usize::try_from(depth).unwrap_or(0));
 }
 
 throwing! {
@@ -399,8 +435,8 @@ throwing! {
     fn rt_json_read_key(text: *mut u8, reader: *mut u8, region: u8) -> *mut u8 = key;
 }
 throwing! {
-    /// Reads the key of an entry and gives its place in `names` plus 2; 1 when it is none of them. `names` has a name in
-    /// each line, in which a line feed is `\n` and a backslash is `\\`.
+    /// Reads the key of an entry and gives its place in `names` plus 2; 1 when it is none of them. `names` has a name
+    /// in each line, in which a line feed is `\n` and a backslash is `\\`.
     fn rt_json_read_place(text: *mut u8, reader: *mut u8, names: *mut u8) -> i64 = place;
 }
 throwing! {
@@ -427,8 +463,8 @@ throwing! {
     fn rt_json_read_unique(text: *mut u8, reader: *mut u8, region: u8) -> *mut u8 = unique;
 }
 throwing! {
-    /// 1 when the next value, a number or a string, writes a value of `decimal`, and 3 when it does not. It stays before
-    /// the value.
+    /// 1 when the next value, a number or a string, writes a value of `decimal`, and 3 when it does not. It stays
+    /// before the value.
     fn rt_json_read_is_decimal(text: *mut u8, reader: *mut u8) -> i64 = is_decimal;
 }
 throwing! {

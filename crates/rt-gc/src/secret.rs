@@ -21,6 +21,23 @@ pub(crate) unsafe fn wipe(start: NonNull<u8>, len: usize) {
 }
 
 impl Heap {
+    /// Whether the memory of `object` is overwritten when it is freed, as [`Heap::mark_secret`] says; for one of an
+    /// arena, whether that of its arena is.
+    ///
+    /// # Safety
+    ///
+    /// `object` is a live object of this core.
+    #[must_use]
+    pub unsafe fn is_secret(object: NonNull<u8>) -> bool {
+        // SAFETY: the caller's contract.
+        let of_object = unsafe { header(object) };
+        match of_object.region() {
+            Region::Heap => of_object.has(Flags::SECRET),
+            Region::Arena => Arena::has_secret(object.as_ptr()),
+            Region::ReadOnly | Region::Stack => false,
+        }
+    }
+
     /// Marks `object`: its memory is zero from the moment the collector frees it, its arena ends or the core stops. One
     /// in read-only memory or in the frame of a function stays as it is.
     ///

@@ -7,26 +7,30 @@ use crate::common::Core;
 use crate::frames::caught;
 use rt_abi::array::Array;
 use rt_abi::clone_entry::rt_clone_list;
-use rt_abi::entry::{rt_alloc_array, rt_object_is_made, rt_string_from_utf8};
+use rt_abi::entry::{rt_alloc_array, rt_array_grow, rt_array_kept, rt_object_is_made, rt_string_from_utf8};
 use rt_abi::error::ErrorObject;
 use rt_abi::object::kind;
+use rt_abi::smp_entry::{Host, receive, rt_core_send, rt_core_take, set_host};
 use rt_abi::string_object::bytes;
 use rt_abi::value_entry::{rt_value_key, rt_value_size};
 use rt_abi::{HELD_UNION, LIST};
-use rt_gc::header::{Header, Region};
+use rt_gc::header::{Flags, Header, Region};
 use rt_gc::object::header;
 use rt_gc::type_info::{HELD_CLOSURE, HELD_POINTER};
 use rt_gc::{Arena, CollectKind, Heap, RootHandle, TypeInfo};
 
 const HEAP: u8 = 0;
 const ARENA: u8 = 1;
+const U8: u32 = 1 << 1;
 const F64: u32 = 1 << 8;
 /// The arrays of nodes, the nodes and the promises of a program.
 const NODES: u32 = 304;
+/// Those of bytes.
+const BYTES: u32 = 305;
 const NODE: u32 = 320;
 const PROMISE: u32 = 321;
 static TYPES: &[u32] = &[
-    3,
+    4,
     NODES,
     32 | LIST,
     1,
@@ -34,6 +38,13 @@ static TYPES: &[u32] = &[
     2,
     8,
     HELD_POINTER,
+    BYTES,
+    32 | LIST,
+    1,
+    25,
+    2,
+    1,
+    U8,
     NODE,
     56,
     4,
@@ -299,4 +310,60 @@ fn a_promise_is_no_part_of_a_key() {
     assert_eq!(text(error.code), "ERR_NOT_SENDABLE");
     // SAFETY: a live array.
     assert_eq!(unsafe { rt_value_size(array) }, 0);
+}
+
+/// An array of four bytes that are of a key.
+fn secret(region: u8) -> *mut u8 {
+    // SAFETY: a type of the program; the array has room for the bytes.
+    unsafe {
+        let made = rt_alloc_array(BYTES, kind::RAW, 1, 4, region);
+        let array = array_object(made).cast::<Array>().as_mut();
+        array.elements.write_bytes(7, 4);
+        array.length = 4;
+        Heap::mark_secret(array.buffer().expect("the bytes").cast());
+        made
+    }
+}
+
+/// Whether the bytes of `array`, one of the heap, are erased when they are freed.
+fn is_erased_later(array: *mut u8) -> bool {
+    // SAFETY: a live array with bytes.
+    unsafe { header(array_object(array).cast::<Array>().as_ref().buffer().expect("the bytes").cast()) }
+        .has(Flags::SECRET)
+}
+
+#[test]
+fn the_bytes_of_a_key_are_erased_wherever_they_are_copied() {
+    let _core = start();
+    let first = secret(HEAP);
+    let _first = Heap::root(array_object(first));
+    let (made, _made) = list(first, HEAP);
+    // SAFETY: live arrays, which the roots keep; nothing collects after the last one.
+    unsafe {
+        array_object(made).cast::<Array>().as_mut().length = 0;
+        let copy = rt_clone_list(made, first);
+        assert!(copy != first && is_erased_later(copy), "a copy");
+        rt_array_grow(first, kind::RAW, 1, 64);
+        assert!(is_erased_later(first), "with more room");
+        let _arena = Arena::enter();
+        assert!(is_erased_later(rt_array_kept(secret(ARENA))), "out of the arena");
+        let plain = rt_alloc_array(BYTES, kind::RAW, 1, 4, HEAP);
+        rt_array_grow(plain, kind::RAW, 1, 64);
+        assert!(!is_erased_later(plain), "what is no key");
+    }
+}
+
+#[test]
+fn the_bytes_of_a_key_are_erased_in_another_core() {
+    let _core = start();
+    set_host(Host { id: || 0, count: || 1, send: |_, parcel| receive(parcel, || panic!("nothing waits")) });
+    let sent = secret(HEAP);
+    let _sent = Heap::root(array_object(sent));
+    let (made, _made) = list(sent, HEAP);
+    // SAFETY: as above.
+    unsafe {
+        array_object(made).cast::<Array>().as_mut().length = 0;
+        rt_core_send(sent, 0);
+        assert!(is_erased_later(rt_core_take(made)));
+    }
 }

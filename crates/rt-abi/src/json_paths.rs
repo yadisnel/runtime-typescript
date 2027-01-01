@@ -7,6 +7,11 @@ use std::ops::Range;
 
 use rt_std_json::{Kind, Reader, State, SyntaxError, Writer};
 
+/// The bytes of a pointer. A part that would make it longer is written as [`CUT`]: a text with a long key and many
+/// values that are wrong inside would have the key once for each of them.
+const MOST_BYTES: usize = 1024;
+const CUT: &[u8] = "/…".as_bytes();
+
 /// A part of a path: a key, or a place in an array.
 enum Part {
     Key(Vec<u8>),
@@ -24,7 +29,7 @@ pub(crate) fn paths_of(text: &[u8], marks: &[u32], wanted: &[(usize, &[u8])]) ->
     let mut open: Vec<Part> = Vec::new();
     loop {
         while let Some(at) = order.pop_if(|at| wanted[*at].0 <= reader.place().0) {
-            paths[at] = open.iter().flat_map(written).chain(wanted[at].1.iter().copied()).collect();
+            paths[at] = pointer(&open, wanted[at].1);
         }
         if order.is_empty() {
             return Ok(paths);
@@ -62,6 +67,20 @@ fn pass(open: &mut [Part]) {
     }
 }
 
+/// The pointer of the value inside `open`, with `end` after it.
+fn pointer(open: &[Part], end: &[u8]) -> Vec<u8> {
+    let mut out = Vec::new();
+    for part in open {
+        let room = MOST_BYTES.saturating_sub(out.len());
+        // A long key is not even copied.
+        let is_long = matches!(part, Part::Key(key) if key.len() >= room);
+        let text = if is_long { CUT.to_vec() } else { written(part) };
+        out.extend(if text.len() > room { CUT } else { &text });
+    }
+    out.extend(end);
+    out
+}
+
 /// The text of `part` in a pointer.
 fn written(part: &Part) -> Vec<u8> {
     let mut out = vec![b'/'];
@@ -95,8 +114,8 @@ struct Entries<'a> {
     places: HashMap<Cow<'a, [u8]>, usize>,
 }
 
-/// `text`, which is right, where each object has a key once, with the last of its values in the place of the first; none
-/// when no key is repeated.
+/// `text`, which is right, where each object has a key once, with the last of its values in the place of the first;
+/// none when no key is repeated.
 pub(crate) fn without_repeated(text: &[u8], marks: &[u32]) -> Result<Option<Vec<u8>>, SyntaxError> {
     let mut state = State::default();
     let mut reader = Reader::over(text, marks, &mut state);

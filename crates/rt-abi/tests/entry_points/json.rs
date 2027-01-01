@@ -22,9 +22,12 @@ use rt_abi::json_write::{
 use rt_abi::object::kind;
 use rt_abi::string_object::bytes;
 use rt_abi::{HELD_OPTIONAL, HELD_UNION, LIST, UNKNOWN_LIST};
-use rt_gc::{CollectKind, Heap, TypeInfo};
+use rt_gc::header::{Header, Region};
+use rt_gc::object::header;
+use rt_gc::{Arena, CollectKind, Heap, TypeInfo};
 
 const HEAP: u8 = 0;
+const ARENA: u8 = 1;
 /// The arrays of `unknown` and those of numbers of a program.
 const UNKNOWNS: u32 = 300;
 const NUMBERS: u32 = 301;
@@ -154,7 +157,7 @@ fn shown(value: Unknown) -> String {
         return value.as_number().map_or_else(|| long(value), |number| number.to_string());
     };
     // SAFETY: a live object, with the header of its kind.
-    let id = unsafe { rt_gc::object::header(object) }.type_id();
+    let id = unsafe { header(object) }.type_id();
     let object = object.as_ptr();
     match id {
         // SAFETY: a live string.
@@ -334,6 +337,24 @@ fn the_elements_of_any_list_are_read_by_how_it_holds_them() {
             let held = elements::<Unknown>(rt_unknown_list(tuple.as_ptr()));
             assert_eq!([shown(held[2]), shown(held[10])], [first, second]);
         }
+    }
+}
+
+#[test]
+fn the_list_of_a_tuple_of_the_frame_goes_where_its_values_are() {
+    let _core = start();
+    rt_abi::stack::use_thread_stack();
+    let mut frame = [0_u64; TUPLE_SIZE as usize / 8];
+    frame[0] = Header::in_frame(TUPLE).bits();
+    let text = b"of the request";
+    // SAFETY: a tuple as its type says, in a frame that is there until the end.
+    unsafe {
+        let _arena = Arena::enter();
+        frame[9] = 1;
+        frame[10] = rt_string_from_utf8(text.as_ptr(), text.len(), ARENA).expose_provenance() as u64;
+        let list = rt_unknown_list((&raw mut frame).cast());
+        assert_eq!(header(NonNull::new_unchecked(list)).region(), Region::Arena);
+        assert_eq!(shown(elements::<Unknown>(list)[6]), "\"of the request\"");
     }
 }
 

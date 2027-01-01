@@ -299,9 +299,8 @@ fn core_function(name: &str) -> Native {
         | "ffiWait" => Native { pure: false, ..native(Arguments::Read, Returned::Fresh) },
         // Random numbers, and a hash that changes between two calls.
         "cryptoRun" | "cryptoHasherUpdate" | "cryptoHasherDigest" => Native { calls: Calls::Nothing, ..REPORTS },
-        "cryptoHasherNew" => Native { pure: false, calls: Calls::Nothing, ..native(Arguments::Read, Returned::Fresh) },
         // The shim of a crate works on a copy when the crate keeps something.
-        _ if name == "ffiFinish" || name.starts_with(SHIMS) => {
+        _ if matches!(name, "cryptoHasherNew" | "ffiFinish") || name.starts_with(SHIMS) => {
             Native { pure: false, calls: Calls::Nothing, ..native(Arguments::Read, Returned::Fresh) }
         }
         // They call getters and `toJSON`, which may keep their object.
@@ -312,8 +311,9 @@ fn core_function(name: &str) -> Native {
         // What goes to another core is a copy, and the list that comes back is the one that was given.
         "promiseOf" | "coreSend" => Native { pure: false, ..native(Arguments::Read, Returned::Argument) },
         "followersOf" => native(Arguments::Read, Returned::ArgumentElement),
-        // The collector says when a target dies: what is given to a cell has to be in the heap, and what is read from one
-        // may be another value later. The core keeps where the work of another thread puts its answer until it ends.
+        // The collector says when a target dies: what is given to a cell has to be in the heap, and what is read from
+        // one may be another value later. The core keeps where the work of another thread puts its answer until it
+        // ends.
         "weakCell" | "cryptoStart" => Native { pure: false, ..Native { result: Returned::Fresh, ..KEEPS } },
         "weakNotice" => Native { pure: false, ..native(Arguments::Kept, Returned::Fresh) },
         "weakValue" | "weakDeref" => {
@@ -327,7 +327,9 @@ fn core_function(name: &str) -> Native {
         "decoded" | "decodedAs" => Native { pure: false, ..native(Arguments::Kept, Returned::Made) },
         // The parts go to a function of the library.
         "packed" => Native { pure: false, ..native(Arguments::Kept, Returned::Scalar) },
-        "fieldKeys" | "fieldValues" | "requiredKeys" => native(Arguments::Read, Returned::Fresh),
+        "fieldKeys" | "requiredKeys" => native(Arguments::Read, Returned::Fresh),
+        // The list has the values of the object.
+        "fieldValues" => Native { pure: false, ..native(Arguments::ResultHolds, Returned::Fresh) },
         _ if name == "listOf"
             || name == "matchList"
             || name == RECORD_OF
@@ -418,7 +420,8 @@ fn web_function(name: &str) -> Native {
         "formPairs" | "formParts" | "urlPattern" | "urlPatternInput" | "requestHeaders" | "processArguments"
         | "processVariables" | "testTimers" => Returned::Made,
         "urlPlaces" => Returned::Fresh,
-        // They change with the server or the process between two calls, or change it. They copy the texts that they take.
+        // They change with the server or the process between two calls, or change it. They copy the texts that they
+        // take.
         "requestTaken" | "requestHasBody" | "requestAnswer" | "requestFail" | "processExit" | "reloadCount"
         | "settingsTell" | "terminalColumns" | "terminalIs" | "terminalWrite" | "testClockPending"
         | "testClockStart" | "testClockStep" | "testClockStop" | "testSeed" | "testTime" | "encodingPut"

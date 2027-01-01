@@ -1,6 +1,6 @@
 //! The two functions of `std/sql/native.ts` that know a row type: `rowFields<Row, Classes>()` gives the
-//! type and the name of each field, for the driver, and `rowOf<Row, Classes>(cells, lists, refuse)` makes a row from the
-//! values of its fields in that order.
+//! type and the name of each field, for the driver, and `rowOf<Row, Classes>(cells, lists, refuse)` makes a row from
+//! the values of its fields in that order.
 //!
 //! The driver checked every value against its type, so a cell is what its field asks. Two things are left for here: the
 //! rules that only the program has, as those of `"open" | "closed"`, and the shape of an object that came as JSON.
@@ -123,7 +123,9 @@ impl FunctionCx<'_, '_> {
         let unknown = self.cx.unknown();
         let value = self.convert(cell, &unknown, of.span)?;
         let depth = self.int(Type::I64, 0);
-        let is_right = self.is_valid(value, column.ty, Walk { notes: None, depth, refine: None }, of.span)?;
+        let walk = Walk { notes: None, depth, refine: None, work: None };
+        let walk = self.with_limit(walk, column.ty, of.span)?;
+        let is_right = self.is_valid(value, column.ty, walk, of.span)?;
         let (wrong, next) = (self.body.block(), self.body.block());
         self.body.branch(is_right, next, wrong);
         self.body.go_to(wrong);

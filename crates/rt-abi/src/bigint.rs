@@ -429,8 +429,15 @@ pub unsafe fn compare_text(a: u64, text: &str) -> Option<Ordering> {
 /// more than 3: reading them to find out takes the square of their count.
 fn is_too_long(text: &str) -> bool {
     let text = text.trim();
-    let digits = text.strip_prefix(['-', '+']).unwrap_or(text).trim_start_matches('0');
-    digits.len() as u64 > MAX_BITS / 3 + 1 && digits.bytes().all(|digit| digit.is_ascii_digit())
+    // The radix, and the bits that each digit adds at least.
+    let (digits, radix, bits) = match text.as_bytes() {
+        [b'0', b'x' | b'X', ..] => (&text[2..], 16, 4),
+        [b'0', b'o' | b'O', ..] => (&text[2..], 8, 3),
+        [b'0', b'b' | b'B', ..] => (&text[2..], 2, 1),
+        _ => (text.strip_prefix(['-', '+']).unwrap_or(text), 10, 3),
+    };
+    let digits = digits.trim_start_matches('0');
+    digits.len() as u64 > MAX_BITS / bits + 1 && digits.chars().all(|digit| digit.is_digit(radix))
 }
 
 /// `a.toString(radix)`.

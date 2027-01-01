@@ -513,7 +513,7 @@ impl FunctionCx<'_, '_> {
         }
         let before = self.length(reading.parts);
         let depth = self.int(Type::I64, 0);
-        let walk = Walk { notes: Some((reading.parts, mark)), depth, refine: Some(reading.refine) };
+        let walk = Walk { notes: Some((reading.parts, mark)), depth, refine: Some(reading.refine), work: None };
         let unknown = self.cx.unknown();
         let mut value = value;
         let mut held = self.convert(value, &unknown, span)?;
@@ -552,15 +552,15 @@ impl FunctionCx<'_, '_> {
             let unknown = self.cx.unknown();
             let held = self.convert(made, &unknown, goal.span)?;
             let depth = self.int(Type::I64, 0);
-            let walk = Walk { notes: Some((reading.parts, mark)), depth, refine: Some(reading.refine) };
+            let walk = Walk { notes: Some((reading.parts, mark)), depth, refine: Some(reading.refine), work: None };
             self.refined_by_program(goal.asked, held, walk, before)?;
         }
         self.body.end(Op::Return(Some(made)));
         Ok(())
     }
 
-    /// The end of the function of a type for a value that is none of it: notes `found`, goes over the value and returns an
-    /// empty one.
+    /// The end of the function of a type for a value that is none of it: notes `found`, goes over the value and returns
+    /// an empty one.
     fn give_nothing(&mut self, goal: Goal<'_>, reading: Reading, found: Found<'_>) -> Lower<()> {
         self.note_found(reading, found)?;
         self.read_with("rt_json_read_skip", reading, &[]);

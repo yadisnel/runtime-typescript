@@ -2,6 +2,7 @@
 //! property reads its texts as an `unknown`, which the validators of its type check, and is made after.
 
 use rtc_analysis::escape::Region as Decision;
+use rtc_analysis::escape::ops::AllocationKind;
 use rtc_analysis::json_schema::literal_text;
 use rtc_analysis::subst::open;
 use rtc_analysis::text_forms::{TextForms, named_properties, required_names, text_forms};
@@ -84,15 +85,20 @@ impl FunctionCx<'_, '_> {
         self.list_of(&names)
     }
 
-    /// The call at `span` of `fieldValues` for `ty`: an array with what each property of `object` has, and the digits of an
-    /// integer of 64 bits.
+    /// The call at `span` of `fieldValues` for `ty`: an array with what each property of `object` has, and the digits
+    /// of an integer of 64 bits.
     pub fn values_of(&mut self, ty: TypeId, object: Value, span: Span) -> Lower<Value> {
         let properties = named_properties(self.cx.program(), &mut self.cx.shared.types.borrow_mut(), ty);
         let receivers = self.cx.type_members(ty);
         let object = self.convert(object, &Type::Ptr, span)?;
         let unknown = self.cx.unknown();
         let length = self.int(Type::I64, i64::from(index(properties.len())));
-        let values = self.new_array(&unknown, length, Decision::Heap);
+        // The list has the values themselves, so it lives where the analysis says.
+        let region = match self.cx.region_of(AllocationKind::Native, span)? {
+            Decision::Stack => Decision::Arena,
+            other => other,
+        };
+        let values = self.new_array(&unknown, length, region);
         for property in &properties {
             let value = self.read_property(object, &receivers, &property.name, span)?;
             let value = self.as_unknown_or_digits(value, &unknown, span)?;
@@ -153,8 +159,8 @@ impl FunctionCx<'_, '_> {
         self.convert(object, &target, span)
     }
 
-    /// `value`, an `unknown` that the program knows to be a `ty`. A function has no mark of how it is called nor a promise
-    /// of what it gives, and here both were held as the same type.
+    /// `value`, an `unknown` that the program knows to be a `ty`. A function has no mark of how it is called nor a
+    /// promise of what it gives, and here both were held as the same type.
     fn known_value(&mut self, value: Value, ty: &Type, span: Span) -> Lower<Value> {
         let members = self.cx.members(ty);
         let untold = members.iter().find(|member| matches!(member, Type::Closure(_) | Type::Promise(_)));
@@ -255,7 +261,7 @@ impl FunctionCx<'_, '_> {
             let is_optional = property.optional || forms.takes_none;
             let value = self.read_texts(raw, &forms, is_optional, reader, span)?;
             let path = self.string(&pointer(&property.name));
-            let walk = Walk { notes: Some((issues, path)), depth, refine: Some(reader.refine) };
+            let walk = Walk { notes: Some((issues, path)), depth, refine: Some(reader.refine), work: None };
             self.check_property(value, property, walk, span)?;
             read.push(Read { property, raw, value });
         }
@@ -264,7 +270,7 @@ impl FunctionCx<'_, '_> {
         if !asked.refinements.custom.is_empty() {
             let whole = self.convert(object, &unknown, span)?;
             let path = self.string("");
-            let walk = Walk { notes: Some((issues, path)), depth, refine: Some(reader.refine) };
+            let walk = Walk { notes: Some((issues, path)), depth, refine: Some(reader.refine), work: None };
             for name in &asked.refinements.custom {
                 self.check_custom(whole, name, (walk, None), None)?;
             }
@@ -489,8 +495,8 @@ impl FunctionCx<'_, '_> {
         out
     }
 
-    /// The `ty` that `value` is, once its validator found it right. An integer of 64 bits comes from `raw`, its texts, with
-    /// every digit.
+    /// The `ty` that `value` is, once its validator found it right. An integer of 64 bits comes from `raw`, its texts,
+    /// with every digit.
     fn made_of_text(&mut self, raw: Value, value: Value, ty: TypeId, reader: Reader, span: Span) -> Lower<Value> {
         let forms = self.cx.text_forms(ty);
         let long_forms: Vec<&Asked> = forms.scalars.iter().filter(|one| wide(one).is_some()).collect();
@@ -522,7 +528,7 @@ impl FunctionCx<'_, '_> {
             self.body.branch(is_text, text, next);
             self.body.go_to(text);
             let depth = self.int(Type::I64, 1);
-            let walk = Walk { notes: None, depth, refine: Some(reader.refine) };
+            let walk = Walk { notes: None, depth, refine: Some(reader.refine), work: None };
             let (is_right, right) = (self.is_valid(value, one.ty, walk, span)?, self.body.block());
             self.body.branch(is_right, right, next);
             self.body.go_to(right);

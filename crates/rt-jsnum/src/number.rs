@@ -262,7 +262,7 @@ pub fn is_space(c: char) -> bool {
 
 /// The number that `digits` write in `radix`, a power of two, rounded once: to the nearest double, and to the even one
 /// of two at the same distance. None when they are not digits of it.
-fn power_of_two_digits(digits: &str, radix: u32) -> Option<f64> {
+pub fn power_of_two_digits(digits: &str, radix: u32) -> Option<f64> {
     /// A number from here on has more bits than a double, and room for one more digit.
     const ENOUGH: u64 = 1 << 58;
     let bits = radix.trailing_zeros();

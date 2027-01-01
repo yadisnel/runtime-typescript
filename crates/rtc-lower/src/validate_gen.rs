@@ -2,6 +2,10 @@
 //! is one, and another that notes every problem. The first stops at the first problem and allocates nothing. The second
 //! runs only when the first said no.
 
+mod unions;
+
+pub use unions::objects_of;
+
 use rtc_analysis::json_schema::{self, exact, literal_text, shown};
 use rtc_analysis::text_forms::asked_of_texts;
 use rtc_analysis::validated::{Asked, Classes, FROM_VALUES, Kind, Refinements, asked_with};
@@ -15,11 +19,15 @@ use rtc_types::ir::Program;
 use crate::alloc::REGION_HEAP;
 use crate::context::{FunctionCx, Lower, ModuleCx};
 use crate::functions::emit;
-use crate::operators::type_name;
 use crate::validate_wide::wide;
 
 /// How many levels of objects and arrays a value may have.
 const MOST_LEVELS: i64 = 64;
+/// How many objects, elements and units of text the tries of the members of unions may go over in a validation, when a
+/// union is inside its own members and no property tells them apart: each level of the value doubles them.
+const MOST_TRIED: i64 = 1 << 21;
+/// How many of them each such union that is not inside another gives back, so that a long list of small ones is right.
+const GIVEN_BACK: i64 = 256;
 /// How many issues a validation notes at most.
 pub(crate) const MOST_ISSUES: i64 = 100;
 /// The texts that an issue is noted with: its path, its code, what was expected, the kind of the value and the message
@@ -28,16 +36,27 @@ pub(crate) const PARTS_OF_ISSUE: i64 = 5;
 /// What `rt_string_trim` takes for the start and the end of a string.
 const BOTH_SIDES: i64 = 3;
 
+/// The limit of the tries of a validation.
+#[derive(Clone, Copy)]
+pub struct Work {
+    /// What is left of it, in an array of one element.
+    left: Value,
+    /// Whether the value is being tried as a member of a union, which is what takes from it.
+    is_tried: bool,
+}
+
 /// What the code of a validator has at hand.
 #[derive(Clone, Copy)]
 pub(crate) struct Walk {
-    /// Where the issues go and the path of the value; none in the function that only says whether the value is right. In
-    /// a text the path is how many marks of its index are before the value, an integer.
+    /// Where the issues go and the path of the value; none in the function that only says whether the value is right.
+    /// In a text the path is how many marks of its index are before the value, an integer.
     pub notes: Option<(Value, Value)>,
     /// The levels above the value.
     pub depth: Value,
     /// The function that runs a refinement of the program; none after a type guard, which answers for them.
     pub refine: Option<Value>,
+    /// What is left of [`MOST_TRIED`]; none when no type of the validation needs it.
+    pub work: Option<Work>,
 }
 
 /// How a check goes on, and the block after a problem where the function notes it.
@@ -105,11 +124,14 @@ impl FunctionCx<'_, '_> {
                 Ok(self.string(&text))
             }
             ("isValid", [value, refine]) => {
-                self.is_valid(*value, ty, Walk { notes: None, depth, refine: Some(*refine) }, span)
+                let walk = Walk { notes: None, depth, refine: Some(*refine), work: None };
+                let walk = self.with_limit(walk, ty, span)?;
+                self.is_valid(*value, ty, walk, span)
             }
             ("issuesOf", [value, issues, refine]) => {
                 let path = self.string("");
-                let walk = Walk { notes: Some((*issues, path)), depth, refine: Some(*refine) };
+                let walk = Walk { notes: Some((*issues, path)), depth, refine: Some(*refine), work: None };
+                let walk = self.with_limit(walk, ty, span)?;
                 self.note_issues(*value, ty, walk, span)?;
                 Ok(self.undefined())
             }
@@ -132,7 +154,8 @@ impl FunctionCx<'_, '_> {
         }
         let quiet = Walk { notes: None, ..walk };
         let function = self.checker(&asked, quiet, span)?;
-        let args = [value, walk.depth].into_iter().chain(walk.refine).collect();
+        let left = walk.work.map(|work| work.left);
+        let args = [value, walk.depth].into_iter().chain(walk.refine).chain(left).collect();
         Ok(self.call_op(Op::Call { function, args }, Type::I1))
     }
 
@@ -174,7 +197,8 @@ impl FunctionCx<'_, '_> {
         let asked = self.cx.asked(ty, span)?;
         let function = self.checker(&asked, walk, span)?;
         let notes = walk.notes.into_iter().flat_map(|(issues, path)| [issues, path]);
-        let args = [value].into_iter().chain(notes).chain([walk.depth]).chain(walk.refine).collect();
+        let left = walk.work.map(|work| work.left);
+        let args = [value].into_iter().chain(notes).chain([walk.depth]).chain(walk.refine).chain(left).collect();
         self.body.effect(Op::Call { function, args });
         Ok(())
     }
@@ -185,8 +209,13 @@ impl FunctionCx<'_, '_> {
         let notes = walk.notes.is_some();
         let what = if notes { "issues" } else { "valid" };
         let with = if walk.refine.is_some() { "" } else { ".plain" };
+        let tried = match walk.work {
+            Some(Work { is_tried: true, .. }) => ".tried",
+            Some(_) => ".limited",
+            None => "",
+        };
         let short = self.cx.short_name(asked.ty);
-        let name = format!("{}#@{what}{with}.{short}", self.cx.out.name);
+        let name = format!("{}#@{what}{with}{tried}.{short}", self.cx.out.name);
         if !self.cx.made.insert(name.clone()) {
             return Ok(name);
         }
@@ -195,12 +224,15 @@ impl FunctionCx<'_, '_> {
             params.extend([Type::array(Type::Str), Type::Str]);
         }
         params.push(Type::I64);
-        params.extend(walk.refine.map(|refine| self.ty(refine)));
+        params.extend(walk.refine.into_iter().chain(walk.work.map(|work| work.left)).map(|given| self.ty(given)));
         let signature = Signature::new(params, if notes { Type::Void } else { Type::I1 });
         emit(self.cx, name.clone(), span, &signature, None, |f, params| {
             let (value, rest) = (params[0], &params[1..]);
             let (notes, rest) = if notes { (Some((rest[0], rest[1])), &rest[2..]) } else { (None, rest) };
-            let walk = Walk { notes, depth: rest[0], refine: rest.get(1).copied() };
+            let (depth, mut rest) = (rest[0], rest[1..].iter().copied());
+            let refine = walk.refine.and_then(|_| rest.next());
+            let work = walk.work.and_then(|work| Some(Work { left: rest.next()?, ..work }));
+            let walk = Walk { notes, depth, refine, work };
             f.check(value, asked, walk, span)?;
             let yes = if notes.is_some() { None } else { Some(f.boolean(true)) };
             f.body.end(Op::Return(yes));
@@ -319,8 +351,8 @@ impl FunctionCx<'_, '_> {
         })
     }
 
-    /// Runs the refinement `name` of the program once nothing else is wrong in the value: `before` is how much was noted
-    /// when its check started.
+    /// Runs the refinement `name` of the program once nothing else is wrong in the value: `before` is how much was
+    /// noted when its check started.
     pub fn check_custom(
         &mut self,
         value: Value,
@@ -360,6 +392,10 @@ impl FunctionCx<'_, '_> {
         let is_text = self.holds(value, |member| *member == Type::Str);
         self.require(is_text, to, Issue { code: "type", expected: "string", value })?;
         let text = self.payload(value, &Type::Str);
+        if to.0.work.is_some_and(|work| work.is_tried) && !asked.refinements.is_empty() {
+            let units = self.text_length(text);
+            self.spend(units, value, to)?;
+        }
         self.refine_text((text, value), asked, to.0, span)
     }
 
@@ -469,8 +505,8 @@ impl FunctionCx<'_, '_> {
         self.binary(BinaryOp::Band, inside, is_whole, Type::I1)
     }
 
-    /// Checks that `value` is an object or, when `is_list` asks for it, an array, and that it is not too deep; gives the
-    /// object and the walk of its parts.
+    /// Checks that `value` is an object or, when `is_list` asks for it, an array, and that it is not too deep; gives
+    /// the object and the walk of its parts.
     fn enter(&mut self, value: Value, is_list: bool, to: (Walk, Option<BlockId>)) -> Lower<(Value, Walk)> {
         let expected = if is_list { "array" } else { "object" };
         let is_object = self.holds(value, |member| *member == Type::Ptr);
@@ -482,8 +518,23 @@ impl FunctionCx<'_, '_> {
         let (most, one) = (self.int(Type::I64, MOST_LEVELS), self.int(Type::I64, 1));
         let has_room = self.compare(IntCond::Slt, to.0.depth, most);
         self.require(has_room, to, Issue { code: "depth", expected: &MOST_LEVELS.to_string(), value })?;
+        self.spend(one, value, to)?;
         let depth = self.sum(to.0.depth, one);
         Ok((object, Walk { depth, ..to.0 }))
+    }
+
+    /// Takes `amount` from what the tries of a union may still go over: `value` is none of its types when nothing is
+    /// left.
+    fn spend(&mut self, amount: Value, value: Value, to: To) -> Lower<()> {
+        let Some(Work { left: work, is_tried: true }) = to.0.work else { return Ok(()) };
+        let zero = self.int(Type::I64, 0);
+        let left = self.element(work, zero, &Type::I64);
+        let args = [left, amount];
+        let taken = Op::Int { op: IntOp::Sub, overflow: Overflow::Wrapping, unsigned: false, args };
+        let left = self.body.emit(taken, Type::I64);
+        self.store_element(work, zero, left);
+        let is_enough = self.compare(IntCond::Sge, left, zero);
+        self.require(is_enough, to, Issue { code: "type", expected: "", value })
     }
 
     /// `walk` for the part of a value at `at`, the end of its path.
@@ -544,6 +595,7 @@ impl FunctionCx<'_, '_> {
         let (object, walk) = self.enter(value, true, to)?;
         let list = self.unknown_list(object);
         let length = self.length(list);
+        self.spend(length, value, to)?;
         self.check_length(length, asked, (to.0, None), value)?;
         let unknown = self.cx.unknown();
         self.each_below(length, |f, at| {
@@ -578,108 +630,6 @@ impl FunctionCx<'_, '_> {
         Ok(())
     }
 
-    /// Checks `value` against a union: it is right when it is one of the members.
-    fn check_union(&mut self, value: Value, members: &[TypeId], to: (Walk, Option<BlockId>), span: Span) -> Lower<()> {
-        let (walk, done) = to;
-        let right = self.body.block();
-        for member in members {
-            let is_one = self.is_valid(value, *member, walk, span)?;
-            let next = self.body.block();
-            self.body.branch(is_one, right, next);
-            self.body.go_to(next);
-        }
-        if let Some(done) = done {
-            let asked = members.iter().map(|ty| self.cx.asked(*ty, span)).collect::<Lower<Vec<_>>>()?;
-            self.closest_member(value, &asked, (walk, done), span)?;
-            let is_unit = |kind: &Kind| kind.is_literal() || matches!(kind, Kind::Null | Kind::Undefined);
-            let code = if asked.iter().all(|one| is_unit(&one.kind)) { "enum" } else { "type" };
-            let expected = expected_of(&asked);
-            if let Some(notes) = walk.notes {
-                let message = self.string("");
-                self.note(notes, Issue { code, expected: &expected, value }, message)?;
-            }
-            self.body.jump(done);
-        } else {
-            let no = self.boolean(false);
-            self.body.end(Op::Return(Some(no)));
-        }
-        self.body.go_to(right);
-        Ok(())
-    }
-
-    /// Notes the issues of the member of a union that `value` was meant to be, and goes to `done`: the only one of its
-    /// kind, or the one with its discriminant.
-    fn closest_member(
-        &mut self,
-        value: Value,
-        members: &[Asked],
-        (walk, done): (Walk, BlockId),
-        span: Span,
-    ) -> Lower<()> {
-        for held in [Type::F64, Type::Str] {
-            let is_of = |kind: &Kind| match kind {
-                Kind::Number | Kind::Native(_) => held == Type::F64,
-                Kind::Text => held == Type::Str,
-                _ => false,
-            };
-            let mut found = members.iter().filter(|one| is_of(&one.kind));
-            let (Some(only), None) = (found.next(), found.next()) else { continue };
-            let is_held = self.holds(value, |member| type_name(member) == type_name(&held));
-            self.when_meant(is_held, value, only.ty, (walk, done), span)?;
-        }
-        let nested: Vec<&Asked> = members.iter().filter(|one| one.kind.is_nested()).collect();
-        if nested.is_empty() {
-            return Ok(());
-        }
-        let (inside, other) = (self.body.block(), self.body.block());
-        let is_object = self.holds(value, |member| *member == Type::Ptr);
-        self.body.branch(is_object, inside, other);
-        self.body.go_to(inside);
-        let object = self.payload(value, &Type::Ptr);
-        let is_list = self.is_list_object(object);
-        let (lists, objects): (Vec<&Asked>, Vec<&Asked>) =
-            nested.into_iter().partition(|one| !matches!(one.kind, Kind::Object(_)));
-        if let [only] = lists.as_slice() {
-            self.when_meant(is_list, value, only.ty, (walk, done), span)?;
-        }
-        let is_plain = self.not(is_list);
-        if let [only] = objects.as_slice() {
-            self.when_meant(is_plain, value, only.ty, (walk, done), span)?;
-        } else if let Some((name, known)) = self.cx.discriminant(&objects, span)? {
-            let plain = self.body.block();
-            self.body.branch(is_plain, plain, other);
-            self.body.go_to(plain);
-            let key = self.string(&name);
-            let held = self.property_of(object, key, span)?;
-            for (one, literal) in objects.iter().zip(&known) {
-                let literal = self.only_value(literal);
-                let is_it = self.strict_equal(held, literal, span)?;
-                self.when_meant(is_it, value, one.ty, (walk, done), span)?;
-            }
-        }
-        self.body.jump(other);
-        self.body.go_to(other);
-        Ok(())
-    }
-
-    /// Notes the issues of `value` as a `ty` where `is_meant` holds, and goes to `done`.
-    fn when_meant(
-        &mut self,
-        is_meant: Value,
-        value: Value,
-        ty: TypeId,
-        (walk, done): (Walk, BlockId),
-        span: Span,
-    ) -> Lower<()> {
-        let (yes, next) = (self.body.block(), self.body.block());
-        self.body.branch(is_meant, yes, next);
-        self.body.go_to(yes);
-        self.note_issues(value, ty, walk, span)?;
-        self.body.jump(done);
-        self.body.go_to(next);
-        Ok(())
-    }
-
     pub fn sum(&mut self, left: Value, right: Value) -> Value {
         self.body.emit(
             Op::Int { op: IntOp::Add, overflow: Overflow::Wrapping, unsigned: false, args: [left, right] },
@@ -701,28 +651,6 @@ impl ModuleCx<'_> {
         let Kind::Union(members) = &asked.kind else { return Ok(expected_of(&[asked])) };
         let members = members.iter().map(|ty| self.asked(*ty, span)).collect::<Lower<Vec<_>>>()?;
         Ok(expected_of(&members))
-    }
-
-    /// The property that tells the object types `objects` apart, with its literal in each one.
-    pub fn discriminant(&self, objects: &[&Asked], span: Span) -> Lower<Option<(String, Vec<Kind>)>> {
-        let Some(Asked { kind: Kind::Object(first), .. }) = objects.first() else { return Ok(None) };
-        for candidate in first {
-            let mut known: Vec<Kind> = Vec::new();
-            for one in objects {
-                let Kind::Object(properties) = &one.kind else { continue };
-                let found = properties.iter().find(|p| p.name == candidate.name && !p.optional);
-                let Some(found) = found else { break };
-                let kind = self.asked(found.ty, span)?.kind;
-                if !kind.is_literal() || known.contains(&kind) {
-                    break;
-                }
-                known.push(kind);
-            }
-            if known.len() == objects.len() {
-                return Ok(Some((candidate.name.clone(), known)));
-            }
-        }
-        Ok(None)
     }
 }
 

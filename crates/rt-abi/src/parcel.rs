@@ -9,7 +9,7 @@
 pub(crate) mod key;
 
 use std::collections::HashMap;
-use std::ops::Range;
+use std::ops::{Deref, DerefMut, Range};
 use std::ptr::NonNull;
 
 use rt_gc::generations::write_barrier;
@@ -50,9 +50,62 @@ enum Body {
         element: (u32, u32),
         length: i64,
         capacity: i64,
+        /// Whether the memory with the elements is erased when it is freed.
+        is_secret: bool,
     },
     /// An array that never had an element.
     NoElements,
+}
+
+/// What the objects of a parcel have. The memory that held a secret is erased when it is freed.
+#[derive(Debug)]
+struct Bytes {
+    list: Vec<u8>,
+    has_secret: bool,
+}
+
+impl Bytes {
+    /// Adds `bytes`, and gives their part.
+    fn keep(&mut self, bytes: &[u8]) -> Part {
+        let start = self.list.len();
+        if self.list.capacity() - start < bytes.len() {
+            // A list that grows by itself leaves its old memory as it was.
+            let mut longer = Vec::with_capacity((start + bytes.len()).max(2 * self.list.capacity()));
+            longer.extend_from_slice(&self.list);
+            self.erase();
+            self.list = longer;
+        }
+        self.list.extend_from_slice(bytes);
+        start..self.list.len()
+    }
+
+    fn erase(&mut self) {
+        if self.has_secret {
+            self.list.fill(0);
+            // The compiler takes the zeros as read, so it cannot leave them out.
+            std::hint::black_box(&mut self.list);
+        }
+    }
+}
+
+impl Drop for Bytes {
+    fn drop(&mut self) {
+        self.erase();
+    }
+}
+
+impl Deref for Bytes {
+    type Target = [u8];
+
+    fn deref(&self) -> &[u8] {
+        &self.list
+    }
+}
+
+impl DerefMut for Bytes {
+    fn deref_mut(&mut self) -> &mut [u8] {
+        &mut self.list
+    }
 }
 
 /// The places of a part of a list of the parcel.
@@ -70,14 +123,14 @@ struct Packed {
     table: Option<Part>,
 }
 
-/// A value out of any heap. What its objects have is in lists of the parcel and not of each one, since the core that takes
-/// it gives the memory back to the one that made it.
+/// A value out of any heap. What its objects have is in lists of the parcel and not of each one, since the core that
+/// takes it gives the memory back to the one that made it.
 #[derive(Debug)]
 pub struct Parcel {
     first: Target,
     objects: Vec<Packed>,
     links: Vec<Link>,
-    bytes: Vec<u8>,
+    bytes: Bytes,
 }
 
 /// What the lists of a parcel have room for from the first object: what most calls to another core take.
@@ -96,7 +149,7 @@ struct Packing {
     /// The objects that have a place, in its order.
     found: Vec<NonNull<u8>>,
     links: Vec<Link>,
-    bytes: Vec<u8>,
+    bytes: Bytes,
 }
 
 impl Packing {
@@ -106,7 +159,7 @@ impl Packing {
             known: HashMap::new(),
             found: Vec::with_capacity(OBJECTS_AT_FIRST),
             links: Vec::with_capacity(OBJECTS_AT_FIRST),
-            bytes: Vec::with_capacity(BYTES_AT_FIRST),
+            bytes: Bytes { list: Vec::with_capacity(BYTES_AT_FIRST), has_secret: false },
         }
     }
 
@@ -157,13 +210,6 @@ impl Packing {
         })
     }
 
-    /// Adds `bytes` to those of the parcel, and gives their part.
-    fn keep(&mut self, bytes: &[u8]) -> Part {
-        let start = self.bytes.len();
-        self.bytes.extend_from_slice(bytes);
-        start..self.bytes.len()
-    }
-
     /// # Safety
     ///
     /// `object` is live, as everything it reaches.
@@ -173,10 +219,10 @@ impl Packing {
             let id = header(object).type_id();
             let plain = |body, bytes| Packed { id, body, bytes, links: 0..0, table: None };
             match id {
-                kind::STRING => return Ok(plain(Body::Text, self.keep(bytes(object)))),
+                kind::STRING => return Ok(plain(Body::Text, self.bytes.keep(bytes(object)))),
                 kind::BIGINT => {
                     let limbs = object.add(LIMB_COUNT).cast::<u32>().read() as usize;
-                    return Ok(plain(Body::Bytes, self.keep(after_header(object, LIMBS_OFFSET + limbs * LIMB))));
+                    return Ok(plain(Body::Bytes, self.bytes.keep(after_header(object, LIMBS_OFFSET + limbs * LIMB))));
                 }
                 _ => {}
             }
@@ -186,7 +232,8 @@ impl Packing {
                     let places = offsets.iter().map(|offset| [*offset, HELD_POINTER]);
                     let mut packed = self.pack_fields(object, id, places)?;
                     if id == kind::DYNAMIC {
-                        packed.table = table_size(object).map(|(table, size)| self.keep(after_header(table, size)));
+                        packed.table =
+                            table_size(object).map(|(table, size)| self.bytes.keep(after_header(table, size)));
                     }
                     Ok(packed)
                 }
@@ -208,7 +255,7 @@ impl Packing {
     ) -> Result<Packed, Failure> {
         // SAFETY: the caller's contract.
         unsafe {
-            let bytes = self.keep(after_header(object, TypeInfo::of(id).size as usize));
+            let bytes = self.bytes.keep(after_header(object, TypeInfo::of(id).size as usize));
             clear(&mut self.bytes[bytes.clone()], TypeInfo::of(id).pointer_offsets, size_of::<Header>());
             let links = self.links.len();
             for [at, held] in places {
@@ -226,13 +273,15 @@ impl Packing {
         // SAFETY: the caller's contract; the buffer has `length` elements of its size.
         unsafe {
             let array = object.cast::<Array>().as_ref();
-            let Some(buffer) = array.buffer().map(|buffer| buffer.as_ref()) else {
+            let Some(held_in) = array.buffer() else {
                 return Ok(Packed { id, body: Body::NoElements, bytes: 0..0, links: 0..0, table: None });
             };
+            let (buffer, is_secret) = (held_in.as_ref(), Heap::is_secret(held_in.cast()));
+            self.bytes.has_secret |= is_secret;
             let (count, size) = (usize::try_from(array.length).unwrap_or(0), buffer.elem_size as usize);
             let elements = NonNull::new(array.elements).filter(|_| count * size > 0);
-            let bytes =
-                elements.map_or(0..0, |first| self.keep(NonNull::slice_from_raw_parts(first, count * size).as_ref()));
+            let bytes = elements
+                .map_or(0..0, |first| self.bytes.keep(NonNull::slice_from_raw_parts(first, count * size).as_ref()));
             let links = self.links.len();
             if let Some(first) = elements.filter(|_| buffer.elem_type != kind::RAW) {
                 let offsets = TypeInfo::of(buffer.elem_type).pointer_offsets;
@@ -242,7 +291,7 @@ impl Packing {
                 }
             }
             let element = (buffer.elem_type, buffer.elem_size);
-            let body = Body::Elements { element, length: array.length, capacity: array.capacity };
+            let body = Body::Elements { element, length: array.length, capacity: array.capacity, is_secret };
             Ok(Packed { id, body, bytes, links: links..self.links.len(), table: None })
         }
     }
@@ -360,7 +409,7 @@ impl Packed {
             Body::Text => from_wtf8(bytes, Region::Heap)?,
             Body::Bytes => with_bytes(self.id, bytes)?,
             Body::NoElements => new_array(self.id, OBJECTS, 0, Region::Heap)?,
-            Body::Elements { element, length, capacity } => {
+            Body::Elements { element, length, capacity, is_secret } => {
                 let object = new_array(self.id, element, capacity, Region::Heap)?;
                 // SAFETY: a new array with room for its elements.
                 unsafe {
@@ -369,6 +418,9 @@ impl Packed {
                         array.elements.copy_from_nonoverlapping(bytes.as_ptr(), bytes.len());
                     }
                     array.length = length;
+                    if let Some(buffer) = array.buffer().filter(|_| is_secret) {
+                        Heap::mark_secret(buffer.cast());
+                    }
                 }
                 object
             }

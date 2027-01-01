@@ -209,3 +209,22 @@ fn a_place_of_the_code_counts_each_time() {
     let said = unsafe { bytes(std::ptr::NonNull::new(rt_test_covered(HEAP)).expect("a string")) }.to_vec();
     assert_eq!(said, b"1:1 3:2");
 }
+
+#[test]
+fn clearing_a_timer_does_not_look_at_the_others() {
+    const MANY: i64 = 40_000;
+    let _core = start_timers();
+    let set: Vec<i64> = (0..MANY)
+        .map(|delay| {
+            let id = rt_timer_new();
+            set(id, delay + 1);
+            id
+        })
+        .collect();
+    let start = std::time::Instant::now();
+    set[1..].iter().for_each(|id| rt_timer_clear(*id));
+    assert!(start.elapsed().as_secs() < 5, "{:?}", start.elapsed());
+    NOW.set(MANY + 1);
+    assert_eq!(run_due(), 1);
+    take_ended();
+}

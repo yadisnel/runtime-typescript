@@ -13,9 +13,9 @@ use rt_gc::generations::{write_barrier, write_barrier_ambiguous};
 use rt_gc::header::{Header, Region};
 use rt_gc::object::{NULL, UNDEFINED, header, is_object, kind};
 use rt_gc::type_info::{HELD_OPTIONAL, HELD_UNION};
-use rt_gc::{Arena, Heap, OutOfMemory, TypeInfo};
+use rt_gc::{Heap, OutOfMemory, TypeInfo};
 
-use crate::alloc::{allocate, grow, new_array};
+use crate::alloc::{allocate, grow, new_array, region_to_hold};
 use crate::array::Array;
 use crate::string_object::{MakeError, bytes, from_wtf8};
 
@@ -270,8 +270,7 @@ pub(crate) unsafe fn unknown_elements(list: NonNull<u8>) -> Result<Option<NonNul
     let (first, others) = TypeInfo::places(id).split_first().expect("the places of a list");
     // SAFETY: a live array.
     let count = if *first == 0 { others.len() / 2 } else { unsafe { length(list) } };
-    let region = if Arena::contains(list.as_ptr()) { Region::Arena } else { Region::Heap };
-    let made = new_array(unknown, UNKNOWNS, i64::try_from(count).unwrap_or(i64::MAX), region)?;
+    let made = new_array(unknown, UNKNOWNS, i64::try_from(count).unwrap_or(i64::MAX), region_to_hold(list.as_ptr()))?;
     for at in 0..count {
         // SAFETY: a place of a live list, held as its type says, and an element that the new array has room for.
         unsafe { set_unknown(made, at, read_place(list, (*first, others), at)) };
@@ -590,8 +589,8 @@ impl Dynamic {
     }
 }
 
-/// Adds to `made`, an array of `unknown`, an object with the strings of `keys` as its keys and the elements of `values`,
-/// an array of `unknown`, as their values.
+/// Adds to `made`, an array of `unknown`, an object with the strings of `keys` as its keys and the elements of
+/// `values`, an array of `unknown`, as their values.
 ///
 /// # Errors
 ///

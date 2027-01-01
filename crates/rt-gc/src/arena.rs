@@ -267,13 +267,21 @@ impl Arena {
 
     /// Notes that the object at `pointer` has a secret.
     pub(crate) fn keep_secret(pointer: *const u8) {
+        Self::holding(pointer, |arena| arena.has_secrets.set(true));
+    }
+
+    /// Whether the arena of the object at `pointer` has a secret.
+    pub(crate) fn has_secret(pointer: *const u8) -> bool {
+        Self::holding(pointer, |arena| arena.has_secrets.get()).unwrap_or(false)
+    }
+
+    /// Calls `f` with the arena of the object at `pointer`, when it is in one.
+    fn holding<R>(pointer: *const u8, f: impl FnOnce(&Self) -> R) -> Option<R> {
         with_cell(|cell| {
             let pool = cell.pool.borrow();
             let holds = |arena: &&Self| arena.each_filled(|start, end| (start..end).contains(&pointer.addr()));
-            if let Some(arena) = pool.arenas().find(holds) {
-                arena.has_secrets.set(true);
-            }
-        });
+            pool.arenas().find(holds).map(f)
+        })
     }
 
     /// Whether the arena called `id` is in use. The default name is of none.

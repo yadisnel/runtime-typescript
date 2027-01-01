@@ -96,6 +96,7 @@ every code of `std/`, `rt-std-*`, the runtime and compiled code is in this table
 | `ERR_JSON_DEPTH` | `SyntaxError` | JSON nested deeper than 512 levels |
 | `ERR_JSON_NO_TEXT` | `TypeError` | `JSON.stringify` of `undefined`, a function or a value whose `toJSON` gives one (JD-048) |
 | `ERR_JSON_SYNTAX` | `SyntaxError` | Text that is not JSON |
+| `ERR_JSON_UNION` | `SyntaxError` | JSON that a union inside its own members reads too many times, since no property tells them apart |
 | `ERR_JSON_UTF8` | `SyntaxError` | Invalid UTF-8 in JSON bytes |
 | `ERR_JWKS_UNAVAILABLE` | `JwksError` | JSON Web Key Set unreachable past its cache |
 | `ERR_JWT_ALGORITHM` | `JwtError` | Algorithm of a token refused, or of another key |

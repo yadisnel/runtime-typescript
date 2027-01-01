@@ -682,11 +682,11 @@ fn @main.ts#run() -> str span(main.ts:16:8) {
     local made v91
 block0:
     v0 = make_closure @main.ts#shapes.ts#Shape.@new span(17:18)
-    v1 = alloc_stack struct<3> span(18:17)
+    v1 = alloc_heap struct<3> span(18:17)
     v2 = make_closure @main.ts#shapes.ts#Shape.@new span(18:27)
-    store_field v1, 0, v2 span(18:17)
+    store_field.barrier v1, 0, v2 span(18:17)
     v3 = make_closure @shapes.ts#make.@value span(18:42)
-    store_field v1, 1, v3 span(18:17)
+    store_field.barrier v1, 1, v3 span(18:17)
     v4 = cast.ptr v1
     v5 = instance_of v4, struct<3> span(19:22)
     branch v5, block2, block3

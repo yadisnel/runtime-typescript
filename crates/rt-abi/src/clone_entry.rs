@@ -17,7 +17,7 @@ use rt_gc::object::{header, is_object, kind};
 use rt_gc::type_info::{AMBIGUOUS, HELD_BIGINT, HELD_CLOSURE, HELD_POINTER};
 use rt_gc::{Heap, OutOfMemory, TypeInfo};
 
-use crate::alloc::{allocate, grow, new_array};
+use crate::alloc::{allocate, grow, mark_alike, new_array};
 use crate::array::Array;
 use crate::dynamic::{alignment, held_at, set_table, table_size};
 use crate::entry::{EntryPoint, named, object, thrown};
@@ -268,6 +268,7 @@ unsafe fn array(from: NonNull<u8>, id: u32) -> Result<NonNull<u8>, OutOfMemory> 
         let made = copy.cast::<Array>().as_mut();
         let (count, size) = (usize::try_from(from.length).unwrap_or(0), buffer.elem_size as usize);
         made.elements.copy_from_nonoverlapping(from.elements, count * size);
+        from.buffer().zip(made.buffer()).inspect(|(old, new)| mark_alike(*old, *new));
         if buffer.elem_type != kind::RAW {
             let offsets = TypeInfo::of(buffer.elem_type).pointer_offsets;
             (0..count).filter_map(|at| NonNull::new(made.elements.add(at * size))).for_each(|at| forget(at, offsets));
@@ -312,7 +313,8 @@ unsafe fn copy_table(from: NonNull<u8>, to: NonNull<u8>) -> Result<(), Failure> 
     }
 }
 
-/// The copy of `list`, an array, with that of everything it reaches. The copies of the objects with fields go to `made`.
+/// The copy of `list`, an array, with that of everything it reaches. The copies of the objects with fields go to
+/// `made`.
 ///
 /// # Safety
 ///

@@ -214,3 +214,28 @@ fn each_error_has_its_code_and_message() {
     }
     assert_eq!(BinaryOp::ALL.map(|op| op as u32), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
 }
+
+#[test]
+fn a_text_that_is_no_bigint_is_refused_before_its_digits_are_read() {
+    const DIGITS: usize = 100_000;
+    // SAFETY: nothing is allocated for a text that is refused.
+    let read = |text: &str| unsafe { bigint::from_text(text, |_| None) };
+    let start = std::time::Instant::now();
+    assert_eq!(read(&format!("{}x", "9".repeat(DIGITS))), Err(BigIntError::NotDigits));
+    assert_eq!(read(&format!("0x{}g", "f".repeat(DIGITS))), Err(BigIntError::NotDigits));
+    assert_eq!(read(&format!("0b{}", "1".repeat(20 * DIGITS))), Err(BigIntError::TooLarge));
+    assert!(start.elapsed().as_secs() < 1, "{:?}", start.elapsed());
+}
+
+#[test]
+fn a_bigint_is_written_and_read_in_every_radix() {
+    let value = BigInt::parse("0x123456789abcdef00000000000000000fedcba9876543210").expect("a BigInt");
+    for radix in 2..=36 {
+        let text = value.to_string_radix(radix);
+        assert!(!text.starts_with(['0', '-']), "{radix}: {text}");
+        assert_eq!(BigInt::parse_radix(&text, radix), Some(value.clone()), "{radix}");
+        let padded = format!("{}{text}", "0".repeat(40));
+        assert_eq!(BigInt::parse_radix(&padded, radix), Some(value.clone()), "{radix}");
+        assert_eq!(value.neg().to_string_radix(radix), format!("-{text}"), "{radix}");
+    }
+}

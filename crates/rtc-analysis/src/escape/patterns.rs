@@ -1,16 +1,26 @@
 //! Reads the patterns a function destructures values with, and the targets it assigns to.
 
-use rtc_swc::ast::{AssignTarget, AssignTargetPat, Expr, ObjectPatProp, Pat, SimpleAssignTarget};
+use rtc_swc::ast::{
+    AssignTarget, AssignTargetPat, Expr, Ident, MemberExpr, MemberProp, ObjectPatProp, Pat, SimpleAssignTarget,
+    SuperPropExpr,
+};
+use rtc_types::intern::TypeId;
 
 use crate::escape::graph::Var;
 use crate::escape::lower::Lower;
 use crate::escape::ops::{AllocationKind, Op};
 use crate::model::{pattern_names, peel};
 
+/// What an assignment writes, which some operators read first.
+pub(crate) enum Target<'p> {
+    Name(&'p Ident),
+    Member { object: Var, ty: Option<TypeId>, names: Vec<String> },
+}
+
 impl<'p> Lower<'_, 'p> {
     /// Gives `value` to the variable `ident` declares or names. A name with no variable is one of the library, or an
     /// error of the program: what it gets lives as long as the core.
-    fn give(&mut self, ident: &rtc_swc::ast::Ident, value: Option<Var>) {
+    fn give(&mut self, ident: &Ident, value: Option<Var>) {
         let declared = self.model.declared(self.file, ident);
         let Some(symbol) = declared.or_else(|| self.model.symbol(self.file, ident)) else {
             return self.keep_in_module(value);
@@ -91,39 +101,77 @@ impl<'p> Lower<'_, 'p> {
 
     /// Gives `value` to what `expr` names.
     fn assign_expr(&mut self, expr: &'p Expr, value: Option<Var>) {
-        match peel(expr) {
-            Expr::Ident(ident) => self.give(ident, value),
-            Expr::Member(member) => self.write_member(member, value),
-            _ => {}
+        if let Some(target) = self.target_of(expr) {
+            self.write(&target, value);
         }
     }
 
     pub fn assign(&mut self, target: &'p AssignTarget, value: Option<Var>) {
         match target {
-            AssignTarget::Simple(SimpleAssignTarget::Ident(name)) => self.give(&name.id, value),
-            AssignTarget::Simple(SimpleAssignTarget::Member(member)) => self.write_member(member, value),
-            AssignTarget::Simple(SimpleAssignTarget::SuperProp(property)) => {
-                let names: Vec<String> = self.model.super_name(self.file, &property.prop).into_iter().collect();
-                self.store_member(self.this, None, &names, value);
+            AssignTarget::Simple(simple) => {
+                if let Some(target) = self.target(simple) {
+                    self.write(&target, value);
+                }
             }
-            AssignTarget::Simple(SimpleAssignTarget::Paren(e)) => self.assign_expr(&e.expr, value),
-            AssignTarget::Simple(SimpleAssignTarget::TsAs(e)) => self.assign_expr(&e.expr, value),
-            AssignTarget::Simple(SimpleAssignTarget::TsNonNull(e)) => self.assign_expr(&e.expr, value),
-            AssignTarget::Simple(SimpleAssignTarget::TsSatisfies(e)) => self.assign_expr(&e.expr, value),
-            AssignTarget::Pat(AssignTargetPat::Array(array)) => {
-                self.array_pattern(array, value);
-            }
+            AssignTarget::Pat(AssignTargetPat::Array(array)) => self.array_pattern(array, value),
             AssignTarget::Pat(AssignTargetPat::Object(object)) => self.object_pattern(object, value),
-            _ => {}
+            AssignTarget::Pat(AssignTargetPat::Invalid(_)) => {}
         }
     }
 
-    fn write_member(&mut self, member: &'p rtc_swc::ast::MemberExpr, value: Option<Var>) {
-        if let rtc_swc::ast::MemberProp::Computed(computed) = &member.prop {
+    /// What `target` names, with its object evaluated.
+    pub fn target(&mut self, target: &'p SimpleAssignTarget) -> Option<Target<'p>> {
+        match target {
+            SimpleAssignTarget::Ident(name) => Some(Target::Name(&name.id)),
+            SimpleAssignTarget::Member(member) => self.member_target(member),
+            SimpleAssignTarget::SuperProp(property) => Some(self.super_target(property)),
+            SimpleAssignTarget::Paren(e) => self.target_of(&e.expr),
+            SimpleAssignTarget::TsAs(e) => self.target_of(&e.expr),
+            SimpleAssignTarget::TsNonNull(e) => self.target_of(&e.expr),
+            SimpleAssignTarget::TsSatisfies(e) => self.target_of(&e.expr),
+            SimpleAssignTarget::TsTypeAssertion(e) => self.target_of(&e.expr),
+            SimpleAssignTarget::TsInstantiation(e) => self.target_of(&e.expr),
+            SimpleAssignTarget::OptChain(_) | SimpleAssignTarget::Invalid(_) => None,
+        }
+    }
+
+    /// The same for an expression.
+    pub fn target_of(&mut self, expr: &'p Expr) -> Option<Target<'p>> {
+        match peel(expr) {
+            Expr::Ident(ident) => Some(Target::Name(ident)),
+            Expr::Member(member) => self.member_target(member),
+            Expr::SuperProp(property) => Some(self.super_target(property)),
+            _ => None,
+        }
+    }
+
+    fn member_target(&mut self, member: &'p MemberExpr) -> Option<Target<'p>> {
+        if let MemberProp::Computed(computed) = &member.prop {
             self.expr(&computed.expr);
         }
         let ty = self.type_of(&member.obj);
-        let Some(object) = self.expr(&member.obj) else { return };
-        self.store_member(object, ty, &self.model.member_names(self.file, &member.prop), value);
+        let object = self.object_of(member)?;
+        Some(Target::Member { object, ty, names: self.model.member_names(self.file, &member.prop) })
+    }
+
+    fn super_target(&self, property: &SuperPropExpr) -> Target<'p> {
+        let names = self.model.super_name(self.file, &property.prop).into_iter().collect();
+        Target::Member { object: self.this, ty: None, names }
+    }
+
+    /// The value that `target` has.
+    pub fn read(&mut self, target: &Target<'p>) -> Option<Var> {
+        match target {
+            Target::Name(ident) => self.name(ident),
+            Target::Member { object, ty, names } => Some(self.read_member(*object, *ty, names)),
+        }
+    }
+
+    /// Gives `value` to `target`: a setter runs also for a value that is no reference.
+    pub fn write(&mut self, target: &Target<'p>, value: Option<Var>) {
+        match target {
+            Target::Name(ident) => self.give(ident, value),
+            Target::Member { object, ty, names } => self.store_member(*object, *ty, names, value),
+        }
     }
 }

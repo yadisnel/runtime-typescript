@@ -37,8 +37,8 @@ pub unsafe fn region_beside(owner: NonNull<u8>) -> Region {
     if in_arena && Arena::current_holds(owner.as_ptr()) { Region::Arena } else { Region::Heap }
 }
 
-/// The region for an object that will hold `held`, any word: the current arena when it is the address of something in an
-/// arena or in the frame of a function, whose fields may point to one, and else the heap.
+/// The region for an object that will hold `held`, any word: the current arena when it is the address of something in
+/// an arena or in the frame of a function, whose fields may point to one, and else the heap.
 #[must_use]
 pub fn region_to_hold(held: *const u8) -> Region {
     let here = 0_u8;
@@ -63,6 +63,23 @@ pub(crate) fn new_buffer(
     Ok(buffer)
 }
 
+/// Makes the memory of `to` be erased when it is freed if that of `from`, whose bytes it takes, is: a copy of a key is
+/// one.
+///
+/// # Safety
+///
+/// Both are live.
+pub(crate) unsafe fn mark_alike(from: NonNull<Elements>, to: NonNull<Elements>) {
+    // SAFETY: the caller's contract.
+    unsafe {
+        // What stays in its arena is erased with it.
+        let regions = [header(from.cast()).region(), header(to.cast()).region()];
+        if from.as_ref().elem_type == kind::RAW && regions.contains(&Region::Heap) && Heap::is_secret(from.cast()) {
+            Heap::mark_secret(to.cast());
+        }
+    }
+}
+
 /// Makes `buffer`, with room for `capacity` elements, the one of `array`.
 ///
 /// # Safety
@@ -78,8 +95,8 @@ pub(crate) unsafe fn set_buffer(array: NonNull<Array>, buffer: NonNull<Elements>
     }
 }
 
-/// An empty array of the type `type_id`, with room for `capacity` elements of `elem_size` bytes, whose pointers are those
-/// of the type `elem_type`.
+/// An empty array of the type `type_id`, with room for `capacity` elements of `elem_size` bytes, whose pointers are
+/// those of the type `elem_type`.
 ///
 /// # Errors
 ///
@@ -121,7 +138,10 @@ pub unsafe fn grow(array: NonNull<u8>, elem: (u32, u32), needed: i64) -> Result<
         // The old buffer holds `length` elements, so their bytes fit in memory.
         let bytes = usize::try_from(length).unwrap_or(0) * elem.1 as usize;
         // SAFETY: both buffers have room for the elements in use, and the new one is apart from the old one.
-        unsafe { buffer.cast::<u8>().add(ELEMENTS_OFFSET).copy_from_nonoverlapping(old, bytes) };
+        unsafe {
+            buffer.cast::<u8>().add(ELEMENTS_OFFSET).copy_from_nonoverlapping(old, bytes);
+            object.as_ref().buffer().inspect(|old| mark_alike(*old, buffer));
+        }
     }
     // SAFETY: a live array and a buffer beside it.
     unsafe { set_buffer(object, buffer, capacity) };
@@ -155,6 +175,7 @@ pub unsafe fn kept(array: NonNull<u8>) -> Result<NonNull<u8>, OutOfMemory> {
         let made = copy.cast::<Array>().as_ptr();
         if bytes != 0 {
             (*made).elements.copy_from_nonoverlapping(list.elements, bytes);
+            list.buffer().zip((*made).buffer()).inspect(|(old, new)| mark_alike(*old, *new));
         }
         (*made).length = list.length;
     }

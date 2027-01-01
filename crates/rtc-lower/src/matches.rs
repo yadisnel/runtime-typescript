@@ -1,7 +1,6 @@
 //! What a pattern finds: an array with an object behind, which has `index`, `input`, `groups` and `indices`
 //! (`contracts/layouts.md`). Only a read of one of them looks at the object.
 
-use rtc_analysis::escape::Region;
 use rtc_ir::{Op, Type, Value};
 use rtc_swc::common::Span;
 
@@ -93,14 +92,14 @@ impl FunctionCx<'_, '_> {
         self.body.end(Op::Unreachable);
     }
 
-    /// The groups of `list`, a match, in a new list of texts as a `target`.
+    /// The groups of `list`, a match, in a new list of texts as a `target`, which lives as long as `list`.
     pub fn texts_of_match(&mut self, list: Value, target: &Type, span: Span) -> Lower<Value> {
         let from = self.ty(list);
         let (Type::Array(held), Some(Type::Array(text))) = (&from, self.cx.texts_in(&from, target)) else {
             return self.fail(span, "the groups of no match");
         };
         let length = self.length(list);
-        let texts = self.new_array(&text, length, Region::Heap);
+        let texts = self.alloc_beside(Type::array((*text).clone()), list);
         self.each_below(length, |f, at| {
             let group = f.element(list, at, held);
             f.read_at(group, (list, at));

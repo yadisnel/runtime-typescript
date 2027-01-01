@@ -387,10 +387,10 @@ fn @main.ts#Model.@static.@get.label() -> str span(main.ts:15:3) {
 block0:
     v0 = strconst "[" span(16:12)
     v1 = load_global 5 span(16:21)
-    v2 = iconst.i8 0 span(16:12)
+    v2 = iconst.i8 1 span(16:12)
     v3 = call_runtime rt_string_concat(v0, v1, v2)
     v4 = strconst "]"
-    v5 = iconst.i8 0
+    v5 = iconst.i8 1
     v6 = call_runtime rt_string_concat(v3, v4, v5)
     return v6 span(16:5)
 }
@@ -399,10 +399,10 @@ fn @main.ts#Model.@static.@get.label.@of.main.ts#User() -> str span(main.ts:15:3
 block0:
     v0 = strconst "[" span(16:12)
     v1 = load_global 6 span(16:21)
-    v2 = iconst.i8 0 span(16:12)
+    v2 = iconst.i8 1 span(16:12)
     v3 = call_runtime rt_string_concat(v0, v1, v2)
     v4 = strconst "]"
-    v5 = iconst.i8 0
+    v5 = iconst.i8 1
     v6 = call_runtime rt_string_concat(v3, v4, v5)
     return v6 span(16:5)
 }
@@ -419,10 +419,10 @@ block2:
     v3 = load_global 6
     jump block3(v3)
 block3(v4: str):
-    v5 = iconst.i8 0 span(16:12)
+    v5 = iconst.i8 1 span(16:12)
     v6 = call_runtime rt_string_concat(v0, v4, v5)
     v7 = strconst "]"
-    v8 = iconst.i8 0
+    v8 = iconst.i8 1
     v9 = call_runtime rt_string_concat(v6, v7, v8)
     return v9 span(16:5)
 }

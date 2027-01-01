@@ -13,7 +13,7 @@ use crate::escape::held;
 use crate::model::{ClassId, ClassInfo, FunctionId, FunctionKind, Model, key_name, member_name};
 use crate::reach::{Reach, exported};
 use crate::served::{self, Served};
-use crate::shapes::rest_type;
+use crate::shapes::{rest_type, static_field_names};
 use crate::unread;
 use crate::uses::{MemberUseKind, Uses};
 
@@ -36,11 +36,15 @@ pub struct Facts {
     stored: BTreeSet<String>,
     /// The classes that store values under each name of a field.
     fields: BTreeMap<String, BTreeSet<ClassId>>,
+    /// The names of the static fields.
+    static_fields: BTreeSet<String>,
     accessors: BTreeSet<String>,
+    /// The static accessors that may run, by their names.
+    static_accessors: BTreeMap<String, BTreeSet<FunctionId>>,
     /// The names of the accessors of object literals, which hold them as functions.
     held_accessors: BTreeSet<String>,
-    /// The names that a program gives to an object that is not of a class of its own: those that literals write, each of
-    /// the ones that a computed key may have, and those of the properties assigned later.
+    /// The names that a program gives to an object that is not of a class of its own: those that literals write, each
+    /// of the ones that a computed key may have, and those of the properties assigned later.
     written: BTreeSet<String>,
     /// Whether a property is written by a key whose names are not known.
     writes_any: bool,
@@ -98,7 +102,12 @@ impl Facts {
                 facts.fields.entry(name).or_default().insert(id);
             }
             let accessors = class.methods.iter().filter(|m| m.kind != FunctionKind::Method);
-            facts.accessors.extend(accessors.map(|m| m.name.clone()));
+            facts.accessors.extend(accessors.clone().map(|m| m.name.clone()));
+            for accessor in accessors.filter(|m| m.is_static) {
+                let runs = accessor.function.filter(|id| reach.functions.contains(id));
+                facts.static_accessors.entry(accessor.name.clone()).or_default().extend(runs);
+            }
+            facts.static_fields.extend(static_field_names(model, class));
         }
         for uses in model.uses.iter().chain(model.binding_uses.values()) {
             facts.fields_copied(model, uses);
@@ -192,8 +201,8 @@ impl Facts {
         }
     }
 
-    /// Adds the fields of the instances that `uses` copies to an object without a class: with `...`, with `Object.assign`
-    /// or as the rest of a pattern. What is copied may be of any class that its type admits.
+    /// Adds the fields of the instances that `uses` copies to an object without a class: with `...`, with
+    /// `Object.assign` or as the rest of a pattern. What is copied may be of any class that its type admits.
     fn fields_copied(&mut self, model: &Model<'_>, uses: &Uses<'_>) {
         let type_of = |file: usize, expr: &Expr| model.program.type_of(file, expr);
         let spreads = uses.objects.iter().flat_map(|(file, _, object)| {
@@ -251,7 +260,18 @@ impl Facts {
     /// Whether an object may hold a value under `name`.
     #[must_use]
     pub fn is_stored(&self, name: &str) -> bool {
-        self.stored.contains(name) || self.fields.contains_key(name)
+        self.stored.contains(name) || self.fields.contains_key(name) || self.static_fields.contains(name)
+    }
+
+    /// The static accessors of kind `kind` with the name `name`.
+    pub fn static_accessors<'a>(
+        &'a self,
+        model: &'a Model<'_>,
+        name: &str,
+        kind: FunctionKind,
+    ) -> impl Iterator<Item = FunctionId> + 'a {
+        let named = self.static_accessors.get(name).into_iter().flatten().copied();
+        named.filter(move |id| model.functions[*id].kind == kind)
     }
 
     /// Whether an object that a value of type `ty` may be holds a value under `name`: a literal, or an instance of a
@@ -264,8 +284,8 @@ impl Facts {
         in_literal || self.instances(model, ty).any(|c| model.ancestry(c).iter().any(|c| classes.contains(c)))
     }
 
-    /// Whether every object of type `ty` is an instance of a class. In doubt it is not, and what its methods are given is
-    /// kept for as long as the program may read it.
+    /// Whether every object of type `ty` is an instance of a class. In doubt it is not, and what its methods are given
+    /// is kept for as long as the program may read it.
     fn is_instance(&self, model: &Model<'_>, ty: TypeId) -> bool {
         has_no_literal(&model.program.types, ty, |name| {
             self.writes_any || self.written.contains(name) || self.fields.contains_key(name)

@@ -96,6 +96,25 @@ impl Reading {
         (status, self.word(VALUE))
     }
 
+    /// The pointers of `places`: each one has how many marks were before a value, and the end of its pointer.
+    fn pointers(&self, places: &[String]) -> Vec<String> {
+        let given = list(kind::ARRAY, (kind::POINTER, 8));
+        let _given = Heap::root(NonNull::new(given).expect("an array"));
+        let places: Vec<*mut u8> = places.iter().map(|place| string(place.as_bytes())).collect();
+        let _places: Vec<_> = places.iter().map(|at| Heap::root(NonNull::new(*at).expect("a string"))).collect();
+        let length = i64::try_from(places.len()).expect("a length");
+        // SAFETY: a live array of strings, which grows to hold all of them, and the text with its reader.
+        let paths = unsafe {
+            rt_array_grow(given, kind::POINTER, 8, length);
+            let array = NonNull::new_unchecked(given).cast::<Array>().as_mut();
+            let first = NonNull::new_unchecked(array.elements).cast::<*mut u8>();
+            first.copy_from_nonoverlapping(NonNull::from(places.as_slice()).cast(), places.len());
+            array.length = length;
+            rt_json_read_paths(self.text, self.reader, given, HEAP)
+        };
+        elements::<*mut u8>(paths).iter().map(|path| text_of(*path)).collect()
+    }
+
     fn place(&self, names: &str) -> i64 {
         // SAFETY: the text, its reader and a live string.
         unsafe { rt_json_read_place(self.text, self.reader, string(names.as_bytes())) }
@@ -219,20 +238,24 @@ fn each_value_has_its_pointer() {
     own.string(rt_json_read_key);
     let last = own.word(0);
     let places = [format!("{last}"), format!("{inner}/x"), "0/~1".to_owned(), format!("{list_mark}")];
-    let places = places.map(|place| string(place.as_bytes()));
-    let given = list(kind::ARRAY, (kind::POINTER, 8));
-    let _roots = [given, places[0], places[1], places[2], places[3]]
-        .map(|object| Heap::root(NonNull::new(object).expect("an object")));
-    // SAFETY: a live array of strings, which grows to four of them, and the text with its reader.
-    let paths = unsafe {
-        rt_array_grow(given, kind::POINTER, 8, 4);
-        let array = NonNull::new_unchecked(given).cast::<Array>().as_mut();
-        NonNull::new_unchecked(array.elements).cast::<[*mut u8; 4]>().write(places);
-        array.length = 4;
-        rt_json_read_paths(own.text, own.reader, given, HEAP)
-    };
-    let paths: Vec<String> = elements::<*mut u8>(paths).iter().map(|path| text_of(*path)).collect();
-    assert_eq!(paths, ["/c", "/a~1b/1/~0/x", "/~1", "/a~1b"]);
+    assert_eq!(own.pointers(&places), ["/c", "/a~1b/1/~0/x", "/~1", "/a~1b"]);
+}
+
+#[test]
+fn a_pointer_has_no_key_that_makes_it_too_long() {
+    let _core = start();
+    let (long, most) = ("k".repeat(1 << 16), "m".repeat(1023));
+    for (key, expected) in [(&long, "/…/b/x".to_owned()), (&most, format!("/{most}/…/x"))] {
+        let own = Reading::open(&format!(r#"{{"{key}":{{"b":0}}}}"#));
+        for _ in 0..2 {
+            own.give(rt_json_read_enter);
+            own.give(rt_json_read_more);
+            own.string(rt_json_read_key);
+        }
+        let place = format!("{}/x", own.word(0));
+        own.give(rt_json_read_skip);
+        assert_eq!(own.pointers(&[place]), [expected]);
+    }
 }
 
 #[test]
@@ -286,4 +309,23 @@ fn what_is_not_json_is_thrown_with_its_place() {
     let two = Reading::open("1 2");
     two.give(rt_json_read_skip);
     assert_eq!(said(caught(|| two.give(rt_json_read_end))).0, "ERR_JSON_SYNTAX");
+}
+
+#[test]
+fn a_text_is_read_again_so_many_times() {
+    const TIMES: usize = 1 << 20;
+    let _core = start();
+    let own = Reading::open("[1,2]");
+    let again = |times: usize| {
+        for _ in 0..times {
+            own.give(rt_json_read_skip);
+            // SAFETY: the reader was at the start of the text.
+            unsafe { rt_json_read_back(own.reader, 0, 0) };
+        }
+    };
+    again(1_000);
+    let failed = caught(|| again(TIMES));
+    assert_eq!(said(failed).0, "ERR_JSON_UNION");
+    let next = caught(|| _ = own.give(rt_json_read_next));
+    assert_eq!(said(next).0, "ERR_JSON_UNION", "and no more after it");
 }

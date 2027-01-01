@@ -46,7 +46,7 @@ pub fn parse_int(s: &str, radix: i32) -> f64 {
     }
     let value = match radix {
         10 => digits.parse::<f64>().unwrap_or(f64::INFINITY),
-        2 | 4 | 8 | 16 | 32 => rt_jsnum::bigint::BigInt::parse_radix(digits, radix).map_or(f64::NAN, |b| b.to_f64()),
+        2 | 4 | 8 | 16 | 32 => rt_jsnum::number::power_of_two_digits(digits, radix).unwrap_or(f64::NAN),
         _ => approximate(digits, radix),
     };
     if negative { -value } else { value }

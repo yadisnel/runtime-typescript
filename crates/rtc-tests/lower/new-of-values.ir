@@ -640,9 +640,9 @@ block0:
     v0 = alloc_stack struct<7> span(59:17)
     v1 = make_closure @main.ts#Shape.@new span(59:25)
     store_field v0, 0, v1 span(59:17)
-    v2 = alloc_arena struct<8> span(59:39)
+    v2 = alloc_heap struct<8> span(59:39)
     v3 = make_closure @main.ts#Square.@new span(59:47)
-    store_field v2, 0, v3 span(59:39)
+    store_field.barrier v2, 0, v3 span(59:39)
     v4 = cast.ptr v2
     store_field v0, 1, v4 span(59:17)
     v5 = make_closure @main.ts#Bag.@new span(59:62)
@@ -1091,7 +1091,7 @@ block100:
     jump block98(v236)
 block101(v237: str):
     array_push v40, v237 span(69:10)
-    v238 = alloc_stack struct<6> span(80:5)
+    v238 = alloc_heap struct<6> span(80:5)
     v239 = make_closure @main.ts#Square.@new span(80:17)
     v240 = cast.closure<(rawptr) -> void> v239 span(80:5)
     v241 = alloc_beside struct<10>, v239

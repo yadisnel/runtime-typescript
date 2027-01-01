@@ -7,7 +7,7 @@
 //! As in [`crate::entry`].
 
 use std::cell::RefCell;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::pin::Pin;
 use std::ptr::NonNull;
 use std::sync::OnceLock;
@@ -37,7 +37,6 @@ type Turn = (i64, u64);
 
 /// A timer that has not ended.
 struct Waiting {
-    id: i64,
     promise: NonNull<u8>,
 }
 
@@ -54,8 +53,8 @@ struct Timers {
     given: i64,
     /// How many times a timer was set.
     set: u64,
-    /// The identifiers that nothing has cleared.
-    live: BTreeSet<i64>,
+    /// The identifiers that nothing has cleared, with the turns that each one waits for.
+    live: BTreeMap<i64, Vec<Turn>>,
     waiting: BTreeMap<Turn, Waiting>,
     mock: Option<Mock>,
     /// Where each timer that nothing has cleared was made, once a test asks for it.
@@ -103,8 +102,8 @@ pub(crate) fn stop() {
     TIMERS.with_borrow_mut(|timers| *timers = Timers::default());
 }
 
-/// Settles the promises of the timers whose time has come, one by one, and calls `run_microtasks` after each one. A timer
-/// that one of them sets waits for the next call. Gives how many there were.
+/// Settles the promises of the timers whose time has come, one by one, and calls `run_microtasks` after each one. A
+/// timer that one of them sets waits for the next call. Gives how many there were.
 ///
 /// # Panics
 ///
@@ -227,8 +226,8 @@ pub(crate) unsafe fn wait_really(promise: *mut u8, delay: i64) {
     TIMERS.with_borrow_mut(|timers| {
         let turn = (time, timers.set);
         timers.set += 1;
-        // No timer has this identifier, so nothing clears it.
-        timers.waiting.insert(turn, Waiting { id: 0, promise: object(promise) });
+        // It is of no timer, so nothing clears it.
+        timers.waiting.insert(turn, Waiting { promise: object(promise) });
     });
     if let Some(next) = next_time() {
         (host().wake_at)(next);
@@ -250,7 +249,7 @@ pub extern "C" fn rt_timer_new() -> i64 {
     let trace = TIMERS.with_borrow(|timers| timers.traces.is_some()).then(backtrace::here);
     TIMERS.with_borrow_mut(|timers| {
         timers.given += 1;
-        timers.live.insert(timers.given);
+        timers.live.insert(timers.given, Vec::new());
         if let (Some(traces), Some(trace)) = (&mut timers.traces, trace) {
             traces.insert(timers.given, trace);
         }
@@ -271,17 +270,18 @@ pub extern "C" fn rt_timer_new() -> i64 {
 pub unsafe extern "C" fn rt_timer_wait(promise: *mut u8, id: i64, delay: i64) {
     let time = time().saturating_add(delay.saturating_mul(NANOS_PER_MILLISECOND));
     let is_first = TIMERS.with_borrow_mut(|timers| {
-        if !timers.live.contains(&id) {
-            return false;
-        }
+        let Some(turns) = timers.live.get_mut(&id) else { return false };
         let set = timers.set;
         timers.set += 1;
-        if let Some(mock) = &mut timers.mock {
-            mock.waiting.insert((mock.time.saturating_add(delay), set), Waiting { id, promise: object(promise) });
+        let turn = (timers.mock.as_ref().map_or(time, |mock| mock.time.saturating_add(delay)), set);
+        let waiting = timers.mock.as_mut().map_or(&mut timers.waiting, |mock| &mut mock.waiting);
+        // Those that ended stay in the list until now.
+        turns.retain(|turn| waiting.contains_key(turn));
+        turns.push(turn);
+        waiting.insert(turn, Waiting { promise: object(promise) });
+        if timers.mock.is_some() {
             return false;
         }
-        let turn = (time, set);
-        timers.waiting.insert(turn, Waiting { id, promise: object(promise) });
         timers.waiting.keys().next() == Some(&turn)
     });
     if is_first {
@@ -292,17 +292,19 @@ pub unsafe extern "C" fn rt_timer_wait(promise: *mut u8, id: i64, delay: i64) {
 /// Whether nothing has cleared the timer `id`.
 #[unsafe(no_mangle)]
 pub extern "C" fn rt_timer_is_live(id: i64) -> u8 {
-    TIMERS.with_borrow(|timers| timers.live.contains(&id)).into()
+    TIMERS.with_borrow(|timers| timers.live.contains_key(&id)).into()
 }
 
 /// Clears the timer `id`: what waits for it waits for ever. Another number does nothing.
 #[unsafe(no_mangle)]
 pub extern "C" fn rt_timer_clear(id: i64) {
     TIMERS.with_borrow_mut(|timers| {
-        if timers.live.remove(&id) {
-            timers.waiting.retain(|_, timer| timer.id != id);
-            if let Some(mock) = &mut timers.mock {
-                mock.waiting.retain(|_, timer| timer.id != id);
+        if let Some(turns) = timers.live.remove(&id) {
+            for turn in turns {
+                timers.waiting.remove(&turn);
+                if let Some(mock) = &mut timers.mock {
+                    mock.waiting.remove(&turn);
+                }
             }
             if let Some(traces) = &mut timers.traces {
                 traces.remove(&id);

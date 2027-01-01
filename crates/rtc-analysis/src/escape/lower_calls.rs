@@ -1,6 +1,8 @@
 //! Reads the calls of a function: what each one calls, by name, by the type of its receiver or by value, and the
 //! accesses to members that run an accessor.
 
+mod members;
+
 use rtc_swc::ast::{Callee, Class, Expr, ExprOrSpread, JSXElementName, MemberProp, TaggedTpl};
 use rtc_types::intern::{Predicate, Type, TypeId, is_construct_key, well_known};
 use rtc_types::lang_kinds::PUSH;
@@ -100,8 +102,8 @@ impl<'p> Lower<'_, 'p> {
         self.var()
     }
 
-    /// Moves to the heap `this`, the object that a function of type `ty` is called on, when the type says what its `this`
-    /// is: the object goes to the code of the function.
+    /// Moves to the heap `this`, the object that a function of type `ty` is called on, when the type says what its
+    /// `this` is: the object goes to the code of the function.
     fn keep_this(&mut self, this: Option<Var>, ty: Option<TypeId>) {
         let (Some(this), Some(ty)) = (this, ty) else { return };
         let types = &self.model.program.types;
@@ -443,8 +445,8 @@ impl<'p> Lower<'_, 'p> {
             let held = self.read_member(this, ty, &[name.to_owned()]);
             out.push(CalleeOp::Value(held));
         }
-        // An object of the library, whose type the checker leaves open or that no class of the program fits. It has none
-        // of the members of the program, such as the `pull` of a source of a stream.
+        // An object of the library, whose type the checker leaves open or that no class of the program fits. It has
+        // none of the members of the program, such as the `pull` of a source of a stream.
         let is_of_library = name.is_empty() || natives::is_library_member(name);
         let open = is_of_library && ty.is_none_or(|ty| crate::compat::may_be_library(&self.model.program.types, ty));
         if out.is_empty() && !self.facts.has_no_receiver(self.model, ty, name) || open {
@@ -548,83 +550,8 @@ impl<'p> Lower<'_, 'p> {
         made
     }
 
-    /// The value of the member `name` of `object`, which may be an accessor.
-    pub fn read_member(&mut self, object: Var, ty: Option<TypeId>, names: &[String]) -> Var {
-        let into = self.var();
-        if self.may_hold(names) {
-            self.push(Op::Load { object, into });
-        }
-        for name in names.iter().filter(|n| self.facts.is_accessor(n)) {
-            self.access(object, ty, name, FunctionKind::Getter, Vec::new(), into);
-        }
-        for method in names.iter().flat_map(|n| self.facts.methods(self.model, ty, n, FunctionKind::Method)) {
-            self.push(Op::Function(into, method));
-        }
-        into
-    }
-
-    /// The own values of `object`, as a copy reads them: those it holds, and what its getters give.
-    pub fn own_values(&mut self, object: Var) -> Var {
-        let into = self.load(object);
-        if self.facts.has_held_accessors() {
-            let (this, thrown, join) = (Some(object), self.thrown, Join::Floating);
-            let callees = vec![CalleeOp::Value(into)];
-            self.push(Op::Call(CallOp {
-                callees,
-                this,
-                arguments: Vec::new(),
-                rest: None,
-                named: None,
-                result: into,
-                thrown,
-                join,
-                member: Member::Getter,
-            }));
-        }
-        into
-    }
-
-    /// `object.name = value`.
-    pub fn store_member(&mut self, object: Var, ty: Option<TypeId>, names: &[String], value: Option<Var>) {
-        if self.may_hold(names) {
-            self.push_store(value, object);
-        }
-        for name in names.iter().filter(|n| self.facts.is_accessor(n)) {
-            let value = value.unwrap_or_else(|| self.var());
-            let (arguments, result) = (vec![Argument { value, spread: false, ty: None }], self.var());
-            self.access(object, ty, name, FunctionKind::Setter, arguments, result);
-        }
-    }
-
-    /// Whether an object may hold a value under one of `names`, or under any name when there is none: an accessor no
-    /// object holds a value under is only the calls of its functions.
-    fn may_hold(&self, names: &[String]) -> bool {
-        names.is_empty() || names.iter().any(|n| !self.facts.is_accessor(n) || self.facts.is_stored(n))
-    }
-
-    /// The call of the accessors `name` may be on `object`.
-    fn access(
-        &mut self,
-        object: Var,
-        ty: Option<TypeId>,
-        name: &str,
-        kind: FunctionKind,
-        arguments: Vec<Argument>,
-        result: Var,
-    ) {
-        let mut callees = vec![CalleeOp::Functions(self.facts.methods(self.model, ty, name, kind))];
-        if self.facts.is_held_accessor_in(self.model, ty, name) {
-            let held = self.load(object);
-            callees.push(CalleeOp::Value(held));
-        }
-        let (this, thrown) = (Some(object), self.thrown);
-        let join = Join::Floating;
-        let member = if kind == FunctionKind::Getter { Member::Getter } else { Member::Setter };
-        self.push(Op::Call(CallOp { callees, this, named: None, arguments, rest: None, result, thrown, join, member }));
-    }
-
-    /// Calls the methods of the program that `name`, a member the language calls by itself, is on `this`; `join` says how
-    /// it waits for what they give.
+    /// Calls the methods of the program that `name`, a member the language calls by itself, is on `this`; `join` says
+    /// how it waits for what they give.
     fn implicit(&mut self, this: Var, ty: Option<TypeId>, name: &str, join: Join) -> Option<Var> {
         let mut methods = self.facts.methods(self.model, ty, name, FunctionKind::Method);
         methods.retain(|id| join != Join::Never || !self.facts.gives_promise(*id));
@@ -693,7 +620,7 @@ impl<'p> Lower<'_, 'p> {
                     self.push(Op::Raise(given, Level::Core, Reason::Native, true));
                 }
             }
-            "propertyOf" => {
+            "propertyOf" | "fieldValues" => {
                 let getters = self.facts.getters(self.model);
                 let (thrown, result) = (self.thrown, self.var());
                 self.push(Op::Call(CallOp {
@@ -759,7 +686,8 @@ impl<'p> Lower<'_, 'p> {
         if let Some(value) = self.implicit(source, ty, "value$", Join::Never) {
             self.push(Op::Flow(value, element));
         }
-        // Only `for await` and `yield*` ask for an asynchronous iterator, and they come as a function that gives the steps.
+        // Only `for await` and `yield*` ask for an asynchronous iterator, and they come as a function that gives the
+        // steps.
         let name = "[Symbol.iterator]";
         let Some(iterator) = self.implicit(source, ty, name, Join::Never) else { return element };
         self.push(Op::Load { object: iterator, into: element });

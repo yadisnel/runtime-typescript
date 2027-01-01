@@ -1,15 +1,16 @@
 //! Reads a function into the operations of [`Flow`]: its statements and its expressions. Values that are not
 //! references (numbers, booleans) have no node. `lower_calls.rs` reads the calls.
 
+mod values;
+
 use std::collections::HashMap;
 
 use rtc_swc::ast::{
-    AssignOp, BinaryOp, Class, ClassMember, Decl, DefaultDecl, Expr, ForHead, JSXAttrOrSpread, JSXAttrValue,
-    JSXElement, JSXElementChild, JSXExpr, Lit, ModuleDecl, ModuleItem, ObjectLit, OptChainBase, Pat, Prop,
-    PropOrSpread, RestPat, Stmt, UnaryOp, UsingDecl, VarDecl, VarDeclOrExpr,
+    Class, ClassMember, Decl, DefaultDecl, Expr, ForHead, Lit, ModuleDecl, ModuleItem, OptChainBase, Pat, RestPat,
+    Stmt, UnaryOp, UsingDecl, VarDecl, VarDeclOrExpr,
 };
 use rtc_swc::common::Spanned;
-use rtc_types::intern::{Type, TypeId, well_known};
+use rtc_types::intern::{Type, TypeId};
 use rtc_types::ir::SymbolId;
 
 use crate::compat::may_be_promise;
@@ -597,8 +598,8 @@ impl<'p> Lower<'_, 'p> {
         Some(self.bare(value, expr))
     }
 
-    /// How the promise that `expr` makes is waited for where its value is used as `join` says: a call whose value cannot
-    /// be a promise leaves none.
+    /// How the promise that `expr` makes is waited for where its value is used as `join` says: a call whose value
+    /// cannot be a promise leaves none.
     fn waited(&self, expr: &Expr, join: Join) -> Join {
         let is_call = matches!(expr, Expr::Call(_) | Expr::OptChain(_) | Expr::TaggedTpl(_));
         let is_known = |ty: TypeId| !may_be_promise(&self.model.program.types, ty);
@@ -659,7 +660,7 @@ impl<'p> Lower<'_, 'p> {
             }
             Expr::Class(c) => {
                 self.class(&c.class);
-                None
+                Some(self.global)
             }
             Expr::Tpl(template) => self.template(expr, template),
             Expr::Await(e) => Some(self.awaited(&e.arg)),
@@ -680,18 +681,6 @@ impl<'p> Lower<'_, 'p> {
         }
     }
 
-    /// The string that `template`, which is `expr`, makes; none when it has no values.
-    fn template(&mut self, expr: &'p Expr, template: &'p rtc_swc::ast::Tpl) -> Option<Var> {
-        let texts = self.converted(&template.exprs);
-        let made = (!texts.is_empty()).then(|| self.site(self.node(expr), AllocationKind::String));
-        // A template with nothing else gives the text of its only value, which may be a string made before.
-        let is_alone = template.quasis.iter().all(|part| part.raw.is_empty());
-        if let (Some(made), [Some(text)], true) = (made, texts.as_slice(), is_alone) {
-            self.push(Op::Flow(*text, made));
-        }
-        made
-    }
-
     /// The value of an operator, an assignment or a call.
     fn computed(&mut self, expr: &'p Expr, join: Join) -> Option<Var> {
         match expr {
@@ -707,7 +696,15 @@ impl<'p> Lower<'_, 'p> {
                 big.then(|| self.site(self.node(expr), AllocationKind::Native))
             }
             Expr::Update(update) => {
-                self.expr(&update.arg);
+                match self.target_of(&update.arg) {
+                    Some(target) => {
+                        self.read(&target);
+                        self.write(&target, None);
+                    }
+                    None => {
+                        self.expr(&update.arg);
+                    }
+                }
                 None
             }
             Expr::Assign(assign) => self.assignment(expr, assign),
@@ -737,7 +734,7 @@ impl<'p> Lower<'_, 'p> {
         }
     }
 
-    fn name(&mut self, ident: &rtc_swc::ast::Ident) -> Option<Var> {
+    pub fn name(&mut self, ident: &rtc_swc::ast::Ident) -> Option<Var> {
         match self.model.named_ident(self.file, ident) {
             crate::model::Named::Function(id) if !self.facts.has_environment(id) => {
                 let var = self.var();
@@ -747,100 +744,11 @@ impl<'p> Lower<'_, 'p> {
             crate::model::Named::Function(_) | crate::model::Named::Binding(_) => {
                 self.model.symbol(self.file, ident).map(|s| self.symbol(s))
             }
-            crate::model::Named::Class(_) => None,
-            crate::model::Named::Namespace(_) | crate::model::Named::Native(_) => Some(self.global),
-        }
-    }
-
-    fn object(&mut self, object: &'p ObjectLit) -> Var {
-        let made = self.site(self.node(object), AllocationKind::Object);
-        for prop in &object.props {
-            let value = match prop {
-                PropOrSpread::Spread(spread) => {
-                    let value = self.expr(&spread.expr);
-                    value.map(|v| self.own_values(v))
-                }
-                PropOrSpread::Prop(prop) => match prop.as_ref() {
-                    Prop::Shorthand(name) => self.name(name),
-                    Prop::KeyValue(kv) => self.expr(&kv.value),
-                    Prop::Assign(assign) => self.expr(&assign.value),
-                    Prop::Method(m) => self.function(self.node(m.function.as_ref())),
-                    Prop::Getter(g) => self.accessor(self.node(g.function.as_ref()), made),
-                    Prop::Setter(s) => self.accessor(self.node(s.function.as_ref()), made),
-                },
-            };
-            self.push_store(value, made);
-        }
-        if self.model.gives_then(self.file, object) {
-            // A microtask may call its `then`.
-            self.push(Op::Raise(made, Level::Core, Reason::Native, true));
-        }
-        made
-    }
-
-    /// The function of an accessor of the literal `made`, which it holds when its code uses `this`.
-    fn accessor(&mut self, node: Node, made: Var) -> Option<Var> {
-        let function = self.function(node)?;
-        if self.model.function_at(node).is_some_and(|id| self.facts.captures_object(id)) {
-            self.push(Op::Hold(made, function));
-        }
-        Some(function)
-    }
-
-    /// The texts of values, whose `toString` may be a method of the program; none for one that holds no memory.
-    fn converted(&mut self, exprs: &'p [Box<Expr>]) -> Vec<Option<Var>> {
-        let mut texts = Vec::new();
-        for expr in exprs {
-            let ty = self.type_of(expr);
-            let value = self.expr(expr);
-            texts.push(value.map(|value| self.convert(value, ty)));
-        }
-        texts
-    }
-
-    /// Whether `expr` may give a `bigint`.
-    fn may_be_big(&self, expr: &Expr) -> bool {
-        let types = &self.model.program.types;
-        let is_big = |member: &TypeId| matches!(types.get(*member), Type::BigInt | Type::BigIntLiteral(_));
-        self.type_of(expr).is_some_and(|ty| types.members(ty).iter().any(is_big))
-    }
-
-    fn binary(&mut self, expr: &'p Expr, binary: &'p rtc_swc::ast::BinExpr) -> Option<Var> {
-        let parts = [self.expr(&binary.left), self.expr(&binary.right)];
-        if matches!(binary.op, BinaryOp::LogicalAnd | BinaryOp::LogicalOr | BinaryOp::NullishCoalescing) {
-            return self.either(parts);
-        }
-        let ty = self.type_of(expr);
-        if ty == Some(well_known::BIGINT) {
-            return Some(self.site(self.node(expr), AllocationKind::Native));
-        }
-        let is_text = binary.op == BinaryOp::Add && self.is_reference(ty);
-        // An order takes the primitive of each side.
-        if !is_text && !matches!(binary.op, BinaryOp::Lt | BinaryOp::LtEq | BinaryOp::Gt | BinaryOp::GtEq) {
-            return None;
-        }
-        for (part, side) in parts.into_iter().zip([&binary.left, &binary.right]) {
-            if let Some(part) = part {
-                self.convert(part, self.type_of(side));
+            // A class has its static members, which live as long as the core.
+            crate::model::Named::Class(_) | crate::model::Named::Namespace(_) | crate::model::Named::Native(_) => {
+                Some(self.global)
             }
         }
-        is_text.then(|| self.site(self.node(expr), AllocationKind::String))
-    }
-
-    fn assignment(&mut self, expr: &'p Expr, assign: &'p rtc_swc::ast::AssignExpr) -> Option<Var> {
-        let value = self.expr(&assign.right);
-        let value = match assign.op {
-            AssignOp::Assign | AssignOp::AndAssign | AssignOp::OrAssign | AssignOp::NullishAssign => value,
-            // Any other operator makes a new value: text or a `bigint`, or a number, which has no node.
-            _ if self.is_reference(self.type_of(expr)) => {
-                let big = self.type_of(expr) == Some(well_known::BIGINT);
-                let kind = if big { AllocationKind::Native } else { AllocationKind::String };
-                Some(self.site(self.node(expr), kind))
-            }
-            _ => None,
-        };
-        self.assign(&assign.left, value);
-        value
     }
 
     fn awaited(&mut self, arg: &'p Expr) -> Var {
@@ -865,77 +773,29 @@ impl<'p> Lower<'_, 'p> {
             self.expr(&computed.expr);
         }
         if let Some(named) = self.model.named(self.file, &Expr::Member(member.clone())) {
-            return self.named_member(&named);
+            return Some(self.named_member(&named));
         }
         let ty = self.type_of(&member.obj);
-        let object = match self.model.named(self.file, &member.obj) {
-            // A static field of a class.
-            Some(crate::model::Named::Class(_)) => self.global,
-            _ => self.expr(&member.obj)?,
-        };
+        let object = self.object_of(member)?;
         Some(self.read_member(object, ty, &self.model.member_names(self.file, &member.prop)))
     }
 
-    fn named_member(&mut self, named: &crate::model::Named) -> Option<Var> {
+    /// The object of `member`: what every class holds for a static member.
+    pub fn object_of(&mut self, member: &'p rtc_swc::ast::MemberExpr) -> Option<Var> {
+        match self.model.named(self.file, &member.obj) {
+            Some(crate::model::Named::Class(_)) => Some(self.global),
+            _ => self.expr(&member.obj),
+        }
+    }
+
+    fn named_member(&mut self, named: &crate::model::Named) -> Var {
         match named {
             crate::model::Named::Function(id) => {
                 let var = self.var();
                 self.push(Op::Function(var, *id));
-                Some(var)
+                var
             }
-            crate::model::Named::Class(_) => None,
-            _ => Some(self.global),
-        }
-    }
-
-    fn element(&mut self, element: &'p JSXElement) -> Var {
-        let made = self.site(self.node(element), AllocationKind::Element);
-        for attr in &element.opening.attrs {
-            let value = match attr {
-                JSXAttrOrSpread::SpreadElement(spread) => {
-                    let value = self.expr(&spread.expr);
-                    value.map(|v| self.load(v))
-                }
-                JSXAttrOrSpread::JSXAttr(attr) => match &attr.value {
-                    Some(JSXAttrValue::JSXExprContainer(container)) => self.jsx_expr(&container.expr),
-                    Some(JSXAttrValue::JSXElement(element)) => Some(self.element(element)),
-                    Some(JSXAttrValue::JSXFragment(fragment)) => {
-                        self.children(&fragment.children, made);
-                        None
-                    }
-                    Some(JSXAttrValue::Str(_)) | None => None,
-                },
-            };
-            self.push_store(value, made);
-        }
-        self.children(&element.children, made);
-        self.component(&element.opening.name, made);
-        made
-    }
-
-    fn jsx_expr(&mut self, expr: &'p JSXExpr) -> Option<Var> {
-        match expr {
-            JSXExpr::Expr(expr) => self.expr(expr),
-            JSXExpr::JSXEmptyExpr(_) => None,
-        }
-    }
-
-    fn children(&mut self, children: &'p [JSXElementChild], made: Var) {
-        for child in children {
-            let value = match child {
-                JSXElementChild::JSXText(_) => None,
-                JSXElementChild::JSXExprContainer(container) => self.jsx_expr(&container.expr),
-                JSXElementChild::JSXSpreadChild(spread) => {
-                    let value = self.expr(&spread.expr);
-                    value.map(|v| self.load(v))
-                }
-                JSXElementChild::JSXElement(element) => Some(self.element(element)),
-                JSXElementChild::JSXFragment(fragment) => {
-                    self.children(&fragment.children, made);
-                    None
-                }
-            };
-            self.push_store(value, made);
+            _ => self.global,
         }
     }
 }

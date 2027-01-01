@@ -164,6 +164,24 @@ fn every_way_of_looking_into_a_value_keeps_the_instantiations_apart() {
 }
 
 #[test]
+fn a_pattern_looks_into_a_value() {
+    for (params, body) in [
+        ("a: T", "const { n } = a; return n;"),
+        ("a: T", "let n = 0; ({ n } = a); return n;"),
+        ("a: T", "for (const { n } of [a]) { return n; } return 0;"),
+        ("{ n }: T", "return n;"),
+        ("a: T", "const read = ({ n }: T): number => n; return read(a);"),
+    ] {
+        let text = format!(
+            "function look<T extends {{ n: number }}>({params}): number {{ {body} }}\n\
+             look({{ n: 1 }});\nlook({{ a: 1, n: 1 }});\nexport {{}};\n"
+        );
+        let name = if body.contains("read") { "read" } else { "look" };
+        assert_eq!(instances(&text, name), ["T={ n: number; } =0", "T={ a: number; n: number; } =1"], "{body}");
+    }
+}
+
+#[test]
 fn moving_a_value_does_not_keep_the_instantiations_apart() {
     for body in [
         "const items = [a]; items.push(a); return items.slice().length;",

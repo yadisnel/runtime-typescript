@@ -87,6 +87,12 @@ fn divmod_small(a: &[u32], d: u32) -> (Vec<u32>, u32) {
     (q, r as u32)
 }
 
+/// The greatest power of `radix` that a limb holds, and its exponent: how many digits are read or written at once.
+fn digits_at_once(radix: u32) -> (u32, usize) {
+    let digits = u32::MAX.ilog(radix);
+    (radix.pow(digits), digits as usize)
+}
+
 fn shl_mag(a: &[u32], bits: u32) -> Vec<u32> {
     let mut out = Vec::with_capacity(a.len() + 1);
     let mut carry = 0u32;
@@ -468,10 +474,18 @@ impl BigInt {
         }
         let mut digits = Vec::new();
         let mut cur = self.mag.clone();
+        let (unit, places) = digits_at_once(radix);
         while !cur.is_empty() {
-            let (q, r) = divmod_small(&cur, radix);
-            digits.push(char::from_digit(r, radix).unwrap_or('0'));
+            let (q, mut r) = divmod_small(&cur, unit);
             cur = q;
+            for _ in 0..places {
+                // No zeros go before the first digit of the number.
+                if r == 0 && cur.is_empty() {
+                    break;
+                }
+                digits.push(char::from_digit(r % radix, radix).unwrap_or('0'));
+                r /= radix;
+            }
         }
         if self.neg {
             digits.push('-');
@@ -481,15 +495,19 @@ impl BigInt {
 
     /// Reads digits in `radix` with an optional sign (`allow_sign`) and `_` not allowed.
     pub fn parse_radix(s: &str, radix: u32) -> Option<BigInt> {
-        if s.is_empty() {
+        if s.is_empty() || !s.chars().all(|c| c.is_digit(radix)) {
             return None;
         }
         let mut mag: Vec<u32> = Vec::new();
-        for c in s.chars() {
-            let d = c.to_digit(radix)?;
-            let mut carry = u64::from(d);
+        let (_, places) = digits_at_once(radix);
+        let (start, rest) = s.as_bytes().split_at(s.len() % places);
+        for part in std::iter::once(start).chain(rest.chunks(places)) {
+            let (mut carry, scale) = part.iter().fold((0, 1), |(value, scale), digit| {
+                let digit = char::from(*digit).to_digit(radix).unwrap_or(0);
+                (value * u64::from(radix) + u64::from(digit), scale * u64::from(radix))
+            });
             for l in &mut mag {
-                let t = u64::from(*l) * u64::from(radix) + carry;
+                let t = u64::from(*l) * scale + carry;
                 *l = t as u32;
                 carry = t >> 32;
             }

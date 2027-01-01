@@ -13,7 +13,7 @@ use crate::context::{FunctionCx, Lower};
 use crate::functions::emit;
 use crate::integers::ir_type;
 use crate::ssa::index;
-use crate::validate_gen::Walk;
+use crate::validate_gen::{Walk, objects_of};
 use crate::validate_wide::wide;
 
 impl FunctionCx<'_, '_> {
@@ -151,7 +151,8 @@ impl FunctionCx<'_, '_> {
         Ok(made)
     }
 
-    /// Returns the value of the first member of a union that `value` is.
+    /// Returns the value of the first member of a union that `value` is. The property that tells its objects apart says
+    /// which one without looking at the parts, that the check found right; an object of a class may have it too.
     fn return_member(
         &mut self,
         value: Value,
@@ -161,12 +162,24 @@ impl FunctionCx<'_, '_> {
         span: Span,
     ) -> Lower<()> {
         let depth = self.int(Type::I64, 0);
-        for member in members {
-            let is_one = self.is_valid(value, *member, Walk { notes: None, depth, refine }, span)?;
-            let (yes, next) = (self.body.block(), self.body.block());
-            self.body.branch(is_one, yes, next);
-            self.body.go_to(yes);
-            let made = self.made_of(value, *member, refine, span)?;
+        let asked = members.iter().map(|ty| self.cx.asked(*ty, span)).collect::<Lower<Vec<_>>>()?;
+        let told = self.cx.discriminant(&objects_of(&asked), span)?;
+        let mut literals = told.iter().flat_map(|(name, literals)| literals.iter().map(move |literal| (name, literal)));
+        let has_classes = asked.iter().any(|one| matches!(one.kind, Kind::Instance(_) | Kind::Decimal));
+        for one in &asked {
+            let next = self.body.block();
+            let literal = if matches!(one.kind, Kind::Object(_)) { literals.next() } else { None };
+            if let Some((name, literal)) = literal {
+                self.go_on_with(value, (name, literal), next, span)?;
+            }
+            if literal.is_none() || has_classes {
+                let walk = Walk { notes: None, depth, refine, work: None };
+                let is_one = self.is_valid(value, one.ty, walk, span)?;
+                let yes = self.body.block();
+                self.body.branch(is_one, yes, next);
+                self.body.go_to(yes);
+            }
+            let made = self.made_of(value, one.ty, refine, span)?;
             let made = self.convert(made, target, span)?;
             self.body.end(Op::Return(Some(made)));
             self.body.go_to(next);

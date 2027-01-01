@@ -54,5 +54,5 @@ export function told(): string {
 
 /// What the calls of the program do in a build of `mode`.
 pub fn calls(mode: BuildMode) -> String {
-    answer(compiled(PROGRAM, &["request", "told"], false, mode), mode, &["request"], 1, "told")
+    answer(compiled(PROGRAM, &[], &["request", "told"], false, mode), mode, &["request"], 1, "told")
 }

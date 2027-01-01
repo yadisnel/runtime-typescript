@@ -30,3 +30,15 @@ fn every_edge_input_reads_as_the_reference_engine_reads_it() {
     assert!(cases > 700, "{cases} cases");
     assert!(failures.is_empty(), "{} of {cases} differ:\n{}", failures.len(), failures.join("\n"));
 }
+
+#[test]
+fn a_long_text_in_a_power_of_two_takes_as_long_as_its_digits() {
+    const DIGITS: usize = 100_000;
+    let start = std::time::Instant::now();
+    for radix in [2, 4, 8, 16, 32] {
+        assert!(parse_int(&"1".repeat(DIGITS), radix).is_infinite());
+    }
+    assert!(start.elapsed().as_secs() < 1, "{:?}", start.elapsed());
+    assert_eq!(parse_int("-zz", 36).to_bits(), (-1_295.0_f64).to_bits());
+    assert_eq!(parse_int("vv", 32).to_bits(), 1_023.0_f64.to_bits());
+}

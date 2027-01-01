@@ -32,6 +32,10 @@ which other formats give.
 unions of them and `unknown`. A type with a function, a class, a symbol, a `bigint`, an index signature or a tuple of any
 length does not compile (`validate::type`).
 
+A union that is inside its own members, as the nodes of a tree, needs a property with another literal in each of them.
+A value of one without it is tried as each member at each level, and it is wrong once that takes 2,097,152 objects,
+elements and units of text in the whole validation. Each of these values that is not inside another gives back 256.
+
 ### `tryValidate`
 
 ```ts
@@ -90,7 +94,8 @@ interface ValidationIssue {
 }
 ```
 
-`path` is a JSON pointer (RFC 6901): `/users/0/email`, and the empty string for the whole value.
+`path` is a JSON pointer (RFC 6901): `/users/0/email`, and the empty string for the whole value. In the issues of a JSON
+text, a key that would make the pointer longer than 1,024 bytes is `…`: `/…/email`.
 
 ### `ValidationParams`
 

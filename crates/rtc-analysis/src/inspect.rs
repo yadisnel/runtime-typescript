@@ -4,11 +4,14 @@
 
 use std::collections::BTreeSet;
 
-use rtc_swc::ast::{AssignOp, BinaryOp, Callee, Expr, ForOfStmt, MemberExpr, OptChainBase, Stmt, UnaryOp};
+use rtc_swc::ast::{
+    AssignOp, AssignTarget, BinaryOp, Callee, Expr, ForOfStmt, MemberExpr, OptChainBase, Pat, Stmt, UnaryOp,
+};
 use rtc_types::intern::{Type, TypeId};
-use rtc_types::walk::{Visit, walk_expr, walk_stmt};
+use rtc_types::walk::{Visit, walk_expr, walk_pat, walk_stmt};
 
-use crate::model::{Body, FunctionId, Model, Named, callee_member, member_name};
+use crate::model::{Body, FunctionId, Model, Named, Param, callee_member, member_name};
+use crate::mono::scope;
 
 /// The members of an array that move its elements without looking into them.
 const MOVING_MEMBERS: [&str; 20] = [
@@ -38,7 +41,12 @@ const MOVING_MEMBERS: [&str; 20] = [
 #[must_use]
 pub fn inspected(model: &Model<'_>, id: FunctionId) -> BTreeSet<String> {
     let info = &model.functions[id];
-    let mut looks = Looks { model, file: info.node.file, found: BTreeSet::new() };
+    let mut looks = Looks { model, file: info.node.file, function: id, found: BTreeSet::new() };
+    for param in &info.params {
+        if let Param::Pattern(pattern) = param {
+            looks.pat(pattern);
+        }
+    }
     match info.body {
         Body::Block(stmts) => stmts.iter().for_each(|s| looks.stmt(s)),
         Body::Expr(expr) => looks.expr(expr),
@@ -58,6 +66,7 @@ pub fn inspected(model: &Model<'_>, id: FunctionId) -> BTreeSet<String> {
 struct Looks<'m, 'p> {
     model: &'m Model<'p>,
     file: usize,
+    function: FunctionId,
     found: BTreeSet<String>,
 }
 
@@ -87,6 +96,11 @@ impl Looks<'_, '_> {
 
     /// The object of a member access. A field is read without looking into it; a method or an accessor of the
     /// program is code of its own, chosen by the type of the object.
+    /// Notes a pattern that takes a value apart. No type is known for it, so it may be of any of the parameters.
+    fn look_apart(&mut self) {
+        self.found.extend(scope(self.model, self.function));
+    }
+
     fn member(&mut self, member: &MemberExpr) {
         self.look(&member.obj);
         let methods = self.model.classes.iter().flatten().flat_map(|c| &c.methods);
@@ -117,6 +131,13 @@ impl Looks<'_, '_> {
 }
 
 impl<'a> Visit<'a> for Looks<'_, '_> {
+    fn pat(&mut self, pat: &'a Pat) {
+        if matches!(pat, Pat::Object(_) | Pat::Array(_)) {
+            self.look_apart();
+        }
+        walk_pat(self, pat);
+    }
+
     fn stmt(&mut self, stmt: &'a Stmt) {
         match stmt {
             Stmt::If(s) => self.look(&s.test),
@@ -143,6 +164,7 @@ impl<'a> Visit<'a> for Looks<'_, '_> {
             Expr::TsAs(e) => self.look(&e.expr),
             Expr::Await(e) => self.look(&e.arg),
             Expr::Yield(e) if e.delegate => e.arg.iter().for_each(|e| self.look(e)),
+            Expr::Assign(e) if matches!(e.left, AssignTarget::Pat(_)) => self.look_apart(),
             Expr::Assign(e) if !matches!(e.op, AssignOp::Assign | AssignOp::NullishAssign) => self.look(&e.right),
             Expr::Array(e) => e.elems.iter().flatten().filter(|e| e.spread.is_some()).for_each(|e| self.look(&e.expr)),
             Expr::Object(e) => {
