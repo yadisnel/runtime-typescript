@@ -10,7 +10,7 @@ function httpClient(options?: ClientOptions): HttpClient;
 
 A client with its own per-core connection pools: `baseUrl`, `headers`, `timeout` (default 30 s), `connectTimeout` (10 s), `maxConnectionsPerHost` (64 per core), `idleTimeout` (90 s), `http2` (`"auto"` by ALPN), `retry` (the options of `rt:timer` `retry`, applied only to idempotent methods), `proxy` (`HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY` by default), `tls` options, `jar` (a `CookieJar`), `followRedirects` (20), `allowPrivate` and `policy` (an `OutboundPolicy`).
 
-`timeout` is for the whole request, with its redirects, its retries and its body. `retry` has 3 attempts by default. A `Retry-After` in seconds or with a date replaces the wait of `retry`, and an answer whose wait passes `timeout` goes to the program as it is. With `followRedirects` 0 the program gets the redirect; one more redirect than the limit, or one to a URL that is not of HTTP, gives a `NetError` with the code `ERR_HTTP_REDIRECT`. `proxy: null` is for no proxy, also when the environment has one.
+`timeout` is for the whole request, with its redirects, its retries and its body. `retry` has 3 attempts by default. A `Retry-After` in seconds or with a date replaces the wait of `retry`, and an answer whose wait passes `timeout` goes to the program as it is. With `followRedirects` 0 the program gets the redirect; one more redirect than the limit, or one to a URL that is not of HTTP or to a `Location` that is no URL, gives a `NetError` with the code `ERR_HTTP_REDIRECT`. The client reads at most 64 KiB of the body of a redirect, or of an answer after which it tries again, and closes the connection when there is more. `proxy: null` is for no proxy, also when the environment has one.
 
 A request has `User-Agent: rt`, as those of `fetch` do, unless the program gives another one: there are services that refuse one
 without it.
@@ -34,6 +34,9 @@ request(method: string, url: string | URL, init?: ClientRequestInit): Promise<Re
 Returns a standard `Response` whose body streams from the socket. The promise resolves when the headers have come, and
 `timeout` and `signal` also end the body, whose reader gets the error. The connection takes another request once the body
 has been read. A program that does not want the body calls `answer.body?.cancel()`, which closes the connection.
+
+A URL of a scheme other than `http` and `https` is a `TypeError`. A `host` among the headers takes the place of the one of
+the URL, and does not go to another origin after a redirect.
 
 ### `HttpClient.prototype.get`
 
