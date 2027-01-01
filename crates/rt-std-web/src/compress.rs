@@ -7,11 +7,15 @@ use rt_deflate::gzip::{GzipDecoder, GzipEncoder};
 use rt_deflate::zlib::{ZlibDecoder, ZlibEncoder};
 use rt_deflate::{Deflater, Inflater, Status};
 
-/// The level when nobody says one: that of zlib. Brotli has two more than 9, which take many times longer for a few bytes
-/// less.
+/// The level when nobody says one: that of zlib. Brotli has two more than 9, which take many times longer for a few
+/// bytes less.
 const LEVEL: u8 = 6;
 /// The window of brotli, 4 MiB, as a power of two.
 const WINDOW_BITS: u8 = 22;
+/// The output that ends a step of a [`Decoder`], which may give one more of these. `std/web/compression.ts` has it too.
+pub const STEP: usize = 1 << 20;
+/// The input that a decoder of DEFLATE reads at once: each byte gives 1032 at most.
+const PIECE: usize = 1 << 10;
 
 /// What a stream is written in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -74,7 +78,8 @@ impl Encoder {
         }
     }
 
-    /// One that goes on with a stream of `format` that another one flushed after `before`; nothing for a format without it.
+    /// One that goes on with a stream of `format` that another one flushed after `before`; nothing for a format without
+    /// it.
     #[must_use]
     pub fn following(format: Format, before: &[u8]) -> Option<Self> {
         match format {
@@ -139,6 +144,11 @@ enum Reader {
 #[derive(Debug)]
 pub struct Decoder {
     reader: Reader,
+    /// The input that the last step left, from `at` on.
+    rest: Vec<u8>,
+    at: usize,
+    /// Whether the reader has output that needs no more input.
+    has_output: bool,
     is_done: bool,
 }
 
@@ -152,22 +162,56 @@ impl Decoder {
             Format::Deflate => Reader::Deflate(Inflater::new()),
             Format::Gzip => Reader::Gzip(GzipDecoder::new()),
         };
-        Self { reader, is_done: false }
+        Self { reader, rest: Vec::new(), at: 0, has_output: false, is_done: false }
     }
 
-    /// Decompresses `input`, and adds to `out` what it gives.
+    /// Decompresses `input`, and adds to `out` all that it gives, which may be a thousand times longer and more. With
+    /// the input of others, [`Self::give`] and [`Self::step`] keep it in parts.
     ///
     /// # Errors
     ///
     /// [`Malformed`]. When the input goes on after the end of the stream, `out` has the end of the stream.
     pub fn feed(&mut self, input: &[u8], out: &mut Vec<u8>) -> Result<(), Malformed> {
-        if self.is_done {
-            return if input.is_empty() { Ok(()) } else { Err(Malformed) };
+        self.give(input);
+        while self.step(out)? {}
+        Ok(())
+    }
+
+    /// Takes the input of the steps that follow.
+    pub fn give(&mut self, input: &[u8]) {
+        self.rest.extend_from_slice(input);
+    }
+
+    /// Decompresses the input that there is until it has added [`STEP`] bytes to `out`, or less than two of them. Gives
+    /// whether there may be more, for another step.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::feed`].
+    pub fn step(&mut self, out: &mut Vec<u8>) -> Result<bool, Malformed> {
+        let start = out.len();
+        while !self.is_done && (self.has_output || self.at < self.rest.len()) {
+            if out.len() - start >= STEP {
+                return Ok(true);
+            }
+            self.advance(out)?;
         }
+        if self.at < self.rest.len() {
+            return Err(Malformed);
+        }
+        self.rest.clear();
+        self.at = 0;
+        Ok(false)
+    }
+
+    fn advance(&mut self, out: &mut Vec<u8>) -> Result<(), Malformed> {
+        let whole = &self.rest[self.at..];
+        let input = &whole[..whole.len().min(PIECE)];
         let (taken, left) = match &mut self.reader {
             Reader::Brotli(reader) => {
-                let (taken, status) = reader.feed(input, out).map_err(|_| Malformed)?;
+                let (taken, status) = reader.feed_part(whole, STEP, out).map_err(|_| Malformed)?;
                 self.is_done = status == rt_brotli::Status::Done;
+                self.has_output = status == rt_brotli::Status::MoreOutput;
                 (taken, 0)
             }
             Reader::Zlib(reader) => {
@@ -186,7 +230,8 @@ impl Decoder {
                 (taken, 0)
             }
         };
-        if self.is_done && (taken < input.len() || left > 0) { Err(Malformed) } else { Ok(()) }
+        self.at += taken;
+        if left > 0 { Err(Malformed) } else { Ok(()) }
     }
 
     /// Ends the input.

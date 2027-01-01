@@ -47,6 +47,8 @@ impl std::error::Error for BrotliError {}
 pub enum Status {
     /// More input.
     NeedInput,
+    /// Room: it stopped at the output that the call asked for, and may have more without any input.
+    MoreOutput,
     /// Nothing: the stream ended.
     Done,
 }
@@ -81,14 +83,31 @@ impl Decompressor {
     /// [`BrotliError::Corrupt`] for an invalid stream and [`BrotliError::TooLarge`] when the output exceeds the limit.
     /// Every later call gives the same error.
     pub fn feed(&mut self, input: &[u8], out: &mut Vec<u8>) -> Result<(usize, Status), BrotliError> {
+        self.feed_part(input, usize::MAX, out)
+    }
+
+    /// As [`Self::feed`], but it stops with [`Status::MoreOutput`] when it added `most` bytes to `out`, or up to a step
+    /// of 16 KiB more. A few bytes of input may give millions.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::feed`].
+    pub fn feed_part(&mut self, input: &[u8], most: usize, out: &mut Vec<u8>) -> Result<(usize, Status), BrotliError> {
         let mut taken = 0;
-        if self.result == Ok(Status::NeedInput) {
-            self.result = self.decode(input, &mut taken, out);
+        if matches!(self.result, Ok(Status::NeedInput | Status::MoreOutput)) {
+            self.result = self.decode(input, &mut taken, most, out);
         }
         self.result.map(|status| (taken, status))
     }
 
-    fn decode(&mut self, input: &[u8], taken: &mut usize, out: &mut Vec<u8>) -> Result<Status, BrotliError> {
+    fn decode(
+        &mut self,
+        input: &[u8],
+        taken: &mut usize,
+        most: usize,
+        out: &mut Vec<u8>,
+    ) -> Result<Status, BrotliError> {
+        let start = out.len();
         let mut available_in = input.len();
         let mut step = [0; STEP];
         loop {
@@ -110,6 +129,9 @@ impl Decompressor {
                 BrotliResult::ResultSuccess => return Ok(Status::Done),
                 // With the step full there may be more output waiting.
                 BrotliResult::NeedsMoreInput if available_out > 0 => return Ok(Status::NeedInput),
+                BrotliResult::NeedsMoreInput | BrotliResult::NeedsMoreOutput if out.len() - start >= most => {
+                    return Ok(Status::MoreOutput);
+                }
                 BrotliResult::NeedsMoreInput | BrotliResult::NeedsMoreOutput => {}
                 BrotliResult::ResultFailure => return Err(BrotliError::Corrupt),
             }
@@ -184,8 +206,8 @@ impl Compressor {
         loop {
             let mut available_out = STEP;
             let mut written = 0;
-            // It fails only without memory, which the global allocator reports by itself, or when the operations come in
-            // a wrong order, which this interface does not allow.
+            // It fails only without memory, which the global allocator reports by itself, or when the operations come
+            // in a wrong order, which this interface does not allow.
             let going = self.state.compress_stream(
                 operation,
                 &mut available_in,
@@ -233,6 +255,6 @@ pub fn decompress(data: &[u8], limit: u64) -> Result<Vec<u8>, BrotliError> {
     match Decompressor::new(limit).feed(data, &mut out)? {
         (taken, Status::Done) if taken == data.len() => Ok(out),
         (_, Status::Done) => Err(BrotliError::Corrupt),
-        (_, Status::NeedInput) => Err(BrotliError::Truncated),
+        (_, Status::NeedInput | Status::MoreOutput) => Err(BrotliError::Truncated),
     }
 }

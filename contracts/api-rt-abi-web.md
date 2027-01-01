@@ -116,7 +116,9 @@ extern "C" fn rt_compression_feed(id: i64, input: *mut u8, start: i64, end: i64)
 ```
 
 Gives the stream `id` the bytes of `input` from `start` to `end`. Gives how many bytes `rt_compression_take` has then, or
-that number negated less 1 when the input is malformed.
+that number negated less 1 when the input is malformed. A stream that decompresses stops when it has 1 MiB, with less than
+another one after it: a call that gave that much is followed by one with no bytes, which goes on with the input that is
+left.
 
 ### `rt_compression_finish`
 

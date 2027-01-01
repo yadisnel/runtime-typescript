@@ -179,15 +179,46 @@ fn a_pattern_of_a_url_has_eight_parts() {
     assert_eq!(input(&["text", "/b"]), [""; 0]);
 }
 
+/// The `size` bytes that the last call left in the stream `id`.
+fn take(id: i64, size: i64) -> Vec<u8> {
+    let to = array(&vec![0; usize::try_from(size).expect("a size")]);
+    // SAFETY: a live array of bytes with the size that the last call gave.
+    unsafe { rt_compression_take(id, to) };
+    content(to)
+}
+
+/// A few bytes may say millions of them, which are never in memory at the same time.
+#[test]
+fn a_stream_is_read_back_in_parts() {
+    const MOST: i64 = 3 << 20;
+    let _core = Core::start();
+    let plain = vec![0; 8 << 20];
+    for format in 0..=GZIP {
+        let id = rt_compression_open(format, 0);
+        // SAFETY: a live array of bytes.
+        let mut packed = take(id, unsafe { rt_compression_feed(id, array(&plain), 0, place(plain.len())) });
+        packed.extend(take(id, rt_compression_finish(id)));
+        rt_compression_close(id);
+        assert!(packed.len() < 1 << 14, "{format}: {}", packed.len());
+
+        let (id, input) = (rt_compression_open(format, 1), array(&packed));
+        // SAFETY: as above.
+        let mut told = unsafe { rt_compression_feed(id, input, 0, place(packed.len())) };
+        let mut total = 0;
+        while told > 0 {
+            assert!(told < MOST, "{format}: {told}");
+            total += take(id, told).len();
+            // SAFETY: as above.
+            told = unsafe { rt_compression_feed(id, input, 0, 0) };
+        }
+        assert_eq!((total, told, rt_compression_finish(id)), (plain.len(), 0, 0), "{format}");
+        rt_compression_close(id);
+    }
+}
+
 #[test]
 fn a_stream_is_compressed_and_read_back() {
     let _core = Core::start();
-    let take = |id: i64, size: i64| {
-        let to = array(&vec![0; usize::try_from(size).expect("a size")]);
-        // SAFETY: a live array of bytes with the size that the last call gave.
-        unsafe { rt_compression_take(id, to) };
-        content(to)
-    };
     let input = array(b"??hello");
     let id = rt_compression_open(GZIP, 0);
     // SAFETY: a live array of bytes.

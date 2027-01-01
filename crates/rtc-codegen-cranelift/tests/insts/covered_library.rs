@@ -38,6 +38,16 @@ pub fn keep(program: &Program) {
     MODULES.set(Coverage::of_library(program).modules);
 }
 
+/// How many statements of the module `name` ran, each one as many times as it did.
+pub fn statements(name: &str) -> u64 {
+    let counts = rt_abi::test_entry::counts();
+    let count = |place: &Place| counts.get(place.number as usize).copied().unwrap_or(0);
+    MODULES.with_borrow(|modules| {
+        let module = modules.iter().find(|module| module.name == name).expect("a module of the program");
+        module.statements.iter().map(count).sum()
+    })
+}
+
 /// The text of the file with the places of `module`, whose numbers count from its first one.
 fn listed(module: &CountedModule) -> String {
     let own = |place: &Place| place.number - module.start;

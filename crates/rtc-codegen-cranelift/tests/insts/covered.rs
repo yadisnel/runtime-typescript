@@ -1,5 +1,8 @@
 //! The coverage of a program whose text has the line `// @covers`: what it gives ends with a line for each
 //! statement, function and way of a branch, with its place and how many times it ran.
+//!
+//! With a line `// @at-most: <count> <file>`, the program may run that many statements of the file of `std/`, each one
+//! as many times as it runs: it says how much work something takes, whatever the machine does meanwhile.
 
 use rtc_lower::coverage::{Counted, Coverage, Place};
 use rtc_types::ir::Program;
@@ -9,15 +12,31 @@ use super::covered_library;
 /// What asks for it, in a line of its own.
 const COVERS: &str = "\n// @covers\n";
 
+/// The start of the line that limits the work of a file of the library.
+const AT_MOST: &str = "// @at-most: ";
+
 fn is_asked(text: &str) -> bool {
     text.contains(COVERS)
+}
+
+/// The most statements that the program of `text` may run of a module, and its name.
+fn limit(text: &str) -> Option<(u64, String)> {
+    let (count, file) = text.lines().find_map(|line| line.strip_prefix(AT_MOST))?.split_once(' ')?;
+    Some((count.parse().expect("a number of statements"), format!("rt:{file}")))
+}
+
+/// Checks that limit, once the program has run.
+pub fn check_limit(text: &str) {
+    let Some((most, module)) = limit(text) else { return };
+    let ran = covered_library::statements(&module);
+    assert!((1..=most).contains(&ran), "the program runs {ran} statements of {module}, and may run from 1 to {most}");
 }
 
 /// The modules that the build of `text` counts.
 pub fn asked(text: &str) -> Counted {
     if is_asked(text) {
         Counted::Program
-    } else if covered_library::is_asked() {
+    } else if covered_library::is_asked() || limit(text).is_some() {
         Counted::Library
     } else {
         Counted::Nothing

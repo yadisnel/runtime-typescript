@@ -8,6 +8,9 @@ use crate::punycode;
 
 /// What an encoded label begins with.
 const PREFIX: &str = "xn--";
+/// The most code points of a domain that needs any work, as the cost of a label goes with the square of its length. A
+/// name of a network has 253 bytes at most.
+const MOST: usize = 1000;
 /// The combining class of a virama.
 const VIRAMA: u8 = 9;
 const ZERO_WIDTH_NON_JOINER: char = '\u{200c}';
@@ -23,11 +26,13 @@ pub fn to_ascii(domain: &str) -> Option<String> {
         }
     }
     let (labels, is_right) = process(domain);
+    if !is_right {
+        return None;
+    }
     let encode = |label: &String| {
         if label.is_ascii() { Some(label.clone()) } else { Some(format!("{PREFIX}{}", punycode::encode(label)?)) }
     };
-    let labels = labels.iter().map(encode).collect::<Option<Vec<String>>>()?;
-    is_right.then(|| labels.join("."))
+    Some(labels.iter().map(encode).collect::<Option<Vec<String>>>()?.join("."))
 }
 
 /// The domain `domain` in Unicode, and whether it is right. A label that does not decode stays as it is.
@@ -49,6 +54,9 @@ fn process(domain: &str) -> (Vec<String>, bool) {
         itself.into_iter().chain(to.iter().copied())
     });
     let text: String = normalize(Form::Nfc, mapped).filter_map(char::from_u32).collect();
+    if text.chars().nth(MOST).is_some() {
+        return (vec![text], false);
+    }
     let mut is_right = true;
     let mut labels = Vec::new();
     for label in text.split('.') {

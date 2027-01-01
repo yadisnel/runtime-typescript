@@ -1,0 +1,16 @@
+gzip true true true
+gzip true
+gzip refused
+gzip 5
+deflate true true true
+deflate true
+deflate refused
+deflate 5
+deflate-raw true true true
+deflate-raw true
+deflate-raw refused
+deflate-raw 5
+brotli true true true
+brotli true
+brotli refused
+brotli 5

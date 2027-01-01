@@ -67,3 +67,14 @@ fn text_from_right_to_left_follows_its_rule() {
     assert!(to_ascii("1a.\u{5d0}").is_none());
     assert!(to_ascii("a1.\u{5d0}").is_some());
 }
+
+/// The cost of a label goes with the square of its length, and no name of a network is that long.
+#[test]
+fn a_domain_outside_ascii_has_a_most_length() {
+    assert!(to_ascii(&"\u{f1}".repeat(1000)).is_some());
+    assert_eq!(to_ascii(&"\u{f1}".repeat(1001)), None);
+    assert_eq!(to_ascii(&format!("xn--{}", "a".repeat(997))), None);
+    assert!(!to_unicode(&"\u{f1}.".repeat(501)).1);
+    // One in ASCII needs no work.
+    assert!(to_ascii(&"a".repeat(5000)).is_some());
+}

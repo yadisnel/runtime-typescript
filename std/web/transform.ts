@@ -21,6 +21,7 @@ export interface Transformer<I, O> {
 interface Output<O> {
   readonly desiredSize$: number | null;
   put$(chunk: O): void;
+  drained$(): Promise<void>;
   fail$(reason: unknown): void;
   end$(): void;
 }
@@ -57,6 +58,11 @@ export class TransformStreamDefaultController<O = unknown> {
 
   enqueue(chunk: O): void {
     this.#output.put$(chunk);
+  }
+
+  /** Fulfilled when the reader wants more, for a chunk that gives many. */
+  drained$(): Promise<void> {
+    return this.#output.drained$();
   }
 
   error(reason?: Error): void {
@@ -158,6 +164,15 @@ export class TransformStream<I = unknown, O = unknown> implements Output<O> {
     }
   }
 
+  async drained$(): Promise<void> {
+    if (this.#isHeld) {
+      await this.#change;
+      if (this.writable.isErroring$) {
+        throw this.writable.error$;
+      }
+    }
+  }
+
   fail$(reason: unknown): void {
     this.#owned().fail$(reason);
     this.#failWritable(reason);
@@ -193,12 +208,7 @@ export class TransformStream<I = unknown, O = unknown> implements Output<O> {
   }
 
   async #write(chunk: I): Promise<void> {
-    if (this.#isHeld) {
-      await this.#change;
-      if (this.writable.isErroring$) {
-        throw this.writable.error$;
-      }
-    }
+    await this.drained$();
     const transformer = this.#transformer;
     try {
       if (transformer?.transform === undefined) {

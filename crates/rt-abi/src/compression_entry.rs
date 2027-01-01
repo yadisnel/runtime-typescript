@@ -61,7 +61,9 @@ pub extern "C" fn rt_compression_open(format: i64, decodes: u8) -> i64 {
 }
 
 /// Gives the stream `id` the bytes of `input` from `start` to `end`. Gives how many bytes `rt_compression_take` has
-/// then, or that number changed of sign less 1 when the input is malformed.
+/// then, or that number changed of sign less 1 when the input is malformed. A stream that decompresses stops at 1 MiB,
+/// or less than another one after it: when it gives that much, a call with no bytes goes on with the input that is
+/// left.
 ///
 /// # Safety
 ///
@@ -77,7 +79,10 @@ pub unsafe extern "C" fn rt_compression_feed(id: i64, input: *mut u8, start: i64
                 encoder.feed(input, &mut codec.out);
                 Ok(())
             }
-            Work::Decode(decoder) => decoder.feed(input, &mut codec.out),
+            Work::Decode(decoder) => {
+                decoder.give(input);
+                decoder.step(&mut codec.out).map(|_| ())
+            }
         };
         codec.told(result)
     })

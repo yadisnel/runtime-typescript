@@ -3,7 +3,7 @@
 import type { Bytes } from "../bytes/bytes.ts";
 import { madeOfTexts, requiredNames, ValidationError } from "../web/texts.ts";
 import { cellOf, type Form, quoted } from "./csv_cells.ts";
-import { type Part, type Row, rowAt } from "./csv_rows.ts";
+import { type Part, type Row, RowReader } from "./csv_rows.ts";
 import { malformed } from "./errors.ts";
 import { fieldKeys, fieldValues } from "./native.ts";
 
@@ -50,7 +50,7 @@ function formOf<T>(options: CsvOptions<T>): Form {
 
 /** What makes values of the rows of a text. */
 class Reader<T> {
-  readonly #form: Form;
+  readonly rows: RowReader;
   readonly #required = new Set(requiredNames<T>());
   /** Whether the next row has the names of the columns. */
   #isHeader: boolean;
@@ -59,14 +59,9 @@ class Reader<T> {
   #count = 0;
 
   constructor(options: CsvOptions<T>) {
-    this.#form = formOf(options);
+    this.rows = new RowReader(formOf(options));
     this.#isHeader = options.header ?? options.columns === undefined;
     this.#columns = options.columns ?? fieldKeys<T>();
-  }
-
-  /** The row of `part` at `at`, or `null` when only more text would tell where it ends. */
-  row(part: Part, at: number, isWhole: boolean): Row | null {
-    return rowAt(part, at, this.#form, isWhole);
   }
 
   /** Reads the names of the columns, and says whether `row` had them. */
@@ -123,13 +118,13 @@ class Reader<T> {
  */
 export function parse<T>(text: string | Bytes, options: CsvOptions<T> = {}): T[] {
   const source = typeof text === "string" ? text : text.toText(true);
-  const part = { text: source, before: 0 };
+  const part: Part = { text: source, before: 0 };
   const reader = new Reader<T>(options);
   const values: T[] = [];
   const issues: ValidationError["issues"][number][] = [];
   let at = startOf(source);
   while (at < source.length) {
-    const row = reader.row(part, at, true);
+    const row = reader.rows.row(part, at, true);
     if (row === null) {
       break;
     }
@@ -176,16 +171,17 @@ async function* valuesOf<T>(
   columns: readonly string[] | undefined,
 ): AsyncGenerator<T, void, void> {
   let before = 0;
-  /** The start of a row whose end is in another chunk. */
+  /** The characters that only the next chunk tells what they are. */
   let open = "";
   for await (const chunk of textsOf(source)) {
     const text = open + chunk;
     // The last chunk is the only one with nothing.
     const isWhole = chunk === "";
     let at = before === 0 ? startOf(text) : 0;
-    while (at < text.length) {
-      const row = reader.row({ text, before }, at, isWhole);
+    while (at < text.length || (isWhole && reader.rows.isOpen)) {
+      const row = reader.rows.row({ text, before }, at, isWhole);
       if (row === null) {
+        at = reader.rows.left;
         break;
       }
       at = row.end;
