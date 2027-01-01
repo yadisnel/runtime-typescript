@@ -79,8 +79,8 @@ pub(crate) struct Facts<'a> {
 /// A type with the type arguments that it names; none where nothing is generic.
 type Asked = (TypeId, Option<Vec<(u32, TypeId)>>);
 
-/// What the code of a module reads and notes while it is lowered. Each module has its own, which begins the same for all
-/// of them, so the IR of one does not depend on the others nor on the threads.
+/// What the code of a module reads and notes while it is lowered. Each module has its own, which begins the same for
+/// all of them, so the IR of one does not depend on the others nor on the threads.
 pub(crate) struct Shared<'a> {
     facts: &'a Facts<'a>,
     /// The types of the program, with those the module makes.
@@ -170,8 +170,8 @@ pub(crate) struct ModuleCx<'a> {
     pub names: HashMap<String, usize>,
     /// The shape of the instances of each class the module uses.
     pub class_shapes: HashMap<ClassKey, u32>,
-    /// The members of those classes that were asked for without type arguments of a call while no type was open. Each use of
-    /// an object asks for the member that it calls.
+    /// The members of those classes that were asked for without type arguments of a call while no type was open. Each
+    /// use of an object asks for the member that it calls.
     pub members: HashMap<SlotMember, Callable>,
     /// The type arguments in force in the code being lowered.
     pub env: Env,
@@ -394,16 +394,16 @@ impl<'a> ModuleCx<'a> {
         crate::ssa::index(index)
     }
 
-    /// A name of `ty` for the functions of this module, by the order in which it asks for them: a program that gives the
-    /// checker more types keeps the names, and so its objects in the cache.
+    /// A name of `ty` for the functions of this module, by the order in which it asks for them: a program that gives
+    /// the checker more types keeps the names, and so its objects in the cache.
     pub fn short_name(&mut self, ty: TypeId) -> String {
         let next = self.short_names.len();
         format!("t{}", self.short_names.entry(ty).or_insert(next))
     }
 
-    /// The names of `types` for a function that goes through a value of type `ty`. The code for an object of a type that the
-    /// IR does not tell is in what is known of it, so the types that say the same share one function: with the shapes of
-    /// a whole program in it, one for each type was most of the code of the program.
+    /// The names of `types` for a function that goes through a value of type `ty`. The code for an object of a type
+    /// that the IR does not tell is in what is known of it, so the types that say the same share one function: with the
+    /// shapes of a whole program in it, one for each type was most of the code of the program.
     pub fn names_of(&mut self, ty: &Type, types: &[TypeId]) -> Vec<String> {
         if *ty != Type::Ptr {
             return types.iter().map(|ty| self.short_name(*ty)).collect();

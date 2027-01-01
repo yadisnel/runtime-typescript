@@ -1,6 +1,6 @@
-// What a closure keeps of the result of a function that it captures is on the heap, whoever calls the closure: code that is
-// not known, the function that makes it or one that gets it. What a captured function throws or gives to a promise does not
-// take there what the function itself holds.
+// What a closure keeps of the result of a function that it captures is on the heap, whoever calls the closure: code
+// that is not known, the function that makes it or one that gets it. What a captured function throws or gives to a
+// promise does not take there what the function itself holds.
 interface Item {
   n: number;
 }

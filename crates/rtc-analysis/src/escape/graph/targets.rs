@@ -1,6 +1,6 @@
 //! What the values of a graph may be when they are called, carried along its flows. A node of a large program may be
-//! hundreds of functions and lead to hundreds of nodes, so each function has a number in its graph, a node has a bit for
-//! each one, and only a node that changed says again what it has.
+//! hundreds of functions and lead to hundreds of nodes, so each function has a number in its graph, a node has a bit
+//! for each one, and only a node that changed says again what it has.
 
 use std::collections::BTreeMap;
 

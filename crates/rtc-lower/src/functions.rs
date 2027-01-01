@@ -232,8 +232,8 @@ impl FunctionCx<'_, '_> {
         }
     }
 
-    /// The array of `element` of the rest parameter `rest`, of the type `tuple`, which has any number of elements: `values`
-    /// are the arguments of its places, and the array of those after them if it takes any number.
+    /// The array of `element` of the rest parameter `rest`, of the type `tuple`, which has any number of elements:
+    /// `values` are the arguments of its places, and the array of those after them if it takes any number.
     fn listed_rest(
         &mut self,
         rest: &RestPat,
@@ -250,7 +250,8 @@ impl FunctionCx<'_, '_> {
         self.gather(into, (first, list), (0, shape.required(elements.len())), rest.span)
     }
 
-    /// The promise among the members of `ret`, which is none itself: `Promise<A> | A` lets a function be `async` or not.
+    /// The promise among the members of `ret`, which is none itself: `Promise<A> | A` lets a function be `async` or
+    /// not.
     fn promise_among(&self, ret: &Type) -> Option<Type> {
         if matches!(ret, Type::Promise(_)) {
             return None;

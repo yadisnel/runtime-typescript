@@ -386,8 +386,8 @@ fn without_value(program: &Program, modules: &[&ModuleIr], symbols: &Symbols) ->
     (unset, late)
 }
 
-/// The bindings of a module that something may read before their declaration runs: one that a function or another module
-/// reads, when the module is in an import cycle or runs a call or waits before the declaration.
+/// The bindings of a module that something may read before their declaration runs: one that a function or another
+/// module reads, when the module is in an import cycle or runs a call or waits before the declaration.
 fn late_bindings(
     program: &Program,
     module: &ModuleIr,
@@ -499,8 +499,8 @@ impl<'a> Visit<'a> for Reads<'_> {
     }
 }
 
-/// Whether the walk met something that runs a function: a call, a `new`, a tagged template or an `await`. What is inside a function
-/// does not run where it is written.
+/// Whether the walk met something that runs a function: a call, a `new`, a tagged template or an `await`. What is
+/// inside a function does not run where it is written.
 struct Calls(bool);
 
 impl<'a> Visit<'a> for Calls {

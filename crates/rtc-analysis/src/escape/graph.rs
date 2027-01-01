@@ -356,8 +356,8 @@ impl Graph {
         self.nodes[self.find(var)].is_bare
     }
 
-    /// Says that no code reads the values of `var`, before anything flows to it: what goes there lives as long as it asks
-    /// and shares nothing with what else goes.
+    /// Says that no code reads the values of `var`, before anything flows to it: what goes there lives as long as it
+    /// asks and shares nothing with what else goes.
     pub fn set_unused(&mut self, var: Var) {
         let var = self.find(var);
         self.nodes[var].is_unused = true;
@@ -454,8 +454,8 @@ impl Graph {
         self.raise(var, level, reason) | self.raise(content, level, reason)
     }
 
-    /// How long the values of every node must live: the longest floor among the nodes that hold them. A node whose values
-    /// hold nothing asks nothing of the other values of the ones that flow to it.
+    /// How long the values of every node must live: the longest floor among the nodes that hold them. A node whose
+    /// values hold nothing asks nothing of the other values of the ones that flow to it.
     pub fn levels(&self) -> Vec<Life> {
         Settled::new(self).lives([])
     }
@@ -473,8 +473,8 @@ impl Graph {
         flows.chain(other.map(|v| self.find(*v)))
     }
 
-    /// Whether an object or a closure may hold the values of `var`. A result that no code reads holds none of them: it is
-    /// one more name for them.
+    /// Whether an object or a closure may hold the values of `var`. A result that no code reads holds none of them: it
+    /// is one more name for them.
     pub fn is_held(&self, var: Var) -> bool {
         let start = self.find(var);
         let mut seen = BTreeSet::from([start]);

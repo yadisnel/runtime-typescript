@@ -1,6 +1,6 @@
-//! What tells apart the calls of the function values that one object holds. A function gives an error to one of them and an
-//! output to another; when no value may be both, the call of the first never runs the second, though the graph has one
-//! node for all that the object holds.
+//! What tells apart the calls of the function values that one object holds. A function gives an error to one of them
+//! and an output to another; when no value may be both, the call of the first never runs the second, though the graph
+//! has one node for all that the object holds.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -32,8 +32,8 @@ pub struct Forms {
 }
 
 impl Forms {
-    /// The forms of the calls of `flows`. Those that never run the same functions have one: a function has the places of
-    /// each form that it calls with, so there are as few as possible.
+    /// The forms of the calls of `flows`. Those that never run the same functions have one: a function has the places
+    /// of each form that it calls with, so there are as few as possible.
     pub fn new((model, mono): (&Model<'_>, &Mono), facts: &Facts, flows: &mut [Flow]) -> Self {
         let mut given = GivenTypes::new(mono);
         let taken = taken_by_values(model, &mut given, flows);

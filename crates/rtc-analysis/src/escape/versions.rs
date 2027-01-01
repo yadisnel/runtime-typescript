@@ -75,8 +75,8 @@ impl Versions {
     }
 }
 
-/// The functions with a name that may give an object. A second version of one that only gives a text, as `String`, would
-/// save the texts it makes on its way and no object, and that function has code for each shape of the program.
+/// The functions with a name that may give an object. A second version of one that only gives a text, as `String`,
+/// would save the texts it makes on its way and no object, and that function has code for each shape of the program.
 fn makers(model: &Model<'_>) -> BTreeSet<FunctionId> {
     let types = &model.program.types;
     let gives_object = |ty: TypeId| match types.get(ty) {

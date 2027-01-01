@@ -66,8 +66,8 @@ pub struct Options {
     pub started: Vec<(usize, String)>,
     /// The native functions whose declarations have the `nocapture` annotation.
     pub nocapture: BTreeSet<String>,
-    /// Whether a person may look at the variables of the program with a debugger: the ones that nothing reads have their
-    /// values too.
+    /// Whether a person may look at the variables of the program with a debugger: the ones that nothing reads have
+    /// their values too.
     pub debugger: bool,
 }
 

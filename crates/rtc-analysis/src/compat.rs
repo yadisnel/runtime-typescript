@@ -106,7 +106,8 @@ fn may_be_none(property: &Property) -> Property {
 /// The members of a promise: an object type that asks for another one admits none.
 const OF_PROMISES: [&str; 4] = [THEN, "catch", "finally", "[Symbol.toStringTag]"];
 
-/// Whether a value of type `ty` may be a promise. What a function without a result gives may be one that its type hides.
+/// Whether a value of type `ty` may be a promise. What a function without a result gives may be one that its type
+/// hides.
 #[must_use]
 pub fn may_be_promise(types: &Interner, ty: TypeId) -> bool {
     let Some(parts) = parts(types, ty) else { return true };
@@ -287,8 +288,8 @@ fn are_apart(types: &Interner, one: &[Property], other: &[Property]) -> bool {
 
 impl Admits {
     /// Whether an object whose properties only the running program knows may be of the type: it gets there from an
-    /// `unknown` that the program narrowed, so that every property the type asks for is `unknown`, or it is the one with
-    /// the groups of a match, whose type has an index signature.
+    /// `unknown` that the program narrowed, so that every property the type asks for is `unknown`, or it is the one
+    /// with the groups of a match, whose type has an index signature.
     #[must_use]
     pub fn dynamic(&self) -> bool {
         let is_named = |p: &Property| p.name != STRING_INDEX_KEY && !p.optional;
@@ -327,8 +328,8 @@ fn has_all(types: &Interner, has: &[Property], Wanted { indexed, named }: &Wante
         && named.iter().all(|w| held(w).is_none_or(|p| may_fit(types, p, w)))
 }
 
-/// Whether a member of access `has` may be the one of access `wanted`. A private one is the same only when the same class
-/// declares it; a subclass declares a protected one again, with its access or as a public one.
+/// Whether a member of access `has` may be the one of access `wanted`. A private one is the same only when the same
+/// class declares it; a subclass declares a protected one again, with its access or as a public one.
 fn may_be_same(has: Access, wanted: Access) -> bool {
     match wanted {
         Access::Public => true,
@@ -361,8 +362,8 @@ const DEPTH: usize = 3;
 enum Way {
     /// Whether a value of the first may be used as one of the second.
     Given,
-    /// Whether one value may be of both, as the parameters of a method are compared: either of them may have more values,
-    /// and so may the types inside.
+    /// Whether one value may be of both, as the parameters of a method are compared: either of them may have more
+    /// values, and so may the types inside.
     Shared,
 }
 
@@ -449,8 +450,8 @@ fn takes(types: &Interner, given: TypeId, taken: TypeId, depth: usize) -> bool {
 
 /// Whether a function with the signature `has` may be used as one with `wanted`: it asks for no more arguments, and
 /// each of its parameters takes what a call gives. The parameters of a method relate in either direction, so one of
-/// them only has to take some of it. One that gives a value is never one that does not return. One function may be of two
-/// types whichever of them has more parameters.
+/// them only has to take some of it. One that gives a value is never one that does not return. One function may be of
+/// two types whichever of them has more parameters.
 fn calls_overlap(types: &Interner, (has, wanted): (&Signature, &Signature), way: Way, depth: usize) -> bool {
     let asked = has.params.iter().filter(|p| !p.optional && !p.rest).count();
     let is_given = way == Way::Given;

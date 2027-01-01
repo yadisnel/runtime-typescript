@@ -1,6 +1,6 @@
-// A generic function calls what it gets with a value of its type parameter. It never runs a function that takes an object
-// that no type given to the parameter admits, and it runs any other: the one that takes something with a length gets a
-// list.
+// A generic function calls what it gets with a value of its type parameter. It never runs a function that takes an
+// object that no type given to the parameter admits, and it runs any other: the one that takes something with a length
+// gets a list.
 interface Item {
   n: number;
 }

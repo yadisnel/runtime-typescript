@@ -1,5 +1,6 @@
-// The name of a method is that of an accessor of another class and of a property of a literal. Its call runs the method and
-// none of the functions that the object holds; the call of an accessor of the class itself may run any function that it gives.
+// The name of a method is that of an accessor of another class and of a property of a literal. Its call runs the method
+// and none of the functions that the object holds; the call of an accessor of the class itself may run any function
+// that it gives.
 interface Item {
   n: number;
 }

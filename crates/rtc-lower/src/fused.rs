@@ -1,5 +1,5 @@
-//! The chains of `map` and `filter` that the analysis fuses (`contracts/inlining.md`): one loop over the
-//! first array, which runs every function of the chain for an element before the next one and makes the last array only.
+//! The chains of `map` and `filter` that the analysis fuses (`contracts/inlining.md`): one loop over the first array,
+//! which runs every function of the chain for an element before the next one and makes the last array only.
 
 use rtc_analysis::escape::Region;
 use rtc_analysis::escape::ops::AllocationKind;
@@ -145,8 +145,8 @@ impl FunctionCx<'_, '_> {
         Ok(made)
     }
 
-    /// What `stage` gives for `value`, the element at `at` of the first array; a filter that refuses it goes on at `next`
-    /// and one that takes it adds one to `count`.
+    /// What `stage` gives for `value`, the element at `at` of the first array; a filter that refuses it goes on at
+    /// `next` and one that takes it adds one to `count`.
     fn stage(&mut self, stage: &Stage, (value, at): (Value, Value), count: Option<Var>, next: BlockId) -> Lower<Value> {
         let Type::Closure(signature) = self.ty(stage.closure) else {
             return self.fail(stage.span, "a chain with this function");

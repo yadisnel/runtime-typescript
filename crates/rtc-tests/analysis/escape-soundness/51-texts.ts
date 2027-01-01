@@ -1,5 +1,6 @@
-// A text that an error holds is no function, also when nothing is known of what throws the error: what goes to the code that
-// shows either stays in the request. A function that an error holds may be any one, so what it gets is on the heap.
+// A text that an error holds is no function, also when nothing is known of what throws the error: what goes to the code
+// that shows either stays in the request. A function that an error holds may be any one, so what it gets is on the
+// heap.
 class Output {
   #parts: string[] = [];
   put(part: string): void {

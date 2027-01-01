@@ -42,8 +42,8 @@ impl Lower<'_, '_> {
         self.var()
     }
 
-    /// Moves to the heap `this`, the object that a function of type `ty` is called on, when the type says what its `this`
-    /// is: the object goes to the code of the function.
+    /// Moves to the heap `this`, the object that a function of type `ty` is called on, when the type says what its
+    /// `this` is: the object goes to the code of the function.
     pub fn keep_this(&mut self, this: Option<Var>, ty: Option<TypeId>) {
         let (Some(this), Some(ty)) = (this, ty) else { return };
         let types = &self.model.program.types;
