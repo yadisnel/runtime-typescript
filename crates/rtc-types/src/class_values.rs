@@ -34,7 +34,11 @@ impl Program {
         let own = self.classes.iter().position(|class| class.value == ty);
         own.or_else(|| {
             let prototype = types.prototype(ty)?;
-            self.classes.iter().position(|class| types.prototype(class.value) == Some(prototype))
+            // The one of `Box<string>` is a `Box<any>`, whose class has another type: both are of one generic type.
+            let generic = |ty: TypeId| types.reference_of(ty).map(|(generic, _)| generic);
+            let of = generic(prototype);
+            let is_it = |own: TypeId| own == prototype || of.is_some() && generic(own) == of;
+            self.classes.iter().position(|class| types.prototype(class.value).is_some_and(is_it))
         })
     }
 }
