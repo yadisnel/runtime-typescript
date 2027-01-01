@@ -77,21 +77,26 @@ function sizeOf(
   image: ImageAsset,
   width: string | number | undefined,
   height: string | number | undefined,
-): readonly [width: string | number, height: string | number] {
+): readonly [width: string | number | undefined, height: string | number | undefined] {
   const ratio = image.width / image.height;
-  if (typeof width === "number") {
-    return [width, height ?? Math.round(width / ratio)];
+  if (width === undefined && height === undefined) {
+    return [image.width, image.height];
   }
-  if (typeof height === "number") {
-    return [width ?? Math.round(height * ratio), height];
+  // The browser knows the other side of one that is a part of the page, as `50%`.
+  if (height === undefined) {
+    const pixels = Number(width);
+    return [width, Number.isNaN(pixels) ? undefined : Math.round(pixels / ratio)];
   }
-  return [width ?? image.width, height ?? image.height];
+  const pixels = Number(height);
+  return [width ?? (Number.isNaN(pixels) ? undefined : Math.round(pixels * ratio)), height];
 }
 
 /** How wide an image is in the page. Only the page knows it for a width that is no number of pixels, as `50%`. */
-function widthIn(width: string | number): string {
-  const pixels = Number(width);
-  return Number.isNaN(pixels) ? "100vw" : `(min-width: ${pixels}px) ${pixels}px, 100vw`;
+function widthIn(width: string | number | undefined): string {
+  const pixels = Number(width ?? "");
+  return width === undefined || Number.isNaN(pixels)
+    ? "100vw"
+    : `(min-width: ${pixels}px) ${pixels}px, 100vw`;
 }
 
 function styleOf(blur: string | null, style: string | StyleProperties | undefined):

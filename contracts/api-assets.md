@@ -91,8 +91,9 @@ Emits `<img>` (or `<picture>` with AVIF and WebP sources) with `srcset`, `width`
 or from `width` or `height` when there is no `sizes`. An image that says none of them has its own width and half of it, and one
 with a width that only the program knows has those of the usual screens.
 
-`width` and `height` are those of the image. With only one of them as a number, the other follows the shape of the image, so
-the page has the room before the image comes. `loading` is `lazy`, and then `sizes` begins with `auto`, with which the
+`width` and `height` are those of the image. With only one of them, the other follows the shape of the image, so
+the page has the room before the image comes. When the one there is depends on the page, as `50%`, only the browser knows
+the other, which has no attribute. `loading` is `lazy`, and then `sizes` begins with `auto`, with which the
 browser takes the width that the image has in the page. Without `sizes`, an image is as wide as its `width`, or as the
 screen when that is narrower or the `width` is no number of pixels.
 
