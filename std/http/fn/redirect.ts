@@ -90,5 +90,6 @@ export function back(ctx: Ctx): Response {
   const from = ctx.headers.get("referer") ?? "";
   const page = URL.canParse(from) ? new URL(from) : ctx.url;
   const isKnown = from !== "" && page.host === ctx.url.host;
-  return ctx.redirect(isKnown ? page.pathname + page.search : HOME, SEE_OTHER);
+  // The browser says the whole path of its page.
+  return ctx.redirect(isKnown ? new URL(page.pathname + page.search, ctx.url) : HOME, SEE_OTHER);
 }

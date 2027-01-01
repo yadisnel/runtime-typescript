@@ -1,0 +1,12 @@
+'/users?a=1#b' https://a.example/app/users?a=1#b https://a.example/users?a=1#b
+'../other' https://a.example/app/other https://a.example/other
+'?page=2' https://a.example/app/shop/item?page=2 https://a.example/shop/item?page=2
+'' https://a.example/app/shop/item?id=7 https://a.example/shop/item?id=7
+'https://a.example/x' https://a.example/x https://a.example/x
+'//b.example/x' https://b.example/x https://b.example/x
+'/\b.example/x' https://b.example/x https://b.example/x
+https://a.example/app/x
+/app/_a/x.1.css /app/_a/x.1.css
+/app/_a/x /_a/x
+/app/app/a /app/a
+/app/app /app

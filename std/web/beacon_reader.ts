@@ -1,16 +1,14 @@
 // Reads the beacons of the browsers, which anybody may send: with a limit for the bytes of each one and another for how many a
 // client sends.
 import { Duration } from "../time/duration.ts";
+import { BASE } from "./base_path.ts";
 import { beacons, type PatternOf } from "./beacons.ts";
 import type { Ctx } from "./context.ts";
 import { HttpError } from "./http_error.ts";
-import { programSetting } from "./native.ts";
 import { limiter } from "./rate_limit.ts";
 import { ValidationError } from "./texts.ts";
 import { validate } from "./validated.ts";
 
-/** What is before every address that the browser sees, and the router does not. */
-const BASE = programSetting("routing.base_path").replace(/\/+$/, "");
 const NO_CONTENT = 204;
 const BAD_REQUEST = 400;
 const NOT_ALLOWED = 405;

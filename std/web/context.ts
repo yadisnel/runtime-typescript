@@ -1,5 +1,6 @@
 // `Ctx`: a request with what its route, its middleware and its answer add to it.
 import { retyped } from "../lang/native.ts";
+import { leadsTo } from "./base_path.ts";
 import { used } from "./body.ts";
 import type { ContentEncoding } from "./coding.ts";
 import { Cookies } from "./cookies.ts";
@@ -512,7 +513,8 @@ export class Ctx<P extends object = object, S extends object = object, A extends
 
   /**
    * Sends the client to `url`, which may be relative to the URL of the request, if it is of the same host or of one of
-   * `hosts`. Any other place is an error, for the address may come from the request.
+   * `hosts`. Any other place is an error, for the address may come from the request. A text without a host goes under the
+   * `base_path` of `rt.toml`.
    */
   redirect(
     url: string | URL,
@@ -523,7 +525,7 @@ export class Ctx<P extends object = object, S extends object = object, A extends
       throw new RangeError(`The status ${status} is not one of a redirect`);
     }
     // Written as a URL, a text of the program has no character that a header does not take.
-    const to = new URL(url, this.url);
+    const to = leadsTo(url, this.url);
     const isKnown = to.hostname === this.url.hostname || hosts.includes(to.hostname);
     if (!isKnown || !SCHEMES.includes(to.protocol)) {
       throw astray(to);

@@ -212,6 +212,10 @@ name = "social"
 path = "tests/social.rs"
 
 [[test]]
+name = "based"
+path = "tests/based.rs"
+
+[[test]]
 name = "hydrated"
 path = "tests/hydrated.rs"
 
