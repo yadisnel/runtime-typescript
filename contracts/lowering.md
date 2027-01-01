@@ -31,7 +31,7 @@
 | `throw` with unwind edge | `jump` to its block |
 | `call_virtual` | load vtable slot, `call_indirect` |
 | `preempt_check` | call of `rt_need_preempt`, `brif` to a cold block that calls `rt_preempt_yield`; LLVM reads what `rt_preempt_monitor` points at instead of the first call |
-| `breakpoint` | call of `rt_debugger_attached`, `brif` to a cold block with `int3` or `brk`; nothing in a release build |
+| `breakpoint` | call of `rt_debugger_attached`, `brif` to a cold block that stops the thread in its debugger: `int3` in x86_64, and in arm64 the system calls `gettid` and `tkill` with `SIGTRAP`, because `gdb` does not go on after a `brk`; nothing in a release build |
 | `suspend` | none: the state machines of the lowering replace it before the back end |
 | `promise_wait` | a call of `rt_await` with the address of the function |
 | `promise_state`, `promise_value`, `promise_reason` | loads at the offsets |
