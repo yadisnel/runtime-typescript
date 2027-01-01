@@ -134,12 +134,33 @@ impl ModuleCx<'_> {
             if self.structure(*member) == Checked::NonPrimitive {
                 continue;
             }
-            match self.value_type(*member, span)? {
+            match self.function_or_value(*member, span)? {
                 Type::Ptr => {}
                 part => stored = part,
             }
         }
         Ok(stored)
+    }
+
+    /// The type of a value of one of the types `members`.
+    fn stored_union(&mut self, members: &[TypeId], span: Span) -> Lower<Type> {
+        let members = self.without_empty_lists(members);
+        let is_told = members.iter().any(|member| self.is_callable(*member) && !self.is_untold_function(*member));
+        let mut stored = Vec::new();
+        for member in members.iter().copied() {
+            let part = if is_told { self.function_or_value(member, span)? } else { self.value_type(member, span)? };
+            stored.push(part);
+        }
+        Ok(self.union(&stored))
+    }
+
+    /// The type of a value of type `id`, a part of a type that says more of it: where `id` is a function of which nothing
+    /// is known, another part may say how it is called, so it is held as a function.
+    fn function_or_value(&mut self, id: TypeId, span: Span) -> Lower<Type> {
+        if self.is_untold_function(id) {
+            return Ok(Type::Closure(Box::new(self.signature_of(id, span)?)));
+        }
+        self.value_type(id, span)
     }
 
     /// The type of a value of the checker's type `id`. The result of a `void` function is `undefined` as a value, and
@@ -173,11 +194,9 @@ impl ModuleCx<'_> {
             // Only the library writes `any`: what an iterator gives with `done: true`, for one.
             Checked::Unknown | Checked::Error => self.unknown(),
             Checked::EnumMember { value, .. } => self.value_type(value, span)?,
-            Checked::Union(members) => {
-                let members = self.without_empty_lists(&members);
-                let stored = members.iter().map(|m| self.value_type(*m, span)).collect::<Lower<Vec<_>>>()?;
-                self.union(&stored)
-            }
+            Checked::Union(members) => self.stored_union(&members, span)?,
+            // It is held as an `object`, the type of any function: it can be compared and given on.
+            Checked::Object { .. } if self.is_untold_function(id) => self.union(&[Type::Ptr, any_closure()]),
             // The properties of a function live apart from it.
             Checked::Object { calls, .. } if !calls.is_empty() => {
                 self.naming_itself(id, span, |cx| Ok(Type::Closure(Box::new(cx.signature(&cx.joined(&calls), span)?))))?
@@ -328,6 +347,16 @@ impl ModuleCx<'_> {
     /// Whether the values of the type `id` are functions.
     pub fn is_callable(&self, id: TypeId) -> bool {
         matches!(self.structure(self.concrete(id)), Checked::Object { calls, .. } if !calls.is_empty())
+    }
+
+    /// Whether `id` is the type of an `unknown` that `typeof` says is a function, which takes and gives anything: nothing
+    /// says how it is called.
+    fn is_untold_function(&self, id: TypeId) -> bool {
+        let Checked::Object { calls, .. } = self.structure(self.concrete(id)) else { return false };
+        let [Signature { params, ret, .. }] = calls.as_slice() else { return false };
+        let [Parameter { ty, rest: true, .. }] = params.as_slice() else { return false };
+        *ret == well_known::ERROR
+            && matches!(self.structure(*ty), Checked::Array { element, .. } if element == well_known::ERROR)
     }
 
     /// The parameters `params` as a call passes them: a rest parameter whose type is a tuple is one for each element.
