@@ -58,6 +58,11 @@ async function chained(): Promise<void> {
     note(describe(error));
   }
   note(`tried ${await Promise.try((a: number, b: number) => a + b, 1, 2)}`);
+  const made = Promise.resolve(1);
+  const atOnce = await Promise.try((): number => {
+    throw new Error("at once");
+  }).catch(describe);
+  note(`the same ${Promise.try(() => made) === made} ${atOnce}`);
 }
 
 async function together(): Promise<void> {

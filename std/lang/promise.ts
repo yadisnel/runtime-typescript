@@ -237,11 +237,16 @@ export async function reject<T>(reason?: unknown): Promise<T> {
   throw reason;
 }
 
-async function attempt<T, A extends unknown[]>(
+/** A promise that `callback` gives is the one that this gives. */
+function attempt<T, A extends unknown[]>(
   callback: (...args: A) => T | PromiseLike<T>,
   ...args: A
 ): Promise<T> {
-  return callback(...args);
+  try {
+    return resolve<T | PromiseLike<T>, T>(callback(...args));
+  } catch (error) {
+    return reject<T>(error);
+  }
 }
 export { attempt as try };
 
