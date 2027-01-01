@@ -76,7 +76,8 @@ pub struct Invoked {
 struct Invocation {
     id: FunctionId,
     nodes: BTreeMap<Label, Var>,
-    /// The invocation of a call of the function of the graph that this one is inside of, by index: itself for one of them.
+    /// The invocation of a call of the function of the graph that this one is inside of, by index: itself for one of
+    /// them.
     root: usize,
     /// How long its promise is waited for.
     join: Join,
@@ -84,10 +85,14 @@ struct Invocation {
     environment: Option<Var>,
 }
 
-/// The most functions of others that a call of a value follows. Each one brings its summary to the graph of who calls it, and
-/// their number there grows with each level of calls. With more, the call is one of a function not known, which asks for as
-/// much as any of them or for more.
+/// The most functions of others that a call of a value follows. Each one brings its summary to the graph of who calls
+/// it, and their number there grows with each level of calls. With more, the call is one of a function not known, which
+/// asks for as much as any of them or for more.
 pub const MAX_FUNCTIONS_FOLLOWED: usize = 8;
+
+/// How many times more a call of a function that the server calls with a request follows. What it runs is what an
+/// answer is made of, such as each component of a page, and the graph of no other function grows with it.
+pub const TIMES_FOR_REQUESTS: usize = 2;
 
 /// How the calls of the values of a program are followed.
 #[derive(Clone, Debug)]
@@ -98,6 +103,15 @@ pub struct Following {
     pub forms: Forms,
     /// The most functions of others that one call follows.
     pub most: usize,
+    /// The functions that the server calls with a request.
+    pub roots: BTreeSet<FunctionId>,
+}
+
+impl Following {
+    /// The most functions of others that one call of the function `id` follows.
+    fn most_of(&self, id: FunctionId) -> usize {
+        if self.roots.contains(&id) { self.most.saturating_mul(TIMES_FOR_REQUESTS) } else { self.most }
+    }
 }
 
 /// The summary of each function.
@@ -108,6 +122,8 @@ struct Builder<'m, 'p> {
     flow: &'m Flow,
     summaries: &'m Summaries<'m>,
     following: &'m Following,
+    /// The most functions of others that one call follows here.
+    most: usize,
     built: Built,
     calls: Vec<CallOp>,
     /// The invocation whose callee makes a call, by index, for those the function does not make itself.
@@ -128,10 +144,10 @@ struct Builder<'m, 'p> {
     changed: bool,
 }
 
-/// The graph of the function whose operations are `flow`.
+/// The graph of the function `id`, whose operations are `flow`.
 pub fn build<'m>(
     model: &'m Model<'_>,
-    flow: &'m Flow,
+    (id, flow): (FunctionId, &'m Flow),
     summaries: &'m Summaries<'m>,
     following: &'m Following,
 ) -> Built {
@@ -140,6 +156,7 @@ pub fn build<'m>(
         flow,
         summaries,
         following,
+        most: following.most_of(id),
         built: Built::default(),
         calls: Vec::new(),
         within: BTreeMap::new(),
@@ -151,22 +168,7 @@ pub fn build<'m>(
         read: Vec::new(),
         changed: true,
     };
-    for _ in 0..flow.vars {
-        builder.built.graph.node();
-    }
-    for (label, var) in &flow.labels {
-        builder.add_label(*label, *var);
-    }
-    for op in &flow.ops {
-        match op {
-            Op::Bare(var) => builder.built.graph.set_bare(*var),
-            Op::Unused(var) => builder.built.graph.set_unused(*var),
-            _ => {}
-        }
-    }
-    for site in flow.sites.iter().filter(|site| site.kind == AllocationKind::Native) {
-        builder.built.graph.set_native(site.var);
-    }
+    builder.nodes();
     builder.operations();
     while std::mem::take(&mut builder.changed) {
         builder.built.graph.spread_targets();
@@ -190,6 +192,27 @@ pub fn build<'m>(
 impl Builder<'_, '_> {
     fn graph(&mut self) -> &mut Graph {
         &mut self.built.graph
+    }
+
+    /// Makes the nodes of the operations, with what is known of each one before anything flows to it.
+    fn nodes(&mut self) {
+        let flow = self.flow;
+        for _ in 0..flow.vars {
+            self.built.graph.node();
+        }
+        for (label, var) in &flow.labels {
+            self.add_label(*label, *var);
+        }
+        for op in &flow.ops {
+            match op {
+                Op::Bare(var) => self.built.graph.set_bare(*var),
+                Op::Unused(var) => self.built.graph.set_unused(*var),
+                _ => {}
+            }
+        }
+        for site in flow.sites.iter().filter(|site| site.kind == AllocationKind::Native) {
+            self.built.graph.set_native(site.var);
+        }
     }
 
     fn add_label(&mut self, label: Label, var: Var) {
@@ -293,7 +316,7 @@ impl Builder<'_, '_> {
                     let targets = self.built.graph.targets(*var);
                     let is_followed =
                         |target: &&Target| matches!(target, Target::Made(_)) && self.is_run(call, **target);
-                    if targets.iter().filter(is_followed).count() > self.following.most {
+                    if targets.iter().filter(is_followed).count() > self.most {
                         self.run(index, call, Some(*var), Target::Unknown);
                         continue;
                     }
@@ -429,8 +452,8 @@ impl Builder<'_, '_> {
         }
     }
 
-    /// Says of the nodes of the calls of `form` of `holder` what every one of them says: which arguments hold nothing, and that
-    /// the result is not read. All of them have the same nodes.
+    /// Says of the nodes of the calls of `form` of `holder` what every one of them says: which arguments hold nothing,
+    /// and that the result is not read. All of them have the same nodes.
     fn given_nodes(
         &mut self,
         (holder, form): (Holder, Form),

@@ -47,7 +47,7 @@ pub(super) fn summarize(
     while let Some(place) = order.take(&mut pending, last) {
         last = place;
         let id = order.functions[place];
-        let mut graph = build(model, &flows[id], &|id| &summaries[id], following);
+        let mut graph = build(model, (id, &flows[id]), &|id| &summaries[id], following);
         for invoked in &graph.invocations {
             dependents[invoked.function].insert(id);
         }
@@ -127,7 +127,7 @@ impl<'m, 'p> Phase<'m, 'p> {
                     &self.none
                 }
             };
-            let mut graph = build(self.model, &self.flows[id], &summary_of, self.following);
+            let mut graph = build(self.model, (id, &self.flows[id]), &summary_of, self.following);
             let summary = Summary::new(&mut graph);
             let at = place_in(own, id);
             let is_other = summary != made[at].1;

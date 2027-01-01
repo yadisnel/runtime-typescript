@@ -108,6 +108,24 @@ fn a_page_that_waits_for_nothing_is_in_the_arena_of_its_request() {
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
 
+/// The analysis does not follow the functions of a page with so many: it may not say that something ends with the
+/// request.
+#[test]
+fn a_page_of_more_parts_than_the_analysis_follows_is_on_the_heap() {
+    let page = |parts: usize| {
+        let shown = "<Show when={size > 1}><b>{size}</b></Show>".repeat(parts);
+        let list = format!(
+            "import {{ type JSX, Show }} from \"rt:ui\";\nexport function List(): JSX.Element {{\n\
+             \x20 const size = 2;\n  return <p>{shown}</p>; // here\n}}\n"
+        );
+        places(&list, "// here")
+    };
+    let few = page(10);
+    assert!(few.iter().all(|one| !one.contains(" on the heap")), "{few:#?}");
+    let many = page(20);
+    assert!(many.iter().all(|one| !one.contains(" in the arena") && !one.contains(" in the frame")), "{many:#?}");
+}
+
 #[test]
 fn a_component_that_waits_has_on_the_heap_what_its_promise_holds() {
     let list = "import type { JSX } from \"rt:ui\";\n\

@@ -153,7 +153,8 @@ pub fn analyze_following(
     let served: BTreeSet<FunctionId> = facts.served.iter().map(|served| served.function).collect();
     let mut order = Order::new(&flows);
     let forms = Forms::new((model, mono), &facts, &mut flows);
-    let following = Following { served, forms, most };
+    let roots = request_roots(model, handlers).into_iter().chain(served.iter().copied()).collect();
+    let following = Following { served, forms, most, roots };
     let built = summaries::summarize(model, reach, &flows, (&following, &order), workers);
     let doubled = Doubled::new(model, reach, &flows);
     let (built, flows) = (doubled.extended(built), doubled.extended(flows));

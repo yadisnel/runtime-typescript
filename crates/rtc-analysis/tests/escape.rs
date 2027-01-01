@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use rtc_analysis::Options;
-use rtc_analysis::escape::build::MAX_FUNCTIONS_FOLLOWED;
+use rtc_analysis::escape::build::{MAX_FUNCTIONS_FOLLOWED, TIMES_FOR_REQUESTS};
 use rtc_analysis::escape::graph::Reason;
 use rtc_analysis::escape::{Escape, Region, Runs, Versions, analyze, analyze_following};
 use rtc_analysis::model::Model;
@@ -27,7 +27,7 @@ fn escape<'p>(program: &'p Program, handlers: &[(usize, String)], nocapture: &[&
     let found = reach(&model, handlers, Receivers::Types);
     let nocapture = nocapture.iter().map(|n| (*n).to_owned()).collect();
     let options = Options { nocapture, ..Options::default() };
-    let escape = analyze(&model, &found, handlers, &options, &monomorphize(&model, &found), &Here);
+    let escape = analyze(&model, &found, handlers, &options, &monomorphize(&model, &found, &Here), &Here);
     (model, escape)
 }
 
@@ -79,7 +79,7 @@ fn followed(program: &Program, most: usize) -> BTreeMap<String, Region> {
     let model = Model::new(program);
     let handlers = [(0, "fetch".to_owned())];
     let found = reach(&model, &handlers, Receivers::Types);
-    let mono = monomorphize(&model, &found);
+    let mono = monomorphize(&model, &found, &Here);
     let escape = analyze_following(&model, &found, &handlers, &Options::default(), &mono, &Here, most);
     let name = |(node, kind): (&rtc_analysis::model::Node, _)| format!("{} {} {kind:?}", node.file, node.lo);
     escape.allocations.iter().map(|((node, kind), allocation)| (name((node, *kind)), allocation.region)).collect()
@@ -109,15 +109,21 @@ fn to_follow_fewer_functions_never_shortens_a_life() {
     }
 }
 
-/// A program that calls one of `order`, functions that another function makes, with an object.
-fn calls_one_of(order: &[usize]) -> String {
+/// A program that calls one of `order`, functions that another function makes, with an object: in the function that the
+/// server calls, or in one that this one calls.
+fn calls_one_of(order: &[usize], is_root: bool) -> String {
+    let (head, tail) = if is_root {
+        ("export function fetch", "")
+    } else {
+        ("function total", "export function fetch(): number { return total(); }\n")
+    };
     let made: Vec<String> =
         order.iter().map(|n| format!("  const f{n} = (v: {{ n: number }}) => v.n * {n} + k;\n")).collect();
     let names: Vec<String> = order.iter().map(|n| format!("f{n}")).collect();
     format!(
         "function make(k: number): ((v: {{ n: number }}) => number)[] {{\n{}  return [{}];\n}}\n\
-         export function fetch(): number {{\n  let sum = 0;\n  const all = make(sum);\n\
-         \x20 for (const one of all) {{ const given = {{ n: 1 }}; sum += one(given); }}\n  return sum;\n}}\n",
+         {head}(): number {{\n  let sum = 0;\n  const all = make(sum);\n\
+         \x20 for (const one of all) {{ const given = {{ n: 1 }}; sum += one(given); }}\n  return sum;\n}}\n{tail}",
         made.concat(),
         names.join(", ")
     )
@@ -125,12 +131,17 @@ fn calls_one_of(order: &[usize]) -> String {
 
 #[test]
 fn a_call_of_one_of_too_many_functions_is_one_of_a_function_not_known() {
-    let given = |order: &[usize]| {
-        let text = calls_one_of(order);
+    let decided = |order: &[usize], is_root: bool| {
+        let text = calls_one_of(order, is_root);
         let program = program(&[("main.ts", &text)]);
         let at = text.lines().position(|line| line.contains("const given")).expect("the call") + 1;
         decision(&text, &escape(&program, &[(0, "fetch".to_owned())], &[]).1, at, "object")
     };
+    // What the server calls follows more of them: a page is made of many functions.
+    let all: Vec<usize> = (0..=MAX_FUNCTIONS_FOLLOWED * TIMES_FOR_REQUESTS).collect();
+    assert_ne!(decided(&all[1..], true).0, Region::Heap);
+    assert_eq!(decided(&all, true), (Region::Heap, Reason::UnknownCall));
+    let given = |order: &[usize]| decided(order, false);
     let most: Vec<usize> = (0..MAX_FUNCTIONS_FOLLOWED).collect();
     let more: Vec<usize> = (0..=MAX_FUNCTIONS_FOLLOWED).collect();
     assert_ne!(given(&most).0, Region::Heap);
@@ -474,7 +485,7 @@ fn a_large_program_is_analysed_in_any_number_of_threads_alike() {
     let program = check(&files).link().program;
     let model = Model::new(&program);
     let found = reach(&model, &[], Receivers::Types);
-    let mono = monomorphize(&model, &found);
+    let mono = monomorphize(&model, &found, &Here);
     let one = analyze(&model, &found, &[], &Options::default(), &mono, &Here);
     assert!(one.functions.len() > 200, "{}", one.functions.len());
     assert_eq!(one, analyze(&model, &found, &[], &Options::default(), &mono, &Threads(7)));
@@ -661,8 +672,8 @@ fn a_promise_that_fails_calls_no_method_of_the_program() {
     assert_ne!(decision(text, &escape, 1, "array").0, Region::Heap);
 }
 
-/// The region of the object that a program gives to `has` of a `WeakSet`, with one more value of the type made by `more`
-/// and `module` as another file.
+/// The region of the object that a program gives to `has` of a `WeakSet`, with one more value of the type made by
+/// `more` and `module` as another file.
 fn region_given_to_has(more: &str, module: &str) -> Region {
     let text = concat!(
         "import { keep, others, own } from \"./own.ts\";\n",
