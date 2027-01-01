@@ -8,6 +8,7 @@ use std::sync::OnceLock;
 use crate::bigint::{self, Mont, add_assign, cmov, ct_is_zero, ct_lt, sub_assign};
 use crate::ct::{is_zero64, mask64};
 use crate::digest::HashAlgorithm;
+use crate::wiped::Wiped;
 
 const W: usize = 9;
 type Limbs = [u64; W];
@@ -402,8 +403,8 @@ impl Params {
         Some(s)
     }
 
-    fn scalar_bytes(&self, s: &Limbs) -> Vec<u8> {
-        let mut out = vec![0u8; self.bytes];
+    fn scalar_bytes(&self, s: &Limbs) -> Wiped<u8> {
+        let mut out = Wiped(vec![0u8; self.bytes]);
         bigint::to_be_bytes(&s[..self.n], &mut out);
         out
     }
@@ -536,7 +537,7 @@ impl EcPrivateKey {
     /// The private scalar, big-endian.
     #[must_use]
     pub fn to_bytes(&self) -> Vec<u8> {
-        params(self.curve).scalar_bytes(&self.d)
+        params(self.curve).scalar_bytes(&self.d).into_inner()
     }
 
     /// The public key as an uncompressed point (`04 ‖ x ‖ y`).
@@ -559,7 +560,7 @@ impl EcPrivateKey {
         let point = p.decode_point(peer).ok_or(InvalidKey)?;
         let s = p.scalar_mul(&point, &p.scalar_bytes(&self.d));
         let (x, _) = p.to_affine(&s).ok_or(InvalidKey)?;
-        Ok(p.scalar_bytes(&x))
+        Ok(p.scalar_bytes(&x).into_inner())
     }
 
     /// Deterministic ECDSA (RFC 6979) of a message digest; returns `r ‖ s`.
@@ -594,7 +595,7 @@ impl EcPrivateKey {
             if ct_is_zero(&s[..p.n]) != 0 {
                 continue;
             }
-            let mut out = p.scalar_bytes(&r);
+            let mut out = p.scalar_bytes(&r).into_inner();
             out.extend_from_slice(&p.scalar_bytes(&s));
             return out;
         }
@@ -611,14 +612,14 @@ impl EcPrivateKey {
 /// RFC 6979, section 3.2: `HMAC_DRBG` keyed with the private key and the message hash.
 struct Rfc6979 {
     hash: HashAlgorithm,
-    k: Vec<u8>,
-    v: Vec<u8>,
+    k: Wiped<u8>,
+    v: Wiped<u8>,
 }
 
 impl Rfc6979 {
     fn new(hash: HashAlgorithm, x: &[u8], h1: &[u8]) -> Rfc6979 {
         let len = hash.output_len();
-        let mut g = Rfc6979 { hash, k: vec![0; len], v: vec![1; len] };
+        let mut g = Rfc6979 { hash, k: Wiped(vec![0; len]), v: Wiped(vec![1; len]) };
         for sep in [0u8, 1] {
             g.k = g.mac(&[&g.v, &[sep], x, h1]);
             g.v = g.mac(&[&g.v]);
@@ -626,17 +627,17 @@ impl Rfc6979 {
         g
     }
 
-    fn mac(&self, parts: &[&[u8]]) -> Vec<u8> {
-        self.hash.hmac_parts(&self.k, parts).as_ref().to_vec()
+    fn mac(&self, parts: &[&[u8]]) -> Wiped<u8> {
+        Wiped(self.hash.hmac_parts(&self.k, parts).as_ref().to_vec())
     }
 
-    fn next(&mut self, p: &Params) -> Vec<u8> {
-        let mut t = Vec::with_capacity(p.bytes);
+    fn next(&mut self, p: &Params) -> Wiped<u8> {
+        let mut t = Wiped(Vec::with_capacity(p.bytes.next_multiple_of(self.v.len())));
         while t.len() < p.bytes {
             self.v = self.mac(&[&self.v]);
-            t.extend_from_slice(&self.v);
+            t.0.extend_from_slice(&self.v);
         }
-        t.truncate(p.bytes);
+        t.0.truncate(p.bytes);
         // bits2int keeps the leftmost qlen bits (RFC 6979, 2.3.2): P-521 drops the low 7.
         shift_right(&mut t, 8 * p.bytes - p.bits);
         // Prepares the next candidate in case this one is rejected (RFC 6979, 3.2 step h.3).

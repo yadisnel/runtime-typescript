@@ -3,6 +3,7 @@
 //! [`MAX_LIMBS`] limbs (8192 bits).
 
 use crate::ct::{mask64, select64};
+use crate::wiped::Wiped;
 
 /// The largest supported number of limbs.
 pub const MAX_LIMBS: usize = 128;
@@ -109,12 +110,19 @@ pub(crate) fn reduce(x: &[u64], m: &[u64], out: &mut [u64]) {
     out.copy_from_slice(&r[..n]);
 }
 
-/// Montgomery arithmetic modulo an odd `m`.
+/// Montgomery arithmetic modulo an odd `m`, which may be a secret prime.
 #[derive(Clone, Debug)]
 pub(crate) struct Mont {
-    pub(crate) m: Vec<u64>,
+    pub(crate) m: Wiped,
     m0inv: u64,
-    r2: Vec<u64>,
+    r2: Wiped,
+}
+
+impl Drop for Mont {
+    fn drop(&mut self) {
+        self.m0inv = 0;
+        std::hint::black_box(&self.m0inv);
+    }
 }
 
 impl Mont {
@@ -128,9 +136,9 @@ impl Mont {
         let n = m.len();
         let mut x = vec![0u64; 2 * n + 1];
         x[2 * n] = 1;
-        let mut r2 = vec![0u64; n];
+        let mut r2 = Wiped::zeros(n);
         reduce(&x, m, &mut r2);
-        Mont { m: m.to_vec(), m0inv: inv.wrapping_neg(), r2 }
+        Mont { m: Wiped(m.to_vec()), m0inv: inv.wrapping_neg(), r2 }
     }
 
     pub(crate) fn limbs(&self) -> usize {
@@ -196,17 +204,17 @@ impl Mont {
     /// scanning every entry: the time depends only on the length of `exp`.
     pub(crate) fn pow(&self, base: &[u64], exp: &[u64], out: &mut [u64]) {
         let n = self.m.len();
-        let mut table = vec![0u64; 16 * n];
+        let mut table = Wiped::zeros(16 * n);
         self.one(&mut table[..n]);
         table[n..2 * n].copy_from_slice(base);
         for i in 2..16 {
             let (lo, hi) = table.split_at_mut(i * n);
             self.mul(&lo[(i - 1) * n..], base, &mut hi[..n]);
         }
-        let mut acc = vec![0u64; n];
+        let mut acc = Wiped::zeros(n);
         self.one(&mut acc);
-        let mut tmp = vec![0u64; n];
-        let mut pick = vec![0u64; n];
+        let mut tmp = Wiped::zeros(n);
+        let mut pick = Wiped::zeros(n);
         for i in (0..exp.len() * 16).rev() {
             for _ in 0..4 {
                 self.mul(&acc, &acc, &mut tmp);
@@ -221,13 +229,6 @@ impl Mont {
             acc.copy_from_slice(&tmp);
         }
         out.copy_from_slice(&acc);
-    }
-
-    /// Overwrites the modulus and its derived value, when the modulus is a secret prime.
-    pub(crate) fn wipe(&mut self) {
-        self.m.fill(0);
-        self.r2.fill(0);
-        self.m0inv = 0;
     }
 
     /// `out = a⁻¹` in Montgomery form for a prime modulus (Fermat), in constant time.

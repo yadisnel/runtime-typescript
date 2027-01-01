@@ -5,6 +5,7 @@
 
 use super::{RsaPrivateKey, to_limbs};
 use crate::bigint::{self, MAX_LIMBS, Mont, add_assign, ct_is_zero, ct_lt, sub_assign};
+use crate::wiped::Wiped;
 
 /// The public exponent of a new key.
 const EXPONENT: u64 = 65_537;
@@ -103,16 +104,6 @@ impl Drop for KeyParts {
     }
 }
 
-/// A secret number that is overwritten when dropped.
-struct Number(Vec<u64>);
-
-impl Drop for Number {
-    fn drop(&mut self) {
-        self.0.fill(0);
-        std::hint::black_box(&self.0);
-    }
-}
-
 /// Makes a key with the bytes that `random` writes in its argument.
 ///
 /// # Errors
@@ -147,7 +138,7 @@ pub fn generate<E>(
     let Some(crt) = key.as_ref().ok().and_then(|key| key.crt.as_ref()) else {
         return Err(GenerateError::NoPrime);
     };
-    let mut qinv = Number(vec![0; crt.qinv.len()]);
+    let mut qinv = Wiped(vec![0; crt.qinv.len()]);
     crt.p.mont_to_plain(&crt.qinv, &mut qinv.0);
     (parts.dp, parts.dq, parts.qinv) = (bytes(&crt.dp), bytes(&crt.dq), bytes(&qinv.0));
     Ok(parts)
@@ -156,11 +147,11 @@ pub fn generate<E>(
 /// A random prime of half the modulus, whose product with another one has all the bits of the modulus.
 fn prime<E>(
     size: KeySize,
-    other: Option<&Number>,
+    other: Option<&Wiped>,
     random: &mut impl FnMut(&mut [u8]) -> Result<(), E>,
-) -> Result<Number, GenerateError<E>> {
+) -> Result<Wiped, GenerateError<E>> {
     let limbs = size.bits() / 2 / 64;
-    let mut candidate = Number(vec![0; limbs]);
+    let mut candidate = Wiped(vec![0; limbs]);
     for _ in 0..CANDIDATES_PER_BIT * size.bits() {
         fill(&mut candidate.0, random).map_err(GenerateError::Random)?;
         candidate.0[0] |= 1;
@@ -190,7 +181,7 @@ fn fill<E>(
 /// Whether two numbers of the same length differ in more than what their last bits say.
 fn are_far(a: &[u64], b: &[u64]) -> bool {
     let (larger, smaller) = if ct_lt(a, b) == 0 { (a, b) } else { (b, a) };
-    let mut difference = Number(larger.to_vec());
+    let mut difference = Wiped(larger.to_vec());
     sub_assign(&mut difference.0, smaller);
     let zeros = difference.0.iter().rev().take_while(|&&limb| limb == 0).count();
     let first =
@@ -236,15 +227,15 @@ fn passes<E>(
     if SMALL_PRIMES.iter().any(|&prime| remainder(number, prime) == 0) {
         return Ok(number.len() == 1 && SMALL_PRIMES.contains(&number[0]));
     }
-    let mut mont = Mont::new(number);
-    let mut less = Number(number.to_vec());
+    let mont = Mont::new(number);
+    let mut less = Wiped(number.to_vec());
     sub_assign(&mut less.0, &[1]);
     let twos = trailing_zeros(&less.0);
-    let mut odd = Number(less.0.clone());
+    let mut odd = Wiped(less.0.clone());
     shift_right(&mut odd.0, twos);
     let mut one = vec![0; number.len()];
     mont.one(&mut one);
-    let mut minus_one = Number(number.to_vec());
+    let mut minus_one = Wiped(number.to_vec());
     sub_assign(&mut minus_one.0, &one);
     let mut result = Ok(true);
     for _ in 0..ROUNDS {
@@ -253,7 +244,7 @@ fn passes<E>(
             result = Err(error);
             break;
         }
-        let (mut base, mut power) = (vec![0; number.len()], Number(vec![0; number.len()]));
+        let (mut base, mut power) = (vec![0; number.len()], Wiped(vec![0; number.len()]));
         bigint::reduce(&wide, number, &mut base);
         // A base of 0 says nothing, and 1 and -1 pass always: with a number of 11 bits or more they are rare.
         if ct_is_zero(&base) != 0 {
@@ -265,14 +256,13 @@ fn passes<E>(
             break;
         }
     }
-    mont.wipe();
     result
 }
 
 /// Whether `power` is 1, or gives -1 when it is squared fewer than `twos` times.
 fn reaches_minus_one(
     mont: &Mont,
-    mut power: Number,
+    mut power: Wiped,
     one: &[u64],
     minus_one: &[u64],
     twos: usize,
@@ -284,7 +274,7 @@ fn reaches_minus_one(
         if power.0 == minus_one {
             return true;
         }
-        let mut square = Number(vec![0; one.len()]);
+        let mut square = Wiped(vec![0; one.len()]);
         mont.mul(&power.0, &power.0, &mut square.0);
         power = square;
     }
@@ -326,17 +316,17 @@ fn product(a: &[u64], b: &[u64]) -> Vec<u64> {
 
 /// The inverse of the exponent modulo `(p - 1)(q - 1)`: `(k·(p - 1)(q - 1) + 1) / e`, with the `k` below `e` that makes
 /// the division exact. It is above `2^(bits - 19)`, more than the least that FIPS 186-5 asks for.
-fn private_exponent(p: &Number, q: &Number) -> Number {
-    let less_one = |prime: &Number| {
-        let mut less = Number(prime.0.clone());
+fn private_exponent(p: &Wiped, q: &Wiped) -> Wiped {
+    let less_one = |prime: &Wiped| {
+        let mut less = Wiped(prime.0.clone());
         sub_assign(&mut less.0, &[1]);
         less
     };
-    let totient = Number(product(&less_one(p).0, &less_one(q).0));
+    let totient = Wiped(product(&less_one(p).0, &less_one(q).0));
     // The exponent is prime, so the inverse of a remainder is its power e - 2.
     let rest = remainder(&totient.0, EXPONENT);
     let inverse = (0..EXPONENT - 2).fold(1, |power, _| power * rest % EXPONENT);
-    let mut number = Number(product(&totient.0, &[EXPONENT - inverse]));
+    let mut number = Wiped(product(&totient.0, &[EXPONENT - inverse]));
     add_assign(&mut number.0, &[1]);
     let mut carried = 0;
     for limb in number.0.iter_mut().rev() {
@@ -348,5 +338,5 @@ fn private_exponent(p: &Number, q: &Number) -> Number {
     debug_assert_eq!(carried, 0, "an exact division");
     // The quotient is below the totient, so its last limb is zero.
     let len = totient.0.len();
-    Number(number.0[..len].to_vec())
+    Wiped(number.0[..len].to_vec())
 }

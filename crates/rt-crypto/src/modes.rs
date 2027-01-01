@@ -281,10 +281,24 @@ fn gcm_fits(len: usize) -> Result<(), DecryptError> {
 }
 
 /// AES-GCM with a 16-byte tag.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct AesGcm {
     aes: Aes,
+    /// The key of the hash: whoever has it makes tags without the key of the cipher.
     h: u128,
+}
+
+impl std::fmt::Debug for AesGcm {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "AesGcm({:?})", self.aes)
+    }
+}
+
+impl Drop for AesGcm {
+    fn drop(&mut self) {
+        self.h = 0;
+        std::hint::black_box(&self.h);
+    }
 }
 
 impl AesGcm {

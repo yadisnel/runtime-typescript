@@ -26,6 +26,7 @@ pub mod rand;
 pub mod rsa;
 pub mod sha224;
 pub mod sha512;
+mod wiped;
 
 pub use arch::{accelerated, force_portable};
 pub use digest::{Digest, HashAlgorithm, Output};

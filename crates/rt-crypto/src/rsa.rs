@@ -1,10 +1,11 @@
 //! RSA (RFC 8017): the signatures RSASSA-PKCS1-v1_5 and RSASSA-PSS with MGF1, both for signing and
-//! verification, and the encryption RSAES-OAEP. Signing exponentiates with the private exponent in constant time and checks
-//! the result with the public exponent before releasing it.
+//! verification, and the encryption RSAES-OAEP. Signing exponentiates with the private exponent in constant time and
+//! checks the result with the public exponent before releasing it.
 
 use crate::bigint::{self, MAX_LIMBS, Mont, add_assign, cmov, ct_is_zero, ct_lt, sub_assign};
 use crate::ct::ct_eq;
 use crate::digest::HashAlgorithm;
+use crate::wiped::Wiped;
 
 mod generate;
 mod oaep;
@@ -102,12 +103,12 @@ impl RsaPublicKey {
             return None;
         }
         let k = self.mont.limbs();
-        let mut s = vec![0u64; k];
+        let mut s = Wiped::zeros(k);
         bigint::from_be_bytes(sig, &mut s);
         if ct_lt(&s, &self.mont.m) == 0 {
             return None;
         }
-        let mut sm = vec![0u64; k];
+        let mut sm = Wiped::zeros(k);
         self.mont.to_mont(&s, &mut sm);
         let mut r = vec![0u64; k];
         self.mont.pow(&sm, &self.e, &mut r);
@@ -169,38 +170,23 @@ impl RsaPublicKey {
 struct Crt {
     p: Mont,
     q: Mont,
-    dp: Vec<u64>,
-    dq: Vec<u64>,
+    dp: Wiped,
+    dq: Wiped,
     /// `q⁻¹ mod p`, in the Montgomery form of `p`.
-    qinv: Vec<u64>,
+    qinv: Wiped,
 }
 
 /// An RSA private key.
 #[derive(Clone)]
 pub struct RsaPrivateKey {
     public: RsaPublicKey,
-    d: Vec<u64>,
+    d: Wiped,
     crt: Option<Box<Crt>>,
 }
 
 impl std::fmt::Debug for RsaPrivateKey {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "RsaPrivateKey({} bits)", self.public.bits)
-    }
-}
-
-impl Drop for RsaPrivateKey {
-    fn drop(&mut self) {
-        self.d.fill(0);
-        std::hint::black_box(&self.d);
-        if let Some(c) = self.crt.as_mut() {
-            c.dp.fill(0);
-            c.dq.fill(0);
-            c.qinv.fill(0);
-            c.p.wipe();
-            c.q.wipe();
-            std::hint::black_box(c);
-        }
     }
 }
 
@@ -212,7 +198,7 @@ impl RsaPrivateKey {
     /// [`RsaError`] when the public part is invalid or `d` is not below the modulus.
     pub fn new(n: &[u8], e: &[u8], d: &[u8]) -> Result<RsaPrivateKey, RsaError> {
         let public = RsaPublicKey::new(n, e)?;
-        let mut dl = vec![0u64; public.mont.limbs()];
+        let mut dl = Wiped::zeros(public.mont.limbs());
         if !bigint::from_be_bytes(d, &mut dl) || ct_lt(&dl, &public.mont.m) == 0 {
             return Err(RsaError);
         }
@@ -238,20 +224,20 @@ impl RsaPrivateKey {
         q: &[u8],
     ) -> Result<RsaPrivateKey, RsaError> {
         let mut key = RsaPrivateKey::new(n, e, d)?;
-        let (pl, ql) = (to_limbs(p), to_limbs(q));
+        let (pl, ql) = (Wiped(to_limbs(p)), Wiped(to_limbs(q)));
         let mont = &key.public.mont;
         let k = mont.limbs();
         let valid = |x: &[u64]| x.len() <= k && x[0] & 1 == 1 && (x.len() > 1 || x[0] > 1);
         if !valid(&pl) || !valid(&ql) {
             return Err(RsaError);
         }
-        let (mut pk, mut qk) = (vec![0u64; k], vec![0u64; k]);
+        let (mut pk, mut qk) = (Wiped::zeros(k), Wiped::zeros(k));
         pk[..pl.len()].copy_from_slice(&pl);
         qk[..ql.len()].copy_from_slice(&ql);
         if ct_lt(&pk, &mont.m) == 0 || ct_lt(&qk, &mont.m) == 0 {
             return Err(RsaError);
         }
-        let (mut pm, mut qm, mut product) = (vec![0u64; k], vec![0u64; k], vec![0u64; k]);
+        let (mut pm, mut qm, mut product) = (Wiped::zeros(k), Wiped::zeros(k), Wiped::zeros(k));
         mont.to_mont(&pk, &mut pm);
         mont.to_mont(&qk, &mut qm);
         mont.mul(&pm, &qm, &mut product);
@@ -259,19 +245,19 @@ impl RsaPrivateKey {
             return Err(RsaError);
         }
         let exponent = |prime: &[u64]| {
-            let mut less = prime.to_vec();
+            let mut less = Wiped(prime.to_vec());
             sub_assign(&mut less, &[1]);
-            let mut out = vec![0u64; prime.len()];
+            let mut out = Wiped::zeros(prime.len());
             bigint::reduce(&key.d, &less, &mut out);
             out
         };
         let (dp, dq) = (exponent(&pl), exponent(&ql));
         let (pmont, qmont) = (Mont::new(&pl), Mont::new(&ql));
-        let mut q_mod_p = vec![0u64; pl.len()];
+        let mut q_mod_p = Wiped::zeros(pl.len());
         bigint::reduce(&ql, &pl, &mut q_mod_p);
-        let mut q_in_p = vec![0u64; pl.len()];
+        let mut q_in_p = Wiped::zeros(pl.len());
         pmont.to_mont(&q_mod_p, &mut q_in_p);
-        let mut qinv = vec![0u64; pl.len()];
+        let mut qinv = Wiped::zeros(pl.len());
         pmont.invert_prime(&q_in_p, &mut qinv);
         key.crt = Some(Box::new(Crt { p: pmont, q: qmont, dp, dq, qinv }));
         Ok(key)
@@ -282,11 +268,11 @@ impl RsaPrivateKey {
         clippy::many_single_char_names,
         reason = "m, p, q and h are the names of RFC 8017, section 5.1.2"
     )]
-    fn crt_pow(&self, c: &Crt, m: &[u64]) -> Vec<u64> {
+    fn crt_pow(&self, c: &Crt, m: &[u64]) -> Wiped {
         let half = |mont: &Mont, exp: &[u64]| {
             let l = mont.limbs();
             let (mut reduced, mut base, mut r, mut out) =
-                (vec![0u64; l], vec![0u64; l], vec![0u64; l], vec![0u64; l]);
+                (Wiped::zeros(l), Wiped::zeros(l), Wiped::zeros(l), Wiped::zeros(l));
             bigint::reduce(m, &mont.m, &mut reduced);
             mont.to_mont(&reduced, &mut base);
             mont.pow(&base, exp, &mut r);
@@ -295,29 +281,29 @@ impl RsaPrivateKey {
         };
         let (sp, sq) = (half(&c.p, &c.dp), half(&c.q, &c.dq));
         let pl = c.p.limbs();
-        let mut sq_mod_p = vec![0u64; pl];
+        let mut sq_mod_p = Wiped::zeros(pl);
         bigint::reduce(&sq, &c.p.m, &mut sq_mod_p);
         let mut diff = sp;
         let borrow = sub_assign(&mut diff, &sq_mod_p);
         let mut wrapped = diff.clone();
         add_assign(&mut wrapped, &c.p.m);
         cmov(crate::ct::mask64(borrow), &mut diff, &wrapped);
-        let (mut dm, mut hm, mut h) = (vec![0u64; pl], vec![0u64; pl], vec![0u64; pl]);
+        let (mut dm, mut hm, mut h) = (Wiped::zeros(pl), Wiped::zeros(pl), Wiped::zeros(pl));
         c.p.to_mont(&diff, &mut dm);
         c.p.mul(&dm, &c.qinv, &mut hm);
         c.p.mont_to_plain(&hm, &mut h);
         let n = &self.public.mont;
         let k = n.limbs();
-        let (mut qk, mut hk) = (vec![0u64; k], vec![0u64; k]);
+        let (mut qk, mut hk) = (Wiped::zeros(k), Wiped::zeros(k));
         qk[..c.q.limbs()].copy_from_slice(&c.q.m);
         hk[..pl].copy_from_slice(&h);
         let (mut qm, mut hmn, mut prod, mut qh) =
-            (vec![0u64; k], vec![0u64; k], vec![0u64; k], vec![0u64; k]);
+            (Wiped::zeros(k), Wiped::zeros(k), Wiped::zeros(k), Wiped::zeros(k));
         n.to_mont(&qk, &mut qm);
         n.to_mont(&hk, &mut hmn);
         n.mul(&qm, &hmn, &mut prod);
         n.mont_to_plain(&prod, &mut qh);
-        let mut s = vec![0u64; k];
+        let mut s = Wiped::zeros(k);
         s[..sq.len()].copy_from_slice(&sq);
         add_assign(&mut s, &qh);
         s
@@ -337,25 +323,26 @@ impl RsaPrivateKey {
     fn private_op(&self, em: &[u8]) -> Result<Vec<u8>, RsaError> {
         let p = &self.public;
         let k = p.mont.limbs();
-        let mut m = vec![0u64; k];
+        let mut m = Wiped::zeros(k);
         bigint::from_be_bytes(em, &mut m);
         let s = if let Some(c) = &self.crt {
             self.crt_pow(c, &m)
         } else {
-            let mut mm = vec![0u64; k];
+            let mut mm = Wiped::zeros(k);
             p.mont.to_mont(&m, &mut mm);
-            let mut r = vec![0u64; k];
+            let mut r = Wiped::zeros(k);
             p.mont.pow(&mm, &self.d, &mut r);
-            let mut s = vec![0u64; k];
+            let mut s = Wiped::zeros(k);
             p.mont.mont_to_plain(&r, &mut s);
             s
         };
-        let mut out = vec![0u8; p.bytes];
+        // A result that is not right gives the primes away, so it does not stay in memory either.
+        let mut out = Wiped(vec![0u8; p.bytes]);
         bigint::to_be_bytes(&s, &mut out);
         let mut padded = vec![0u8; p.bytes];
         padded[p.bytes - em.len()..].copy_from_slice(em);
         match p.public_op(&out) {
-            Some(back) if ct_eq(&back, &padded) => Ok(out),
+            Some(back) if ct_eq(&back, &padded) => Ok(out.into_inner()),
             _ => Err(RsaError),
         }
     }
