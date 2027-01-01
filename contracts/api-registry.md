@@ -195,15 +195,7 @@ ones that were published. `total` counts those of every page.
 }
 ```
 
-```json
-{
-  "total": 41, "page": 1,
-  "packages": [{ "name": "@acme/dates", "description": "…", "version": "2.1.0", "published": "2026-12-29T10:00:00Z" }]
-}
-```
-
-A page has 20 packages, those that fit best first, and `page` starts at 1. A package whose versions are all yanked is not
-there. An empty `q` gives the last packages published.
+A page has 20 packages, and `page` starts at 1. A package whose versions are all yanked is not there.
 
 ### `GET /api/v1/advisories`
 
