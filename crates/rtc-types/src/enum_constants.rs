@@ -59,8 +59,9 @@ impl Interner {
     }
 }
 
-/// A number as JavaScript writes it in a string, for the values constant expressions reach.
-pub(crate) fn number_text(n: f64) -> String {
+/// A number as JavaScript writes it in a string, which is also the name of the property that it is the key of.
+#[must_use]
+pub fn number_text(n: f64) -> String {
     rt_jsnum::number::to_string(n)
 }
 
@@ -252,7 +253,7 @@ impl Checker {
         }
         match init {
             Expr::Lit(Lit::Str(s)) => Some((name, s.value.to_string_lossy().into_owned())),
-            Expr::Lit(Lit::Num(n)) => Some((name, n.value.to_string())),
+            Expr::Lit(Lit::Num(n)) => Some((name, number_text(n.value))),
             _ => None,
         }
     }

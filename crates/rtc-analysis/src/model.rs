@@ -484,7 +484,7 @@ impl<'p> Model<'p> {
         }
         match peel(key) {
             Expr::Lit(Lit::Str(text)) => return vec![text.value.to_string_lossy().into_owned()],
-            Expr::Lit(Lit::Num(number)) => return vec![number.value.to_string()],
+            Expr::Lit(Lit::Num(number)) => return vec![rtc_types::number_text(number.value)],
             _ => {}
         }
         let Some(ty) = self.program.type_of(file, key) else { return Vec::new() };
@@ -522,7 +522,7 @@ impl<'p> Model<'p> {
     fn literal_name(&self, ty: TypeId) -> Option<String> {
         match self.program.types.get(ty) {
             Type::StringLiteral(text) => Some(text.clone()),
-            Type::NumberLiteral(bits) => Some(f64::from_bits(*bits).to_string()),
+            Type::NumberLiteral(bits) => Some(rtc_types::number_text(f64::from_bits(*bits))),
             Type::EnumMember { value, .. } => self.literal_name(*value),
             _ => None,
         }
@@ -585,7 +585,7 @@ pub fn key_name(model: &Model<'_>, file: usize, key: &PropName) -> Option<String
     match key {
         PropName::Ident(name) => Some(name.sym.to_string()),
         PropName::Str(text) => Some(text.value.to_string_lossy().into_owned()),
-        PropName::Num(number) => Some(number.value.to_string()),
+        PropName::Num(number) => Some(rtc_types::number_text(number.value)),
         PropName::BigInt(number) => Some(number.value.to_string()),
         PropName::Computed(computed) => model.key_names(file, &computed.expr).into_iter().next(),
     }

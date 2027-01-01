@@ -21,7 +21,7 @@ fn constant_object(declarator: &VarDeclarator) -> Option<&ObjectLit> {
 fn key_name(value: &Expr) -> Option<String> {
     match unparenthesized(value) {
         Expr::Lit(Lit::Str(text)) => Some(text.value.to_string_lossy().into_owned()),
-        Expr::Lit(Lit::Num(number)) => Some(number.value.to_string()),
+        Expr::Lit(Lit::Num(number)) => Some(crate::number_text(number.value)),
         _ => None,
     }
 }

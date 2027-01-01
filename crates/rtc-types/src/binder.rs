@@ -1372,7 +1372,7 @@ impl Checker {
     pub(crate) fn signature_name(&self, key: &Expr, computed: bool) -> Option<(String, Span)> {
         if !computed {
             let name = match key {
-                Expr::Lit(Lit::Num(n)) => Some(n.value.to_string()),
+                Expr::Lit(Lit::Num(n)) => Some(crate::number_text(n.value)),
                 other => key_name(other),
             }?;
             return Some((name, key.span()));
@@ -1485,7 +1485,7 @@ impl Checker {
     pub(crate) fn member_key_name(&self, key: &Expr, computed: bool) -> Option<String> {
         if !computed {
             return match key {
-                Expr::Lit(Lit::Num(n)) => Some(n.value.to_string()),
+                Expr::Lit(Lit::Num(n)) => Some(crate::number_text(n.value)),
                 _ => key_name(key),
             };
         }
@@ -1497,7 +1497,7 @@ impl Checker {
         }
         match key {
             Expr::Lit(Lit::Str(s)) => Some(s.value.to_string_lossy().into_owned()),
-            Expr::Lit(Lit::Num(n)) => Some(n.value.to_string()),
+            Expr::Lit(Lit::Num(n)) => Some(crate::number_text(n.value)),
             _ => self
                 .constant_key_name(key)
                 .or_else(|| self.enum_key_name(key))
@@ -1510,7 +1510,7 @@ pub(crate) fn key_name(key: &Expr) -> Option<String> {
     match key {
         Expr::Ident(ident) => Some(ident.sym.to_string()),
         Expr::Lit(Lit::Str(s)) => Some(s.value.to_string_lossy().into_owned()),
-        Expr::Lit(Lit::Num(n)) => Some(crate::enum_constants::number_text(n.value)),
+        Expr::Lit(Lit::Num(n)) => Some(crate::number_text(n.value)),
         _ => None,
     }
 }

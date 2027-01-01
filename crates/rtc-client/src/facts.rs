@@ -747,7 +747,7 @@ fn key_text(key: &PropName) -> Option<String> {
     match key {
         PropName::Ident(name) => Some(name.sym.to_string()),
         PropName::Str(text) => Some(text.value.to_string_lossy().into_owned()),
-        PropName::Num(number) => Some(number.value.to_string()),
+        PropName::Num(number) => Some(rtc_types::number_text(number.value)),
         PropName::Computed(_) | PropName::BigInt(_) => None,
     }
 }

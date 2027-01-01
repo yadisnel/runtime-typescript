@@ -458,7 +458,7 @@ impl Checker {
         }
         match self.declared.const_values.get(&symbol)? {
             Expr::Lit(Lit::Str(s)) => Some(s.value.to_string_lossy().into_owned()),
-            Expr::Lit(Lit::Num(n)) => Some(n.value.to_string()),
+            Expr::Lit(Lit::Num(n)) => Some(crate::number_text(n.value)),
             _ => None,
         }
     }
@@ -883,12 +883,12 @@ pub(crate) fn prop_name(key: &PropName) -> Option<String> {
     match key {
         PropName::Ident(ident) => Some(ident.sym.to_string()),
         PropName::Str(s) => Some(s.value.to_string_lossy().into_owned()),
-        PropName::Num(n) => Some(n.value.to_string()),
+        PropName::Num(n) => Some(crate::number_text(n.value)),
         // A well-known symbol key is named as the official compiler writes it: `[Symbol.iterator]`.
         // A literal between brackets is the name it spells.
         PropName::Computed(computed) => match computed.expr.as_ref() {
             Expr::Lit(Lit::Str(s)) => Some(s.value.to_string_lossy().into_owned()),
-            Expr::Lit(Lit::Num(n)) => Some(n.value.to_string()),
+            Expr::Lit(Lit::Num(n)) => Some(crate::number_text(n.value)),
             Expr::Tpl(_) => template_text(&computed.expr),
             key => well_known_key(key),
         },

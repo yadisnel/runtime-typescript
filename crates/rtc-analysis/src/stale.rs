@@ -183,7 +183,7 @@ fn step(model: &Model<'_>, file: usize, prop: &MemberProp) -> Option<Step> {
     let named = |name: String| if is_of_runtime(&name) { Step::At(name, None) } else { Step::Name(name) };
     let MemberProp::Computed(computed) = prop else { return crate::model::member_name(prop).map(named) };
     match peel(&computed.expr) {
-        Expr::Lit(Lit::Num(number)) => Some(Step::At(number.value.to_string(), None)),
+        Expr::Lit(Lit::Num(number)) => Some(Step::At(rtc_types::number_text(number.value), None)),
         Expr::Lit(Lit::Str(text)) => {
             let text = text.value.as_str()?;
             let is_index = text.parse::<u32>().is_ok();

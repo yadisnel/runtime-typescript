@@ -20,8 +20,8 @@ impl Key {
     /// The literal, as an error shows it.
     pub fn shown(&self) -> String {
         match self {
-            Key::Text(text) => format!("\"{text}\""),
-            Key::Number(number) => number.to_string(),
+            Key::Text(text) => rtc_types::quoted(text),
+            Key::Number(number) => rtc_types::number_text(*number),
         }
     }
 
@@ -29,7 +29,7 @@ impl Key {
     pub fn name(&self) -> String {
         match self {
             Key::Text(text) => text.clone(),
-            Key::Number(number) => number.to_string(),
+            Key::Number(number) => rtc_types::number_text(*number),
         }
     }
 }

@@ -125,7 +125,7 @@ pub(crate) fn written_name(prop: &MemberProp) -> Option<String> {
     let MemberProp::Computed(computed) = prop else { return rtc_analysis::model::member_name(prop) };
     match bare(&computed.expr) {
         Expr::Lit(Lit::Str(text)) => text.value.as_str().map(ToOwned::to_owned),
-        Expr::Lit(Lit::Num(number)) => Some(number.value.to_string()),
+        Expr::Lit(Lit::Num(number)) => Some(rtc_types::number_text(number.value)),
         _ => None,
     }
 }

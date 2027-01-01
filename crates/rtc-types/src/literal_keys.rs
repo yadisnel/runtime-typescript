@@ -142,7 +142,7 @@ impl Checker {
         };
         match self.types.get(value) {
             Type::StringLiteral(text) => Some(text.clone()),
-            Type::NumberLiteral(bits) => Some(f64::from_bits(*bits).to_string()),
+            Type::NumberLiteral(bits) => Some(crate::number_text(f64::from_bits(*bits))),
             _ => None,
         }
     }
@@ -166,13 +166,13 @@ pub(crate) fn literal_key(key: &PropName) -> Option<String> {
     let PropName::Computed(computed) = key else { return prop_name(key) };
     match computed.expr.as_ref() {
         Expr::Lit(Lit::Str(s)) => Some(s.value.to_string_lossy().into_owned()),
-        Expr::Lit(Lit::Num(n)) => Some(n.value.to_string()),
+        Expr::Lit(Lit::Num(n)) => Some(crate::number_text(n.value)),
         Expr::Tpl(text) if text.exprs.is_empty() => {
             text.quasis.first()?.cooked.as_ref().map(|t| t.to_string_lossy().into_owned())
         }
         Expr::Unary(unary) => match (unary.op, unary.arg.as_ref()) {
-            (UnaryOp::Plus, Expr::Lit(Lit::Num(n))) => Some(n.value.to_string()),
-            (UnaryOp::Minus, Expr::Lit(Lit::Num(n))) => Some((-n.value).to_string()),
+            (UnaryOp::Plus, Expr::Lit(Lit::Num(n))) => Some(crate::number_text(n.value)),
+            (UnaryOp::Minus, Expr::Lit(Lit::Num(n))) => Some(crate::number_text(-n.value)),
             _ => None,
         },
         _ => prop_name(key),

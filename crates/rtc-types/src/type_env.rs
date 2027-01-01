@@ -89,7 +89,7 @@ pub(crate) fn annotated_property(member: &TsTypeElement) -> Option<(String, &TsT
     let key = match property.key.as_ref() {
         Expr::Ident(key) if !property.computed => key.sym.to_string(),
         Expr::Lit(Lit::Str(key)) => key.value.to_string_lossy().into_owned(),
-        Expr::Lit(Lit::Num(key)) => key.value.to_string(),
+        Expr::Lit(Lit::Num(key)) => crate::number_text(key.value),
         _ => return None,
     };
     Some((key, property.type_ann.as_deref()?.type_ann.as_ref(), property.key.span()))
@@ -101,7 +101,7 @@ pub(crate) fn index_names(index: &TsType, env: &Env<'_>) -> Vec<String> {
         TsType::TsParenthesizedType(inner) => index_names(&inner.type_ann, env),
         TsType::TsLitType(literal) => match &literal.lit {
             TsLit::Str(text) => vec![text.value.to_string_lossy().into_owned()],
-            TsLit::Number(number) => vec![number.value.to_string()],
+            TsLit::Number(number) => vec![crate::number_text(number.value)],
             _ => Vec::new(),
         },
         TsType::TsUnionOrIntersectionType(TsUnionOrIntersectionType::TsUnionType(union)) => {

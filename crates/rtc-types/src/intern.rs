@@ -1691,9 +1691,9 @@ impl Interner {
         let next = depth + 1;
         match self.get(id) {
             Type::BooleanLiteral(value) => value.to_string(),
-            Type::NumberLiteral(bits) => f64::from_bits(*bits).to_string(),
+            Type::NumberLiteral(bits) => crate::number_text(f64::from_bits(*bits)),
             Type::BigIntLiteral(digits) => format!("{digits}n"),
-            Type::StringLiteral(text) => format!("\"{text}\""),
+            Type::StringLiteral(text) => crate::quoted(text),
             Type::Template { texts, parts } => self.display_template(texts, parts),
             Type::Utility { name, .. } if crate::waiting_places::waits_at_place(name) => {
                 self.names.get(&id).cloned().unwrap_or_else(|| "...".to_owned())
@@ -1840,7 +1840,8 @@ impl Interner {
         for p in properties.iter().filter(|p| !is_signature_key(&p.name)) {
             let readonly = if p.readonly { "readonly " } else { "" };
             let optional = if p.optional { "?" } else { "" };
-            parts.push(format!("{readonly}{}{optional}: {}", p.name, self.display_at(p.ty, next)));
+            let name = crate::shown_texts::property_name(&p.name);
+            parts.push(format!("{readonly}{name}{optional}: {}", self.display_at(p.ty, next)));
         }
         if parts.is_empty() { "{}".to_owned() } else { format!("{{ {}; }}", parts.join("; ")) }
     }

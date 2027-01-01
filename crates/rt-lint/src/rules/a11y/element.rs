@@ -154,13 +154,13 @@ pub fn constant(module: &Module<'_>, attr: &JSXAttr) -> Option<String> {
 fn constant_value(module: &Module<'_>, value: &Expr) -> Option<String> {
     match module.held(value) {
         Expr::Lit(Lit::Str(text)) => Some(str_text(text).to_owned()),
-        Expr::Lit(Lit::Num(number)) => Some(number.value.to_string()),
+        Expr::Lit(Lit::Num(number)) => Some(rtc_types::number_text(number.value)),
         Expr::Lit(Lit::Bool(word)) => Some(word.value.to_string()),
         Expr::Tpl(template) if template.exprs.is_empty() => {
             Some(template.quasis.first()?.cooked.as_ref()?.as_str()?.to_owned())
         }
         Expr::Unary(unary) if unary.op == UnaryOp::Minus => match bare(&unary.arg) {
-            Expr::Lit(Lit::Num(number)) => Some((-number.value).to_string()),
+            Expr::Lit(Lit::Num(number)) => Some(rtc_types::number_text(-number.value)),
             _ => None,
         },
         _ => None,

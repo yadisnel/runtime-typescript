@@ -328,7 +328,7 @@ impl Interner {
     pub(crate) fn literal_name(&self, key: TypeId) -> Option<String> {
         match self.get(key) {
             Type::StringLiteral(s) => Some(s.clone()),
-            Type::NumberLiteral(bits) => Some(f64::from_bits(*bits).to_string()),
+            Type::NumberLiteral(bits) => Some(crate::number_text(f64::from_bits(*bits))),
             Type::EnumMember { value, .. } => self.literal_name(*value),
             _ => None,
         }

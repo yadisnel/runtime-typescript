@@ -5,6 +5,7 @@ use crate::binder::Checker;
 use crate::intern::{Interner, Type, TypeId, well_known};
 use crate::known_utilities::recased;
 use crate::relate::Relations;
+use crate::shown_texts::in_template;
 
 /// The most texts a template literal type is expanded to; past it, the type is too complex (TS2590).
 const MAX_TEXTS: usize = 100_000;
@@ -117,9 +118,9 @@ impl Interner {
         {
             return self.display(*part);
         }
-        let mut shown = texts.first().cloned().unwrap_or_default();
+        let mut shown = texts.first().map(|text| in_template(text)).unwrap_or_default();
         for (part, after) in parts.iter().zip(texts.iter().skip(1)) {
-            shown = format!("{shown}${{{}}}{after}", self.display(*part));
+            shown = format!("{shown}${{{}}}{}", self.display(*part), in_template(after));
         }
         format!("`{shown}`")
     }

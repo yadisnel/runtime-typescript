@@ -256,7 +256,7 @@ impl<'a> Module<'a> {
     pub fn fixed_text(&self, expr: &Expr) -> (String, bool) {
         match self.held(expr) {
             Expr::Lit(Lit::Str(text)) => (str_text(text).to_owned(), true),
-            Expr::Lit(Lit::Num(number)) => (number.value.to_string(), true),
+            Expr::Lit(Lit::Num(number)) => (rtc_types::number_text(number.value), true),
             Expr::Tpl(template) => {
                 let (mut text, mut whole) = (String::new(), true);
                 for (at, part) in template.quasis.iter().enumerate() {
