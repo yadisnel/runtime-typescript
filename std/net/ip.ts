@@ -216,7 +216,8 @@ export function inCidr(addr: string, cidr: string): boolean {
 }
 
 /**
- * Whether an address is of a private network, and not of the Internet.
+ * Whether an address is of a private network (RFC 1918, RFC 4193), of this machine or of its link. Others, such as
+ * `0.0.0.0`, are not of the Internet either: `fetch` has a policy for the addresses that come from outside.
  * @example
  * ```ts
  * console.log(ip.isPrivate("192.168.1.10")); // true
