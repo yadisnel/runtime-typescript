@@ -17,10 +17,9 @@ const SIGTERM: i32 = 15;
 /// Futurized SIGINT/SIGTERM signals handler.
 ///
 /// A helper that allows easy waiting for SIGINT/SIGTERM signals from an application.
-/// from your app.
 ///
 /// Example:
-/// ```ignore
+/// ```text
 /// let th = rt_engine::engine::core::thread::async_(|| {
 ///    let stop_signal = StopSignal::new();
 ///    // <some code>

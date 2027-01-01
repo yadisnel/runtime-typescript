@@ -25,7 +25,7 @@ the core principles are the same:
 This implementation is a bit tricky, but it gives the maximum performance.
 A simple and straightforward implementation using traits and loops, like:
 
-```ignore
+```text
 trait StageTrait {
     fn apply(&mut self, pixels: &mut [Pixel]);
 }
