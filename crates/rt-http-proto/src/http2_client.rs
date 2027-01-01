@@ -4,7 +4,7 @@
 
 use std::collections::{BTreeMap, VecDeque};
 
-use crate::fields::{HEAD, is_of_the_connection};
+use crate::fields::{HEAD, bytes_of_text, is_of_the_connection};
 use crate::hpack::{self, Field, HpackError};
 use crate::http1::{MAX_FIELDS, MAX_HEAD};
 use crate::http2::{
@@ -230,7 +230,8 @@ impl Client {
             let of_http1 = name == "host" || name == "upgrade" || is_of_the_connection(&name);
             // `te` may only say this (section 8.2.2).
             if !of_http1 && (name != "te" || value.eq_ignore_ascii_case("trailers")) {
-                fields.push(Field::new(name, value.trim_matches([' ', '\t'])));
+                let value = value.trim_matches([' ', '\t']).to_owned();
+                fields.push(Field::new(name, bytes_of_text(value)));
             }
         }
         self.write_block(id, &fields, end);

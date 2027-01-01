@@ -1,6 +1,6 @@
 //! The chunked transfer coding (RFC 9112, section 7.1).
 
-use crate::fields::{is_text, parse_line};
+use crate::fields::{is_text, parse_line, text_of_bytes};
 use crate::http1::{CRLF, HttpError, Limits, malformed};
 use crate::input::Input;
 
@@ -39,8 +39,7 @@ fn parse_size(line: &[u8]) -> Result<(usize, usize), HttpError> {
 }
 
 fn check_trailer(line: &[u8]) -> Result<(), HttpError> {
-    let line = std::str::from_utf8(line).map_err(|_| malformed("trailer"))?;
-    parse_line(line).map(|_| ()).map_err(malformed)
+    parse_line(&text_of_bytes(line)).map(|_| ()).map_err(malformed)
 }
 
 impl Chunked {

@@ -1,8 +1,10 @@
 //! The vocabulary of HTTP/2 frames (RFC 9113, sections 6 and 7) and the reading of a request
 //! from its fields (section 8), for [`crate::http2`].
 
+use std::borrow::Cow;
+
 use crate::fields::{
-    CONTENT_LENGTH, decimal, is_field_value, is_host, is_of_the_connection, is_token,
+    CONTENT_LENGTH, decimal, is_field_value, is_host, is_of_the_connection, is_token, text_of_bytes,
 };
 use crate::hpack::Field;
 use crate::http1::Request;
@@ -151,21 +153,21 @@ const HOST: &str = "host";
 
 /// The name and value of `f` when they follow the grammar of HTTP/2 (RFC 9113, section 8.2.1). A name
 /// may still begin with the colon of a pseudo-field.
-fn text_of(f: &Field) -> Result<(&str, &str), ()> {
+fn text_of(f: &Field) -> Result<(&str, Cow<'_, str>), ()> {
     let name = std::str::from_utf8(&f.name).map_err(|_| ())?;
-    let value = std::str::from_utf8(&f.value).map_err(|_| ())?;
+    let value = text_of_bytes(&f.value);
     let regular = name.strip_prefix(':').unwrap_or(name);
     let blank = |c: char| c == ' ' || c == '\t';
     let valid = is_token(regular)
         && !name.bytes().any(|b| b.is_ascii_uppercase())
-        && is_field_value(value)
+        && is_field_value(&value)
         && !value.starts_with(blank)
         && !value.ends_with(blank);
     if valid { Ok((name, value)) } else { Err(()) }
 }
 
 /// The name and value of a field that is not a pseudo-field.
-fn regular(f: &Field) -> Result<(&str, &str), ()> {
+fn regular(f: &Field) -> Result<(&str, Cow<'_, str>), ()> {
     let (name, value) = text_of(f)?;
     let refused = name.starts_with(':')
         || name == "upgrade"
@@ -222,7 +224,8 @@ pub(crate) fn request_of(fields: &[Field]) -> Result<(Request, Option<usize>), (
     let (pseudo_fields, rest) = fields.split_at(pseudo_fields);
     let mut pseudo = Pseudo::default();
     for f in pseudo_fields {
-        let (name, value) = text_of(f)?;
+        // Each of them has only ASCII.
+        let (name, Cow::Borrowed(value)) = text_of(f)? else { return Err(()) };
         pseudo.set(name, value)?;
     }
     let (method, target) = pseudo.target()?;
@@ -234,7 +237,7 @@ pub(crate) fn request_of(fields: &[Field]) -> Result<(Request, Option<usize>), (
         let (name, value) = regular(f)?;
         match name {
             CONTENT_LENGTH => {
-                let n = decimal(value).ok_or(())?;
+                let n = decimal(&value).ok_or(())?;
                 if length.replace(n).is_some_and(|before| before != n) {
                     return Err(());
                 }
@@ -248,15 +251,16 @@ pub(crate) fn request_of(fields: &[Field]) -> Result<(Request, Option<usize>), (
             COOKIE => {
                 if let Some(at) = cookies {
                     headers[at].1.push_str("; ");
-                    headers[at].1.push_str(value);
+                    headers[at].1.push_str(&value);
                     continue;
                 }
                 cookies = Some(headers.len());
             }
             _ => {}
         }
-        headers.push((name.to_owned(), value.to_owned()));
+        headers.push((name.to_owned(), value.into_owned()));
     }
+    let host = host.as_deref();
     // A `host` that names another server than `:authority` (section 8.3.1).
     if let (Some(a), Some(h)) = (pseudo.authority, host)
         && !a.eq_ignore_ascii_case(h)
@@ -295,12 +299,12 @@ pub(crate) fn response_of(fields: &[Field]) -> Result<Head, ()> {
     for field in rest {
         let (name, value) = regular(field)?;
         if name == CONTENT_LENGTH {
-            let length = decimal(value).ok_or(())?;
+            let length = decimal(&value).ok_or(())?;
             if head.length.replace(length).is_some_and(|before| before != length) {
                 return Err(());
             }
         }
-        head.headers.push((name.to_owned(), value.to_owned()));
+        head.headers.push((name.to_owned(), value.into_owned()));
     }
     Ok(head)
 }

@@ -169,7 +169,7 @@ impl Request {
             let _ = write!(out, "{name}: {value}\r\n");
         }
         out.push_str("\r\n");
-        Ok(out.into_bytes())
+        Ok(fields::bytes_of_text(out))
     }
 }
 
@@ -251,8 +251,8 @@ pub(crate) fn malformed(what: &'static str) -> HttpError {
 }
 
 fn parse_head(head: &[u8], limits: Limits) -> Result<(Response, bool), HttpError> {
-    let text = std::str::from_utf8(head).map_err(|_| malformed("not UTF-8"))?;
-    let mut lines = text.strip_suffix("\r\n\r\n").unwrap_or(text).split("\r\n");
+    let text = fields::text_of_bytes(head);
+    let mut lines = text.strip_suffix("\r\n\r\n").unwrap_or(&text).split("\r\n");
     let status_line = lines.next().unwrap_or_default();
     let (version, rest) = status_line.split_once(' ').ok_or(malformed("status line"))?;
     // HTTP/1.0 answers too (RFC 9112, 2.6): OpenSSL's OCSP responder sends them.

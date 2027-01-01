@@ -11,6 +11,7 @@ const RULES: &str = "permanent\u{1f}/blog/:slug\u{1f}/posts/:slug\u{1f}host\u{1d
                      rewrite\u{1f}/api/:version/users\u{1f}/users?api=:version\u{1e}\
                      temporary\u{1f}/slash\u{1f}/slash/\u{1e}\
                      temporary\u{1f}/folder/\u{1f}/other\u{1e}\
+                     temporary\u{1f}/year\u{1f}/new\u{1f}cookie\u{1d}of\u{1d}ñ\u{1e}\
                      wrong\u{1f}/a\u{1f}/b";
 
 fn routing(base_path: &str, trailing_slash: &str) -> Routing {
@@ -69,6 +70,8 @@ fn a_rule_with_conditions_is_for_the_requests_that_hold_them_all() {
     assert_eq!(found(&routing, "/shop", &[("Cookie", "beta=1")]), "/shop");
     assert_eq!(found(&routing, "/page", &[("x-device", "phone"), ("accept", "*/*")]), "307 /mobile");
     assert_eq!(found(&routing, "/page", &[("x-device", "desk"), ("accept", "*/*")]), "/page");
+    // Each character of a header is a byte, here of UTF-8.
+    assert_eq!(found(&routing, "/year", &[("Cookie", "of=\u{c3}\u{b1}")]), "307 /new");
 }
 
 #[test]

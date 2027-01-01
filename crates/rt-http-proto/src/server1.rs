@@ -390,8 +390,8 @@ fn parse_request_line(line: &str) -> Result<(&str, &str, bool), Refused> {
 
 /// The request line and fields of `head`, which ends in its empty line.
 fn parse_request_head(head: &[u8], limits: Limits) -> Result<Incoming, Refused> {
-    let text = std::str::from_utf8(head).map_err(|_| refused(400, "not UTF-8"))?;
-    let mut lines = text.strip_suffix("\r\n\r\n").unwrap_or(text).split("\r\n");
+    let text = fields::text_of_bytes(head);
+    let mut lines = text.strip_suffix("\r\n\r\n").unwrap_or(&text).split("\r\n");
     let (method, target, http10) = parse_request_line(lines.next().unwrap_or_default())?;
     let mut headers = Vec::new();
     for line in lines {
@@ -525,7 +525,7 @@ pub(crate) fn encode_head(answer: &Answer, asked: Asked, chunked: bool) -> Vec<u
         }
     }
     out.push_str("\r\n");
-    out.into_bytes()
+    fields::bytes_of_text(out)
 }
 
 /// The bytes of a response with status `status`, fields `headers` and `body`, framed by its

@@ -66,20 +66,20 @@ fn a_program_says_what_it_does_with_a_compressed_body() {
 }
 
 #[test]
-fn a_header_has_a_character_for_each_byte() {
-    let request = Request::new("POST", "/").header("X-Name", "é").body(b"hi".to_vec());
+fn a_header_goes_to_the_program_as_it_is() {
+    let request = Request::new("POST", "/").header("X-Name", "Ã©").body(b"hi".to_vec());
     let received = received(request, &client(), ADDRESS, false).expect("a right request");
     assert_eq!(received.headers, [("X-Name".to_owned(), "Ã©".to_owned())]);
     assert_eq!((received.method.as_str(), received.body.as_slice()), ("POST", b"hi".as_slice()));
 }
 
 #[test]
-fn an_answer_gives_back_the_bytes_of_its_headers() {
+fn the_headers_of_an_answer_go_as_they_are() {
     let headers = [("a", "Ã©"), ("b", "é"), ("c", "x")].map(|(name, value)| (name.to_owned(), value.to_owned()));
     let reply = Reply { status: 201, reason: "Made".to_owned(), headers: headers.to_vec(), body: b"x".to_vec() };
     let (response, reason) = response(reply);
     let values: Vec<&str> = response.headers.iter().map(|(_, value)| value.as_str()).collect();
-    assert_eq!(values, ["é", "é", "x"]);
+    assert_eq!(values, ["Ã©", "é", "x"]);
     assert_eq!((response.status, reason.as_str(), response.body.as_slice()), (201, "Made", b"x".as_slice()));
 }
 

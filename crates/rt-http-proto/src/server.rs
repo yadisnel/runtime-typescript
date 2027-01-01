@@ -21,6 +21,7 @@ use std::borrow::Cow;
 use std::collections::{BTreeMap, VecDeque};
 
 use crate::early::Early;
+use crate::fields::bytes_of_text;
 use crate::http1::{Limits, Request};
 use crate::http2::{self, Event as H2Event, Protocol};
 use crate::limits::{self, Timeouts};
@@ -587,7 +588,7 @@ impl Conn {
         }
         self.out.push(b"HTTP/1.1 101 Switching Protocols\r\n".to_vec());
         for (name, value) in fields {
-            self.out.push(format!("{name}: {value}\r\n").into_bytes());
+            self.out.push(bytes_of_text(format!("{name}: {value}\r\n")));
         }
         self.out.push(b"\r\n".to_vec());
         self.partial_since_ms = None;

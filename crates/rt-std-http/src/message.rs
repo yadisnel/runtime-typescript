@@ -1,5 +1,6 @@
 //! The requests and the answers of the protocol as the program has them.
 
+use std::borrow::Cow;
 use std::fmt::Write as _;
 
 use rt_abi::request_entry::{Failure, Received, Reply};
@@ -39,9 +40,8 @@ pub fn received(request: Request, client: &Client, address: &str, is_large: bool
     let host = client.host.as_deref().or(host.map(|(_, host)| host.as_str()));
     let host = host.filter(|host| !host.is_empty()).unwrap_or(address);
     let url = url(client.scheme.unwrap_or(SCHEME), host, &request.target).ok_or(BAD_REQUEST)?;
-    let headers = request.headers.into_iter().map(|(name, value)| (name, byte_string(&value))).collect();
-    let address = client.address.to_string();
-    Ok(Received { method: request.method, url, address, headers, body: request.body, is_large })
+    let Request { method, headers, body, .. } = request;
+    Ok(Received { method, url, address: client.address.to_string(), headers, body, is_large })
 }
 
 /// The URL of a request: its target after the host, or the target when it is already a whole URL (RFC 9112, section
@@ -59,23 +59,20 @@ fn url(scheme: &str, host: &str, target: &str) -> Option<String> {
     is_right.then(|| url.to_string())
 }
 
-/// The value of a header as the web gives it: a character for each byte.
-fn byte_string(value: &str) -> String {
-    value.bytes().map(char::from).collect()
-}
-
-/// The value of a header of the program as the protocol writes it: the bytes that its characters are, or the characters
-/// when those bytes are no text.
-fn text_of_bytes(value: String) -> String {
+/// What the value of a header says to who reads it as UTF-8, or the value when its bytes, one for each character, are no
+/// UTF-8.
+pub(crate) fn utf8_of(value: &str) -> Cow<'_, str> {
+    if value.is_ascii() {
+        return Cow::Borrowed(value);
+    }
     let bytes: Option<Vec<u8>> = value.chars().map(|c| u8::try_from(c).ok()).collect();
-    bytes.and_then(|bytes| String::from_utf8(bytes).ok()).unwrap_or(value)
+    bytes.and_then(|bytes| String::from_utf8(bytes).ok()).map_or(Cow::Borrowed(value), Cow::Owned)
 }
 
 /// The answer of the protocol for `reply`, and the text of its status.
 #[must_use]
 pub fn response(reply: Reply) -> (Response, String) {
-    let headers = reply.headers.into_iter().map(|(name, value)| (name, text_of_bytes(value))).collect();
-    (Response { status: reply.status, headers, body: reply.body }, reply.reason)
+    (Response { status: reply.status, headers: reply.headers, body: reply.body }, reply.reason)
 }
 
 /// The document of [`Response::problem`] with more members, each one a text.
@@ -95,8 +92,7 @@ pub fn problem(failure: Failure) -> Response {
     if !failure.detail.is_empty() {
         answer.body = document(failure.status, &[("detail", &failure.detail)]);
     }
-    let headers = failure.headers.into_iter().map(|(name, value)| (name, text_of_bytes(value)));
     // The document says its own type.
-    answer.headers.extend(headers.filter(|(name, _)| !name.eq_ignore_ascii_case(CONTENT_TYPE)));
+    answer.headers.extend(failure.headers.into_iter().filter(|(name, _)| !name.eq_ignore_ascii_case(CONTENT_TYPE)));
     answer
 }

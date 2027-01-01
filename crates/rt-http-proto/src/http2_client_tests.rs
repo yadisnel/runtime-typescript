@@ -84,6 +84,31 @@ fn a_request_goes_whole_and_its_answer_comes_back() {
 }
 
 #[test]
+fn a_field_of_http2_has_a_character_for_each_byte() {
+    let mut client = connected();
+    let stream = client.request(GET, &fields(&[("x", "\u{e9}")]), true).expect("room");
+    let sent = client.take_output();
+    let sent = hpack::Decoder::new(1 << 12, 1 << 14).decode(&sent[FRAME_HEADER..]);
+    assert_eq!(sent.expect("a block").last(), Some(&Field::new("x", b"\xe9")));
+
+    let block = [Field::new(":status", "200"), Field::new("x", b"\xe9")];
+    let block = hpack::Encoder::new().encode(&block);
+    let answer = written(kind::HEADERS, flag::END_HEADERS, stream, &block);
+    let headers = fields(&[("x", "\u{e9}")]);
+    assert_eq!(client.feed(&answer), [Event::Head { stream, status: 200, headers }]);
+
+    let mut server = Connection::new(http2::Settings::default());
+    let (mut client, headers) = (Client::new(Settings::default()), fields(&[("x", "\u{e9}")]));
+    let stream = client.request(GET, &headers, true).expect("room");
+    let (_, requests) = exchange(&mut client, &mut server);
+    assert_eq!(request_of(&requests).1.headers[1..], headers);
+    server.respond(stream, 200, &headers, b"").expect("an open stream");
+    let block = server.take_output();
+    let block = hpack::Decoder::new(1 << 12, 1 << 14).decode(&block[FRAME_HEADER..]);
+    assert!(block.expect("a block").contains(&Field::new("x", b"\xe9")));
+}
+
+#[test]
 fn a_long_body_waits_for_the_windows_of_the_server() {
     let settings = http2::Settings { initial_window: 70_000, ..http2::Settings::default() };
     let (mut client, mut server) = (Client::new(Settings::default()), Connection::new(settings));

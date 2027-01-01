@@ -1,7 +1,7 @@
 //! `103 Early Hints` (RFC 8297): what the page of a request needs, which goes before its answer.
 
 use super::{Conn, Progress, Wire};
-use crate::fields::is_field_value;
+use crate::fields::{bytes_of_text, is_field_value};
 
 const LINK: &str = "link";
 
@@ -24,7 +24,7 @@ impl Conn {
         let Some(slot) = h1.slots.get_mut(&id).filter(is_waiting) else { return };
         slot.output.push(b"HTTP/1.1 103 Early Hints\r\n".to_vec());
         for link in links {
-            slot.output.push(format!("{LINK}: {link}\r\n").into_bytes());
+            slot.output.push(bytes_of_text(format!("{LINK}: {link}\r\n")));
         }
         slot.output.push(b"\r\n".to_vec());
         // No answer ends here, so the connection does not either.

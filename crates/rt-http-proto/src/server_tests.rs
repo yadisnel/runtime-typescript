@@ -64,6 +64,25 @@ fn the_text_of_the_status_is_the_one_given_or_the_usual_one() {
     }
 }
 
+/// RFC 9110, section 5.5.
+#[test]
+fn a_field_of_http1_has_a_character_for_each_byte() {
+    let mut c = h1();
+    let found = c.feed(b"GET / HTTP/1.1\r\nHost: h\r\nx: \xe9\r\nx: \xc3\xa9\r\n\r\n", 0);
+    let [Incoming::Request { request, .. }] = &found[..] else { panic!("{found:?}") };
+    let headers = ["\u{e9}", "\u{c3}\u{a9}"].map(|value| ("x".to_owned(), value.to_owned()));
+    assert_eq!(request.headers[1..], headers);
+    c.respond(1, Response { headers: headers.to_vec(), ..ok("") });
+    let out = c.take_output();
+    assert!(out.windows(13).any(|part| part == b"x: \xe9\r\nx: \xc3\xa9\r\n"), "{out:?}");
+    assert_eq!(first(&out).headers[..2], headers);
+    let request = headers
+        .into_iter()
+        .fold(Request::new("GET", "/"), |request, (name, value)| request.header(&name, &value));
+    let sent = request.header("Host", "h").encode().expect("a right request");
+    assert!(sent.windows(13).any(|part| part == b"x: \xe9\r\nx: \xc3\xa9\r\n"), "{sent:?}");
+}
+
 #[test]
 fn http1_connections_close_when_asked_or_refused() {
     let mut c = h1();

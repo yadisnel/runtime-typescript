@@ -7,6 +7,7 @@ use rt_http_proto::http1::Request;
 use rt_http_proto::server::Response;
 
 use crate::client::policy::Block;
+use crate::message::utf8_of;
 use crate::target::settle;
 
 const PERMANENT: u16 = 308;
@@ -302,7 +303,8 @@ impl Condition {
     }
 
     fn holds(&self, query: Option<&str>, (request, host): (&Request, Option<&str>)) -> bool {
-        let is_it = |wanted: &Option<String>, given: &str| wanted.as_ref().is_none_or(|wanted| wanted == given);
+        let is_it =
+            |wanted: &Option<String>, given: &str| wanted.as_ref().is_none_or(|wanted| *wanted == utf8_of(given));
         match self {
             Self::Host(wanted) => {
                 let is_wanted = |given: &str| host_of(given).eq_ignore_ascii_case(wanted);

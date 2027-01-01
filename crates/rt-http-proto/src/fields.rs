@@ -1,6 +1,8 @@
 //! What the fields of HTTP/1.1 and HTTP/2 have in common: their grammar (RFC 9110, section 5), and what
 //! an answer carries for its status and for the method of its request.
 
+use std::borrow::Cow;
+
 /// The name of the field with the length of a body.
 pub(crate) const CONTENT_LENGTH: &str = "content-length";
 /// The name of the field with the framing of a body of HTTP/1.1.
@@ -39,6 +41,24 @@ pub(crate) fn is_text(b: u8) -> bool {
 /// A field value without control characters other than tab.
 pub(crate) fn is_field_value(s: &str) -> bool {
     s.bytes().all(is_text)
+}
+
+/// The text of a head, with a character for each byte: the encoding of a field is a matter of the program (RFC 9110,
+/// section 5.5). It is borrowed when all of it is ASCII.
+pub(crate) fn text_of_bytes(bytes: &[u8]) -> Cow<'_, str> {
+    match std::str::from_utf8(bytes) {
+        Ok(text) if text.is_ascii() => Cow::Borrowed(text),
+        _ => Cow::Owned(bytes.iter().copied().map(char::from).collect()),
+    }
+}
+
+/// The bytes of a text of [`text_of_bytes`]. One with a character that is no byte goes in UTF-8.
+pub(crate) fn bytes_of_text(text: String) -> Vec<u8> {
+    if text.is_ascii() {
+        return text.into_bytes();
+    }
+    let bytes: Option<Vec<u8>> = text.chars().map(|c| u8::try_from(c).ok()).collect();
+    bytes.unwrap_or_else(|| text.into_bytes())
 }
 
 /// Whether `s` has only characters of a host and its port (RFC 3986, section 3.2.2), or none.

@@ -3,7 +3,7 @@
 
 use super::priority::PRIORITY;
 use super::{Connection, Stall, Stream, code, flag, frame, kind};
-use crate::fields::{Answer, CONTENT_LENGTH};
+use crate::fields::{Answer, CONTENT_LENGTH, bytes_of_text};
 use crate::hpack::Field;
 
 /// Why an answer cannot be sent.
@@ -60,7 +60,8 @@ impl Connection {
         for (n, v) in &answer.fields {
             let name = n.to_ascii_lowercase();
             if name != "upgrade" {
-                fields.push(Field::new(name, v.trim_matches([' ', '\t'])));
+                let value = v.trim_matches([' ', '\t']).to_owned();
+                fields.push(Field::new(name, bytes_of_text(value)));
             }
         }
         if let Some(length) = answer.length {
@@ -77,7 +78,8 @@ impl Connection {
     pub(crate) fn hint(&mut self, stream: u32, name: &str, links: &[&str]) {
         if self.streams.get(&stream).is_some_and(|s| !s.local_done && !s.answered) {
             let status = Field::new(":status", "103");
-            let links = links.iter().map(|link| Field::new(name, *link));
+            let links =
+                links.iter().map(|link| Field::new(name, bytes_of_text((*link).to_owned())));
             let fields: Vec<Field> = std::iter::once(status).chain(links).collect();
             self.write_fields(stream, &fields, false);
         }
