@@ -88,6 +88,19 @@ fn a_collection_has_the_files_of_its_folder_with_their_types() {
 }
 
 #[test]
+fn the_files_are_in_the_order_of_their_slugs() {
+    let files = [
+        ("src/main.ts", POSTS),
+        ("content/posts/one.md", POST),
+        ("content/posts/one-more.md", POST),
+        ("content/posts/one/a.md", POST),
+    ];
+    let source = source(&files, "src/main.ts");
+    let slugs: Vec<&str> = source.split("{ slug: \"").skip(1).filter_map(|rest| rest.split('"').next()).collect();
+    assert_eq!(slugs, ["one", "one-more", "one/a"]);
+}
+
+#[test]
 fn the_types_of_the_data_are_those_of_the_collection() {
     let wrong = POSTS.replace("titles: string[]", "titles: number[]");
     let printed = printed(&[("src/main.ts", &wrong), ("content/posts/one.md", POST)]);
@@ -165,6 +178,23 @@ export const components: MdxComponents = {
 }
 
 #[test]
+fn components_that_the_build_cannot_read_are_an_error() {
+    let wrong = [
+        "const components = { h1: \"h2\" };\nexport { components };\n",
+        "const more = {};\nexport const components = { ...more };\n",
+        "export const components = { [\"h1\"]: \"h2\" };\n",
+        "export const other = {};\n",
+    ];
+    for components in wrong {
+        let files =
+            [("src/main.ts", POSTS), ("content/mdx-components.tsx", components), ("content/posts/one.md", POST)];
+        let shown = printed(&files);
+        assert!(shown.contains("error[content::mdx]"), "{components}: {shown}");
+        assert!(shown.contains("content/mdx-components.tsx:"), "{components}: {shown}");
+    }
+}
+
+#[test]
 fn the_tags_of_a_text_are_text_unless_the_manifest_allows_them() {
     let post = format!("{POST}\n<b>bold</b>\n");
     let shown = source(&[("src/main.ts", POSTS), ("content/posts/one.md", &post)], "src/main.ts");
@@ -205,9 +235,13 @@ fn a_file_of_json_or_yaml_is_data() {
     for (format, file, text) in [
         ("json", "content/posts/one.json", "{\"title\":\"One\",\"date\":\"2026-01-02\"}"),
         ("yaml", "content/posts/one.yml", "title: One\ndate: 2026-01-02\n"),
+        ("yaml", "content/posts/one.yaml", "---\ntitle: One\ndate: 2026-01-02\n"),
     ] {
         let main = POSTS.replace("\"md\"", &format!("\"{format}\""));
-        assert_right(&[("src/main.ts", &main), (file, text)]);
+        let files = [("src/main.ts", main.as_str()), (file, text)];
+        assert_right(&files);
+        let source = source(&files, "src/main.ts");
+        assert!(source.contains(r#"\"title\":\"One\""#), "{source}");
         let shown = printed(&[("src/main.ts", &main), (file, "\n{")]);
         assert!(shown.contains("error[content::frontmatter]") && shown.contains(file), "{shown}");
     }

@@ -78,6 +78,9 @@ fn the_imports_and_the_exports_go_first() {
     // They are text where a paragraph has begun, and with spaces before them.
     assert_eq!(body("text\nexport const a = 1"), "<p>{\"text\"}{\"\\n\"}{\"export const a = 1\"}</p>");
     assert_eq!(body("  import a from 'a'"), "<p>{\"import a from 'a'\"}</p>");
+    // A heading and a rule are whole, so what comes after them may be code.
+    assert_eq!(body("# a\nexport const b = 1"), "<h1 id=\"a\">{\"a\"}</h1>");
+    assert_eq!(body("***\nimport b from 'b'"), "<hr />");
 }
 
 #[test]
@@ -123,6 +126,9 @@ fn a_text_of_markdown_has_the_components_of_its_folder() {
     let tags = made("*a* <i>c</i>\n\n<div>\n", Tags::Html);
     assert!(tags.contains("{mdxTags(\"<i>\")}{\"c\"}{mdxTags(\"</i>\")}"), "{tags}");
     assert!(tags.contains("import { unsafeHTML as mdxTags } from \"rt:ui\";"), "{tags}");
+    // A block of tags that are shown is a paragraph, as it is without components.
+    let shown = made("<div>\na\n</div>\n", Tags::Shown);
+    assert!(shown.contains(r#"<p>{"<div>\na\n</div>"}</p>"#), "{shown}");
 }
 
 #[test]

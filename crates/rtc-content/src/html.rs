@@ -228,6 +228,10 @@ impl<'e> Writer<'e> {
             // The tags of a text of Markdown are no code.
             if self.options.tags == Tags::Html {
                 let _ = write!(self.out, "{{{RAW}({})}}", quoted(html));
+            } else if html.ends_with('\n') {
+                self.open("<p>");
+                self.text(html.trim_end());
+                self.close("</p>");
             } else {
                 self.text(html);
             }

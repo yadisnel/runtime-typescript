@@ -5,7 +5,8 @@ use rtc_content::mdx::{Components, Mdx, Problem, markdown, module};
 use rtc_content::{Options, frontmatter};
 use rtc_diag::Code;
 use rtc_swc::ast::{Decl, Expr, Module, ModuleDecl, ModuleItem, Pat, Prop, PropName, PropOrSpread};
-use rtc_syntax::parse::{FileKind, parse_file};
+use rtc_swc::common::Spanned;
+use rtc_syntax::parse::{FIRST, FileKind, parse_file};
 
 use super::{Content, MDX, Wrong, json, line_of, quoted, specifier};
 
@@ -15,6 +16,8 @@ const COMPONENTS: &str = "mdx-components.tsx";
 const EXPORTED: &str = "components";
 /// The folder whose texts are pages.
 const ROUTES: &str = "src/routes/";
+/// What is wrong with a module whose components the build cannot read.
+const UNREAD: &str = "write `export const components = { … }` here, each element with its name";
 /// What stands for the component of a text that is wrong.
 const NOTHING: &str = "export default function MdxContent(): null {\n  return null;\n}\n";
 
@@ -110,8 +113,15 @@ impl Content<'_> {
             folder = folder.rsplit_once('/').map_or("", |(folder, _)| folder);
             let own = if folder.is_empty() { COMPONENTS.to_owned() } else { format!("{folder}/{COMPONENTS}") };
             if let Some(text) = self.text(&own) {
+                // What is wrong with the code is told where the module is checked.
                 let module = parse_file(text.as_bytes(), FileKind::Tsx).program;
-                return Some(Folder { path: own, names: module.as_ref().map(names).unwrap_or_default() });
+                let names = module.as_ref().map_or_else(|| Ok(Vec::new()), names).unwrap_or_else(|at| {
+                    let line = text.as_bytes()[..at].split(|byte| *byte == b'\n').count();
+                    let wrong = Wrong::in_line(Code::ContentMdx, UNREAD, (&own, &text), line);
+                    self.found(|found| found.wrong.push(wrong));
+                    Vec::new()
+                });
+                return Some(Folder { path: own, names });
             }
             if folder.is_empty() {
                 return None;
@@ -120,27 +130,33 @@ impl Content<'_> {
     }
 }
 
-/// The names in the object that a module exports as `components`.
-fn names(module: &Module) -> Vec<String> {
+/// The names in the object that a module exports as `components`; the byte of what the build cannot read.
+fn names(module: &Module) -> Result<Vec<String>, usize> {
+    let at = |node: &dyn Spanned| node.span().lo.0.saturating_sub(FIRST) as usize;
     let exported = module.body.iter().find_map(|item| {
         let ModuleItem::ModuleDecl(ModuleDecl::ExportDecl(export)) = item else { return None };
         let Decl::Var(variables) = &export.decl else { return None };
         let own = variables.decls.iter().find(|one| matches!(&one.name, Pat::Ident(name) if name.id.sym == *EXPORTED));
         own?.init.as_deref()
     });
-    let Some(Expr::Object(object)) = exported.map(inner) else { return Vec::new() };
+    let object = match exported.map(inner) {
+        Some(Expr::Object(object)) => object,
+        Some(other) => return Err(at(other)),
+        None => return Err(0),
+    };
     let name = |key: &PropName| match key {
         PropName::Ident(name) => Some(name.sym.to_string()),
         _ => None,
     };
-    let names = object.props.iter().filter_map(|prop| {
-        let PropOrSpread::Prop(prop) = prop else { return None };
-        match &**prop {
+    let names = object.props.iter().map(|prop| {
+        let PropOrSpread::Prop(own) = prop else { return Err(at(prop)) };
+        let named = match &**own {
             Prop::Shorthand(own) => Some(own.sym.to_string()),
             Prop::KeyValue(pair) => name(&pair.key),
             Prop::Method(method) => name(&method.key),
             _ => None,
-        }
+        };
+        named.ok_or_else(|| at(prop))
     });
     names.collect()
 }

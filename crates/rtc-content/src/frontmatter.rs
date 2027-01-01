@@ -58,7 +58,21 @@ pub fn split(text: &str) -> Result<Content<'_>, Problem> {
     Err(Problem { message: "the head of the file has no line `---` at its end".to_owned(), line: 1, column: 1 })
 }
 
-/// What an error says, without its place in the head.
+/// The data of a file that is only YAML.
+///
+/// # Errors
+///
+/// When it is not YAML.
+pub fn yaml(text: &str) -> Result<Value, Problem> {
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+    parse_yaml(text.as_bytes()).map_err(|error| Problem {
+        message: said(&error),
+        line: error.line,
+        column: error.column,
+    })
+}
+
+/// What an error says, without its place in the text.
 fn said(error: &YamlError) -> String {
     let said = error.to_string();
     said.split_once(" at line ").map_or(said.as_str(), |(said, _)| said).to_owned()

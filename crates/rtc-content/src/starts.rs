@@ -124,7 +124,8 @@ impl Blocks {
     fn start_code(&mut self, cursor: &mut Cursor<'_>) -> Started {
         let line = cursor.text();
         let is_module = ["import ", "export "].iter().any(|word| line.starts_with(word));
-        if is_module && cursor.indent() == 0 && self.tip().kind == Kind::Document {
+        let is_apart = self.container().kind == Kind::Document && self.tip().kind != Kind::Paragraph;
+        if is_module && cursor.indent() == 0 && is_apart {
             self.add(Kind::Module);
             return Started::Leaf;
         }

@@ -59,6 +59,19 @@ security.frame = [\"https://partner.example\"]
 }
 
 #[test]
+fn the_html_of_the_content_is_listed_when_it_is_let_in() {
+    let expected = "\
+security.native = \"allow\"
+security.headers = true
+security.csp = the policy of rt
+security.hsts = \"8760h\"
+security.frame = \"sameorigin\"
+content.allow_html = true
+";
+    assert_listed("[content]\nallow_html = true\n", expected);
+}
+
+#[test]
 fn the_headers_have_no_effect_when_all_are_off() {
     let without = "(without effect: `security.headers` is off)";
     let expected = format!(

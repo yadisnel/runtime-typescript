@@ -5,8 +5,10 @@ use std::collections::HashMap;
 use crate::{Event, Tag, slug};
 
 /// The scripts that write no space between two words, by the first and the last character of each block.
-const WITHOUT_SPACES: [(char, char); 6] = [
+const WITHOUT_SPACES: [(char, char); 8] = [
     ('\u{0E00}', '\u{0EFF}'),
+    ('\u{1000}', '\u{109F}'),
+    ('\u{1780}', '\u{17FF}'),
     ('\u{3040}', '\u{30FF}'),
     ('\u{3400}', '\u{4DBF}'),
     ('\u{4E00}', '\u{9FFF}'),
@@ -25,7 +27,7 @@ pub struct Heading {
     pub id: String,
 }
 
-/// The `id` of each heading of a text, where those with the same text have a number after it.
+/// How many numbers the `id` of each heading of a text has been given with, so that no two have the same one.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Ids(HashMap<String, usize>);
 
@@ -33,9 +35,14 @@ impl Ids {
     /// The `id` of the next heading, whose text is `text`.
     pub(crate) fn next(&mut self, text: &str) -> String {
         let slug = slug(text);
-        let times = self.0.entry(slug.clone()).or_default();
-        let id = if *times == 0 { slug } else { format!("{slug}-{times}") };
-        *times += 1;
+        let mut id = slug.clone();
+        let mut times = self.0.get(&slug).copied().unwrap_or(0);
+        while self.0.contains_key(&id) {
+            times += 1;
+            id = format!("{slug}-{times}");
+        }
+        self.0.insert(slug, times);
+        self.0.entry(id.clone()).or_default();
         id
     }
 }

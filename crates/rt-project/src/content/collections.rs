@@ -81,6 +81,14 @@ struct Asked<'t> {
     format: Format,
 }
 
+impl Asked<'_> {
+    /// The path of a file in the folder of the collection, without what its format ends with.
+    fn slug<'f>(&self, file: &'f str) -> &'f str {
+        let inside = &file[self.dir.len() + 1..];
+        self.format.ends().iter().find_map(|end| inside.strip_suffix(end)).unwrap_or(inside)
+    }
+}
+
 /// Whether the file at `path` may have collections.
 pub(super) fn may_have(path: &str, source: &[u8]) -> bool {
     let has = |word: &str| source.windows(word.len()).any(|part| part == word.as_bytes());
@@ -216,7 +224,7 @@ impl Content<'_> {
         let ends = asked.format.ends();
         let mut files = Vec::new();
         self.files_in(&asked.dir, ends, &mut files);
-        files.sort_unstable();
+        files.sort_unstable_by(|a, b| (asked.slug(a), a).cmp(&(asked.slug(b), b)));
         let (mut data, mut entries) = (Vec::new(), String::new());
         for (n, file) in files.iter().enumerate() {
             let Some(read) = self.file((file, asked.format), &format!("{OWN}{at}_{n}")) else { continue };
@@ -224,8 +232,6 @@ impl Content<'_> {
                 let from = quoted(&specifier(path, &format!("{file}{MADE}")));
                 let _ = writeln!(out, "import {} from {from};", read.body);
             }
-            let inside = &file[asked.dir.len() + 1..];
-            let slug = ends.iter().find_map(|end| inside.strip_suffix(end)).unwrap_or(inside);
             let heading = |Heading { depth, text, id }: &Heading| {
                 format!("{{ depth: {depth}, text: {}, id: {} }}", quoted(text), quoted(id))
             };
@@ -234,7 +240,7 @@ impl Content<'_> {
             let _ = writeln!(
                 entries,
                 "    {{ slug: {}, body: {}, headings: [{}], millis: {millis} }},",
-                quoted(slug),
+                quoted(asked.slug(file)),
                 read.body,
                 headings.join(", ")
             );
@@ -281,17 +287,13 @@ impl Content<'_> {
                     None
                 }
             },
-            Format::Yaml => {
-                // A file of YAML is a head without its fences.
-                let fenced = format!("---\n{text}\n---\n");
-                match frontmatter::split(&fenced) {
-                    Ok(content) => Some(of_data(content.data.unwrap_or(Value::Null))),
-                    Err(problem) => {
-                        wrong(&problem.message, problem.line.saturating_sub(1));
-                        None
-                    }
+            Format::Yaml => match frontmatter::yaml(&text) {
+                Ok(data) => Some(of_data(data)),
+                Err(problem) => {
+                    wrong(&problem.message, problem.line);
+                    None
                 }
-            }
+            },
             Format::Markdown | Format::Mdx => {
                 let content = match frontmatter::split(&text) {
                     Ok(content) => content,

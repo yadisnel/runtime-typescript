@@ -1,7 +1,7 @@
 //! What the usual options do, and the head of a file.
 
 use rtc_content::frontmatter::{Problem, split};
-use rtc_content::{Options, parse, slug, to_html};
+use rtc_content::{Options, headings, parse, slug, to_html, words};
 
 fn html(text: &str) -> String {
     let options = Options::default();
@@ -31,6 +31,20 @@ fn each_heading_has_an_id_of_its_own() {
         "<h1 id=\"one-two\">One <em>two</em></h1>\n<h1 id=\"one-two-1\">One two</h1>\n"
     );
     assert_eq!(slug("¿Qué hay, `rt`?"), "qué-hay-rt");
+}
+
+#[test]
+fn the_number_of_an_id_is_not_that_of_another_heading() {
+    let found = headings(&parse("# One\n# One 1\n# One\n# One 1\n", Options::default()));
+    let ids: Vec<&str> = found.iter().map(|heading| heading.id.as_str()).collect();
+    assert_eq!(ids, ["one", "one-1", "one-2", "one-1-1"]);
+}
+
+#[test]
+fn a_script_without_spaces_has_a_word_for_each_character() {
+    for text in ["\u{1780}\u{1781}", "\u{1000}\u{1001}", "\u{0e01}\u{0e02}", "\u{4f60}\u{597d}"] {
+        assert_eq!(words(&parse(text, Options::default())), 2, "{text}");
+    }
 }
 
 #[test]

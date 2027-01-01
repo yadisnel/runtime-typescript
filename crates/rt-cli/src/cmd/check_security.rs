@@ -24,8 +24,9 @@ const ALL_HEADERS: &str = "security.headers";
 const HEADERS: [&str; 3] = ["security.csp", "security.hsts", "security.frame"];
 /// The keys that are listed always.
 const PROTECTIONS: &str = "security.";
-/// The keys that are listed when the project gives them: the usual limits, and to believe no proxy, are safe.
-const OWN: [&str; 2] = ["limits.", "server.trust_proxy"];
+/// The keys that are listed when the project gives them: the usual limits, to believe no proxy and the content without
+/// HTML are safe.
+const OWN: [&str; 3] = ["limits.", "server.trust_proxy", "content.allow_html"];
 const USUAL_POLICY: &str = "the policy of rt";
 /// The rules of `rt lint` about what an attacker may use.
 const RULES: [Code; 8] = [
