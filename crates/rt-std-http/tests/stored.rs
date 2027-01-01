@@ -115,6 +115,15 @@ fn a_client_that_has_the_body_gets_nothing() {
 }
 
 #[test]
+fn an_empty_tag_is_none() {
+    for (name, value) in [("if-none-match", ""), ("if-none-match", "\"x\","), ("if-none-match", "W/")] {
+        let headers = [(name.to_owned(), value.to_owned())];
+        let stored = Stored { length: 100, tag: "", modified: None };
+        assert_eq!(selection("GET", &headers, stored, NOW), Selection::Whole, "{name}: {value}");
+    }
+}
+
+#[test]
 fn a_client_that_wants_another_body_gets_an_error() {
     for (name, value, expected) in [
         ("if-match", "\"a,b\"", Selection::Whole),

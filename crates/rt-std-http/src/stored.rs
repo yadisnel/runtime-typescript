@@ -151,7 +151,7 @@ fn one<'h>(headers: &'h [(String, String)], name: &'h str) -> Option<&'h str> {
     all.next().filter(|_| all.next().is_none())
 }
 
-/// The tags of the fields `name`. A comma may be part of one.
+/// The tags of the fields `name`. A comma may be part of one, and what is empty is none.
 fn tags<'h>(headers: &'h [(String, String)], name: &'h str) -> impl Iterator<Item = &'h str> {
     fields(headers, name)
         .flat_map(|value| {
@@ -162,4 +162,5 @@ fn tags<'h>(headers: &'h [(String, String)], name: &'h str) -> impl Iterator<Ite
             })
         })
         .map(str::trim)
+        .filter(|tag| !opaque(tag).is_empty())
 }
