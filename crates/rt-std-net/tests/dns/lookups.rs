@@ -61,12 +61,11 @@ fn a_name_gives_both_families_and_is_kept() {
         assert_eq!(lookup(&resolver, "a.example"), Ok(all(&["192.0.2.1", "192.0.2.2", "2001:db8::1"])));
     }
     assert_eq!(server.asked(), ["udp a.example 1", "udp a.example 28"], "the second comes from the cache");
-    transport.0.set(Duration::from_secs(4));
-    assert_eq!(
-        run(resolver.resolve("a.example", Type::A)).map(|answer| answer.ttl),
-        Ok(6),
-        "the shortest, less the time"
-    );
+    for (passed, left) in [(1, 10), (4_000, 6), (4_001, 6)] {
+        transport.0.set(Duration::from_millis(passed));
+        let found = run(resolver.resolve("a.example", Type::A)).map(|answer| answer.ttl);
+        assert_eq!(found, Ok(left), "the shortest, less the whole seconds that have passed");
+    }
     transport.0.set(Duration::from_secs(11));
     assert!(lookup(&resolver, "a.example").is_ok());
     assert_eq!(server.asked(), ["udp a.example 1"], "only one of them has ended");

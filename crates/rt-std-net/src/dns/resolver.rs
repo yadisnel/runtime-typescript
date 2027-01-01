@@ -17,6 +17,7 @@ use crate::dns::name::Name;
 
 /// How many times an alias is followed with a new query.
 const MOST_ALIASES: usize = 8;
+const NANOS_OF_A_SECOND: u128 = 1_000_000_000;
 /// How long a connection waits for the addresses of IPv6 when it has those of IPv4 (RFC 8305, section 3).
 pub const RESOLUTION_DELAY: Duration = Duration::from_millis(50);
 
@@ -175,8 +176,9 @@ impl<T: Transport> Resolver<T> {
         if entry.records.is_empty() {
             return Err(missing());
         }
-        let left = entry.until.saturating_duration_since(self.transport.now());
-        Ok(Answer { records: entry.records, ttl: u32::try_from(left.as_secs()).unwrap_or(u32::MAX) })
+        // A second that has begun counts, so an answer that has just come has the time of its records.
+        let left = entry.until.saturating_duration_since(self.transport.now()).as_nanos().div_ceil(NANOS_OF_A_SECOND);
+        Ok(Answer { records: entry.records, ttl: u32::try_from(left).unwrap_or(u32::MAX) })
     }
 
     /// The names of an address, from its `PTR` records.
