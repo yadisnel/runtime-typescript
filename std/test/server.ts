@@ -5,7 +5,7 @@ import type { HashMap } from "../collections/structures/hashmap.ts";
 import { error as report } from "../lang/console.ts";
 import { isClientLeft } from "../web/left.ts";
 import type { Application } from "../web/serve.ts";
-import type { Served } from "../web/served.ts";
+import { Served } from "../web/served.ts";
 import { unattended } from "../web/unattended.ts";
 import { answerOf } from "./answers.ts";
 import { serverError } from "./errors.ts";
@@ -74,6 +74,12 @@ export async function endsBefore(end: number, work: Promise<unknown>): Promise<b
     await testWait(STEP);
   }
   return isOver;
+}
+
+/** A request that the application has. */
+interface Asked {
+  readonly served: Served;
+  readonly answer: Promise<Response>;
 }
 
 /** What a server has open, from the call of `testServer` until everything is as before. */
@@ -158,7 +164,7 @@ export class TestServer {
   readonly #application: Application;
   readonly #opening: Opening;
   /** The requests, which may go on after their answers. */
-  readonly #requests: Served[] = [];
+  readonly #requests: Asked[] = [];
   #closing: Promise<void> | undefined = undefined;
 
   constructor(application: Application, opening: Opening) {
@@ -181,15 +187,16 @@ export class TestServer {
     if (!request.headers.has("host")) {
       request.headers.set("host", url.host);
     }
-    const { response, served } = await answerOf(this.#application, request);
-    this.#requests.push(served);
-    return response;
+    const served = new Served(0);
+    const answer = answerOf(this.#application, request, served);
+    this.#requests.push({ served, answer });
+    return await answer;
   }
 
   /**
-   * Waits three seconds at most for the parts of the pages, for what the requests left with `waitUntil` and for the
-   * runs of the tasks, which are not tried again. It ends the answers that nobody has read whole, runs the hooks of
-   * `onStop` and puts back the environment and the database.
+   * Waits three seconds at most for the requests without an answer, for the parts of the pages, for what the requests
+   * left with `waitUntil` and for the runs of the tasks, which are not tried again. It ends the answers that nobody has
+   * read whole, runs the hooks of `onStop` and puts back the environment and the database.
    */
   close(): Promise<void> {
     this.#closing ??= this.#close();
@@ -199,27 +206,34 @@ export class TestServer {
   async #close(): Promise<void> {
     const end = testTime() + PATIENCE;
     this.#opening.end = end;
-    const pages = this.#requests.filter((served) => served.hasParts());
-    await this.#endsOrLeaves(pages, end, (served) => served.page());
+    // The client of a request may have gone before its answer, as a browser that opens another page.
+    await this.#endsOrLeaves(this.#requests, end, answered);
+    const pages = this.#requests.filter(({ served }) => served.hasParts());
+    await this.#endsOrLeaves(pages, end, ({ served }) => served.page());
     await endsBefore(
       testTime() + PARTING,
-      Promise.all(this.#requests.map((served) => cut(served))),
+      Promise.all(this.#requests.map(({ served }) => cut(served))),
     );
-    await this.#endsOrLeaves(this.#requests, end, (served) => served.rest());
+    await this.#endsOrLeaves(this.#requests, end, ({ served }) => served.rest());
     await this.#opening.close();
   }
 
   /** Waits for `work` of the requests; those of one that is late learn that their client has left. */
   async #endsOrLeaves(
-    requests: readonly Served[],
+    requests: readonly Asked[],
     end: number,
-    work: (served: Served) => Promise<void>,
+    work: (request: Asked) => Promise<void>,
   ): Promise<void> {
     if (requests.length > 0 && !await endsBefore(end, Promise.all(requests.map(work)))) {
-      requests.forEach((served) => served.abandon());
+      requests.forEach(({ served }) => served.abandon());
       await testWait(STEP);
     }
   }
+}
+
+/** Waits for the answer of a request. Who made it has its error. */
+async function answered({ answer }: Asked): Promise<void> {
+  await Promise.allSettled([answer]);
 }
 
 /** Ends the body of an answer that nobody has read whole, and tells of an error of its source other than that end. */

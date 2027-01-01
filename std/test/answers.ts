@@ -24,12 +24,6 @@ const PROBLEM_TYPE = "application/problem+json";
 /** The address of the client. */
 const CLIENT = "127.0.0.1";
 
-/** An answer, and what goes on after it. */
-interface Answered {
-  readonly response: Response;
-  readonly served: Served;
-}
-
 /** The document of an error, as `problem` of `crates/rt-std-http` writes it. */
 function documentOf(status: number, detail: string): string {
   const about = { type: "about:blank", title: reasonOf(status), status };
@@ -103,15 +97,14 @@ function refused(ctx: Ctx, error: unknown): Response {
   return new Response(documentOf(status, detail), { status, headers });
 }
 
-async function answered(app: Application, request: Request): Promise<Answered> {
-  const served = new Served(0);
+async function answered(app: Application, request: Request, served: Served): Promise<Response> {
   // Neither the program nor its middleware sees these requests.
   const ahead = aheadOf(request, served);
   if (ahead === undefined) {
-    return { response: await elsewhere(request, served), served };
+    return await elsewhere(request, served);
   }
   if (ahead instanceof Response) {
-    return { response: ahead, served };
+    return ahead;
   }
   const ctx = Ctx.received$(ahead, CLIENT, served);
   served.onFailure = (error): void => tell(ctx, error);
@@ -136,10 +129,13 @@ async function answered(app: Application, request: Request): Promise<Answered> {
   if (response === undefined) {
     throw new Error("the application gave no answer");
   }
-  return { response, served };
+  return response;
 }
 
-/** The answer to `request`. What its code has while it runs, such as its span, does not stay in the test. */
-export function answerOf(app: Application, request: Request): Promise<Answered> {
-  return inside(taskContext(), () => answered(app, request));
+/**
+ * The answer to `request`, whose work `served` has. What its code has while it runs, such as its span, does not stay in the
+ * test.
+ */
+export function answerOf(app: Application, request: Request, served: Served): Promise<Response> {
+  return inside(taskContext(), () => answered(app, request, served));
 }

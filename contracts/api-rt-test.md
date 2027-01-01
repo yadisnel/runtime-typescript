@@ -204,8 +204,9 @@ cancels the body of an answer that comes in parts, `ctx.signal` is aborted, as i
 close(): Promise<void>;
 ```
 
-Waits for the parts of the pages that nobody has read, for what the requests left with `waitUntil` and for the runs of the
-tasks, then runs the hooks of `onStop`, closes the database and puts back the environment. All that it waits for has 3 s:
+Waits for the requests that have no answer yet, such as one whose browser has gone to another page, for the parts of the
+pages that nobody has read, for what the requests left with `waitUntil` and for the runs of the tasks. Then it runs the hooks of
+`onStop`, closes the database and puts back the environment. All that it waits for has 3 s:
 `ctx.signal` is aborted in the requests that are late, and the server closes without them. Another call gives the same promise,
 and a `fetch` after it fails.
 
