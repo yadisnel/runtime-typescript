@@ -2,8 +2,8 @@
 //! `import("…")`, in the order of the file.
 
 use rtc_swc::ast::{
-    CallExpr, Callee, Expr, ImportSpecifier, Lit, Module, ModuleDecl, ModuleExportName, ModuleItem, ObjectLit, Prop,
-    PropName, PropOrSpread, Str, TsImportType,
+    CallExpr, Callee, ExportSpecifier, Expr, ImportSpecifier, Lit, Module, ModuleDecl, ModuleExportName, ModuleItem,
+    ObjectLit, Prop, PropName, PropOrSpread, Str, TsImportType,
 };
 
 use crate::walk::{Visit, type_args, walk_expr, walk_module};
@@ -85,25 +85,42 @@ pub fn changes_cache(module: &Module) -> bool {
     may_call(module, CACHE, &CHANGES)
 }
 
-/// Whether a module imports one of these functions of `library`, or everything that it has.
+/// Whether a module brings one of these functions of `library`, or everything that it has, to use it or to export it again:
+/// the module that calls the function may import it from this one.
 fn may_call(module: &Module, library: &str, functions: &[&str]) -> bool {
-    let is_one = |name: &str| functions.contains(&name);
+    let is_one = |name: &ModuleExportName| match name {
+        ModuleExportName::Ident(name) => functions.contains(&&*name.sym),
+        ModuleExportName::Str(name) => name.value.as_str().is_some_and(|name| functions.contains(&name)),
+    };
     let brings = |specifier: &ImportSpecifier| match specifier {
         ImportSpecifier::Named(named) => {
-            let name = match &named.imported {
-                Some(ModuleExportName::Ident(name)) => &*name.sym,
-                Some(ModuleExportName::Str(name)) => return name.value.as_str().is_some_and(is_one),
-                None => &*named.local.sym,
+            let is_function = match &named.imported {
+                Some(name) => is_one(name),
+                None => functions.contains(&&*named.local.sym),
             };
-            !named.is_type_only && is_one(name)
+            !named.is_type_only && is_function
         }
         ImportSpecifier::Namespace(_) => true,
         ImportSpecifier::Default(_) => false,
     };
-    module.body.iter().any(|item| {
-        matches!(item, ModuleItem::ModuleDecl(ModuleDecl::Import(import))
-            if !import.type_only && import.src.value.as_str() == Some(library) && import.specifiers.iter().any(brings))
-    })
+    let gives = |specifier: &ExportSpecifier| match specifier {
+        ExportSpecifier::Named(named) => !named.is_type_only && is_one(&named.orig),
+        ExportSpecifier::Namespace(_) => true,
+        ExportSpecifier::Default(_) => false,
+    };
+    let is_library = |source: &Str| source.value.as_str() == Some(library);
+    let is_of_library = |decl: &ModuleDecl| match decl {
+        ModuleDecl::Import(import) => {
+            !import.type_only && is_library(&import.src) && import.specifiers.iter().any(brings)
+        }
+        ModuleDecl::ExportNamed(export) => {
+            !export.type_only && export.src.as_deref().is_some_and(is_library) && export.specifiers.iter().any(gives)
+        }
+        ModuleDecl::ExportAll(export) => !export.type_only && is_library(&export.src),
+        _ => false,
+    };
+    module.body.iter().any(|item| matches!(item, ModuleItem::ModuleDecl(decl) if is_of_library(decl)))
+        || import_calls(module).into_iter().filter_map(import_source).any(is_library)
 }
 
 /// The `import("…")`s written in the types of a module, `typeof import("…")` included: imports of types only.

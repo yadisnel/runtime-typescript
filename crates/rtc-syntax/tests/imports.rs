@@ -147,6 +147,11 @@ fn a_module_that_brings_serve_may_start_servers() {
         "import { serve as start } from \"rt:http\";\n",
         "import { \"serve\" as start } from \"rt:http\";\n",
         "import * as http from \"rt:http\";\n",
+        "export { router, serve } from \"rt:http\";\n",
+        "export { serve as start } from \"rt:http\";\n",
+        "export * from \"rt:http\";\n",
+        "export * as http from \"rt:http\";\n",
+        "const http = () => import(\"rt:http\");\n",
     ] {
         assert!(starts(src), "{src}");
     }
@@ -156,6 +161,11 @@ fn a_module_that_brings_serve_may_start_servers() {
         "import type * as http from \"rt:http\";\n",
         "import { serve } from \"./serve.ts\";\n",
         "import \"rt:http\";\n",
+        "export { router as serve } from \"rt:http\";\n",
+        "export { type serve } from \"rt:http\";\n",
+        "export type * from \"rt:http\";\n",
+        "export * from \"./serve.ts\";\n",
+        "const serve = 1;\nexport { serve };\n",
     ] {
         assert!(!starts(src), "{src}");
     }
