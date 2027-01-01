@@ -31,7 +31,9 @@ export function run(): string {
   state = "off";
   held = 1;
   change();
-  lines.push(`${(chosen as Item | null)?.id} ${state as string} ${(state as "on" | "off") === "on"}`);
+  lines.push(
+    `${(chosen as Item | null)?.id} ${state as string} ${(state as "on" | "off") === "on"}`,
+  );
   lines.push(`${typeof (held as unknown)} ${(held as string | number).toString()}`);
   count = undefined;
   [1, 2].forEach((value) => {
@@ -42,7 +44,7 @@ export function run(): string {
   box.item = undefined;
   Box.last = null;
   box.fill();
-  lines.push(`${(box.item as Item | undefined)?.id} ${(<Item | null> Box.last)?.id}`);
+  lines.push(`${(box.item as Item | undefined)?.id} ${(<Item | null>Box.last)?.id}`);
   let found: Item | undefined;
   for (const id of ["a", "b"]) {
     (() => {

@@ -92,5 +92,6 @@ fn the_example_answers_by_its_route_files() {
     queries(&mut client);
     bodies(&mut client);
     middleware(&mut client);
-    assert_eq!(server.stop().code, Some(0));
+    let ended = server.stop();
+    assert_eq!(ended.code, Some(0), "{}", ended.errors);
 }
