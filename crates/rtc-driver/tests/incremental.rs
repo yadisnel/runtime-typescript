@@ -111,6 +111,7 @@ impl Project {
             options: &self.options,
             toolchain: self.toolchain,
             coverage: false,
+            kept: None,
         };
         let mut lowered = driver.lower(&checked.program, &files, vec![(main, "run".to_owned())])?;
         change(&mut lowered.program);

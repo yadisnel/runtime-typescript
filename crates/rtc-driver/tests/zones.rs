@@ -36,6 +36,7 @@ fn lowered(text: &str) -> Lowered {
         options: &options,
         toolchain: "0.1.0",
         coverage: false,
+        kept: None,
     };
     let run = checked.program.modules.iter().position(|module| module.name == "main.ts").expect("the module");
     driver.lower(&checked.program, &files, vec![(run, "run".to_owned())]).expect("a program that compiles")

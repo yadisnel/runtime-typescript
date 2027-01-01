@@ -149,7 +149,11 @@ echo "== its reference build"
 built() {
   [[ $(echo "select state from builds where target = '$target'" | query) == passed ]]
 }
-until_ok 600 "the reference build" built
+ended() {
+  [[ $(echo "select state from builds where target = '$target'" | query) =~ ^(passed|failed)$ ]]
+}
+until_ok 600 "the end of the reference build" ended
+built || fail "the reference build fails: $(echo "select log from builds where target = '$target'" | query)"
 [[ $(echo "select tests from builds where target = '$target'" | query) == passed ]] || fail "its tests did not run"
 [[ $(echo "select count(*) from documents" | query) == 1 ]] || fail "it has no documentation"
 curl --fail --silent --output "$work/ir" "$address/api/v1/packages/acme/dates/1.0.0/ir/$target?toolchain=$version" ||

@@ -151,6 +151,7 @@ impl Records {
             ("out", &out),
             ("date", &date),
             ("cdn", settings.cdn.as_deref().unwrap_or_default()),
+            ("kept", settings.kept.as_deref().unwrap_or_default()),
             ("context", &context),
             ("boundaries", &boundaries),
         ];

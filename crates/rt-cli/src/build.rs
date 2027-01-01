@@ -54,6 +54,8 @@ pub struct Settings {
     pub cache: PathBuf,
     /// The folder of the cache that every project of the user shares.
     pub user_cache: Option<PathBuf>,
+    /// The package that `--keep` names, whose exports are all compiled.
+    pub kept: Option<String>,
     /// Whether nothing is asked of the network.
     pub is_offline: bool,
     /// Where the assets are served from, when it is not the program.
@@ -121,7 +123,15 @@ pub fn machine(target: Target) -> backend::Target {
 /// The driver of the first stages, whose back end is not used.
 fn driver<'a>(settings: &'a Settings, toolchain: &'a str) -> Driver<'a> {
     let coverage = settings.places.is_some();
-    Driver { backend: &Cranelift, store: None, shared: &[], options: &settings.code, toolchain, coverage }
+    Driver {
+        backend: &Cranelift,
+        store: None,
+        shared: &[],
+        options: &settings.code,
+        toolchain,
+        coverage,
+        kept: settings.kept.as_deref(),
+    }
 }
 
 /// The IR of the project, whose pages the program makes for each request.

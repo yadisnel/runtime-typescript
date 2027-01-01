@@ -21,8 +21,11 @@ mkdir -p "$HOME/user/src"
 cd "$HOME/user" || exit 1
 printf '[package]\nname = "reference-build"\nversion = "0.0.0"\n\n[dependencies]\n"%s" = "=%s"\n\n[registries]\ndefault = "%s"\n' \
   "$PACKAGE" "$VERSION" "$REGISTRY" > rt.toml
-printf 'import * as used from "%s";\n\nconsole.log(Object.keys(used).length);\n' "$PACKAGE" > src/main.ts
+printf 'import "%s";\n' "$PACKAGE" > src/main.ts
+# A program that calls only small functions has them in its own code, and nothing in the module of the package. Any other
+# one finds the whole module.
 rt build
+rt build --keep "$PACKAGE"
 
 # A package with a scope has its folder in that of the scope.
 kept="$HOME/.cache/rt/deps/$PACKAGE@$VERSION"

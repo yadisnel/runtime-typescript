@@ -54,6 +54,8 @@ pub struct Driver<'a> {
     pub toolchain: &'a str,
     /// Whether the program counts the places that it goes through.
     pub coverage: bool,
+    /// The package whose exports are all compiled, also those that the program does not use.
+    pub kept: Option<&'a str>,
 }
 
 /// The objects of a program.
@@ -112,6 +114,13 @@ fn started(program: &Program, pages: &[PageRoute]) -> Vec<(usize, String)> {
     let router = program.modules.iter().find(|module| module.name == APPLICATION);
     let names = pages.iter().flat_map(PageRoute::names);
     router.map(|router| names.map(|name| (router.file, name)).collect()).unwrap_or_default()
+}
+
+/// What the modules of `package` export.
+fn exports(program: &Program, package: &str) -> Vec<(usize, String)> {
+    let of_package = |name: &str| name.strip_prefix(package).is_some_and(|rest| rest.starts_with('/'));
+    let modules = program.modules.iter().filter(|module| of_package(&module.name));
+    modules.flat_map(|module| module.export_symbols.iter().map(|(name, _)| (module.file, name.clone()))).collect()
 }
 
 /// `.rt_fn`: a line for each server function with its name in the URL, its kind, its file and its export, with tabs
@@ -187,7 +196,8 @@ impl Driver<'_> {
         let workers = Threads(self.options.workers);
         let mut timings = Timings::default();
         let release = self.options.mode == BuildMode::Release;
-        let started = started(program, pages);
+        let mut started = started(program, pages);
+        started.extend(self.kept.into_iter().flat_map(|package| exports(program, package)));
         let options = rtc_analysis::Options { handlers, started, debugger: !release, ..Default::default() };
         let analysis = timings.stage(Stage::Analysis, || analyze(program, &options, &workers));
         let sites = find(&analysis.model);

@@ -85,6 +85,25 @@ fn a_project_takes_the_compiled_code_of_its_packages() {
 }
 
 #[test]
+fn a_build_that_keeps_a_package_leaves_the_code_of_all_that_it_exports() {
+    const CODE: &str = "export function sum(most: number): number {\n  return most < 1 ? 0 : most + sum(most - 1);\n}\n\
+        export function first<T>(items: T[]): T | undefined {\n  return items[0];\n}\n\
+        export interface Shape {\n  side: number;\n}\n";
+    let registry = Registry::new();
+    let text = manifest("dates", "1.0.0", "");
+    let all = [("rt.toml", &*text), ("src/mod.ts", CODE)];
+    let all = all.map(|(path, text)| (path.to_owned(), text.as_bytes().to_vec()));
+    registry.put("dates", "1.0.0", "", "", &Files::from(all));
+    let project = projects(&registry);
+    project.write("a/src/main.ts", b"import \"dates\";\n");
+    built(&project, "a");
+    let ran = project.rt_in("a", "build --target linux-arm64 --keep dates");
+    assert_eq!(ran.code, 0, "{}", ran.err);
+    project.write("b/src/main.ts", b"import { sum } from \"dates\";\nconsole.log(sum(4));\n");
+    assert!(is_cached(&built(&project, "b")));
+}
+
+#[test]
 fn a_package_whose_code_is_of_another_source_is_compiled_here() {
     let registry = Registry::new();
     registry.publish("dates", "1.0.0", "");

@@ -122,7 +122,7 @@ The cached IR of the reference build for a toolchain version, with its hash.
 `Repr-Digest` (RFC 9530): `sha-256=:<base64>:`. The answer is `Cache-Control: immutable`.
 
 The archive (`.tar.zst`, up to 128 MiB) has the folder of the version in the cache, `v<cache-version>/…`, after a
-development build of a program that imports the package. `Rt-Signature` has the identifier of a key of the registry, the
+development build with `--keep` of a program that imports the package. `Rt-Signature` has the identifier of a key of the registry, the
 instant of the build and the Ed25519 signature in base64, with spaces between them. The signature is of these lines, each
 with its end of line: `rt-registry-ir-v1`, the name, the version, the checksum of the source, the target, the version of
 rt, the checksum of the archive and the instant.

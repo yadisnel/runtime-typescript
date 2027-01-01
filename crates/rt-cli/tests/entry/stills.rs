@@ -132,8 +132,15 @@ fn built(project: &Project) -> Result<&'static [u8], Stopped> {
 fn built_reading(project: &Project, patterns: &[&str]) -> Result<(&'static [u8], Vec<Read>), Stopped> {
     let analysis = &analysed(project);
     let options = CodegenOptions::new(HOST, BuildMode::Development);
-    let driver =
-        Driver { backend: &Cranelift, store: None, shared: &[], options: &options, toolchain: "", coverage: false };
+    let driver = Driver {
+        backend: &Cranelift,
+        store: None,
+        shared: &[],
+        options: &options,
+        toolchain: "",
+        coverage: false,
+        kept: None,
+    };
     let names = analysis.names();
     let pages = stills::routes(analysis);
     let lowered = driver.lower_with_pages(&analysis.checked.program, &analysis.files(&names), (Vec::new(), &pages));

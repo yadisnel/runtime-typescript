@@ -197,6 +197,7 @@ pub(super) fn settings(invocation: &Invocation, project: &Project) -> Settings {
         out,
         cache,
         user_cache: user_cache(),
+        kept: invocation.value("--keep").map(str::to_owned),
         is_offline: invocation.offline(),
         cdn,
         placing: Placing::Manifest,

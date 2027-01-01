@@ -27,6 +27,7 @@ fn lowered(body: &str) -> Lowered {
         options: &options,
         toolchain: "0.1.0",
         coverage: false,
+        kept: None,
     };
     driver.lower(&checked.program, &files, vec![(0, "run".to_owned())]).expect("a program that compiles")
 }

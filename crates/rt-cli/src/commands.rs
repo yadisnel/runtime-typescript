@@ -145,6 +145,11 @@ const BUILD: &[OptionSpec] = &[
     },
     OptionSpec { name: "--explain", value: Some("file:line"), help: "print what the compiler decides there, and stop" },
     OptionSpec { name: "--explain-comptime", value: None, help: "print the calls of `comptime` and what they read" },
+    OptionSpec {
+        name: "--keep",
+        value: Some("package"),
+        help: "compile all that the package exports, also what the program does not use",
+    },
     OptionSpec { name: "--timings", value: None, help: "print the time of each stage and of each module" },
     OptionSpec { name: "--analyze", value: None, help: "write what takes the room of the program to `analyze.html`" },
     OptionSpec { name: "--format", value: Some("text|json|sarif"), help: "how to print what is found" },
