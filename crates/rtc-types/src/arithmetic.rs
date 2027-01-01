@@ -198,6 +198,11 @@ impl Checker {
         })
     }
 
+    /// Whether every value of type `ty` is a text, which `+` joins with any other value.
+    pub(crate) fn is_string_like(&self, ty: TypeId) -> bool {
+        ty != well_known::NEVER && self.is_kind(self.read_as(ty), Kind::Text)
+    }
+
     /// Whether some value of type `ty` is of kind `kind`; a type parameter counts as its constraint when `open`.
     fn holds(&self, ty: TypeId, kind: Kind, open: bool) -> bool {
         self.types.members(ty).into_iter().any(|member| match self.types.get(member) {

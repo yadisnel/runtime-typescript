@@ -2182,13 +2182,6 @@ impl Checker {
         well_known::BOOLEAN
     }
 
-    fn is_string_like(&self, ty: TypeId) -> bool {
-        self.types
-            .conjuncts(ty)
-            .iter()
-            .any(|m| matches!(self.types.get(*m), Type::String | Type::Template { .. } | Type::StringLiteral(_)))
-    }
-
     /// Whether two operands of an equality may be equal, as the official compiler's comparable relation says: some
     /// member of one fits some member of the other (a type parameter by the members of its constraint), or one is
     /// `null` or `undefined`, which strict null checks let any operand meet. Two different literals do not overlap.
