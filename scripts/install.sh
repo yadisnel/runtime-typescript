@@ -6,7 +6,7 @@
 #   --version <version>    that version instead of the last one
 #   --channel <channel>    `stable` or `nightly`
 #   --from <folder>        the archive and the manifest of a folder, without a network
-#   --verify-provenance    checks too the statement of how the archive was built
+#   --verify-provenance    checks too the bill of materials and the statement of how the archive was built
 #
 # Nothing is installed unless the manifest is signed with one of the keys below and the archive is the one of the
 # manifest. It needs `curl` or `wget`, `openssl` 3, `zstd`, `tar` and `sha256sum`.
@@ -113,7 +113,13 @@ part() {
   sed -n "s/.*\"$1\": *\"\\([^\"]*\\)\".*/\\1/p" "$work/$statement" | head -n 1
 }
 
-# The statement of how the release was built is signed with the same key, and names the archive by its SHA-256.
+# Whether the statement has a file with a SHA-256: <file> <sum>.
+states() {
+  grep -q "\"name\": *\"$1\", *\"digest\": *{\"sha256\": *\"$2\"}" "$work/statement"
+}
+
+# The statement of how the release was built is signed with the same key, and has the SHA-256 of the archive and of the
+# bill of materials.
 check_provenance() {
   statement="rt-$version.intoto.jsonl"
   bring "$statement"
@@ -123,7 +129,10 @@ check_provenance() {
   size=$(wc -c < "$work/statement" | tr -d ' ')
   { printf 'DSSEv1 %s %s %s ' "${#kind}" "$kind" "$size" && cat "$work/statement"; } > "$work/signed"
   is_signed "$work/signed" "$work/statement.sig" || fail 1 "the signature of the provenance is wrong"
-  grep -q "\"sha256\": *\"$sum\"" "$work/statement" || fail 1 "the provenance is of another archive"
+  states "$archive" "$sum" || fail 1 "the provenance is of another archive"
+  bill="rt-$version.cdx.json"
+  bring "$bill"
+  states "$bill" "$(sha256sum "$work/$bill" | cut -d ' ' -f 1)" || fail 1 "the provenance is of another bill of materials"
 }
 
 # Puts the files of the archive in their folder, and the link to the program.

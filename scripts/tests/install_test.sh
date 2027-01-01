@@ -52,10 +52,13 @@ publish() {
   sign "$work/key.pem" "$folder/manifest.json" "$folder/manifest.json.sig"
 }
 
-# Writes the statement of provenance of an archive: <folder> <version> <sum>.
+# Writes the bill of materials, and the statement of provenance of it and of an archive: <folder> <version> <sum>.
 state() {
-  local kind=application/vnd.in-toto+json text
-  text="{\"subject\": [{\"digest\": {\"sha256\": \"$3\"}}]}"
+  local kind=application/vnd.in-toto+json text bill=rt-$2.cdx.json
+  echo "{\"bomFormat\": \"CycloneDX\"}" > "$1/$bill"
+  text="{\"name\": \"rt-$2-linux-x64.tar.zst\", \"digest\": {\"sha256\": \"$3\"}}"
+  text+=", {\"name\": \"$bill\", \"digest\": {\"sha256\": \"$(sum_of "$1/$bill")\"}}"
+  text="{\"subject\": [$text]}"
   printf 'DSSEv1 %s %s %s %s' "${#kind}" "$kind" "${#text}" "$text" > "$work/signed"
   sign "$work/key.pem" "$work/signed" "$work/signed.sig"
   printf '{"payloadType": "%s", "payload": "%s", "signatures": [{"keyid": "test", "sig": "%s"}]}\n' "$kind" \
@@ -109,7 +112,7 @@ PATH=$home/.rt/bin:$PATH install
 
 # A disk that fails when the new files go to their place leaves those that were there.
 mkdir "$work/failing"
-printf '#!/bin/sh\ncase $1 in */.new-*) exit 1 ;; esac\nexec %s "$@"\n' "$(command -v mv)" > "$work/failing/mv"
+printf "#!/bin/sh\ncase \$1 in */.new-*) exit 1 ;; esac\nexec %s \"\$@\"\n" "$(command -v mv)" > "$work/failing/mv"
 chmod +x "$work/failing/mv"
 PATH=$work/failing:$PATH install
 [[ $status != 0 && $("$home/.rt/bin/rt") == "rt 0.2.0" ]] || fail "a disk that fails: $status: $said"
@@ -124,6 +127,12 @@ state "$folder" 0.2.0 "$(sum_of "$folder/rt-0.2.0-linux-x64.tar.zst")"
 install --from "$folder" --verify-provenance
 [[ $status == 0 ]] || fail "the provenance: $said"
 home=$work/home
+echo "{}" > "$folder/rt-0.2.0.cdx.json"
+refuses "another bill of materials" 1 "the provenance is of another bill of materials" --from "$folder" --verify-provenance
+cp "$folder/rt-0.2.0-linux-x64.tar.zst" "$folder/rt-0.2.0.cdx.json"
+refuses "the archive as the bill of materials" 1 "the provenance is of another bill" --from "$folder" --verify-provenance
+rm "$folder/rt-0.2.0.cdx.json"
+refuses "a release without a bill of materials" 1 "has no \`rt-0.2.0.cdx.json\`" --from "$folder" --verify-provenance
 state "$folder" 0.2.0 "$(printf '0%.0s' {1..64})"
 refuses "the provenance of another archive" 1 "the provenance is of another archive" --from "$folder" --verify-provenance
 sed 's/"sig": "./"sig": "+/' "$folder/rt-0.2.0.intoto.jsonl" > "$work/bad" && mv "$work/bad" "$folder/rt-0.2.0.intoto.jsonl"
