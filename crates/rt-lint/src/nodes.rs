@@ -1,10 +1,13 @@
 //! The pieces of a module the rules look at, gathered in one walk.
 
+use std::collections::HashSet;
+
 use rtc_swc::ast::{
-    ArrowFunctionBody, CatchClause, Class, ClassMember, Constructor, Decl, Expr, Function, Module, ModuleItem, Pat,
-    PropName, Stmt, TsKeywordTypeKind, TsType, TsTypeElement,
+    ArrowFunctionBody, BindingIdent, CatchClause, Class, ClassMember, Constructor, Decl, Expr, Function, Module,
+    ModuleItem, ObjectPatProp, ParamOrTsParamProp, Pat, PropName, Stmt, TsKeywordTypeKind, TsParamPropParam, TsType,
+    TsTypeElement,
 };
-use rtc_swc::common::Span;
+use rtc_swc::common::{BytePos, Span};
 use rtc_syntax::walk::{self, Visit};
 
 /// A variable, a parameter or a field, with its type and its first value.
@@ -40,7 +43,7 @@ pub struct Nodes<'a> {
 impl<'a> Nodes<'a> {
     #[must_use]
     pub fn of(module: &'a Module) -> Self {
-        let mut gather = Gather { nodes: Self::default(), awaits: true };
+        let mut gather = Gather { nodes: Self::default(), awaits: true, named: HashSet::new() };
         let stmts = module.body.iter().filter_map(|item| match item {
             ModuleItem::Stmt(stmt) => Some(stmt),
             ModuleItem::ModuleDecl(_) => None,
@@ -60,6 +63,8 @@ pub fn is_number(ty: &TsType) -> bool {
 struct Gather<'a> {
     nodes: Nodes<'a>,
     awaits: bool,
+    /// Where the names of variables and of parameters that have a slot start.
+    named: HashSet<BytePos>,
 }
 
 impl<'a> Gather<'a> {
@@ -71,6 +76,14 @@ impl<'a> Gather<'a> {
         let outer = std::mem::replace(&mut self.awaits, awaits);
         body(self);
         self.awaits = outer;
+    }
+
+    /// The slot of a variable or a parameter, which the walk reaches twice: with its first value, and by itself.
+    fn variable(&mut self, ident: &'a BindingIdent, init: Option<&'a Expr>) {
+        if self.named.insert(ident.id.span.lo) {
+            let ty = ident.type_ann.as_ref().map(|ann| ann.type_ann.as_ref());
+            self.nodes.slots.push(Slot { name: &ident.id.sym, span: ident.id.span, ty, init });
+        }
     }
 
     fn field(&mut self, key: &'a PropName, ty: Option<&'a TsType>, init: Option<&'a Expr>) {
@@ -109,10 +122,7 @@ impl<'a> Visit<'a> for Gather<'a> {
                 if let Pat::Ident(ident) = &declarator.name
                     && let Some(init) = &declarator.init
                 {
-                    // The walk over the pattern finds the one with a type.
-                    let ty = ident.type_ann.as_ref().map(|ann| ann.type_ann.as_ref());
-                    let slot = Slot { name: &ident.id.sym, span: ident.id.span, ty, init: Some(init) };
-                    self.nodes.slots.push(slot);
+                    self.variable(ident, Some(init));
                 }
             }
         }
@@ -120,16 +130,23 @@ impl<'a> Visit<'a> for Gather<'a> {
     }
 
     fn pat(&mut self, pat: &'a Pat) {
-        if let Pat::Ident(ident) = pat
-            && let Some(ann) = &ident.type_ann
-            && self.nodes.slots.last().is_none_or(|slot| slot.span != ident.id.span)
-        {
-            self.nodes.slots.push(Slot {
-                name: &ident.id.sym,
-                span: ident.id.span,
-                ty: Some(&ann.type_ann),
-                init: None,
-            });
+        match pat {
+            Pat::Ident(ident) if ident.type_ann.is_some() => self.variable(ident, None),
+            Pat::Assign(assign) => {
+                if let Pat::Ident(ident) = assign.left.as_ref() {
+                    self.variable(ident, Some(&assign.right));
+                }
+            }
+            Pat::Object(object) => {
+                for prop in &object.props {
+                    if let ObjectPatProp::Assign(prop) = prop
+                        && let Some(value) = &prop.value
+                    {
+                        self.variable(&prop.key, Some(value));
+                    }
+                }
+            }
+            _ => {}
         }
         walk::walk_pat(self, pat);
     }
@@ -152,6 +169,17 @@ impl<'a> Visit<'a> for Gather<'a> {
 
     fn constructor(&mut self, constructor: &'a Constructor) {
         constructor.body.iter().for_each(|body| self.list(&body.stmts));
+        for param in &constructor.params {
+            let ParamOrTsParamProp::TsParamProp(prop) = param else { continue };
+            match &prop.param {
+                TsParamPropParam::Ident(ident) => self.variable(ident, None),
+                TsParamPropParam::Assign(assign) => {
+                    if let Pat::Ident(ident) = assign.left.as_ref() {
+                        self.variable(ident, Some(&assign.right));
+                    }
+                }
+            }
+        }
         self.within(false, |gather| walk::walk_constructor(gather, constructor));
     }
 
