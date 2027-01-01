@@ -33,6 +33,7 @@ impl Checker {
         let itself = self.types.intern(Type::Instance { generic, args });
         self.types.set_constraint(param, itself);
         self.declared.this_params.insert(generic, param);
+        self.declared.this_types.insert(param);
         param
     }
 
@@ -47,11 +48,11 @@ impl Checker {
     pub(crate) fn without_this(&mut self, ty: TypeId) -> TypeId {
         let mut params = Vec::new();
         self.add_params(ty, &mut params, &mut HashSet::new());
+        params.retain(|param| self.declared.this_types.contains(param));
         if params.is_empty() {
             return ty;
         }
-        let this: HashSet<u32> = self.declared.this_params.values().copied().collect();
-        let of = |param: u32| self.types.constraint(param).filter(|_| this.contains(&param)).map(|ty| (param, ty));
+        let of = |param: u32| Some((param, self.types.constraint(param)?));
         let map: Vec<(u32, TypeId)> = params.into_iter().filter_map(of).collect();
         self.types.substitute(ty, &map)
     }
@@ -201,7 +202,7 @@ impl Checker {
     pub(crate) fn receiver(&mut self, ty: TypeId) -> TypeId {
         let ty = self.types.expand(ty);
         let Type::Param(param) = *self.types.get(ty) else { return ty };
-        let is_this = self.declared.this_params.values().any(|this| *this == param);
+        let is_this = self.declared.this_types.contains(&param);
         match self.types.constraint(param).filter(|_| is_this) {
             Some(itself) => self.opened(itself),
             None => ty,
@@ -211,7 +212,7 @@ impl Checker {
     /// The class or the interface whose `this` type is `ty`; `None` for any other type.
     pub(crate) fn itself_of_this(&self, ty: TypeId) -> Option<TypeId> {
         let Type::Param(param) = self.types.get(ty) else { return None };
-        self.itself_of(ty).filter(|_| self.declared.this_params.values().any(|this| this == param))
+        self.itself_of(ty).filter(|_| self.declared.this_types.contains(param))
     }
 
     /// The class or the interface whose `this` type is `this`.

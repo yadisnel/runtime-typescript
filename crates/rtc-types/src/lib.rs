@@ -649,9 +649,7 @@ fn typed_ir(checker: &mut binder::Checker, modules: Vec<Option<rtc_swc::ast::Mod
         })
         .collect();
     let mut tables = std::mem::take(&mut checker.ir);
-    // Many expressions have the same type.
-    let mut known = HashMap::new();
-    tables.map_types(&mut |ty| *known.entry(ty).or_insert_with(|| checker.without_this(ty)));
+    close_types(checker, &mut tables);
     let symbols = symbol_table(checker);
     let mut function_properties = checker.function_properties();
     for property in &mut function_properties {
@@ -673,6 +671,23 @@ fn typed_ir(checker: &mut binder::Checker, modules: Vec<Option<rtc_swc::ast::Mod
     program.elements = std::mem::take(&mut checker.declared.elements.calls);
     program.library_generics = interfaces_of(checker, lang_classes::interfaces());
     program
+}
+
+/// Leaves the types of `tables` without the `this` types they name. Each one is changed once, in the order of their
+/// numbers and not in that of the tables, which is another one in each check.
+fn close_types(checker: &mut binder::Checker, tables: &mut ir::Tables) {
+    let mut named = std::collections::HashSet::new();
+    tables.map_types(&mut |ty| {
+        named.insert(ty);
+        ty
+    });
+    let mut named: Vec<intern::TypeId> = named.into_iter().collect();
+    named.sort_unstable();
+    let closed = named.into_iter().map(|ty| (ty, checker.without_this(ty)));
+    let changed: HashMap<intern::TypeId, intern::TypeId> = closed.filter(|(ty, closed)| ty != closed).collect();
+    if !changed.is_empty() {
+        tables.map_types(&mut |ty| changed.get(&ty).copied().unwrap_or(ty));
+    }
 }
 
 /// The files that the module `file` imports for more than their types, in the order of its text, after those that its
@@ -720,11 +735,14 @@ fn symbol_table(checker: &mut binder::Checker) -> Vec<ir::SymbolInfo> {
     let symbols = checker.symbols.iter().enumerate();
     let types: Vec<intern::TypeId> =
         symbols.map(|(index, symbol)| held.get(&index).copied().unwrap_or(symbol.ty)).collect();
+    let mut closed: HashMap<intern::TypeId, intern::TypeId> = HashMap::new();
     let types: Vec<intern::TypeId> = types
         .into_iter()
         .map(|ty| {
-            let opened = checker.opened(ty);
-            checker.without_this(opened)
+            *closed.entry(ty).or_insert_with(|| {
+                let opened = checker.opened(ty);
+                checker.without_this(opened)
+            })
         })
         .collect();
     let late: std::collections::HashSet<usize> = checker.declared.late_symbols.iter().cloned().flatten().collect();

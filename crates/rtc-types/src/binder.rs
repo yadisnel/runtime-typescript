@@ -197,6 +197,8 @@ pub(crate) struct DeclaredState {
     pub union_context: Option<TypeId>,
     /// The type parameter that stands for `this` in each class and interface, by its generic.
     pub this_params: HashMap<u32, u32>,
+    /// Those type parameters.
+    pub this_types: HashSet<u32>,
     /// The classes and the interfaces whose members name their `this` type, by the type the program reads.
     pub open_types: HashMap<TypeId, crate::this_types::OpenType>,
     /// The classes with members, their own or inherited, whose type their bodies gave.
