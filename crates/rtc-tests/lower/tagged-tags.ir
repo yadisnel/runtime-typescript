@@ -52,8 +52,8 @@ fn @main.ts#prefixed.@arrow(v0: struct<0>, v1: array<str>, v2: array<str>) -> st
 block0:
     v3 = load_field v0, 0 span(7:32)
     v4 = array_len v1 span(7:47)
-    v5 = cast.array<ptr> v1
-    v6 = load_elem v5, v4
+    v5 = load_elem v1, v4
+    v6 = cast.ptr v5
     v7 = cast.array<str> v6
     v8 = array_len v7 span(7:51)
     v9 = sitof.f64 v8
@@ -128,8 +128,8 @@ block2:
     array_push.barrier v27, v18
     array_push.barrier v27, v19
     v28 = cast.ptr v24
-    v29 = cast.array<ptr> v27
-    array_push.barrier v29, v28
+    v29 = cast.str v28
+    array_push.barrier v27, v29
     v30 = iconst.i64 3
     array_truncate v27, v30
     v31 = cast.ptr v27
@@ -178,8 +178,8 @@ block5:
     array_push.barrier v58, v49
     array_push.barrier v58, v50
     v59 = cast.ptr v55
-    v60 = cast.array<ptr> v58
-    array_push.barrier v60, v59
+    v60 = cast.str v59
+    array_push.barrier v58, v60
     v61 = iconst.i64 3
     array_truncate v58, v61
     v62 = cast.ptr v58
@@ -211,8 +211,8 @@ block8:
     array_push.barrier v76, v68
     array_push.barrier v76, v69
     v77 = cast.ptr v73
-    v78 = cast.array<ptr> v76
-    array_push.barrier v78, v77
+    v78 = cast.str v77
+    array_push.barrier v76, v78
     v79 = iconst.i64 2
     array_truncate v76, v79
     v80 = cast.ptr v76
@@ -271,8 +271,8 @@ block14:
     array_push.barrier v113, v104
     array_push.barrier v113, v105
     v114 = cast.ptr v110
-    v115 = cast.array<ptr> v113
-    array_push.barrier v115, v114
+    v115 = cast.str v114
+    array_push.barrier v113, v115
     v116 = iconst.i64 3
     array_truncate v113, v116
     v117 = cast.ptr v113
@@ -332,8 +332,8 @@ block20:
     v155 = alloc_heap array<str>, v154
     array_push.barrier v155, v149
     v156 = cast.ptr v152
-    v157 = cast.array<ptr> v155
-    array_push.barrier v157, v156
+    v157 = cast.str v156
+    array_push.barrier v155, v157
     v158 = iconst.i64 1
     array_truncate v155, v158
     v159 = cast.ptr v155
@@ -362,8 +362,8 @@ block23:
     v172 = alloc_heap array<str>, v171
     array_push.barrier v172, v166
     v173 = cast.ptr v169
-    v174 = cast.array<ptr> v172
-    array_push.barrier v174, v173
+    v174 = cast.str v173
+    array_push.barrier v172, v174
     v175 = iconst.i64 1
     array_truncate v172, v175
     v176 = cast.ptr v172
@@ -450,8 +450,8 @@ block38:
     v226 = iconst.i8 1
     v227 = call_runtime rt_string_concat(v224, v225, v226)
     v228 = array_len v146 span(26:53)
-    v229 = cast.array<ptr> v146
-    v230 = load_elem v229, v228
+    v229 = load_elem v146, v228
+    v230 = cast.ptr v229
     v231 = cast.array<str> v230
     v232 = fconst.f64 0.0 span(26:56)
     v233 = array_len v231

@@ -531,11 +531,13 @@ fn convert(op: ConvertOp, from: &Type, to: &Type) -> Typed<Type> {
             let closures = matches!((from, to), (Type::Closure(_), Type::Closure(_)));
             // `null`, `undefined`, a string and a symbol are held as pointers too.
             let held = matches!((from, to), (Type::Str | Type::Symbol | Type::Null | Type::Undefined, Type::Ptr));
+            // What a list of strings keeps after its elements.
+            let kept = matches!((from, to), (Type::Ptr, Type::Str));
             // The environment and the address of the code of a closure.
             let parts = matches!((from, to), (Type::Closure(_), Type::Ptr | Type::I64));
             // The bits of an integer, with a sign or without.
             let bits = matches!(widths, (Some(a), Some(b)) if a == b);
-            closures || bits || parts || held || (from.is_object() && to.is_object())
+            closures || bits || parts || held || kept || (from.is_object() && to.is_object())
         }
     };
     ensure(fits, || format!("`{}` does not convert {from} to {to}", op.name()))?;

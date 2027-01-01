@@ -1,7 +1,8 @@
 //! Tagged templates: the call of a tag with the texts of the template and its values.
 //!
 //! The texts are an array that the expression makes the first time it runs, frozen, and gives again every other time. The
-//! array of the texts as written, its `raw`, is in the buffer of the first one, after its last element.
+//! array of the texts as written, its `raw`, is in the buffer of the first one, after its last element. It is held there
+//! as a string: an array seen as one of another element would have its accesses go through the views of the program.
 
 use rtc_analysis::escape::Region;
 use rtc_ir::{Op, Type, Value};
@@ -72,8 +73,9 @@ impl FunctionCx<'_, '_> {
         let raw = self.list_of(&raw);
         self.freeze(raw);
         let texts = self.list_of(&cooked);
-        let (held, any) = (self.cast(raw, &Type::Ptr), self.cast(texts, &Type::array(Type::Ptr)));
-        self.push(any, held);
+        let object = self.cast(raw, &Type::Ptr);
+        let held = self.cast(object, &Type::Str);
+        self.push(texts, held);
         let length = self.int(Type::I64, i64::from(index(template.quasis.len())));
         self.body.effect(Op::ArrayTruncate { array: texts, length });
         self.freeze(texts);
@@ -98,8 +100,8 @@ impl FunctionCx<'_, '_> {
     /// The texts as written of the array `texts`.
     pub fn raw_texts(&mut self, texts: Value) -> Value {
         let length = self.length(texts);
-        let any = self.cast(texts, &Type::array(Type::Ptr));
-        let raw = self.element(any, length, &Type::Ptr);
+        let held = self.element(texts, length, &Type::Str);
+        let raw = self.cast(held, &Type::Ptr);
         self.cast(raw, &Type::array(Type::Str))
     }
 }
