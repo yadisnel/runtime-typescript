@@ -38,6 +38,7 @@ pages.js
   GET /news: /offline of the cache
 assets.js
   asks for /_a/b.2.js
+  does not preload
   of the program:\x20
   rt https://shop.example/ 2: /_a/a.1.css /_a/b.2.js
   GET /about?from=home: of the browser

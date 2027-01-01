@@ -80,6 +80,9 @@ async function activate(): Promise<void> {
     await registration.unregister();
   } else if (rtSite.pages.length > 0) {
     await registration.navigationPreload?.enable();
+  } else {
+    // The worker before this one may have had pages, and nobody takes what the browser would ask for.
+    await registration.navigationPreload?.disable();
   }
 }
 

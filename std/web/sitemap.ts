@@ -145,7 +145,7 @@ export function sitemapFiles(
     xml: `${OPEN}${pages}${CLOSE}`,
   }));
   const places = parts.map(
-    ({ path }) => `<sitemap>${element("loc", new URL(path, site).href)}</sitemap>\n`,
+    ({ path }) => `<sitemap>${element("loc", siteUrl(path, site).href)}</sitemap>\n`,
   );
   const index = `${HEAD}<sitemapindex xmlns="${SPACE}">\n${places.join("")}</sitemapindex>\n`;
   return [{ path: "/sitemap.xml", xml: index }, ...parts];

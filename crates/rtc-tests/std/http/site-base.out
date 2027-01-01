@@ -1,0 +1,8 @@
+<link rel="canonical" href="https://a.example/app/news"><link rel="icon" href="https://a.example/app/_a/icon.1.svg"><meta property="og:type" content="website"><meta property="og:url" content="https://a.example/app/news"><meta property="og:image" content="https://b.example/c.png">
+<meta property="og:type" content="website"><meta property="og:image" content="https://a.example/app/posts/a%20b/opengraph-image.png"><meta property="og:image:type" content="image/png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="https://a.example/app/posts/a%20b/opengraph-image.png">
+https://a.example/app/ https://a.example/app/notes https://a.example/app/post
+https://a.example/app/sitemap-1.xml https://a.example/app/sitemap-2.xml
+User-agent: *
+Disallow: /app/admin
+
+Sitemap: https://a.example/app/sitemap.xml

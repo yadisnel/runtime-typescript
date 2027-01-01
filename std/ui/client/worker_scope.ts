@@ -47,7 +47,7 @@ export declare const caches: {
 export declare const registration: {
   readonly scope: string;
   /** Not in every browser. */
-  readonly navigationPreload?: { enable(): Promise<void> };
+  readonly navigationPreload?: { enable(): Promise<void>; disable(): Promise<void> };
   unregister(): Promise<boolean>;
 };
 export declare const location: { readonly href: string };

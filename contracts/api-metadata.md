@@ -13,7 +13,8 @@ Static metadata of a page or layout: `title` (string or `{ default, template: "%
 - A page or a layout replaces the fields that it gives. `openGraph`, `twitter` and `alternates` are merged field by field.
 - `title.template` is for the titles of the layouts and pages below. The title of its own layout is
   `title.default`. A template below replaces it. A `%s` is the place of the title.
-- A path in `canonical`, `languages`, `images` or `url` becomes a whole URL with the address of the site.
+- A path in `canonical`, `languages`, `images` or `url` becomes a whole URL with the address of the site. It is a path of
+  the program, so it gets `routing.base_path`; a whole URL stays as it is.
 - `alternates.languages` and `other` are of type `HashMap<string, string>`, since their keys are data.
   Their elements go in the order of the names, and so do the languages of a sitemap: a page gives the same text each
   time.
@@ -54,7 +55,7 @@ export default async function sitemap(): Promise<SitemapEntry[]>;
 
 Served at `/sitemap.xml` (and split into sitemap indexes over 50,000 URLs); entries with `url`, `lastModified`, `changeFrequency`, `priority`, `alternates.languages`, `images`.
 
-A `url` may be a path of the site. `lastModified` is a `Date` or a `Timestamp`. With more than 50,000 entries or 50 MB,
+A `url` may be a path of the program, which gets `routing.base_path`. `lastModified` is a `Date` or a `Timestamp`. With more than 50,000 entries or 50 MB,
 `/sitemap.xml` is an index and its parts are `/sitemap-1.xml`, `/sitemap-2.xml` and so on. A `priority` out of 0 to 1
 throws a `RangeError`, and a URL of another site or with more than 2,047 characters a `TypeError`.
 
@@ -65,7 +66,8 @@ export default function robots(): RobotsRules;
 ```
 
 Served at `/robots.txt`. `RobotsRules` has `rules`, each one with `userAgent` (`*` when it has none), `allow`,
-`disallow` and `crawlDelay`, and `sitemap`, with one URL or several. A path starts with `/`, and a rule without paths
+`disallow` and `crawlDelay`, and `sitemap`, with one URL or several, where a path gets `routing.base_path`. The paths of
+the rules go as they are written. A path starts with `/`, and a rule without paths
 allows everything. A name or a path that would start another line throws a `TypeError`.
 
 ### `manifest.ts`
@@ -221,7 +223,7 @@ canonical URL and leaves the others out of its results.
   that give the URL. The exit code is 0 with warnings, and 1 with `--deny-warnings` or `build.deny_warnings`.
 - The URL of a page is the one it has once its metadata are merged with those of its layouts. The pages that take the
   `canonical` of a layout have the same one.
-- A path and a whole URL are compared with the address of `build.site`. A page in the folder of a host has the address of that
+- A path, under `routing.base_path`, and a whole URL are compared with the address of `build.site`. A page in the folder of a host has the address of that
   host.
 - A URL that is known only while the program runs is not compared: one made with `ctx`, or metadata that come from another
   module.

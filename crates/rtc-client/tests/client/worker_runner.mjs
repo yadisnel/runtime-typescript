@@ -56,7 +56,10 @@ function started(file) {
   const listeners = {};
   const registration = {
     scope: `${ORIGIN}/`,
-    navigationPreload: { enable: async () => console.log("  preloads") },
+    navigationPreload: {
+      enable: async () => console.log("  preloads"),
+      disable: async () => console.log("  does not preload"),
+    },
     unregister: async () => console.log("  goes away"),
   };
   runInNewContext(readFileSync(file, "utf8"), {

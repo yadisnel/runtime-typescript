@@ -7,6 +7,7 @@ import { HttpError } from "../web/http_error.ts";
 import { MANIFEST_TYPE, manifestText, type WebAppManifest } from "../web/manifest.ts";
 import type { Metadata } from "../web/metadata.ts";
 import { type RobotsRules, robotsText } from "../web/robots.ts";
+import { siteUrl } from "../web/site_url.ts";
 import { type SitemapEntry, sitemapFiles } from "../web/sitemap.ts";
 
 const NOT_FOUND = 404;
@@ -31,7 +32,7 @@ export interface TextPage {
 }
 
 function withPages(entries: SitemapEntry[], pages: readonly TextPage[], site: URL): SitemapEntry[] {
-  const pathOf = (url: string) => new URL(url, site).pathname;
+  const pathOf = (url: string) => siteUrl(url, site).pathname;
   const given = new Set(entries.map(({ url }) => pathOf(url)));
   const others = pages.filter(({ path, metadata }) =>
     metadata?.robots?.index !== false && !given.has(pathOf(path)));

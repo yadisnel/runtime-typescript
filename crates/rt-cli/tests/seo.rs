@@ -111,6 +111,15 @@ fn a_path_and_a_whole_url_are_of_the_site() {
 }
 
 #[test]
+fn a_path_is_under_the_base_path_of_the_site() {
+    let settings = "[build]\nsite = \"https://shop.example\"\n[routing]\nbase_path = \"/app\"\n";
+    let routes = |whole: &str| [("a.tsx", canonical("/shop")), ("b.tsx", canonical(whole))];
+    let ran = site(settings, &routes("https://shop.example/app/shop")).rt(COMMAND);
+    assert_eq!(told(&ran).len(), 1, "{}", ran.err);
+    assert_different(settings, &routes("https://shop.example/shop"));
+}
+
+#[test]
 fn a_page_of_a_host_has_the_address_of_its_host() {
     let of_host = "(host=admin.example.com)/users.tsx";
     let hosts = "[routing]\nhosts = [\"admin.example.com\"]\n";

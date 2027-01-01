@@ -14,6 +14,9 @@ use crate::linted::of_project;
 use crate::project::{Project, ProjectError};
 
 const ROUTES: &str = "src/routes/";
+const BASE: &str = "routing.base_path";
+/// The folder of the assets, whose addresses have the base path already.
+const ASSETS: &str = "/_a/";
 /// The files of a folder whose metadata its pages have, from the outside in.
 const AROUND: [&str; 2] = ["_layout.tsx", "_template.tsx"];
 /// The site of a project that does not say its own. Nobody can have this name.
@@ -46,6 +49,7 @@ pub fn findings(
         sources.iter().filter_map(|file| Some((file.path, canonicals.get(&file.source)?))).collect();
     let site = project.manifest.text(SITE);
     let site = if site.is_empty() { NO_SITE } else { site };
+    let base = project.manifest.text(BASE).trim_end_matches('/');
     let mut pages: BTreeMap<String, Vec<Page<'_>>> = BTreeMap::new();
     let mut seen = HashSet::new();
     for route in routes.iter().filter(|route| route.kind == EntryKind::Page) {
@@ -54,7 +58,7 @@ pub fn findings(
             continue;
         }
         let Some((text, span)) = of_page(&said, &route.file) else { continue };
-        if let Some(url) = whole(text, route, site) {
+        if let Some(url) = whole(&placed(text, base), route, site) {
             pages.entry(url).or_default().push(Page { route: shown(route), text, span });
         }
     }
@@ -72,6 +76,13 @@ fn of_page<'a>(said: &HashMap<&str, &'a Canonical>, file: &str) -> Option<(&'a s
         Canonical::Is(text, span) => Some((text, *span)),
         Canonical::Nothing | Canonical::Unknown => None,
     }
+}
+
+/// `text` as the browser sees it, under `base` when it is a path of the program.
+fn placed(text: &str, base: &str) -> String {
+    let is_path = text.starts_with('/') && !text[1..].starts_with(['/', '\\']);
+    let is_placed = text.strip_prefix(base).is_some_and(|rest| rest.starts_with(ASSETS));
+    if is_path && !is_placed { format!("{base}{text}") } else { text.to_owned() }
 }
 
 /// `text` as a whole URL, from the address of the host of its page or from that of the site.
