@@ -2,7 +2,7 @@
 //! `lint::metric-cardinality`.
 
 use rtc_diag::{Code, Diagnostic};
-use rtc_swc::ast::{CallExpr, Callee, Expr, Lit, Prop, PropOrSpread};
+use rtc_swc::ast::{BinaryOp, CallExpr, Callee, Expr, Lit, Prop, PropOrSpread};
 use rtc_swc::common::Spanned;
 use rtc_syntax::walk::{self, Visit};
 
@@ -114,6 +114,11 @@ fn brings_request(module: &Module<'_>, expr: &Expr) -> bool {
     search.found
 }
 
+const fn is_comparison(op: BinaryOp) -> bool {
+    use BinaryOp::{EqEq, EqEqEq, Gt, GtEq, In, InstanceOf, Lt, LtEq, NotEq, NotEqEq};
+    matches!(op, EqEq | EqEqEq | Gt | GtEq | In | InstanceOf | Lt | LtEq | NotEq | NotEqEq)
+}
+
 struct Search<'m, 'a> {
     module: &'m Module<'a>,
     found: bool,
@@ -129,7 +134,7 @@ impl<'e> Visit<'e> for Search<'_, '_> {
                 }
             }
             // A comparison gives one of two values, and the method is one of a few.
-            Expr::Bin(binary) if binary.op.precedence() <= rtc_swc::ast::BinaryOp::In.precedence() => {}
+            Expr::Bin(binary) if is_comparison(binary.op) => {}
             Expr::Cond(cond) => {
                 self.expr(&cond.cons);
                 self.expr(&cond.alt);
