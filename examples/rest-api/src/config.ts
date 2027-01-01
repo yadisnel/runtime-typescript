@@ -1,10 +1,10 @@
 // The settings of the API. They come from the environment.
 import { config, defineConfig } from "rt:config";
-import type { Url } from "rt:validate";
+import type { Pattern } from "rt:validate";
 
 interface Settings {
   /** Where the PostgreSQL with the books is. */
-  database: string & Url;
+  database: string & Pattern<"^postgres(ql)?://">;
 }
 
 defineConfig<Settings>({
