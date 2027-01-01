@@ -11,6 +11,11 @@ const TOO_DEEP = '"[...]"';
 const MAX_DEPTH = 16;
 
 /** What is written of a value whose code failed when it was asked for it. */
+/** A text that the program did not write as one, in quotes. */
+function quoted(text: string): string {
+  return JSON.stringify(masked(text));
+}
+
 function failed(error: unknown): string {
   return `[${error instanceof Error ? `${error.name}: ${error.message}` : "error"}]`;
 }
@@ -51,7 +56,7 @@ export class ValueWriter {
   value(value: unknown): string {
     const held = value;
     if (typeof value === "string") {
-      return JSON.stringify(masked(value));
+      return quoted(value);
     }
     if (typeof value === "number") {
       // An integer of 64 bits may have digits that a `number` does not.
@@ -63,7 +68,7 @@ export class ValueWriter {
     if (typeof value === "object") {
       return this.#object(value);
     }
-    return typeof value === "function" ? '"[function]"' : JSON.stringify(String(value));
+    return typeof value === "function" ? '"[function]"' : quoted(String(value));
   }
 
   #object(value: object): string {
@@ -77,7 +82,7 @@ export class ValueWriter {
     try {
       return this.#held(value);
     } catch (error) {
-      return JSON.stringify(failed(error));
+      return quoted(failed(error));
     } finally {
       this.#open.pop();
     }
@@ -106,7 +111,7 @@ export class ValueWriter {
       return this.#fields(keys, [...value.values()]);
     }
     if (value instanceof RegExp) {
-      return JSON.stringify(String(value));
+      return quoted(String(value));
     }
     const given = toJsonValue(value, "");
     if (given !== value) {
@@ -121,7 +126,7 @@ export class ValueWriter {
     for (const [at, name] of names.entries()) {
       const value = values[at];
       if (value !== undefined) {
-        parts.push(`${JSON.stringify(name)}:${this.field(name, value)}`);
+        parts.push(`${quoted(name)}:${this.field(name, value)}`);
       }
     }
     return `{${parts.join(",")}}`;

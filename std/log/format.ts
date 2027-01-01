@@ -46,6 +46,18 @@ const YELLOW = "\u{1b}[33m";
 const GREEN = "\u{1b}[32m";
 
 /** An entry as a line of JSON. */
+/** The name of a field in JSON, which is that of nothing else in `entry`. */
+function keyOf(name: string, entry: Entry): string {
+  if (!OWN.has(name)) {
+    return JSON.stringify(masked(name));
+  }
+  let key = `${name}_`;
+  while (entry.names.includes(key)) {
+    key += "_";
+  }
+  return JSON.stringify(key);
+}
+
 function json(entry: Entry, writer: ValueWriter): string {
   let line = `{"time":"${entry.time}","level":"${levelAt(entry.level)}","msg":${JSON.stringify(entry.message)}`;
   line += `,"module":${JSON.stringify(entry.module)},"core":${entry.core}`;
@@ -58,7 +70,7 @@ function json(entry: Entry, writer: ValueWriter): string {
   for (const [at, name] of entry.names.entries()) {
     const value = entry.values[at];
     if (value !== undefined) {
-      line += `,${JSON.stringify(OWN.has(name) ? `${name}_` : name)}:${writer.field(name, value)}`;
+      line += `,${keyOf(name, entry)}:${writer.field(name, value)}`;
     }
   }
   return `${line}}\n`;
@@ -89,7 +101,8 @@ function oneLine(message: string): string {
 }
 
 function pair(name: string, value: string): string {
-  return ` ${isWord(name) ? name : JSON.stringify(name)}=${value}`;
+  const shown = masked(name);
+  return ` ${isWord(shown) ? shown : JSON.stringify(shown)}=${value}`;
 }
 
 /** An entry as a line of words. */
