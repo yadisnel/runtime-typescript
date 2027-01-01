@@ -78,7 +78,7 @@ let under = "";
 /** Counts the changes of page: one that starts ends the ones before. */
 let turn = 0;
 let announcer: DomElement | null = null;
-/** What the storage does not take. */
+/** The same, for a browser that gives the page no storage. */
 const known = new Map<string, string>();
 
 function without(hash: string): string {
@@ -92,11 +92,12 @@ function placeNow(): string {
 
 /** Remembers where the page is scrolled to. */
 function keep(): void {
+  const place = placeNow();
+  known.set(entry, place);
   try {
-    sessionStorage.setItem(PLACES + entry, placeNow());
-    known.delete(entry);
+    sessionStorage.setItem(PLACES + entry, place);
   } catch {
-    known.set(entry, placeNow());
+    // It is in `known`.
   }
 }
 
@@ -121,20 +122,27 @@ function targetOf({ hash }: URL): DomElement | null {
   }
 }
 
-function isOver(): boolean {
-  return (history.state as Entry | null)?.over === true;
+/** The address of the browser. */
+function here(): URL {
+  return new URL(location.href);
 }
 
-/** The key of the entry on the screen, which it has already after the page was loaded again. */
-function keyOf(): string | undefined {
-  return (history.state as Entry | null)?.rt;
+/** What the history has of the entry on the screen. */
+function stateOf(): Entry | null {
+  return history.state as Entry | null;
 }
 
-/** Gives the entry on the screen a key; whether it had one. */
-function named(): boolean {
-  const key = keyOf();
+/** Whether the page on the screen is that of its address, and intercepts no other one. */
+function isPlain(): boolean {
+  return stateOf()?.over !== true;
+}
+
+/** Gives the entry on the screen a key, unless it has one; whether it had it. A page that is `loaded` is always that of
+ * its address. */
+function named(loaded: boolean): boolean {
+  const key = stateOf()?.rt;
   entry = key ?? crypto.randomUUID();
-  if (key === undefined) {
+  if (loaded || key === undefined) {
     history.replaceState({ rt: entry }, "", location.href);
   }
   return key !== undefined;
@@ -173,10 +181,8 @@ function load(to: URL, how: Change["history"]): void {
   if (how === "none") {
     // The address is there already.
     location.reload();
-  } else if (how === "replace") {
-    location.replace(to.href);
   } else {
-    location.assign(to.href);
+    location[how === "replace" ? how : "assign"](to.href);
   }
 }
 
@@ -300,22 +306,20 @@ async function go(follow: Follow): Promise<void> {
 function moved(): void {
   // The entry is another one already, and the page is still where it was.
   if (without(location.href) === shown) {
-    if (named()) {
-      scroll(new URL(location.href), "restore");
+    if (named(false)) {
+      scroll(here(), "restore");
     }
     return;
   }
   keep();
-  named();
-  const change = { history: "none", scroll: "restore", isPlain: !isOver() } as const;
-  visit(new URL(location.href), change).catch(reportError);
+  named(false);
+  const change = { history: "none", scroll: "restore", isPlain: isPlain() } as const;
+  visit(here(), change).catch(reportError);
 }
 
 /** Follows the links of the page. */
 export function start(): void {
-  // A page that is loaded is always that of the address.
-  entry = keyOf() ?? crypto.randomUUID();
-  history.replaceState({ rt: entry }, "", location.href);
+  named(true);
   shown = without(location.href);
   under = shown;
   document.addEventListener("click", clicked);
@@ -340,7 +344,7 @@ export async function refresh(): Promise<void> {
   if (slot !== "") {
     await visit(new URL(under), { ...change, isPlain: true });
   }
-  await visit(new URL(location.href), { ...change, isPlain: !isOver() });
+  await visit(here(), { ...change, isPlain: isPlain() });
 }
 
 export interface Router {

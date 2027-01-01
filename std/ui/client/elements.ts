@@ -216,13 +216,13 @@ function take(to: Place, value: Element): void {
 }
 
 /** Leaves what the server wrote for a value that the browser has to wait for; the comment that ends it. */
-function pass(to: Place): DomNode {
+function pass(to: Place): DomText {
   let depth = 0;
   for (let node = to.next; node !== null; node = node.nextSibling) {
     const data = node.nodeType === COMMENT ? (node as DomText).data : "";
     if (data === END && depth === 0) {
       to.next = node.nextSibling;
-      return node;
+      return node as DomText;
     }
     depth += data === START ? 1 : data === END ? -1 : 0;
   }
