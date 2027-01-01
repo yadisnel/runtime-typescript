@@ -79,7 +79,8 @@ form names; `Field` adds that one for `type="password"`.
 call(ctx: Ctx, input: I | FormData): Promise<ActionResult<O>>;
 ```
 
-Calls it in the server, without a request.
+Calls it in the server, without a request. A `FormData` is checked as the one of a browser, and what is wrong in it is in
+the result. An object is taken as its type says: `validate` of `rt:validate` checks one that comes from outside.
 
 ### `FormAction.prototype.resultOf`
 
