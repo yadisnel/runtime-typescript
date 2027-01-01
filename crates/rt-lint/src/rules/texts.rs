@@ -145,8 +145,7 @@ fn is_of_the_compiler(module: &Module<'_>, ty: TypeId) -> bool {
 }
 
 /// The first type among those a value of `ty` may have that is an object without a text of its own. A type that says
-/// nothing of the value, such as `unknown`, `object` or `{}`, is
-/// none.
+/// nothing of the value, such as `unknown`, `object` or `{}`, is none.
 fn textless(module: &Module<'_>, ty: TypeId, how: How, within: Option<&Within<'_>>, steps: usize) -> Option<TypeId> {
     let steps = steps.checked_sub(1)?;
     let types = &module.program.types;

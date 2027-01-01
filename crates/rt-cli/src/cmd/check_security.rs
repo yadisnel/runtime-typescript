@@ -100,8 +100,8 @@ fn places(member: &Member, threads: Threads) -> Result<String, ProjectError> {
     Ok(out)
 }
 
-/// The settings of the projects with their native code and the places that the rules find, each one under its path when the command chose among the members
-/// of a workspace.
+/// The settings of the projects with their native code and the places that the rules find, each one under its path when
+/// the command chose among the members of a workspace.
 pub(super) fn listed(invocation: &Invocation, members: &[Member]) -> Result<Output, ProjectError> {
     if let Some(other) = ["--format", "--graph", "--boundaries"].into_iter().find(|name| invocation.has(name)) {
         let message = format!("`--security` does not go with `{other}`");
