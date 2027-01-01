@@ -1,7 +1,7 @@
 //! The graph of a function once nothing more is added to it. What its callers ask changes only how long values live,
 //! so the nodes and what holds what are read once and each question starts from the same floors.
 
-use crate::escape::graph::{Graph, Life, Var, Ways};
+use crate::escape::graph::{Graph, Life, Var};
 
 /// The nodes of a [`Graph`] that no longer changes.
 #[derive(Clone, Debug, Default)]
@@ -24,11 +24,8 @@ impl Settled {
         let nodes: Vec<Var> = (0..graph.len()).map(|var| graph.find(var)).collect();
         let mut held = vec![Vec::new(); nodes.len()];
         for var in nodes.iter().enumerate().filter(|(var, node)| var == *node).map(|(var, _)| var) {
-            for holder in graph.outward(var, Ways::Held) {
-                held[holder].push((var, true));
-            }
-            for holder in graph.outward(var, Ways::HeldWhole) {
-                held[holder].push((var, false));
+            for (holder, is_bare) in graph.asking(var) {
+                held[holder].push((var, is_bare));
             }
         }
         for vars in &mut held {

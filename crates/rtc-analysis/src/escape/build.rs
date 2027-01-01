@@ -7,6 +7,7 @@ mod calls;
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::escape::forms::{Form, Forms};
+use crate::escape::graph::targets::Set;
 use crate::escape::graph::{Graph, Holder, Label, Level, Place, Reason, Target, Var, Ways};
 use crate::escape::ops::{AllocationKind, Argument, CallOp, CalleeOp, Flow, Join, Member, Op};
 use crate::escape::rests::rest_position;
@@ -139,6 +140,9 @@ struct Builder<'m, 'p> {
     bound: BTreeSet<FunctionId>,
     /// What each call already runs.
     done: BTreeSet<(usize, Target)>,
+    /// What each value that is called was the last time that its call was read, by the index of the call, and how many
+    /// functions of others the call follows. None when they are too many: they may only be more.
+    called: BTreeMap<(usize, Var), Option<(Set, usize)>>,
     /// What [`Self::known`] was the last time that each call was read, by its index.
     read: Vec<usize>,
     changed: bool,
@@ -165,6 +169,7 @@ pub fn build<'m>(
         made: BTreeMap::new(),
         bound: BTreeSet::new(),
         done: BTreeSet::new(),
+        called: BTreeMap::new(),
         read: Vec::new(),
         changed: true,
     };
@@ -313,12 +318,16 @@ impl Builder<'_, '_> {
                     }
                 }
                 CalleeOp::Value(var) => {
-                    let targets = self.built.graph.targets(*var);
+                    let called = self.called.entry((index, *var)).or_insert_with(|| Some(Default::default()));
+                    let Some((mut read, followed)) = called.take() else { continue };
+                    let targets = self.built.graph.targets_besides(*var, &mut read);
                     let is_followed = |target: &&Target| matches!(target, Target::Made(_));
-                    if targets.iter().filter(is_followed).count() > self.most {
+                    let followed = followed + targets.iter().filter(is_followed).count();
+                    if followed > self.most {
                         self.run(index, call, Some(*var), Target::Unknown);
                         continue;
                     }
+                    self.called.insert((index, *var), Some((read, followed)));
                     for target in targets {
                         // The server names the function that only it calls, so no call of a value runs that one.
                         let served = &self.following.served;

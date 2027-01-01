@@ -2,7 +2,7 @@
 //! or what an object holds; its level is how long the values in it must live. A flow `a -> b` makes the values of
 //! `a` live as long as `b` asks, and since both may then name one object, what they hold is one node.
 
-mod targets;
+pub mod targets;
 
 use std::collections::BTreeSet;
 
@@ -473,6 +473,14 @@ impl Graph {
         flows.chain(other.map(|v| self.find(*v)))
     }
 
+    /// The nodes that ask the values of `var` to live as long as theirs, each with whether it asks that only of those
+    /// that hold nothing.
+    pub(super) fn asking(&self, var: Var) -> impl Iterator<Item = (Var, bool)> + '_ {
+        let node = &self.nodes[var];
+        let flows = node.flows.iter().map(|v| self.find(*v)).map(|v| (v, self.nodes[v].is_bare));
+        flows.chain(node.held_by.iter().chain(&node.holders).map(|v| (self.find(*v), false)))
+    }
+
     /// Whether an object or a closure may hold the values of `var`. A result that no code reads holds none of them: it
     /// is one more name for them.
     pub fn is_held(&self, var: Var) -> bool {
@@ -505,6 +513,31 @@ impl Graph {
             }
         }
         seen
+    }
+
+    /// Which of `starts`, by position, reach each node along `ways`. One walk carries all of them, and only a node that
+    /// got a new one goes on.
+    #[must_use]
+    pub fn reached_from(&self, starts: &[Var], ways: Ways) -> Vec<Set> {
+        let mut reached = vec![Set::default(); self.nodes.len()];
+        let mut pending = BTreeSet::new();
+        for (position, start) in starts.iter().enumerate() {
+            for next in self.outward(self.find(*start), ways) {
+                if reached[next].insert(position) {
+                    pending.insert(next);
+                }
+            }
+        }
+        while let Some(current) = pending.pop_first() {
+            let of_current = std::mem::take(&mut reached[current]);
+            for next in self.outward(current, ways).filter(|next| *next != current) {
+                if reached[next].join(&of_current) {
+                    pending.insert(next);
+                }
+            }
+            reached[current] = of_current;
+        }
+        reached
     }
 }
 

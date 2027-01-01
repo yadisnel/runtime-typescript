@@ -23,13 +23,19 @@ impl Numbered {
     }
 }
 
-/// Some of the targets of a graph.
+/// Some numbers, as those of the targets of a graph.
 #[derive(Clone, Debug, Default)]
-pub(super) struct Set(Vec<u64>);
+pub struct Set(Vec<u64>);
 
 impl Set {
-    /// Adds the target `number`; whether it was new.
-    fn insert(&mut self, number: usize) -> bool {
+    /// Whether `number` is one of them.
+    #[must_use]
+    pub fn contains(&self, number: usize) -> bool {
+        self.0.get(number / 64).is_some_and(|word| word >> (number % 64) & 1 == 1)
+    }
+
+    /// Adds `number`; whether it was new.
+    pub(super) fn insert(&mut self, number: usize) -> bool {
         let (word, bit) = (number / 64, 1 << (number % 64));
         if self.0.len() <= word {
             self.0.resize(word + 1, 0);
@@ -93,6 +99,16 @@ impl Graph {
         targets
     }
 
+    /// The same without those of `read`, which has all of them then.
+    pub fn targets_besides(&self, var: Var, read: &mut Set) -> Vec<Target> {
+        let set = &self.nodes[self.find(var)].targets;
+        let new = set.numbers().filter(|number| !read.contains(*number));
+        let mut targets: Vec<Target> = new.map(|number| self.numbered.all[number]).collect();
+        read.join(set);
+        targets.sort_unstable();
+        targets
+    }
+
     /// How many functions the value of `var` may be.
     pub fn count_targets(&self, var: Var) -> usize {
         self.nodes[self.find(var)].targets.len()
@@ -132,6 +148,8 @@ impl Graph {
 
 #[cfg(test)]
 mod tests {
+    use crate::escape::graph::Ways;
+
     use super::*;
 
     /// More than the bits of a word.
@@ -149,6 +167,30 @@ mod tests {
         graph.spread_targets();
         assert!(!graph.target(text, Target::Unknown));
         assert_eq!([thrown, text, shown, direct].map(|var| graph.count_targets(var)), [1, 0, 0, 1]);
+    }
+
+    #[test]
+    fn one_walk_finds_what_a_walk_from_each_node_does() {
+        let mut graph = Graph::default();
+        let vars: Vec<Var> = (0..MANY).map(|_| graph.node()).collect();
+        for at in 0..MANY {
+            graph.flow(vars[at], vars[(at * 7 + 3) % MANY]);
+            if at % 5 == 0 {
+                graph.hold(vars[at], vars[(at * 11 + 1) % MANY]);
+            }
+            if at % 9 == 0 {
+                graph.flow_bare(vars[at], vars[(at * 13 + 2) % MANY]);
+            }
+        }
+        for ways in [Ways::Flows, Ways::Held, Ways::HeldWhole] {
+            let together = graph.reached_from(&vars, ways);
+            for (position, start) in vars.iter().enumerate() {
+                let alone = graph.reached(*start, ways);
+                for (to, is_reached) in alone.iter().enumerate().filter(|(to, _)| *to != graph.find(*start)) {
+                    assert_eq!(together[to].contains(position), *is_reached, "{ways:?} {start} {to}");
+                }
+            }
+        }
     }
 
     #[test]

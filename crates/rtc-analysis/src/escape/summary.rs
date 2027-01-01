@@ -2,6 +2,7 @@
 //! captures, its result) reach each other and how long each must live, its own variables left out.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 use crate::escape::build::{Built, Called, Given};
 use crate::escape::graph::{Graph, Label, Life, Place, Target, Var, Ways};
@@ -19,7 +20,7 @@ pub struct Summary {
     /// to some.
     holds: Vec<(usize, usize, bool)>,
     /// What the value of each place may be when it is called, besides what the callers give.
-    targets: Vec<BTreeSet<Target>>,
+    targets: Vec<Arc<BTreeSet<Target>>>,
     /// The function values of its places it calls, with what it gives them.
     callbacks: Vec<(Called, Given)>,
 }
@@ -42,25 +43,34 @@ impl Summary {
         // Many places have the same node: the values of each go to the next one and those of the last to the first, and
         // only the first says where else they go.
         let mut same: BTreeMap<Var, Vec<usize>> = BTreeMap::new();
+        let (mut targets, none) = (BTreeMap::new(), Arc::default());
         for (index, (place, var, _)) in nodes.iter().enumerate() {
             summary.places.push(*place);
             summary.floors.push(levels[*var]);
-            summary.targets.push(if place.is_own() { BTreeSet::new() } else { outside(&graph.targets(*var)) });
+            let of_node = || Arc::new(outside(&graph.targets(*var)));
+            summary.targets.push(if place.is_own() {
+                Arc::clone(&none)
+            } else {
+                Arc::clone(targets.entry(*var).or_insert_with(of_node))
+            });
             same.entry(*var).or_default().push(index);
         }
-        for (var, places) in &same {
+        let starts: Vec<Var> = same.keys().copied().collect();
+        let [flows, held, whole] =
+            [Ways::Flows, Ways::Held, Ways::HeldWhole].map(|ways| graph.reached_from(&starts, ways));
+        for (start, (var, places)) in same.iter().enumerate() {
             let next = places.iter().cycle().skip(1);
             summary.flows.extend(places.iter().zip(next).filter(|(a, b)| a != b).map(|(a, b)| (*a, *b, true)));
-            let [flows, held, whole] = [Ways::Flows, Ways::Held, Ways::HeldWhole].map(|ways| graph.reached(*var, ways));
             for (to, others) in same.iter().filter(|(to, _)| *to != var) {
                 let (from, to_place) = (places[0], others[0]);
                 let is_alias = nodes[from].2 == nodes[to_place].2;
-                if flows[*to] {
+                let [flows, held, is_whole] = [&flows, &held, &whole].map(|reached| reached[*to].contains(start));
+                if flows {
                     summary.flows.push((from, to_place, is_alias));
                 }
                 // A flow of a text asks nothing of the rest, which the same place may hold too.
-                if held[*to] && !(flows[*to] && (is_alias || !whole[*to])) {
-                    summary.holds.push((from, to_place, whole[*to]));
+                if held && !(flows && (is_alias || !is_whole)) {
+                    summary.holds.push((from, to_place, is_whole));
                 }
             }
         }
@@ -83,7 +93,7 @@ impl Summary {
         let node = |index: usize| of_places[index];
         for (index, life) in self.floors.iter().enumerate() {
             graph.raise_to(node(index), *life);
-            for target in &self.targets[index] {
+            for target in self.targets[index].iter() {
                 graph.target(node(index), *target);
             }
         }
