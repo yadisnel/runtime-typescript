@@ -51,6 +51,7 @@ impl Checker {
             self.record_any(expr, source, target);
         }
         self.record_function_value(expr, source, target);
+        self.pass_declared(expr, target);
         target
     }
 
