@@ -1,7 +1,7 @@
 //! DEFLATE canonical Huffman codes: two-level decoding tables and length-limited construction for
 //! the compressor.
 
-/// Bits of the decoding table's first level.
+/// The most bits of the decoding table's first level.
 pub(crate) const FAST_BITS: u32 = 10;
 /// Maximum length of a DEFLATE code.
 pub(crate) const MAX_BITS: usize = 15;
@@ -10,6 +10,8 @@ pub(crate) const MAX_BITS: usize = 15;
 /// longer than `FAST_BITS` (second level) or does not exist.
 #[derive(Clone, Debug)]
 pub(crate) struct Decoder {
+    /// As many entries as the longest code needs, up to `FAST_BITS`: a block of a few bytes has its
+    /// own tables, and large ones would take longer than what they decode.
     fast: Vec<u32>,
     /// Second level, as in `puff`: how many codes there are of each length and the symbols in
     /// canonical order.
@@ -69,7 +71,7 @@ impl Decoder {
             offs[len + 1] = offs[len] + count[len];
         }
         let mut symbols = vec![0u16; total as usize];
-        let mut fast = vec![0u32; 1 << FAST_BITS];
+        let mut fast = vec![0u32; 1 << max.min(FAST_BITS as usize)];
         for (sym, &l) in lengths.iter().enumerate() {
             if l == 0 {
                 continue;
@@ -82,10 +84,8 @@ impl Decoder {
             if l <= FAST_BITS {
                 let r = reverse(c, l);
                 let entry = sym as u32 | (l << 16);
-                let mut i = r;
-                while i < (1 << FAST_BITS) {
-                    fast[i as usize] = entry;
-                    i += 1 << l;
+                for slot in fast.iter_mut().skip(r as usize).step_by(1 << l) {
+                    *slot = entry;
                 }
             }
         }
@@ -97,7 +97,9 @@ impl Decoder {
     /// not exist.
     #[inline]
     pub(crate) fn decode(&self, bits: u64, avail: u32) -> Result<Option<(u16, u32)>, ()> {
-        let e = self.fast[(bits & ((1 << FAST_BITS) - 1)) as usize];
+        let [b0, b1, ..] = bits.to_le_bytes();
+        // The length is a power of two.
+        let e = self.fast[usize::from(u16::from_le_bytes([b0, b1])) & (self.fast.len() - 1)];
         if e != 0 {
             let len = e >> 16;
             let [lo, hi, ..] = e.to_le_bytes();
@@ -229,6 +231,18 @@ mod tests {
         assert!(Decoder::new(&[0, 0]).is_ok(), "no codes");
         let d = Decoder::new(&[0, 0]).expect("new succeeds");
         assert_eq!(d.decode(0, 64), Err(()));
+    }
+
+    #[test]
+    fn a_table_is_no_longer_than_its_codes_need() {
+        let mut long: Vec<u8> = (1..=15).collect();
+        long.push(15);
+        for (lengths, entries) in
+            [(&[0, 0][..], 1), (&[1], 2), (&[1, 1], 2), (&[1, 2, 3, 3], 8), (&long, 1 << FAST_BITS)]
+        {
+            let table = Decoder::new(lengths).expect("a table");
+            assert_eq!(table.fast.len(), entries, "{lengths:?}");
+        }
     }
 
     #[test]
