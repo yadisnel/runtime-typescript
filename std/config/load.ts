@@ -118,7 +118,9 @@ function jsonOf(leaf: Leaf, text: string): string {
 /** A text that is JSON as it is, and any other one as a string. */
 function literalOf(text: string): string {
   try {
-    return JSON.stringify(JSON.parse(text));
+    JSON.parse(text);
+    // As it was written: a number of 64 bits has digits that the value has not.
+    return text.trim();
   } catch {
     return JSON.stringify(text);
   }
@@ -127,6 +129,21 @@ function literalOf(text: string): string {
 /** What a person sees of a value in JSON: a text without its quotes. */
 function plain(json: string): string {
   return json.startsWith('"') ? textOf(json) : json;
+}
+
+/** Takes each text and each number of a secret out of the log: one of a list is a secret too. */
+function hide(json: string): void {
+  if (isObject(json)) {
+    for (const value of fieldsOf(json).values()) {
+      hide(value);
+    }
+  } else if (json.startsWith("[")) {
+    for (const part of partsOf(json)) {
+      hide(part);
+    }
+  } else if (json !== "true" && json !== "false" && json !== "null") {
+    remember(plain(json));
+  }
 }
 
 /** The JSON of a setting, or `undefined` when nothing gives it; `tables` has what each file says of it. */
@@ -141,13 +158,16 @@ function leafJson(
   const json = text === undefined ? written : jsonOf(leaf, text);
   if (json === undefined) {
     if (leaf.isSecret && leaf.usual !== undefined) {
-      remember(plain(leaf.usual));
+      hide(leaf.usual);
     }
     return leaf.usual;
   }
   reading.given.set(pointer, text === undefined ? json : JSON.stringify(text));
   if (leaf.isSecret) {
-    remember(text ?? plain(json));
+    hide(json);
+    if (text !== undefined) {
+      remember(text);
+    }
   }
   return json;
 }

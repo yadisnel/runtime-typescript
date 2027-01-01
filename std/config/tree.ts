@@ -1,5 +1,5 @@
-// The parts of a JSON text without white space, as `JSON.stringify` and the reader of the settings file write it. The names
-// of the settings are of the application, so no type of this module has them, and their values stay in JSON.
+// The parts of a JSON text that starts at its first sign. The names of the settings are of the application, so no type of this
+// module has them, and their values stay in JSON.
 
 import { validate } from "rt:validate";
 
@@ -24,12 +24,13 @@ export function partsOf(json: string): string[] {
     } else if (char === "}" || char === "]") {
       depth -= 1;
     } else if (char === "," && depth === 0) {
-      parts.push(json.slice(start, at));
+      parts.push(json.slice(start, at).trim());
       start = at + 1;
     }
   }
-  if (json.length > 2) {
-    parts.push(json.slice(start, -1));
+  const last = json.slice(start, -1).trim();
+  if (last !== "") {
+    parts.push(last);
   }
   return parts;
 }
@@ -55,7 +56,7 @@ export function fieldsOf(json: string): Map<string, string> {
   }
   return new Map(partsOf(json).map((part): [string, string] => {
     const end = endOfText(part);
-    return [textOf(part.slice(0, end)), part.slice(end + 1)];
+    return [textOf(part.slice(0, end)), part.slice(part.indexOf(":", end) + 1).trimStart()];
   }));
 }
 
