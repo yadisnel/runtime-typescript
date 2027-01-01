@@ -7,3 +7,4 @@ number string
 function 1 function
 count 2 0
 first,second first,a;second,2
+function true true

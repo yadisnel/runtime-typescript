@@ -214,6 +214,9 @@ const FORMS: &[(&str, &str, u32, u32)] = &[
     ("export const wrap: unknown = Proxy;\n", "strict::proxy", 1, 30),
     ("export const own: unknown = Reflect;\n", "strict::proxy", 1, 29),
     ("export const page: unknown = document;\n", "strict::missing-library", 1, 30),
+    // JD-137: no memory is of two cores, and the type stays.
+    ("export const shared: unknown = new SharedArrayBuffer(8);\n", "strict::missing-library", 1, 36),
+    ("export type Bytes = SharedArrayBuffer | ArrayBuffer;\n", "", 0, 0),
     (
         "export function size(box: HTMLCanvasElement): number {\n  return box.width;\n}\n",
         "strict::missing-library",
@@ -248,6 +251,8 @@ const FORMS: &[(&str, &str, u32, u32)] = &[
     ("export const seen = new Set<string>();\n", "", 0, 0),
     ("export const none = new Set([]);\n", "", 0, 0),
     ("const holes = [1, , 3];\nexport { holes };\n", "strict::array-holes", 1, 15),
+    // A hole is read as `undefined`, and so are the types of the list.
+    ("export const at = [0, , 2].indexOf(undefined);\n", "strict::array-holes", 1, 19),
     ("const n = 3;\nconst slots: number[] = new Array(n);\nexport { slots };\n", "strict::array-holes", 2, 25),
     ("const value: unknown = 1;\nconst n = <number>value;\nexport { n };\n", "strict::unchecked-cast", 2, 11),
     ("const name = \"x\";\nexport const m = import(`./${name}`);\n", "strict::dynamic-import", 2, 18),
@@ -255,6 +260,8 @@ const FORMS: &[(&str, &str, u32, u32)] = &[
     ("export const a: unknown = Object.assign(Date, { b: 1 });\n", "strict::object-assign", 1, 27),
     ("export const a: unknown = Object.assign({ b: 1 });\n", "strict::object-assign", 1, 27),
     ("const o = { a: 1 };\nexport const v: unknown = Reflect.get(o, \"a\");\n", "strict::proxy", 2, 27),
+    // The parameters have the types of a handler, which rt does not have.
+    ("export const p: unknown = new Proxy([1], { has: (_, name) => name === \"a\" });\n", "strict::proxy", 1, 27),
     ("export const r: unknown = Proxy.revocable({}, {});\n", "strict::proxy", 1, 27),
     (
         "const point = { x: 1 };\n(<{ x: number; z?: number }>point).z = 2;\nexport { point };\n",
@@ -789,6 +796,10 @@ const FORMS: &[(&str, &str, u32, u32)] = &[
     ("export const b = [Uint8Array.of(1), Uint8Array.from([1])];\n", "", 0, 0),
     ("function C(): void {}\nexport const a: unknown = Array.of.call(C, 1);\n", "strict::detached-method", 2, 27),
     ("export const f = Array.of;\n", "strict::generic-member", 1, 18),
+    ("export const f = Object.freeze;\n", "strict::generic-member", 1, 18),
+    ("export const f = typeof Object.freeze;\n", "", 0, 0),
+    ("export const n = Math.max.apply(null, [1, 2]);\n", "", 0, 0),
+    ("export const f: unknown = Iterator.from.call(null, [1].values());\n", "strict::generic-member", 1, 27),
     ("export const copy = { ...new Map<string, number>() };\n", "strict::object-spread", 1, 23),
     (
         "const d = Math.random() > 2 ? new Date() : undefined;\nexport const copy: unknown = Object.assign({}, d);\n",

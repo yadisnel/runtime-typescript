@@ -1250,9 +1250,7 @@ impl Checker {
                 self.give_type_arguments(Vec::new(), None);
                 return ty;
             }
-            for arg in args {
-                self.check_expr(&arg.expr, None);
-            }
+            self.check_untold_arguments(&new.callee, args);
             self.check_not_constructable(new, callee);
             return well_known::ERROR;
         };

@@ -1,7 +1,7 @@
 //! The names of the library of TypeScript that rt does not have: a program that names one gets
 //! `strict::missing-library`, with what takes its place when there is something.
 
-use rtc_swc::ast::{Expr, Ident};
+use rtc_swc::ast::{Expr, ExprOrSpread, Ident};
 use rtc_swc::common::Spanned;
 
 use crate::binder::Checker;
@@ -46,6 +46,21 @@ pub(crate) fn shared_rule(rules: &mut Rules<'_>, expr: &Expr) {
 }
 
 impl Checker {
+    /// The arguments of `new callee(…)` when nothing tells the parameters. Those of a class of the library that rt does not
+    /// have, as `Proxy`, have types that TypeScript knows: the error is the one of the class.
+    pub(crate) fn check_untold_arguments(&mut self, callee: &Expr, args: &[ExprOrSpread]) {
+        let reported = self.diagnostics.len();
+        for arg in args {
+            self.check_expr(&arg.expr, None);
+        }
+        let is_missing = matches!(crate::flow::unparenthesized(callee), Expr::Ident(name)
+            if lib_value(&name.sym) && self.lookup(&name.sym).is_none());
+        if is_missing {
+            let found = self.diagnostics.split_off(reported);
+            self.diagnostics.extend(found.into_iter().filter(|found| found.code != crate::codes::IMPLICIT_ANY));
+        }
+    }
+
     /// Reports a type or a value of the library that rt does not have.
     pub(crate) fn report_missing(&mut self, name: &Ident) {
         let shown = &*name.sym;

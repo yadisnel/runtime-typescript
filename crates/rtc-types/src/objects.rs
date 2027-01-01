@@ -31,6 +31,19 @@ impl Checker {
         if asks_object && ty == self.empty_object() { well_known::NON_PRIMITIVE } else { ty }
     }
 
+    /// Adds to `elements` those of the literal's `...spread`, and says whether how many they are is known.
+    fn add_spread(&mut self, spread: &Expr, elements: &mut Vec<TypeId>) -> bool {
+        let iterated = self.check_expr(spread, None);
+        if iterated != well_known::NEVER {
+            self.check_iterated(iterated, spread.span(), false);
+            self.check_sends_nothing(iterated, spread.span(), Stepper::Spread, false);
+        }
+        let own = self.tuple_elements(iterated);
+        let is_counted = own.is_some();
+        elements.extend(own.unwrap_or_else(|| vec![self.element_of(iterated)]));
+        is_counted
+    }
+
     /// An array literal: a tuple where the context expects one, otherwise an array of the widened element types;
     /// a spread adds the elements of what it spreads.
     pub fn array_literal(&mut self, array: &ArrayLit, expected: Option<TypeId>) -> TypeId {
@@ -43,20 +56,16 @@ impl Checker {
         let mut counted = true;
         // Whether the last element is a list of which that is not known, the only one.
         let mut ends_open = false;
-        for element in array.elems.iter().flatten() {
+        for element in &array.elems {
+            let Some(element) = element else {
+                ends_open = false;
+                elements.push(well_known::UNDEFINED);
+                continue;
+            };
             if element.spread.is_some() {
-                let iterated = self.check_expr(&element.expr, None);
-                if iterated != well_known::NEVER {
-                    self.check_iterated(iterated, element.expr.span(), false);
-                    self.check_sends_nothing(iterated, element.expr.span(), Stepper::Spread, false);
-                }
-                if let Some(own) = self.tuple_elements(iterated) {
-                    ends_open = false;
-                    elements.extend(own);
-                } else {
-                    (ends_open, counted) = (counted, false);
-                    elements.push(self.element_of(iterated));
-                }
+                let is_counted = self.add_spread(&element.expr, &mut elements);
+                ends_open = counted && !is_counted;
+                counted &= is_counted;
                 continue;
             }
             ends_open = false;

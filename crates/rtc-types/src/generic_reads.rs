@@ -14,6 +14,9 @@ use crate::strict_rules::{Rules, assigned_member, strip};
 /// The functions of the global scope whose type is generic and that have one code for every value.
 const FOR_ANY: [&str; 3] = ["Boolean", "Number", "String"];
 
+/// The members of a function that call it.
+const CALLERS: [&str; 3] = ["apply", "bind", "call"];
+
 /// The members that tell the context of a decorator from any other object.
 const CONTEXT_MEMBERS: [&str; 4] = ["addInitializer", "kind", "metadata", "name"];
 
@@ -44,7 +47,11 @@ pub(crate) fn rule(rules: &mut Rules<'_>, expr: &Expr) {
         }
         Expr::Ident(name) => value(rules, expr, name.span),
         Expr::Member(member) => {
-            settle(rules, &member.obj);
+            // The functions of the library have no code of their own for a `call`.
+            let is_called = crate::detached::written(&member.prop).is_some_and(|name| CALLERS.contains(&name.as_str()));
+            if !(is_called && is_of_global(rules, &member.obj)) {
+                settle(rules, &member.obj);
+            }
             value(rules, expr, member.span);
         }
         _ => {}
@@ -95,7 +102,17 @@ fn is_generic(rules: &mut Rules<'_>, expr: &Expr) -> bool {
     let ty = types.expand(ty);
     let Type::Object { calls, .. } = types.get(ty).clone() else { return false };
     let decorates = calls.iter().flat_map(|call| &call.params).any(|param| is_decorator_context(types, param.ty));
-    !decorates && types.needs_type_arguments(ty)
+    let needs_arguments = types.needs_type_arguments(ty);
+    // One of the library with several signatures has a function for each call.
+    let has_many =
+        calls.len() > 1 && calls.iter().any(|call| !call.type_params.is_empty()) && is_of_global(rules, expr);
+    !decorates && (needs_arguments || has_many)
+}
+
+/// Whether `expr` is a member of an object of the global scope, as `Object.freeze`.
+fn is_of_global(rules: &Rules<'_>, expr: &Expr) -> bool {
+    let Expr::Member(member) = strip(expr) else { return false };
+    matches!(strip(&member.obj), Expr::Ident(name) if !rules.is_bound(name))
 }
 
 /// Whether `ty` is one of the `Class…DecoratorContext` of the library.

@@ -35,6 +35,10 @@ function same<T>(value: T): T {
   return value;
 }
 
+function itself<T>(value: T): T {
+  return value;
+}
+
 export function run(): string {
   const held = shown;
   const list = [next];
@@ -51,5 +55,6 @@ export function run(): string {
     `${kept(same)} ${[same as unknown].length} ${kept(shown)}`,
     `${Object.keys(shown).join()} ${Object.values(shown).join()} ${Object.keys(next).length}`,
     `${Object.keys(bare).join()} ${Object.entries(bare).join(";")}`,
+    `${kept(Boolean)} ${itself(Boolean)(1)} ${Object.isFrozen(Boolean)}`,
   ].join("\n");
 }

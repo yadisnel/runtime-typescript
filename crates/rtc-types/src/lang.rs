@@ -706,7 +706,10 @@ impl Calls<'_> {
             let expected = self.program.types.substitute(param.ty, &given);
             let expected = crate::lang_receivers::present(&self.program.types, expected);
             let expected = self.program.types.union(&expected);
-            let Some(expected) = self.signature(expected) else { continue };
+            // One that takes the type of the function itself, as `id(Boolean)`, asks for no type arguments.
+            let Some(expected) = self.signature(expected).filter(|asked| asked.type_params.is_empty()) else {
+                continue;
+            };
             if self.instantiate_value((global, &name), &expected).is_some() {
                 *arg.expr = Expr::Ident(name);
             }

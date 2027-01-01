@@ -1,7 +1,7 @@
 //! The members every function has: `length` and `name`, and `call`, `apply` and `bind`, whose types come
 //! from the parameters and the result of the function.
 
-use rtc_swc::ast::MemberExpr;
+use rtc_swc::ast::{Expr, MemberExpr};
 
 use crate::binder::Checker;
 use crate::intern::{Interner, Parameter, Signature, Type, TypeId, well_known};
@@ -93,7 +93,8 @@ impl Checker {
     /// Records the type arguments of the generic function `object` whose member `name` is `call`, `apply` or `bind`:
     /// what the call of the member passes to it tells nothing about them.
     pub(crate) fn record_method_receiver(&mut self, member: &MemberExpr, object: TypeId, name: &str) {
-        if !matches!(name, "call" | "apply" | "bind") {
+        // The functions of the library have no code of their own for a `call`.
+        if !matches!(name, "call" | "apply" | "bind") || self.is_of_global(&member.obj) {
             return;
         }
         let Type::Object { calls, .. } = self.types.get(object).clone() else { return };
@@ -101,6 +102,12 @@ impl Checker {
         let plain = self.types.without_type_params(generic);
         let plain = self.types.method(vec![plain]);
         self.record_function_value(&member.obj, object, plain);
+    }
+
+    /// Whether `expr` is a member of an object of the global scope, as `Object.freeze`.
+    fn is_of_global(&self, expr: &Expr) -> bool {
+        let Expr::Member(member) = crate::flow::unparenthesized(expr) else { return false };
+        matches!(crate::flow::unparenthesized(&member.obj), Expr::Ident(name) if self.lookup(&name.sym).is_none())
     }
 }
 
