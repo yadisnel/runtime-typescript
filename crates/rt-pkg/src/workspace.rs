@@ -128,8 +128,11 @@ fn expand(folder: &Path, pattern: &[&str], out: &mut Vec<PathBuf>) {
     for entry in fs::read_dir(folder).into_iter().flatten().flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
         let is_source = !name.starts_with('.') && !WRITTEN.contains(&name.as_str());
-        if entry.path().is_dir() && is_source && (is_deep || matches_part(first, &name)) {
-            expand(&entry.path(), if is_deep { pattern } else { rest }, out);
+        let path = entry.path();
+        // A link may lead to a folder above, and the folders of any depth would have no end.
+        let is_folder = if is_deep { entry.file_type().is_ok_and(|kind| kind.is_dir()) } else { path.is_dir() };
+        if is_folder && is_source && (is_deep || matches_part(first, &name)) {
+            expand(&path, if is_deep { pattern } else { rest }, out);
         }
     }
 }

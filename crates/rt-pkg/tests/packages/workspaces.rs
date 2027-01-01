@@ -67,3 +67,12 @@ fn a_path_goes_from_one_folder_to_another() {
     assert_eq!(path("/a/b", "/a/c/d"), "../c/d");
     assert_eq!(path("/a", "/a/c"), "c");
 }
+
+#[test]
+fn a_pattern_of_any_depth_follows_no_link() {
+    let folder = shop();
+    std::os::unix::fs::symlink("..", folder.0.join("apps/web/up")).expect("a link");
+    let found = Workspace::find(&folder.0).map_err(|trouble| told(&trouble)).expect("no trouble").expect("a workspace");
+    let paths: Vec<String> = found.members.iter().map(|member| found.path(member)).collect();
+    assert_eq!(paths, ["apps/tool", "apps/web/shop", "modules/a", "modules/b"]);
+}
