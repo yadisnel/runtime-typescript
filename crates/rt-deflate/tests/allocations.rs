@@ -34,6 +34,16 @@ unsafe impl GlobalAlloc for Counting {
 #[global_allocator]
 static COUNTING: Counting = Counting;
 
+#[test]
+fn a_stream_without_bytes_takes_no_memory() {
+    let empty = [3, 0];
+    // The tables of the fixed codes are made for the first one.
+    assert_eq!(inflate(&empty).as_deref(), Ok(&b""[..]));
+    let before = ALLOCATED.with(Cell::get);
+    assert_eq!(inflate(&empty).as_deref(), Ok(&b""[..]));
+    assert_eq!(ALLOCATED.with(Cell::get), before);
+}
+
 /// A block with the fixed codes and nothing inside takes 10 bits, so their tables are not made for each one.
 #[test]
 fn the_fixed_codes_are_made_once() {
