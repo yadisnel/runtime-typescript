@@ -63,7 +63,7 @@ export function island<P extends object>(
     }
     to.raw(start);
     if (files !== null) {
-      const [language, said] = files.of(to.page.ctx);
+      const [language, said] = files.of(to.page);
       if (load === "load" && said !== "") {
         to.page.preload(said, to);
       }

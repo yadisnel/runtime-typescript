@@ -1,5 +1,5 @@
 // The messages in the components of a page.
-import { requestOfComponent } from "../ui/component.ts";
+import { localeOfComponent, requestOfComponent } from "../ui/component.ts";
 import { followLanguage } from "../ui/language.ts";
 import type { KeyOf, Messages } from "./messages.ts";
 import { locale } from "./request.ts";
@@ -16,7 +16,8 @@ import { locale } from "./request.ts";
  * ```
  */
 export function useT<M>(messages: Messages<M>): (key: KeyOf<M>, vars?: object) => string {
-  const tag = locale(requestOfComponent() ?? undefined);
+  const kept = localeOfComponent();
+  const tag = kept === "" ? locale(requestOfComponent() ?? undefined) : kept;
   return (key, vars) => messages.t(key, vars, tag);
 }
 

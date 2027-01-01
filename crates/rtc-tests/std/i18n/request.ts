@@ -5,7 +5,7 @@
 import { Ctx } from "rt:http";
 import { locale, setLocale } from "rt:i18n";
 import { renderToString } from "rt:ui";
-import { alone, late, outside, page } from "./app.tsx";
+import { alone, kept, late, outside, page } from "./app.tsx";
 
 type Headers = [string, string][];
 
@@ -54,6 +54,10 @@ export async function run(): Promise<string> {
   for (const answer of answers) {
     lines.push(await answer.text());
   }
+  // What is kept of a component is of one locale.
+  for (const headers of [[SPANISH], [], [SPANISH]]) {
+    lines.push(await (await kept(ctxOf("/", headers))).text());
+  }
   // What no request asks for is in the locale of the project.
   lines.push(await renderToString(alone()));
   lines.push(thrown(outside));
@@ -61,6 +65,7 @@ export async function run(): Promise<string> {
 }
 // @filename: app.tsx
 import type { Ctx } from "rt:http";
+import { cachedComponent } from "rt:cache";
 import { defineMessages, useT } from "rt:i18n";
 import { island, type JSX } from "rt:ui";
 import { Arriving, begun, drawn, Suspense } from "rt:ui/page";
@@ -119,6 +124,17 @@ export function alone(): JSX.Element {
 
 export function page(ctx: Ctx): Promise<Response> {
   return drawn(ctx, () => <html><body>{content()}</body></html>, []);
+}
+
+const Kept = cachedComponent(({ count }: { count: i32 }) => (
+  <div>
+    <Items count={count} />
+    <LiveItems count={count} />
+  </div>
+));
+
+export function kept(ctx: Ctx): Promise<Response> {
+  return drawn(ctx, () => <html><body><Kept count={1} /></body></html>, []);
 }
 
 /** The page whose components run when its headers have gone. */

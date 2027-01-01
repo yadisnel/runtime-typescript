@@ -5,4 +5,5 @@ maps: 3
 own key: 1
 at once: 1, 3 2 2
 life: 1 1 1 2 2 2 5
+nested life: 1 1 2 3, own 1 1 1 1
 failures: rejected rejected, then 2!Error: no third

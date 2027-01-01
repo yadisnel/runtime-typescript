@@ -10,13 +10,16 @@ function cached<A extends Sendable[], R extends Serializable>(f: (...args: A) =>
 
 The equivalent of Next.js `"use cache"` on a function: the result is stored per core under a key of the function and its arguments, with the life and tags given; a cached call inside a request whose result is fresh adds no I/O.
 
+A result that is made of others, without a `life` of its own, has the shortest `stale`, `revalidate` and `expire` of the
+default life and of those others. A `life` in the options is the one that counts.
+
 ### `cachedComponent`
 
 ```ts
 function cachedComponent<P extends Serializable>(component: Component<P>, options?: { life?: CacheLife; tags?: string[] | ((props: P) => string[]) }): Component<P>;
 ```
 
-Caches the rendered HTML bytes of a server component by its props, with what it puts in the head. The component does not see the contexts around it, which are not part of the key. Besides, a cached component whose inputs are known at build time is part of the static shell.
+Caches the rendered HTML bytes of a server component by its props, with what it puts in the head. The component does not see the contexts around it, which are not part of the key. The language of the page is: what `useT` writes is kept once for each one. The script and the modules of its islands go in the head of the page, once. Besides, a cached component whose inputs are known at build time is part of the static shell.
 
 ### `CacheLife`
 

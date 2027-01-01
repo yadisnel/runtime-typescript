@@ -21,6 +21,15 @@ export interface Life {
   readonly expire: i64;
 }
 
+/** The times of `one`, or those of `other` that are shorter. */
+export function shorter(one: Life, other: Life): Life {
+  return {
+    stale: other.stale < one.stale ? other.stale : one.stale,
+    revalidate: other.revalidate < one.revalidate ? other.revalidate : one.revalidate,
+    expire: other.expire < one.expire ? other.expire : one.expire,
+  };
+}
+
 interface Parts {
   readonly stale: i64 | undefined;
   readonly revalidate: i64 | undefined;

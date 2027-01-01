@@ -60,6 +60,8 @@ let isRunning = false;
 let current: Requests | null = null;
 /** The request of the page that has the component that runs. */
 let ctx: Ctx | null = null;
+/** The locale of that page when no request says it. */
+let locale = "";
 
 function check(): void {
   if (!isRunning) {
@@ -82,6 +84,12 @@ export function requestOfComponent(): Ctx | null {
   return ctx;
 }
 
+/** The locale of the page of the component that runs, when what is kept of it says it; else, empty. */
+export function localeOfComponent(): string {
+  check();
+  return locale;
+}
+
 /** What the nearest component of `key` around the one that runs gave. */
 export function given(key: object): unknown {
   check();
@@ -97,9 +105,10 @@ function run(to: Output, known: Requests | null, component: () => Element): void
   const wasRunning = isRunning;
   const outer = current;
   const outerCtx = ctx;
+  const outerLocale = locale;
   isRunning = true;
   current = known;
-  ctx = to.page.ctx;
+  ({ ctx, locale } = to.page);
   let given: Element = null;
   try {
     given = component();
@@ -112,6 +121,7 @@ function run(to: Output, known: Requests | null, component: () => Element): void
     isRunning = wasRunning;
     current = outer;
     ctx = outerCtx;
+    locale = outerLocale;
   }
   to.element(given);
 }

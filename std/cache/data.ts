@@ -8,7 +8,7 @@ import { drafts, type Tagged } from "../web/drafts.ts";
 import { noRequest } from "../web/no_request.ts";
 import { isDrafting } from "./draft.ts";
 import { countRead, refreshes } from "./figures.ts";
-import { type CacheLife, type Life, lifeOf, NEVER } from "./life.ts";
+import { type CacheLife, type Life, lifeOf, NEVER, shorter } from "./life.ts";
 import { detached, programSetting, valueKey, valueSize } from "./native.ts";
 import { isBefore, ofPath, step } from "./paths.ts";
 import { type Kept, Room } from "./room.ts";
@@ -34,11 +34,13 @@ interface Source<R> {
 interface Result<R> {
   readonly value: R;
   readonly tags: ReadonlySet<string>;
+  readonly life: Life;
 }
 
 class Entry<R> implements Kept, Tagged {
   readonly value: R;
   readonly tags: ReadonlySet<string>;
+  readonly life: Life;
   readonly bytes: i64;
   /** The step of the core at which it began to be made. */
   readonly begun: i64;
@@ -48,13 +50,14 @@ class Entry<R> implements Kept, Tagged {
   readonly #forget: (entry: Entry<R>) => void;
 
   constructor(
-    { value, tags }: Result<R>,
+    { value, tags, life }: Result<R>,
     bytes: i64,
     [begun, old, last]: [i64, i64, i64],
     forget: (entry: Entry<R>) => void,
   ) {
     this.value = value;
     this.tags = tags;
+    this.life = life;
     this.bytes = bytes;
     this.begun = begun;
     this.old = old;
@@ -89,12 +92,13 @@ async function reported(making: Promise<unknown>): Promise<void> {
 
 /** The results of one function. */
 class Results<R> {
-  readonly #life: Life;
+  /** What the function says, if it says it. */
+  readonly #life: Life | undefined;
   readonly #entries = new Map<string, Entry<R>>();
   /** The results that are being made, which all who ask for them wait for. */
   readonly #making = new Map<string, Pending<R>>();
 
-  constructor(life: Life) {
+  constructor(life: Life | undefined) {
     this.#life = life;
   }
 
@@ -117,8 +121,8 @@ class Results<R> {
   }
 
   /** A copy of a result for one reader, whose own result has its tags and its times. */
-  #taken({ value, tags }: Result<R>): R {
-    pass(tags, this.#life);
+  #taken({ value, tags, life }: Result<R>): R {
+    pass(tags, life);
     return structuredClone(value);
   }
 
@@ -151,7 +155,9 @@ class Results<R> {
         const own = new Making(tags());
         const since = monotonicNanos();
         const value = await made(own, make);
-        const result = { value, tags: own.tags };
+        // One that says nothing of its life is no older than the results that it is made of may be.
+        const life = this.#life ?? shorter(lifeOf(undefined), own.life);
+        const result = { value, tags: own.tags, life };
         left -= 1;
         if (!own.isOld) {
           this.#keep(key, result, [begun, since]);
@@ -179,7 +185,7 @@ class Results<R> {
       room.remove(before);
       this.#forget(key, before);
     }
-    const { revalidate, expire } = this.#life;
+    const { revalidate, expire } = result.life;
     const last = expire === NEVER ? NEVER : since + expire;
     const bytes = valueSize([result.value]) + valueSize([key]);
     const times: [i64, i64, i64] = [begun, since + revalidate, last];
@@ -220,8 +226,8 @@ export function cached<A extends Sendable[], R extends Serializable>(
   f: (...args: A) => Promise<R> | R,
   options: CachedOptions<A> = {},
 ): (...args: A) => Promise<R> {
-  const results = new Results<R>(lifeOf(options.life));
-  const { key, tags = [] } = options;
+  const { key, life, tags = [] } = options;
+  const results = new Results<R>(life === undefined ? undefined : lifeOf(life));
   return async (...args) => {
     const source = {
       make: async () => await f(...args),

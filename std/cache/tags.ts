@@ -6,7 +6,7 @@ import { error as report } from "../lang/console.ts";
 import { monotonicNanos } from "../time/clock.ts";
 import { pieces, type Tagged } from "../web/drafts.ts";
 import { invalidations } from "./figures.ts";
-import { type CacheLife, type Life, lifeOf, NEVER } from "./life.ts";
+import { type CacheLife, type Life, lifeOf, NEVER, shorter } from "./life.ts";
 import { changePath, changePaths, isBefore, type PathKind, pathOf, step } from "./paths.ts";
 
 /** The tags whose change a core remembers, for the pages of the build that it has not served yet. */
@@ -19,8 +19,7 @@ export class Making {
   /** The tags that have changed since it began. */
   readonly changed = new Set<string>();
   /** The shortest times of the results that it takes. */
-  revalidate: i64 = NEVER;
-  expire: i64 = NEVER;
+  life: Life = { stale: NEVER, revalidate: NEVER, expire: NEVER };
 
   constructor(tags: readonly string[]) {
     this.tags = new Set(tags);
@@ -58,7 +57,7 @@ export function isMaking(): boolean {
 }
 
 /** Gives the tags and the times of a result to the one that takes it. */
-export function pass(tags: ReadonlySet<string>, { revalidate, expire }: Life): void {
+export function pass(tags: ReadonlySet<string>, life: Life): void {
   const own = making.value;
   if (own === undefined) {
     return;
@@ -66,8 +65,7 @@ export function pass(tags: ReadonlySet<string>, { revalidate, expire }: Life): v
   for (const tag of tags) {
     own.tags.add(tag);
   }
-  own.revalidate = revalidate < own.revalidate ? revalidate : own.revalidate;
-  own.expire = expire < own.expire ? expire : own.expire;
+  own.life = shorter(own.life, life);
 }
 
 export function index(one: Tagged): void {
@@ -121,7 +119,7 @@ function lastOf(tags: ReadonlySet<string>): i64 {
 pieces.gather = async (make) => {
   const own = new Making([]);
   const value = await made(own, make);
-  const { revalidate, expire, isOld } = own;
+  const { life: { revalidate, expire }, isOld } = own;
   return { value, tags: [...own.tags], revalidate, expire, isOld };
 };
 pieces.watch = index;
@@ -223,7 +221,7 @@ export async function revalidateTag(tag: string, profile?: CacheLife): Promise<v
  * @example
  * ```ts
  * await revalidatePath("/blog/first");
- * await revalidatePath("/blog/:slug");
+ * await revalidatePath("/blog/[slug]");
  * await revalidatePath("/blog", "layout");
  * ```
  */

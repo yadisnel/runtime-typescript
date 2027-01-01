@@ -127,6 +127,35 @@ async function life(): Promise<void> {
   lines.push(`life: ${seen.join(" ")}`);
 }
 
+/** A result made of others is no older than they may be, unless its function says how long it lasts. */
+async function nestedLife(): Promise<void> {
+  let count = 0;
+  const part = cached(
+    async () => {
+      count += 1;
+      return count;
+    },
+    { life: { revalidate: Duration.seconds(10), expire: Duration.seconds(20) } },
+  );
+  const middle = cached(async () => await part());
+  const whole = cached(async () => await middle());
+  const own = cached(async () => await part(), { life: { revalidate: Duration.seconds(60) } });
+  const seen: number[] = [];
+  const kept: number[] = [];
+  const read = async (): Promise<void> => {
+    seen.push(await whole());
+    kept.push(await own());
+  };
+  await read();
+  await sleep(Duration.seconds(11));
+  await read();
+  await sleep(Duration.seconds(1));
+  await read();
+  await sleep(Duration.seconds(30));
+  await read();
+  lines.push(`nested life: ${seen.join(" ")}, own ${kept.join(" ")}`);
+}
+
 async function failures(): Promise<void> {
   let count = 0;
   const failing = cached(async () => {
@@ -144,6 +173,7 @@ export async function run(): Promise<string> {
   await keys();
   await readers();
   await life();
+  await nestedLife();
   await failures();
   return lines.join("\n");
 }

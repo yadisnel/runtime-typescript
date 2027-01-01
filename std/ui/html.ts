@@ -9,6 +9,8 @@ import { BASE_PATH } from "./routes.ts";
 const LEFT = "rt-left";
 /** What the title of a page is kept by. */
 export const TITLE = "title";
+/** The same for the script that starts the islands. */
+export const SCRIPT = "script";
 
 export type Element =
   | Html
@@ -109,8 +111,11 @@ export class Page {
   #nextId: i32 = 0;
   /** The nonce when it is not that of `ctx`; `null` when the page is an answer to a request that nobody has given. */
   readonly #nonce: string | null | undefined;
+  /** The locale of its texts when no request says it. */
+  readonly locale: string;
 
-  constructor(isWhole: boolean, ctx: Ctx | null, nonce?: string | null) {
+  constructor(isWhole: boolean, ctx: Ctx | null, nonce?: string | null, locale = "") {
+    this.locale = locale;
     this.isWhole = isWhole;
     this.ctx = ctx;
     this.#nonce = nonce;
@@ -125,6 +130,11 @@ export class Page {
       throw noNonce();
     }
     return this.#nonce ?? this.ctx?.cspNonce ?? "";
+  }
+
+  /** The module that the islands start with, empty without them, and the ones that the browser loads at once. */
+  get code(): [script: string, modules: readonly string[]] {
+    return [this.#script, this.#modules];
   }
 
   /** Whether the shell that the browser has gives `content` already. */
@@ -168,7 +178,7 @@ export class Page {
     if (this.#script === "" && !this.#isInShell(from)) {
       this.#script = url;
       const base = BASE_PATH === "" ? "" : ` data-b="${BASE_PATH}"`;
-      this.write("", `<script type="module" src="${url}"${base}></script>`, from);
+      this.write(SCRIPT, `<script type="module" src="${url}"${base}></script>`, from);
     }
   }
 

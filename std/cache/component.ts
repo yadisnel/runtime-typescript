@@ -2,7 +2,8 @@
 import { within } from "../ui/around.ts";
 import { writeComponent } from "../ui/component.ts";
 import type { Component } from "../ui/control.ts";
-import { type Child, type Element, Html, Output, Page, waiting } from "../ui/html.ts";
+import { type Child, type Element, Html, Output, Page, SCRIPT, waiting } from "../ui/html.ts";
+import { languageToKeep } from "../ui/language.ts";
 import { drafts } from "../web/drafts.ts";
 import { cached, type Serializable } from "./data.ts";
 import type { CacheLife } from "./life.ts";
@@ -13,6 +14,9 @@ interface Written {
   head: [key: string, html: string][];
   /** What it has in the place of the nonce of each page; empty when it has no script and no style. */
   mark: string;
+  /** The module that its islands start with, and the ones that the browser loads at once. */
+  script: string;
+  modules: string[];
 }
 
 /** How long the HTML of a component is kept, and its tags. */
@@ -25,18 +29,23 @@ export interface CachedComponentOptions<P extends Serializable> {
 const ALONE = { choice: null, boundary: null };
 
 /** Its page is one of its own: what is around the component is not among its props, so it does not see it. */
-async function rendered(component: () => Child): Promise<Written> {
+async function rendered(component: () => Child, locale: string): Promise<Written> {
   const mark = drafts.mark ?? crypto.randomUUID();
-  const page = new Page(true, null, mark);
+  const page = new Page(true, null, mark, locale);
   const output = new Output(page, ALONE);
   within(null, () => writeComponent(output, () => waiting(component())));
   if (output.waiting !== null) {
     await output.waiting.settled();
   }
   const html = output.text();
-  const head = page.taken().map(([key, content]): [string, string] => [key, content.text()]);
+  // The page writes the script of its islands itself, once.
+  const head = page
+    .taken()
+    .filter(([key]) => key !== SCRIPT)
+    .map(([key, content]): [string, string] => [key, content.text()]);
   const isMarked = html.includes(mark) || head.some(([, one]) => one.includes(mark));
-  return { html, head, mark: isMarked ? mark : "" };
+  const [script, modules] = page.code;
+  return { html, head, mark: isMarked ? mark : "", script, modules: [...modules] };
 }
 
 /** What `written` has, with the nonce of `page` in its scripts and its styles. */
@@ -59,10 +68,16 @@ function raw(to: Output, html: string): Output {
 
 function element(written: Written): Html {
   return new Html((to) => {
-    const { html, head } = ofPage(written, to.page);
+    const { html, head, script, modules } = ofPage(written, to.page);
     to.raw(html);
     for (const [key, one] of head) {
       to.page.keep(key, raw(to, one));
+    }
+    if (script !== "") {
+      to.page.script(script, to);
+    }
+    for (const module of modules) {
+      to.page.preload(module, to);
     }
   });
 }
@@ -83,12 +98,14 @@ export function cachedComponent<P extends Serializable>(
   { life, tags = [] }: CachedComponentOptions<P> = {},
 ): Component<P> {
   const written = cached(
-    (props: P) => rendered(() => component(props)),
+    (props: P, locale: string) => rendered(() => component(props), locale),
     {
       ...(life === undefined ? {} : { life }),
       tags: (props) => typeof tags === "function" ? tags(props) : tags,
     },
   );
-  const kept = async (props: P): Promise<Element> => element(await written(props));
-  return (props) => kept(props);
+  const kept = async (props: P, locale: string): Promise<Element> =>
+    element(await written(props, locale));
+  // The texts of a page are in its language, so there is one for each.
+  return (props) => new Html((to) => to.element(waiting(kept(props, languageToKeep(to.page)))));
 }
