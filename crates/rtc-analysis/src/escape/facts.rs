@@ -350,6 +350,14 @@ impl Facts {
         self.accessors.contains(name) || self.held_accessors.contains(name)
     }
 
+    /// Whether the member `name` of a value of type `ty` may be an accessor. One that is only instances has those of its
+    /// classes; any other may have that of any class or literal.
+    #[must_use]
+    pub fn is_accessor_in(&self, model: &Model<'_>, ty: Option<TypeId>, name: &str) -> bool {
+        let is_instance = ty.is_some_and(|ty| self.is_instance(&model.program.types, ty));
+        self.is_accessor(name) && (!is_instance || !self.methods(model, ty, name, FunctionKind::Getter).is_empty())
+    }
+
     /// Whether `name` is an accessor of some object literal, which holds it as a function.
     #[must_use]
     pub fn is_held_accessor(&self, name: &str) -> bool {

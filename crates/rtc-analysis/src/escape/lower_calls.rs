@@ -342,7 +342,7 @@ impl<'p> Lower<'_, 'p> {
         if !methods.is_empty() {
             out.push(CalleeOp::Functions(methods));
         }
-        if self.facts.is_stored_in(self.model, ty, name) || self.facts.is_accessor(name) {
+        if self.facts.is_stored_in(self.model, ty, name) || self.facts.is_accessor_in(self.model, ty, name) {
             let held = self.read_member(this, ty, &[name.to_owned()]);
             out.push(CalleeOp::Value(held));
         }
