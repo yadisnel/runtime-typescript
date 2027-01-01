@@ -19,6 +19,9 @@ use std::fmt;
 /// The bytes of a pixel: red, green, blue and alpha, which does not multiply the others.
 pub const CHANNELS: usize = 4;
 
+/// The most pixels of a side: what the 16 bits of a side of a JPEG or of a GIF hold.
+pub const MOST_SIDE: u32 = u16::MAX as u32;
+
 /// The pixels of an image, by rows from the top, with the colours of sRGB.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Image {
@@ -68,7 +71,7 @@ pub enum Error {
     Truncated,
     /// It breaks a rule of its format, which the text names.
     Invalid(Cow<'static, str>),
-    /// It has more pixels than the program takes.
+    /// It has more pixels than the program takes, or a side longer than [`MOST_SIDE`].
     TooLarge,
 }
 
@@ -96,11 +99,12 @@ fn area(width: u32, height: u32) -> Option<usize> {
     index(width).checked_mul(index(height))
 }
 
-/// The pixels of an image of `width` by `height`, when they are at least one and at most `most`.
+/// The pixels of an image of `width` by `height`, when they are at least one and at most `most` and no side is too
+/// long.
 fn checked_area(width: u32, height: u32, most: usize) -> Result<usize, Error> {
     match area(width, height) {
         Some(0) => Err(Error::invalid("an image without pixels")),
-        Some(pixels) if pixels <= most => Ok(pixels),
+        Some(pixels) if pixels <= most && width.max(height) <= MOST_SIDE => Ok(pixels),
         _ => Err(Error::TooLarge),
     }
 }

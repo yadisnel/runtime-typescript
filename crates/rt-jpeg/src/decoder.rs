@@ -76,6 +76,11 @@ pub enum ColorTransform {
     JcsBgRgb,
 }
 
+/// The most scans of a file. Each one goes over the whole image, also with a header of 10 bytes and no data. The
+/// progressive files of libjpeg have 10 scans in colour and 6 in grey, and 100 is a choice that leaves room for any
+/// other encoder.
+const MOST_SCANS: usize = 100;
+
 /// JPEG decoder
 pub struct Decoder<R> {
     reader: R,
@@ -286,6 +291,9 @@ impl<R: Read> Decoder<R> {
                 Marker::SOS => {
                     if self.frame.is_none() {
                         return Err(Error::Format("scan encountered before frame".to_owned()));
+                    }
+                    if scans_processed == MOST_SCANS {
+                        return Err(Error::Format("a file with too many scans".to_owned()));
                     }
 
                     let frame = self.frame.clone().unwrap();
@@ -511,7 +519,8 @@ impl<R: Read> Decoder<R> {
             return ColorTransform::Grayscale;
         }
 
-        // Using logic for determining colour as described here: https://entropymine.wordpress.com/2018/10/22/how-is-a-jpeg-images-color-type-determined/
+        // Using logic for determining colour as described here:
+        // https://entropymine.wordpress.com/2018/10/22/how-is-a-jpeg-images-color-type-determined/
 
         if frame.components.len() == 3 {
             match (frame.components[0].identifier, frame.components[1].identifier, frame.components[2].identifier) {

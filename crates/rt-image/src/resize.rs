@@ -1,6 +1,7 @@
 //! The same image at another size, with the filter of Lanczos of three lobes. The arithmetic is of integers
 //! and the sines are those of `rt-libm`, so every machine gives the same bytes and the cache of a build may be shared.
 
+use std::collections::VecDeque;
 use std::f64::consts::PI;
 
 use crate::{CHANNELS, Image, index};
@@ -19,10 +20,25 @@ pub fn resized(image: &Image, width: u32, height: u32) -> Image {
     if (width, height) == (image.width, image.height) {
         return image.clone();
     }
-    let rows = across(&premultiplied(image), index(image.width), &taps(image.width, width));
-    let values = down(&rows, index(width), &taps(image.height, height));
-    let pixels = values.as_chunks().0.iter().flat_map(|value| plain(*value));
-    Image { width, height, pixels: pixels.collect() }
+    let columns = taps(image.width, width);
+    let length = index(width) * CHANNELS;
+    let mut pixels = Vec::with_capacity(length * index(height));
+    // Only the rows that the next one comes from are kept, since their values take many times what the image does.
+    let mut rows = image.pixels.chunks_exact(index(image.width) * CHANNELS).map(|row| across(row, &columns));
+    let mut near: VecDeque<Vec<i64>> = VecDeque::new();
+    let mut start = 0;
+    for (first, weights) in taps(image.height, height) {
+        while start < first {
+            if near.pop_front().is_none() {
+                rows.next();
+            }
+            start += 1;
+        }
+        let missing = weights.len().saturating_sub(near.len());
+        near.extend(rows.by_ref().take(missing));
+        pixels.extend(down(&near, length, &weights).as_chunks().0.iter().flat_map(|value| plain(*value)));
+    }
+    Image { width, height, pixels }
 }
 
 /// The source pixels of each new one: the first, and the weights from it, which add up to one.
@@ -30,12 +46,14 @@ fn taps(from: u32, to: u32) -> Vec<(usize, Vec<i64>)> {
     let ratio = f64::from(from) / f64::from(to);
     // To make an image smaller the filter covers all that a new pixel comes from.
     let scale = ratio.max(1.0);
+    // The first pixel of each one is never before that of the last one.
+    let mut least = 0;
     let tap = |place: u32| {
         let centre = (f64::from(place) + 0.5) * ratio - 0.5;
-        let mut near = (0..from).skip_while(|at| f64::from(*at) <= centre - LOBES * scale);
-        let first = near.next().unwrap_or(from - 1);
-        let last = (first..from).take_while(|at| *at == first || f64::from(*at) < centre + LOBES * scale);
-        let weights: Vec<f64> = last.map(|at| lanczos((f64::from(at) - centre) / scale)).collect();
+        let first = (least..from).find(|at| f64::from(*at) > centre - LOBES * scale).unwrap_or(from - 1);
+        least = first;
+        let covered = (first..from).take_while(|at| *at == first || f64::from(*at) < centre + LOBES * scale);
+        let weights: Vec<f64> = covered.map(|at| lanczos((f64::from(at) - centre) / scale)).collect();
         let sum: f64 = weights.iter().sum();
         let mut fixed: Vec<i64> = weights.iter().map(|weight| rounded(weight / sum * f64::from(1 << BITS))).collect();
         // What rounding leaves goes to the greatest weight, so a plain colour stays as it was.
@@ -66,41 +84,34 @@ pub(crate) fn rounded(value: f64) -> i64 {
     i32::from_le_bytes([a, b, c, d]).into()
 }
 
-/// The pixels with each colour multiplied by the alpha, so what is not seen does not stain what is beside it.
-fn premultiplied(image: &Image) -> Vec<i64> {
-    let pixel = |pixel: &[u8; CHANNELS]| {
-        let alpha = i64::from(pixel[3]);
-        // A colour has 255 times the scale of its alpha, which takes the same.
-        [0, 1, 2].map(|place| i64::from(pixel[place]) * alpha).into_iter().chain([alpha * 255]).collect::<Vec<_>>()
-    };
-    image.pixels.as_chunks().0.iter().flat_map(pixel).collect()
+/// A pixel with each colour multiplied by the alpha, so what is not seen does not stain what is beside it.
+fn premultiplied(pixel: [u8; CHANNELS]) -> [i64; CHANNELS] {
+    let [red, green, blue, alpha] = pixel.map(i64::from);
+    // A colour has 255 times the scale of its alpha, which takes the same.
+    [red * alpha, green * alpha, blue * alpha, alpha * 255]
 }
 
-fn across(values: &[i64], width: usize, taps: &[(usize, Vec<i64>)]) -> Vec<i64> {
-    let mut out = Vec::with_capacity(values.len() / width * taps.len());
-    for row in values.chunks_exact(width * CHANNELS) {
-        for (first, weights) in taps {
-            let near = row[first * CHANNELS..].as_chunks().0.iter().zip(weights);
-            let sums = near.fold([0; CHANNELS], |sums, (pixel, weight)| added(sums, pixel, *weight));
-            out.extend(sums.map(|sum| (sum + (1 << (BITS - KEPT - 1))) >> (BITS - KEPT)));
-        }
-    }
-    out
-}
-
-fn down(values: &[i64], width: usize, taps: &[(usize, Vec<i64>)]) -> Vec<i64> {
-    let length = width * CHANNELS;
-    let mut out = Vec::with_capacity(length * taps.len());
+/// A row with another width.
+fn across(row: &[u8], taps: &[(usize, Vec<i64>)]) -> Vec<i64> {
+    let row: Vec<[i64; CHANNELS]> = row.as_chunks().0.iter().map(|pixel| premultiplied(*pixel)).collect();
+    let mut out = Vec::with_capacity(taps.len() * CHANNELS);
     for (first, weights) in taps {
-        let mut sums = vec![0; length];
-        for (row, weight) in values[first * length..].chunks_exact(length).zip(weights) {
-            for (sum, value) in sums.iter_mut().zip(row) {
-                *sum += value * weight;
-            }
-        }
-        out.extend(sums.iter().map(|sum| (sum + (1 << (BITS + KEPT - 1))) >> (BITS + KEPT)));
+        let near = row[*first..].iter().zip(weights);
+        let sums = near.fold([0; CHANNELS], |sums, (pixel, weight)| added(sums, pixel, *weight));
+        out.extend(sums.map(|sum| (sum + (1 << (BITS - KEPT - 1))) >> (BITS - KEPT)));
     }
     out
+}
+
+/// The row of `length` values that comes from those `near` with their `weights`.
+fn down(near: &VecDeque<Vec<i64>>, length: usize, weights: &[i64]) -> Vec<i64> {
+    let mut sums = vec![0; length];
+    for (row, weight) in near.iter().zip(weights) {
+        for (sum, value) in sums.iter_mut().zip(row) {
+            *sum += value * weight;
+        }
+    }
+    sums.iter().map(|sum| (sum + (1 << (BITS + KEPT - 1))) >> (BITS + KEPT)).collect()
 }
 
 fn added(sums: [i64; CHANNELS], pixel: &[i64; CHANNELS], weight: i64) -> [i64; CHANNELS] {

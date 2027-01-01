@@ -156,9 +156,9 @@ every code of `std/`, `rt-std-*`, the runtime and compiled code is in this table
 | `ERR_REDIS_SLOW_SUBSCRIBER` | `RedisError` | A subscriber left 64 MiB of messages without reading |
 | `ERR_REGEX_STEPS` | `RangeError` | Regular expression exceeded its step limit |
 | `ERR_REGEX_SYNTAX` | `SyntaxError` | Invalid regular expression |
-| `ERR_IMAGE_INPUT` | `StorageError` | Bytes that are not an image that rt reads |
+| `ERR_IMAGE_INPUT` | `StorageError` | Bytes that are not an image that rt reads, or a JPEG of more than 100 scans |
 | `ERR_IMAGE_OPTIONS` | `StorageError` | A side below 1, or a quality out of 1 to 100 |
-| `ERR_IMAGE_TOO_LARGE` | `StorageError` | An image of more than 100 megapixels, or a side that its format does not have |
+| `ERR_IMAGE_TOO_LARGE` | `StorageError` | An image of more than 100 megapixels, or a side of more than 65,535 pixels or that its format does not have |
 | `ERR_MAIL_ADDRESS` | `MailError` | A text that is not an address of mail |
 | `ERR_MAIL_CONFIG` | `MailError` | A port, a DKIM key or another option that `mail.smtp` cannot use |
 | `ERR_MAIL_MESSAGE` | `MailError` | A message without recipients, or with a wrong header or file |

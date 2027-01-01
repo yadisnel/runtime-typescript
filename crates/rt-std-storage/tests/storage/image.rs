@@ -75,6 +75,14 @@ fn a_file_is_written_in_each_format() {
 }
 
 #[test]
+fn a_side_of_the_result_has_a_most_length() {
+    let file = halves(4, 1);
+    let options = |width| Options { width: Some(width), height: Some(1), ..Options::default() };
+    assert_eq!(size(&made(&file, &options(65_535))), (65_535, 1));
+    assert_eq!(transform(&file, &options(65_536), MOST_PIXELS), Err(Error::TooLarge));
+}
+
+#[test]
 fn what_is_no_image_or_is_too_large_is_refused() {
     let file = halves(40, 20);
     let refused = |options: &Options, most| transform(&file, options, most).expect_err("an error");

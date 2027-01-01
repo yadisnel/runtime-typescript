@@ -164,9 +164,10 @@ An image smaller than the place grows. Without `format` the file keeps its own, 
 1 to 100 and is 80 when it is not given; a PNG loses nothing with any of them. A JPEG has no clear pixels, so they become
 white. Of an image that moves only the first frame is kept, and a photograph is turned as its Exif says.
 
-It fails with a `StorageError` whose `code` is `ERR_IMAGE_INPUT`, `ERR_IMAGE_TOO_LARGE` for more than 100 megapixels before
-or after, or `ERR_IMAGE_OPTIONS`. An AVIF is not taken as `input`, since rt does not read its colours:
-it fails with the error of an image that cannot be read.
+It fails with a `StorageError` whose `code` is `ERR_IMAGE_INPUT`, which is also that of a JPEG of more than 100 scans (a
+progressive one has about 10), `ERR_IMAGE_TOO_LARGE` for more than 100 megapixels before or after or a side of
+more than 65,535 pixels, or `ERR_IMAGE_OPTIONS`. An AVIF is not taken as `input`, since rt does not read its colours: it
+fails with the error of an image that cannot be read.
 
 ### `image.probe`
 
@@ -204,6 +205,6 @@ another host.
 | --- | --- |
 | 400 | `src` or `w` is missing or is not allowed |
 | 404 | There is no such image |
-| 413 | The file has more than `maxBytes`, 32 MiB by default, or the image more than 100 megapixels |
+| 413 | The file has more than `maxBytes`, 32 MiB by default, or the image more than 100 megapixels or a side of more than 65,535 pixels |
 | 415 | The file is no image that is known |
 | 502 | The server of the image answers with an error |

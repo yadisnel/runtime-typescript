@@ -1,6 +1,6 @@
 //! What `rt:storage` does with images, over the codecs of `rt-image`.
 
-use rt_image::{CHANNELS, Image, avif, gif, jpeg, png, resized, webp};
+use rt_image::{CHANNELS, Image, MOST_SIDE, avif, gif, jpeg, png, resized, webp};
 
 /// The most pixels of an image, both the one that is read and the one that is made.
 pub const MOST_PIXELS: usize = 100_000_000;
@@ -201,7 +201,8 @@ fn middle(image: &Image, width: u32, height: u32) -> Result<Image, Error> {
 
 fn checked(width: u32, height: u32, most: usize) -> Result<(u32, u32), Error> {
     let area = u64::from(width) * u64::from(height);
-    if usize::try_from(area).is_ok_and(|area| area <= most) { Ok((width, height)) } else { Err(Error::TooLarge) }
+    let is_taken = width.max(height) <= MOST_SIDE && usize::try_from(area).is_ok_and(|area| area <= most);
+    if is_taken { Ok((width, height)) } else { Err(Error::TooLarge) }
 }
 
 /// `image` with the size that `options` say.

@@ -1,7 +1,7 @@
-//! PNG, GIF and scaling. `pngsuite/` is the suite of Willem van Schaik and `vectors/` has images that Pillow wrote; what
-//! each one gives comes from Pillow, and from ffmpeg for the samples of 16 bits, which Pillow cuts. The clear grey of
-//! `tbbn0g04.png` comes from a decoder written for it, since Pillow compares it after scaling the samples. The other sizes
-//! are those of the formula of the filter with floating point numbers, rounded once.
+//! PNG, GIF and scaling. `pngsuite/` is the suite of Willem van Schaik and `vectors/` has images that Pillow wrote;
+//! what each one gives comes from Pillow, and from ffmpeg for the samples of 16 bits, which Pillow cuts. The clear grey
+//! of `tbbn0g04.png` comes from a decoder written for it, since Pillow compares it after scaling the samples. The other
+//! sizes are those of the formula of the filter with floating point numbers, rounded once.
 
 use std::fs;
 use std::path::PathBuf;
@@ -168,6 +168,18 @@ fn a_file_that_is_cut_or_changed_never_stops_the_program() {
         // Any answer is right; what it may not do is to panic.
         let _ = (gif::decode(&other, MOST), gif::is_animated(&other), gif::decode(&bytes[..place], MOST));
     }
+}
+
+#[test]
+fn a_side_has_a_most_length() {
+    let decode = |width: u32| {
+        let header = [&width.to_be_bytes()[..], &[0, 0, 0, 1, 1, 0, 0, 0, 0]].concat();
+        let row = vec![0; 1 + usize::try_from(width.div_ceil(8)).expect("a short row")];
+        let data = rt_deflate::zlib::compress(&row, 1);
+        png::decode(&made(&[(b"IHDR", &header), (b"IDAT", &data), (b"IEND", b"")]), MOST)
+    };
+    assert_eq!(decode(65_535).map(|image| image.width()), Ok(65_535));
+    assert_eq!(decode(65_536), Err(Error::TooLarge));
 }
 
 #[test]
