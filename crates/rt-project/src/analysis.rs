@@ -224,7 +224,7 @@ pub(crate) fn built(
     let records = records_of(project)?;
     let (graph, Typed { mut checked, ids: typed, origins }) =
         with_rows(graph, &mut sources, router, (&records, making.library()));
-    found.extend(of_checks(&mut checked, &typed, &origins, &broken));
+    found.extend(of_checks(&mut checked, (&typed, &sources), &origins, &broken));
     let text_of = |file: usize| Written { name: name(&graph, typed[file]), text: &sources[typed[file]].text };
     let own = own_files(&graph, &typed);
     let browser = islands::browser(&mut checked, (&own, &typed, &text_of), (context, files, &graph), making, project);
@@ -394,14 +394,14 @@ fn of_graph(d: &GraphDiagnostic) -> Diagnostic {
 /// What is wrong in the code of a program. The style sheets of `broken` have errors of their own.
 fn of_checks(
     checked: &mut Checked,
-    typed: &[usize],
+    (typed, sources): (&[usize], &[Source]),
     origins: &[rtc_types::Origin],
     broken: &[usize],
 ) -> Vec<Diagnostic> {
     let classes = assets::classes::misfits(checked, |file| broken.contains(&typed[file]));
     let mut found: Vec<Diagnostic> = classes.into_iter().map(|misfit| of_misfit(misfit, typed)).collect();
     found.extend(of_types(checked, typed));
-    found.extend(of_calls(checked, typed, origins));
+    found.extend(of_calls(checked, (typed, sources), origins));
     found
 }
 
@@ -415,11 +415,16 @@ fn of_types(checked: &Checked, typed: &[usize]) -> Vec<Diagnostic> {
 /// without a validator, those of the paths and the queries that no text gives, the cached
 /// functions that read the request, the texts that are no duration, no cron schedule or no time zone, and the routes that
 /// are written wrong.
-fn of_calls(checked: &mut Checked, typed: &[usize], origins: &[rtc_types::Origin]) -> Vec<Diagnostic> {
+fn of_calls(
+    checked: &mut Checked,
+    (typed, sources): (&[usize], &[Source]),
+    origins: &[rtc_types::Origin],
+) -> Vec<Diagnostic> {
+    let text_of = |file: usize| Some(sources[*typed.get(file)?].text.as_str());
     let of_format = text_format::misfits(checked);
     let found = [
         text_template::misfits(checked),
-        comptime_calls::misfits(checked),
+        comptime_calls::misfits(checked, &text_of),
         validated_types::misfits(checked),
         proto_types::misfits(checked),
         text_types::misfits(checked, origins),
