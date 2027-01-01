@@ -15,7 +15,7 @@ import {
   View,
 } from "./array_buffer.ts";
 import { numberText } from "./intl.ts";
-import { elementsLike, Iterator, type Sized } from "./iterator.ts";
+import { elementsLike, Iterator, placesOf, type Sized } from "./iterator.ts";
 import {
   type Handle,
   bigintFromString,
@@ -101,7 +101,7 @@ export abstract class TypedArray<Kind extends number, T extends number | bigint>
 
   /** An array of the same class with `length` zeros. */
   protected abstract make$(length: number): this;
-  /** An array of the same class with the elements of `source`, which has a length and is not iterable. */
+  /** An array of the same class with the elements of `source`. */
   protected abstract like$(source: Sized): this;
   /** An array of the same class over `buffer`. */
   protected abstract view$(buffer: ArrayBuffer, byteOffset: number, length?: number): this;
@@ -419,7 +419,7 @@ export abstract class TypedArray<Kind extends number, T extends number | bigint>
       throw outOfRange("offset is out of bounds");
     }
     const length = this.checkedLength$();
-    const values = isWritten<T>(source) ? source : this.like$(source);
+    const values = isWritten<T>(source) ? source : this.like$(placesOf<T>(source));
     const count = values instanceof TypedArray ? values.checkedLength$() : values.length;
     if (at + count > length) {
       throw outOfRange("offset is out of bounds");
@@ -626,16 +626,12 @@ export function valuesFrom<U, T extends number | bigint>(
   return values;
 }
 
-/** The same for a `source` that has a length and is not iterable. `convert` gets `undefined` for a place without a
- * value. */
+/** The same for a `source` whose type has only a length. `convert` gets `undefined` for a place without a value. */
 export function valuesLike<U, T extends number | bigint>(
   source: Sized,
   map: ((value: U, index: number) => T) | undefined,
   convert: (value: U | undefined) => T,
 ): T[] {
-  if (source instanceof TypedArray) {
-    return valuesFrom<U, T>(retyped<Sized, Iterable<U>>(source), map, convert);
-  }
   const values: T[] = [];
   let index = 0;
   for (const value of elementsLike<U>(source)) {

@@ -4,6 +4,7 @@ import {
   type AnyIterator,
   elementAt,
   integer,
+  isArrayValue,
   keysOf,
   listedAt,
   listedLength,
@@ -483,13 +484,23 @@ export function iteratorOf<T>(self: Iterable<T>): AnyIterator<T> {
 /** The most elements that an array has. */
 const MOST_ELEMENTS = 4294967295;
 
-/** Something with a length and a property for each of its places, which is not iterable. */
+/** Something with a length and a property for each of its places. Its type does not say that it is iterable, and it may be
+ * a text, a typed array or another object with an iterator. */
 export interface Sized {
   readonly length: number;
 }
 
-/** The elements of `items`, `undefined` in the places that have none. */
+/** What the iterator of `items` gives, or its places when it has none. */
 export function elementsLike<T>(items: Sized): (T | undefined)[] {
+  // The places of an array are what its iterator gives.
+  if (typeof items === "string" || (!isArrayValue(items) && Symbol.iterator in items)) {
+    return [...retyped<Sized, Iterable<T>>(items)];
+  }
+  return placesOf<T>(items);
+}
+
+/** The elements in the places of `items`, `undefined` in those that have none. */
+export function placesOf<T>(items: Sized): (T | undefined)[] {
   const keys = keysOf(items);
   const values: unknown[] = valuesOf(items);
   const length = integer(items.length);

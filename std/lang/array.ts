@@ -63,7 +63,7 @@ export function from$1<T>(items: Iterable<T>): T[] {
   return out;
 }
 
-/** What `Array.from` gives of something with a length that is not iterable. */
+/** What `Array.from` gives of something whose type has only a length. */
 export function fromLength<T, U>(
   items: Sized,
   change: (value: T | undefined, index: number) => U,
@@ -513,7 +513,7 @@ function replaced<T>(self: readonly T[], place: number, value: T): T[] {
   const whole = integer(place);
   const at = whole < 0 ? self.length + whole : whole;
   if (at < 0 || at >= self.length) {
-    const error = new RangeError(`Invalid place : ${place}`);
+    const error = new RangeError(`The array has no place ${place}`);
     error.code = "ERR_INDEX_RANGE";
     throw error;
   }

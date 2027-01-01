@@ -5,7 +5,7 @@
 // An index becomes a whole number when the runtime takes it, 0 for a NaN.
 
 import { comparedTexts } from "./intl.ts";
-import { elementsLike, type Sized } from "./iterator.ts";
+import { placesOf, type Sized } from "./iterator.ts";
 import {
   integer,
   isList,
@@ -66,9 +66,11 @@ export function raw(
   ...parts: unknown[]
 ): string {
   const given = template.raw;
-  const texts = isList(given)
+  const texts = typeof given === "string"
+    ? split(given, "")
+    : isList(given)
     ? retyped<readonly string[] | Sized, readonly string[]>(given)
-    : elementsLike<string>(given);
+    : placesOf<string>(given);
   let text = "";
   for (let place = 0; place < texts.length; place += 1) {
     text += textOf(texts[place]);
