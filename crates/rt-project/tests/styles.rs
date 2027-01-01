@@ -4,8 +4,9 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use rt_project::analysis::{Analysis, analyse_with};
+use rt_project::analysis::{Analysis, analyse_script, analyse_with};
 use rt_project::assets::Making;
+use rt_project::hosted::hosted;
 use rt_project::pool::{Threads, deep};
 use rt_project::{manifest, project};
 use rtc_assets::image::Kept;
@@ -42,8 +43,8 @@ fn add_files(provider: &mut MemoryProvider, folder: &Path, at: &Path) {
     }
 }
 
-/// The project of `files`, made as `making` says.
-fn built(files: &[(&str, impl AsRef<[u8]>)], making: Making<'_>) -> Analysis {
+/// The project of `files` and what reads them.
+fn project_of(files: &[(&str, impl AsRef<[u8]>)]) -> (project::Project, MemoryProvider) {
     let mut provider = MemoryProvider::default();
     for (path, text) in files {
         provider.insert_file(&format!("/p/{path}"), text.as_ref().to_vec());
@@ -51,7 +52,12 @@ fn built(files: &[(&str, impl AsRef<[u8]>)], making: Making<'_>) -> Analysis {
     let std = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../std");
     add_files(&mut provider, &std, &project::toolchain().join("std"));
     let manifest = manifest::read(MANIFEST, 0).expect("a manifest");
-    let project = project::Project { folder: PathBuf::from("/p"), manifest };
+    (project::Project { folder: PathBuf::from("/p"), manifest }, provider)
+}
+
+/// The project of `files`, made as `making` says.
+fn built(files: &[(&str, impl AsRef<[u8]>)], making: Making<'_>) -> Analysis {
+    let (project, provider) = project_of(files);
     let analysis = deep(|| analyse_with(&project, &[], (Threads(2), making), &provider).expect("the modules"));
     let found: Vec<&str> = analysis.found.iter().map(|one| one.message.as_str()).collect();
     assert_eq!(found, Vec::<&str>::new());
@@ -86,7 +92,8 @@ fn lists(files: &[(&str, impl AsRef<[u8]>)], making: Making<'_>) -> Vec<Vec<Stri
 }
 
 fn lists_of(analysis: &Analysis) -> Vec<Vec<String>> {
-    let router = analysis.checked.program.modules.iter().find(|module| module.name == APPLICATION).expect("a router");
+    let is_router = |name: &str| name == APPLICATION || name.ends_with("/application.tsx");
+    let router = analysis.checked.program.modules.iter().find(|module| is_router(&module.name)).expect("a router");
     let mut lists = Lists::default();
     walk_module(&mut lists, &router.ast);
     let sheets = analysis.assets.sheets.values();
@@ -241,6 +248,34 @@ fn a_page_with_any_html_waits_for_its_sheets() {
                 export default ({ ctx }: { ctx: { url: URL } }) => <p>{unsafeHTML(ctx.url.search)}</p>;\n";
     let files = [("src/routes/index.tsx", page), ("src/routes/a.css", "h1 { top: 0 }")];
     assert_eq!(lists(&files, FILES), [[hint("a"), link("a"), String::new()]]);
+}
+
+/// The browser that a test opens asks for the files that the server gives, by the same addresses.
+#[test]
+fn the_pages_of_the_tests_have_the_sheets_that_they_have_in_the_server() {
+    const MAIN: &str = ".rt/test/main.ts";
+    let layout = "import type { JSX } from \"rt:ui\";\nimport \"./a.css\";\n\
+                  export default ({ children }: { children: JSX.Element }) => <html><body>{children}</body></html>;\n";
+    let now = format!("{COUNTER}import \"./b.css\";\nexport const Now = island(Counter);\n");
+    let page = "import { Now } from \"../ui/now.tsx\";\nexport default () => <Now />;\n";
+    let files = [
+        ("src/routes/_layout.tsx", layout),
+        ("src/routes/a.css", "body { top: 0 } h1 { top: 1px }"),
+        ("src/routes/index.tsx", page),
+        ("src/routes/plain.tsx", "export default () => <h1>a</h1>;\n"),
+        ("src/ui/b.css", "button { top: 2px } h2 { top: 3px }"),
+        ("src/ui/now.tsx", &now),
+    ];
+    let (project, mut provider) = project_of(&files);
+    let application = hosted(&project, "../../", Threads(2), &provider).expect("a project").expect("an application");
+    provider.insert_file("/p/.rt/test/application.tsx", application.into_bytes());
+    provider.insert_file(&format!("/p/{MAIN}"), b"import \"./application.tsx\";\n".to_vec());
+    let making = (Threads(2), FILES);
+    let of_tests = deep(|| analyse_script(&project, MAIN.to_owned(), making, &provider).expect("a project"));
+    assert!(of_tests.found.is_empty(), "{:?}", of_tests.found);
+    let lists = lists_of(&built(&files, FILES));
+    assert!(lists.len() > 1 && lists.iter().flatten().any(|text| text.contains("modulepreload")), "{lists:?}");
+    assert_eq!(lists_of(&of_tests), lists);
 }
 
 #[test]

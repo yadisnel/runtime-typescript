@@ -1,6 +1,7 @@
 //! The application of a project for its tests: the text of a module that gives `testServer` the router of
 //! `src/routes/`, or the default export of `src/main.ts`. `rt test` writes it beside the program that it compiles. It
-//! brings the `*.server.ts` files to that program, and the checker puts their functions before the application.
+//! brings the `*.server.ts` files to that program, and the checker puts their functions before the application. The
+//! style sheets of the pages have no address yet, so in the place of those of a page goes the list of its modules.
 
 use std::collections::{BTreeMap, HashSet};
 use std::fmt::Write as _;
@@ -9,7 +10,7 @@ use rtc_swc::common::Span;
 
 use crate::entries::Entries;
 use crate::graph::{Graph, GraphDiagnostic};
-use crate::router::{self, DEFAULT, exports, router};
+use crate::router::{self, DEFAULT, Given, exports, styled_router};
 use crate::rules::Root;
 
 /// The module that a program begins at.
@@ -51,7 +52,8 @@ host((folder) => whole(application, folder));
 /// When the text of the router has not the head or the end that `router` writes, which is a defect of rt.
 pub fn hosted(graph: &Graph, entries: &Entries, back: &str) -> Result<Option<String>, GraphDiagnostic> {
     let imports = server_files(graph, back);
-    if let Some(router) = router(graph, entries) {
+    let given = Given { styles: &|modules| Some(of_modules(graph, modules)), site: "", is_static: false };
+    if let Some(router) = styled_router(graph, entries, given) {
         if let Some(wrong) = router.diagnostics.into_iter().next() {
             return Err(wrong);
         }
@@ -76,6 +78,11 @@ pub fn hosted(graph: &Graph, entries: &Entries, back: &str) -> Result<Option<Str
         let path = format!("{back}{MAIN}");
         format!("{MAIN_HEAD}{imports}import application from {path:?};\n{MAIN_END}")
     }))
+}
+
+/// What stands for the style sheets of a page until the program of the tests has their files: the modules of the page.
+fn of_modules(graph: &Graph, modules: &[usize]) -> String {
+    format!("{:?}", modules.iter().map(|module| graph.modules[*module].path.as_str()).collect::<Vec<_>>())
 }
 
 /// The values that a module exports, by their names, with the module and the place of each one.

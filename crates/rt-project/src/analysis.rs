@@ -33,7 +33,7 @@ use crate::templates::RT_ENV;
 use crate::text_names::Misfit;
 use crate::worker::SiteWorker;
 use crate::{
-    comptime_calls, durations, islands, messages, proto_types, request_data, rtx, schedules, sql, text_format,
+    comptime_calls, durations, hosted, islands, messages, proto_types, request_data, rtx, schedules, sql, text_format,
     text_template, text_types, tsconfig, validated_types, written_routes, zones,
 };
 
@@ -206,6 +206,7 @@ pub(crate) fn built(
     let Loaded { mut assets, broken, found: of_assets } =
         assets::load(&mut graph, &mut sources, &project.manifest, (context, files), (making, threads));
     islands::prepare(&mut graph);
+    hosted::dress(&mut graph, |id| &mut sources[id].text, &assets, making);
     // The uses of a namespace are in the bodies, which the interface does not have.
     let of_packages = of_packages(&graph, &project.boundaries()?);
     let of_scripts: Vec<Diagnostic> = misplaced(&graph).iter().map(of_graph).collect();

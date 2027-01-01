@@ -191,6 +191,7 @@ is relative to `http://localhost`, and a whole URL is for the routes of its host
 answer that a client gets, and one of the server goes to the standard error too. A redirect is the answer as it is.
 The files that the program serves under `/_a/` are answered as the server does, by the rules of
 [`api-assets.md`](api-assets.md).
+A page has the style sheets and the modules of its islands at the addresses that they have in the server.
 The rules of `[routing]`, `[[redirects]]` and `[[rewrites]]` go before the routes, as in the server: with a `base_path`,
 the paths of a test have it, and a path outside gets a `404`. A rewrite to another server sends it the request, whose
 body the test gives whole.

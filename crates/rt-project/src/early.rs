@@ -8,6 +8,8 @@ use rtc_swc::ast::{Decl, Expr, ExprOrSpread, Lit, Module, ModuleItem, Pat, Prop,
 use rtc_types::APPLICATION;
 use rtc_types::ir::Program;
 
+use crate::hosted::is_application;
+
 /// What a mark starts with, which no `Link` does.
 const MARK: &str = "islands ";
 /// What the names of the constants of the router with the sheets of a page start with, and the list of its `Link`s there.
@@ -20,11 +22,12 @@ pub(crate) fn mark(modules: &[usize]) -> Option<String> {
     (!ids.is_empty()).then(|| quoted(&format!("{MARK}{}", ids.join(" "))))
 }
 
-/// Changes each mark in the router of `program` for what `addresses` has of its modules, by their place in the graph. The
-/// module at `runtime` goes first, since every island needs it.
+/// Changes each mark in the router of `program`, or in the one that its tests have, for what `addresses` has of its
+/// modules, by their place in the graph. The module at `runtime` goes first, since every island needs it.
 pub(crate) fn fill(program: &mut Program, runtime: &str, addresses: &BTreeMap<usize, Vec<String>>) {
-    let Some(router) = program.modules.iter_mut().find(|module| module.name == APPLICATION) else { return };
-    for link in links(&mut router.ast) {
+    let is_router = |name: &str| name == APPLICATION || is_application(name);
+    let routers = program.modules.iter_mut().filter(|module| is_router(&module.name));
+    for link in routers.flat_map(|router| links(&mut router.ast)) {
         let Expr::Lit(Lit::Str(text)) = link.expr.as_mut() else { continue };
         let mark = text.value.to_string_lossy().into_owned();
         let Some(ids) = mark.strip_prefix(MARK) else { continue };
