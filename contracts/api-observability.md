@@ -82,8 +82,9 @@ request with a status of 500 or more is an event of the span, and any answer wit
 is not of RFC 9110 nor RFC 5789 is `_OTHER`, with its text in `http.request.method_original` and `HTTP` in the name. The query
 and the address of the client are not in it.
 
-An application has these spans without an import of `rt:trace`, and none of them while no collector gets the spans. With
-`observability.traces = false` it does not have the module either. A query of `rt:sql`, a command of `rt:redis` or of `rt:nats`
+An application has these spans without an import of `rt:trace`, and none of them while no collector gets the spans. The
+`traceparent` and the `tracestate` of a request then go as they came in what its code asks of others, so the trace does not
+end there. With `observability.traces = false` it does not have the module either. A query of `rt:sql`, a command of `rt:redis` or of `rt:nats`
 and a request of `httpClient` have a span of the kind `client` inside the current one. When one fails, `error.type` is the
 code of the error, or its name when it has none; for `httpClient` an answer with a status of 400 or more fails too.
 

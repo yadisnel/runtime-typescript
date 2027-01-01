@@ -63,13 +63,23 @@ export class Identity {
   readonly span: i64;
   readonly isSampled: boolean;
   readonly state: string;
+  /** Whether it is of another system and nobody gets the spans of this program, which then have the same identity. */
+  readonly isForwarded: boolean;
 
-  constructor(high: i64, low: i64, span: i64, isSampled: boolean, state: string) {
+  constructor(
+    high: i64,
+    low: i64,
+    span: i64,
+    isSampled: boolean,
+    state: string,
+    isForwarded: boolean = false,
+  ) {
     this.high = high;
     this.low = low;
     this.span = span;
     this.isSampled = isSampled;
     this.state = state;
+    this.isForwarded = isForwarded;
   }
 
   /** What a program sees of it. */
@@ -84,8 +94,16 @@ export class Identity {
   }
 }
 
+/** The identity of `from`, for a program that tells others what it was told. */
+export function forwarded({ high, low, span, isSampled, state }: Identity): Identity {
+  return new Identity(high, low, span, isSampled, state, true);
+}
+
 /** The identity of a new span of the trace of `parent`. */
 export function childOf(parent: Identity, isSampled: boolean): Identity {
+  if (parent.isForwarded) {
+    return parent;
+  }
   return new Identity(parent.high, parent.low, randomPart(), isSampled, parent.state);
 }
 
@@ -99,7 +117,11 @@ export function firstOf(traceId: string | undefined, isKept: (low: i64) => boole
 
 /** What the text of `traceparent` says, or `undefined` when it is not one. */
 export function parsed(parent: string | null, state: string | null): Identity | undefined {
-  const found = TRACE_PARENT.exec(parent?.trim() ?? "");
+  // Most requests come without it.
+  if (parent === null) {
+    return undefined;
+  }
+  const found = TRACE_PARENT.exec(parent.trim());
   const [, version = "", traceId = "", spanId = "", flags = "", more] = found ?? [];
   const isWrong =
     found === null ||

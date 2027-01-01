@@ -7,7 +7,16 @@ import type { Ctx } from "../web/context.ts";
 import type { Served } from "../web/served.ts";
 import { traced } from "../web/traced.ts";
 import { methodAttributes, shownMethod } from "./methods.ts";
-import { type AttributeValue, begun, extract, fail, rename, type Span, tracing } from "./span.ts";
+import {
+  type AttributeValue,
+  begun,
+  extract,
+  fail,
+  passedOn,
+  rename,
+  type Span,
+  tracing,
+} from "./span.ts";
 import "./telemetry.ts";
 
 /** The first status that says that the server failed. */
@@ -36,13 +45,13 @@ function finish(own: Span, ctx: Ctx, served: Served): void {
 
 /** The query may be secret, and the address says who the client is, so the span has neither. */
 function begin(ctx: Ctx, served: Served): (() => void) | undefined {
-  // Nobody would get the span.
+  const parent = extract(ctx.headers);
   if (!tracing.isExported) {
-    return undefined;
+    // Nobody would get the span, but the trace of whoever asks does not end here.
+    return parent === undefined ? undefined : passedOn(parent, () => served.rest());
   }
   const { method, url } = ctx;
   const port = url.port || (url.protocol === HTTPS ? HTTPS_PORT : HTTP_PORT);
-  const parent = extract(ctx.headers);
   const { own, end } = begun(shownMethod(method), {
     kind: "server",
     attributes: new HashMap<string, AttributeValue>([

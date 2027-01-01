@@ -2,7 +2,15 @@
 
 import type { HashMap } from "../collections/mod.ts";
 import { inside, TaskLocal } from "../core/task_local.ts";
-import { childOf, firstOf, Identity, type SpanContext, parentText, parsed } from "./context.ts";
+import {
+  childOf,
+  firstOf,
+  forwarded,
+  Identity,
+  type SpanContext,
+  parentText,
+  parsed,
+} from "./context.ts";
 import { timeNow } from "./native.ts";
 import { type Sampler, isKept } from "./sampler.ts";
 
@@ -224,6 +232,17 @@ export function begun(name: string, options: SpanOptions): { own: Span; end: () 
     close(options.rest);
   };
   return { own, end };
+}
+
+/**
+ * Makes `parent`, of another system, the span of the code that runs, and of what goes on after each `await` of it, until it
+ * calls what this returns. What the code asks of others has the same `traceparent`.
+ */
+export function passedOn(parent: Identity, rest: () => Promise<void>): () => void {
+  const close = spans.begin(made(forwarded(parent), 0, "", "internal"));
+  return () => {
+    close(rest);
+  };
 }
 
 /** The headers that say the current span to another system; none without a span. */

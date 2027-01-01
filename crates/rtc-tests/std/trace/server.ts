@@ -50,6 +50,14 @@ export async function run(): Promise<string> {
   await answer("http://a.example/", [], async () => {
     lines.push(`nobody gets it: ${trace.current() === undefined}`);
   });
+  // The trace of whoever asks goes on in what the program asks of others, as it came.
+  await answer("http://a.example/", [["traceparent", PARENT], ["tracestate", "a=1"]], async () => {
+    await trace.span("inside", async () => {
+      const headers = new Headers();
+      trace.inject(headers);
+      lines.push(`goes on: ${headers.get("traceparent") === PARENT} ${headers.get("tracestate")}`);
+    });
+  });
   tracing.isExported = true;
   tracing.export = (span) => {
     lines.push(shown(span));
