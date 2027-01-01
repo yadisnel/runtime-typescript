@@ -170,7 +170,10 @@ fn globals() -> Read {
         found.extend(declared_in(ERRORS, &module));
     }
     if let Some(module) = parse_file(RT_ENV.as_bytes(), FileKind::Dts).program {
-        found.extend(declared_in(RT_ENV, &exporting(&module)));
+        // What it adds to the errors for the official compiler is in their classes.
+        let known: Vec<String> = found.iter().map(|symbol| symbol.name.clone()).collect();
+        let own = declared_in(RT_ENV, &exporting(&module));
+        found.extend(own.into_iter().filter(|symbol| !known.contains(&symbol.name)));
     }
     Read { name: GLOBAL.to_owned(), file: None, symbols: found }
 }

@@ -3,7 +3,7 @@ file "rows"
 shape 0 Scalars { a: i8, b: i16, c: i8, d: i32, e: i8, f: i64, g: f32, h: i1 }
 shape 1 Extra extends 0 { a: i8, b: i16, c: i8, d: i32, e: i8, f: i64, g: f32, h: i1, i: i8, j: i32 }
 shape 2 Unions { a: union<0>, b: union<0>, c: union<0>, d: union<1>, e: union<2> }
-shape 3 Thrown { vtable: i64, name: str, message: str, cause: ptr, code: str }
+shape 3 Thrown { vtable: i64, presence: i64, name: str, message: str, tag: i64, first: i64, second: i64, code: str }
 shape 4 Empty { }
 shape 5 Texts { name: str, message: str, code: str }
 shape 6 Big { small: bigint, large: bigint }
@@ -102,11 +102,11 @@ fn @error_texts(v0: ptr) -> ptr span(rows:8:1) {
 block0:
     v1 = cast.struct<3> v0
     v2 = alloc_heap struct<5>
-    v3 = load_field v1, 1
+    v3 = load_field v1, 2
     store_field.barrier v2, 0, v3
-    v4 = load_field v1, 2
+    v4 = load_field v1, 3
     store_field.barrier v2, 1, v4
-    v5 = load_field v1, 4
+    v5 = load_field v1, 7
     store_field.barrier v2, 2, v5
     v6 = cast.ptr v2
     return v6

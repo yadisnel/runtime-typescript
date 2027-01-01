@@ -8,8 +8,7 @@ use rt_gc::generations::write_barrier;
 use rt_gc::header::Region;
 use rt_gc::{Heap, object::header, object::kind};
 
-use crate::error::{ErrorObject, text};
-use crate::layouts::UNDEFINED;
+use crate::error::{ErrorObject, is_error, text};
 use crate::string_object::{self, MakeError, bytes};
 use crate::symbolize::{Location, locate, locate_in_signal};
 use crate::trace;
@@ -95,7 +94,8 @@ pub(crate) fn write_number(number: u32, write: &mut dyn FnMut(&str)) {
     write(std::str::from_utf8(&digits[start..]).unwrap_or_default());
 }
 
-/// The text of the stack of an error with its causes: the one it keeps, or a new one.
+/// The text of the stack of an error with the errors that caused it: the one it keeps, or a new one. A cause that is
+/// no error is not in it, as in Node.
 ///
 /// # Safety
 ///
@@ -109,7 +109,7 @@ pub unsafe fn stack(error: NonNull<u8>) -> String {
         if level > 0 {
             out.push_str(CAUSED_BY);
         }
-        // SAFETY: the caller's contract, and the cause of a live error is another one or `undefined`.
+        // SAFETY: the caller's contract, and an object that is the cause of a live error is live.
         unsafe {
             let fields = error.cast::<ErrorObject>().as_ref();
             if let Some(kept) = kept(fields) {
@@ -121,7 +121,7 @@ pub unsafe fn stack(error: NonNull<u8>) -> String {
             out.push_str(&text(error));
             let (addresses, limit) = trace::addresses(fields.trace).unwrap_or_default();
             out.push_str(&frames(addresses, limit, trace::is_full()));
-            next = NonNull::new(fields.cause).filter(|cause| cause.addr().get() != UNDEFINED);
+            next = fields.cause.get().as_object().filter(|cause| is_error(*cause));
         }
     }
     out

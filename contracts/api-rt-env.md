@@ -85,6 +85,23 @@ declare const rt: RtEnv;
 
 Compile-time constants of the build.
 
+### `Error`
+
+```ts
+interface Error { code?: any; }
+```
+
+The `code` that the errors of rt have, which the library of the official compiler lacks. In rt it is a `string`. For the
+official compiler it is `any`, because the `code` of its `DOMException` is a number.
+
+### `ErrorConstructor`
+
+```ts
+interface ErrorConstructor { stackTraceLimit: number; }
+```
+
+The most frames that a stack has. `Error.stackTraceLimit` of `api-errors.md` says what it does.
+
 ### `ImportMeta`
 
 ```ts

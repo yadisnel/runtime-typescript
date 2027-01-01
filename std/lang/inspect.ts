@@ -13,6 +13,8 @@ const MAX_ELEMENTS = 100;
 const FEW = 6;
 const MAX_COLUMNS = 15;
 const SEPARATOR = 2;
+/** The errors that a stack has after the first one, each one the cause of the one before. */
+const MAX_CAUSES = 8;
 
 /** Whether `name` is written without quotes as a key. */
 function isPlainName(name: string): boolean {
@@ -101,6 +103,15 @@ function kindOf(value: object): string {
   return value instanceof Map ? "[Map]" : value instanceof Set ? "[Set]" : "[Object]";
 }
 
+/** The last of the errors that caused `error`, one after the other, or itself: as many as its stack has. */
+function lastCause(error: Error): Error {
+  let last = error;
+  for (let level = 0; level < MAX_CAUSES && last.cause instanceof Error; level += 1) {
+    last = last.cause;
+  }
+  return last;
+}
+
 /** Writes one value. */
 export class Inspector {
   /** The objects being written, the outermost first. */
@@ -140,8 +151,7 @@ export class Inspector {
       return Number.isNaN(value.getTime()) ? "Invalid Date" : value.toISOString();
     }
     if (value instanceof Error) {
-      const stack = value.stack ?? `${value.name}: ${value.message}`;
-      return level === 0 || stack.includes("\n") ? stack : `[${stack}]`;
+      return this.#error(value, level);
     }
     if (level > this.#depth && !isEmpty(value, this.#hasLengths)) {
       return kindOf(value);
@@ -160,9 +170,29 @@ export class Inspector {
     } else {
       text = this.#fields(value, level);
     }
+    return this.#closed(value, text);
+  }
+
+  /** The text of the last object that was begun, with its number when it holds itself. */
+  #closed(value: object, text: string): string {
     this.#open.pop();
     const at = this.#circular.indexOf(value);
     return at < 0 ? text : `<ref *${at + 1}> ${text}`;
+  }
+
+  /** The stack, which has the errors that caused this one, and what caused the last of them when it is no error. */
+  #error(error: Error, level: number): string {
+    const written = error.stack ?? `${error.name}: ${error.message}`;
+    const stack = written.replaceAll("\n", `\n${" ".repeat(this.#indentation)}`);
+    const shown = stack.includes("\n") ? stack : `[${stack}]`;
+    const last = lastCause(error);
+    if (last.cause instanceof Error || !("cause" in last)) {
+      return shown;
+    }
+    this.#open.push(error);
+    this.#level = level;
+    const parts = [`[cause]: ${this.#held(last.cause, level)}`];
+    return this.#closed(error, this.#braced(parts, `${shown} {`, level));
   }
 
   /** The text of what an object holds, two columns further in. */

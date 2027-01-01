@@ -201,10 +201,10 @@ fn a_class_lays_its_fields_after_those_of_its_base() {
 #[test]
 fn an_error_has_the_fields_the_runtime_gives_it() {
     let text = "class Status extends Error { status = 1 }\nexport const s = [new Status(), new SuppressedError(Error(), Error())];\n";
-    let common = "vtable name@16 message@24 cause@32? code@40? @trace@48";
-    assert_eq!(class_fields(text, "Error"), format!("{common} size 56"));
-    assert_eq!(class_fields(text, "Status"), format!("{common} status@56 size 64"));
-    assert_eq!(class_fields(text, "SuppressedError"), format!("{common} error@56 suppressed@64 size 72"));
+    let common = "vtable name@24 message@32 cause@40?16.0 code@64? @trace@72";
+    assert_eq!(class_fields(text, "Error"), format!("{common} size 80"));
+    assert_eq!(class_fields(text, "Status"), format!("{common} status@80 size 88"));
+    assert_eq!(class_fields(text, "SuppressedError"), format!("{common} error@80 suppressed@88 size 96"));
 }
 
 #[test]
@@ -478,5 +478,5 @@ fn an_optional_field_has_one_place_in_a_class_and_in_those_that_extend_it() {
     assert_eq!(leaf, "flag@8 next@16? size@24 name@32 size 40");
     // One has a field of that name, the runtime makes the errors, and the field would hide a method.
     assert_eq!(shown(&shapes)[3..7], before[3..7]);
-    assert!(status.ends_with("status@56 next@64? size 72"), "{status}");
+    assert!(status.ends_with("status@80 next@88? size 96"), "{status}");
 }

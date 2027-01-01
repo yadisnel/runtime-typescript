@@ -1,0 +1,19 @@
+number 5 true true
+number -0.5 true true
+string "text" true true
+boolean true true true
+object {"why":"own"} true true
+function true true true
+object null true true
+undefined none true true
+symbol true true
+object [1,"two"] true true
+number 7 1 true
+boolean true
+false undefined,false undefined,false undefined
+true true 0
+false undefined
+1488890
+true
+true
+string "cause 0",object {"why":"cause 0"},function,number 0.5,cause 0 object ["cause 0"],string "cause 1",object {"why":

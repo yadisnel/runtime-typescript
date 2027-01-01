@@ -111,8 +111,7 @@ export function dataContent(href: string): DataContent {
     try {
       bytes = bytesOfBinary(atob(binaryOf(bytes)));
     } catch (error) {
-      const options = error instanceof Error ? { cause: error } : {};
-      throw new TypeError("The data: URL is not correctly encoded in base64", options);
+      throw new TypeError("The data: URL is not correctly encoded in base64", { cause: error });
     }
   }
   return {

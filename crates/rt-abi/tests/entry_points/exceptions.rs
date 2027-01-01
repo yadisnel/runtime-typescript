@@ -5,16 +5,20 @@ use std::ptr::NonNull;
 
 use crate::common::Core;
 use crate::frames::{caught, finally};
+use rt_abi::backtrace::stack;
+use rt_abi::dynamic::{Unknown, UnknownField};
 use rt_abi::entry::{
     rt_cast_fail, rt_checked_cast_fail, rt_div_zero_fail, rt_error_capture, rt_error_suppress, rt_group_fail,
-    rt_index_gap_fail, rt_null_assertion_fail, rt_overflow_fail, rt_property_type_fail, rt_tdz_fail, rt_throw,
+    rt_index_gap_fail, rt_null_assertion_fail, rt_overflow_fail, rt_property_type_fail, rt_string_from_utf8,
+    rt_tdz_fail, rt_throw,
 };
 use rt_abi::error::{ErrorClass, ErrorObject, new_error, out_of_memory};
 use rt_abi::layouts::{Nullable, nullable_pointer};
-use rt_abi::object::header;
+use rt_abi::object::{header, kind};
 use rt_abi::string_object::{Literal, bytes};
 use rt_abi::trace::{CONSTRUCTORS, DEFAULT_LIMIT, Trace};
-use rt_gc::{CollectKind, Heap};
+use rt_gc::generations::write_barrier;
+use rt_gc::{CollectKind, Heap, RootHandle};
 
 fn fields(error: NonNull<u8>) -> &'static ErrorObject {
     // SAFETY: the tests read errors that they or a handle keep alive.
@@ -30,7 +34,7 @@ fn text(string: *mut u8) -> String {
 /// The class, the name, the code and the message of an error.
 fn parts(error: NonNull<u8>) -> (u32, String, String, String) {
     let error = fields(error);
-    assert_eq!(nullable_pointer(error.cause), Nullable::Undefined);
+    assert_eq!((error.presence, error.cause.get()), (0, Unknown::UNDEFINED));
     (error.header.type_id(), text(error.name), text(error.code), text(error.message))
 }
 
@@ -159,6 +163,60 @@ fn every_class_has_its_type_and_name() {
         assert_eq!(parts(error), (id, class.name().to_owned(), "ERR_TEST".to_owned(), String::new()));
         assert!(fields(error).vtable.is_null() && fields(error).trace.is_null());
     }
+}
+
+/// A string of the heap, which nothing keeps.
+fn a_string(text: &str) -> NonNull<u8> {
+    // SAFETY: the bytes are UTF-8, and 0 is the heap.
+    NonNull::new(unsafe { rt_string_from_utf8(text.as_ptr(), text.len(), 0) }).expect("memory")
+}
+
+/// Gives `error`, which a handle keeps, a cause that nothing else keeps.
+fn set_cause(error: &RootHandle, cause: Unknown) {
+    let object = error.object();
+    let held = cause.as_object().map_or(std::ptr::null_mut(), NonNull::as_ptr);
+    // SAFETY: a live error of the heap, and a live object when the cause is one.
+    unsafe {
+        let fields = object.cast::<ErrorObject>().as_ptr();
+        let _ = write_barrier(object, (&raw const (*fields).cause).cast(), held);
+        (*fields).cause = UnknownField::new(cause);
+        (*fields).presence = 1;
+    }
+}
+
+#[test]
+fn an_error_keeps_a_cause_that_only_it_has() {
+    let _core = Core::start();
+    for kind in [CollectKind::Minor, CollectKind::Major] {
+        let error = Heap::root(an_error());
+        let string = a_string("only here");
+        set_cause(&error, Unknown::object(string));
+        for _ in 0..3 {
+            Heap::collect(kind);
+        }
+        let cause = fields(error.object()).cause.get().as_object().expect("an object");
+        // SAFETY: the error keeps it.
+        assert_eq!((unsafe { bytes(cause) }, unsafe { header(cause) }.type_id()), (&b"only here"[..], kind::STRING));
+        // The bits of a number are no pointer.
+        set_cause(&error, Unknown::number(f64::from_bits(string.addr().get() as u64)));
+        Heap::collect(kind);
+        assert!(fields(error.object()).cause.get().as_number().is_some());
+    }
+}
+
+#[test]
+fn a_stack_has_the_causes_that_are_errors() {
+    let _core = Core::start();
+    let error = Heap::root(an_error());
+    // SAFETY: live errors.
+    let text = |error: &RootHandle| unsafe { stack(error.object()) };
+    for cause in [Unknown::number(5.0), Unknown::NULL, Unknown::object(a_string("why"))] {
+        set_cause(&error, cause);
+        assert_eq!(text(&error), "Error: a message");
+    }
+    let inner = new_error(ErrorClass::Range, "ERR_TEST", "inner").expect("memory");
+    set_cause(&error, Unknown::object(inner));
+    assert_eq!(text(&error), "Error: a message\nCaused by: RangeError: inner");
 }
 
 #[test]

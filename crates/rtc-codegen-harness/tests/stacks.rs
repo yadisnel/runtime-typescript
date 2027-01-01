@@ -2,6 +2,7 @@
 
 use std::ptr::NonNull;
 
+use rt_abi::dynamic::{Unknown, UnknownField};
 use rt_abi::entry::{rt_error_set_stack_limit, rt_error_stack, rt_error_stack_limit};
 use rt_abi::error::{ErrorObject, out_of_memory};
 use rt_abi::{string_object, trace};
@@ -144,7 +145,7 @@ fn stack(error: NonNull<u8>) -> String {
 /// Makes `cause` the cause of `error`; both are new and in the heap.
 fn set_cause(error: NonNull<u8>, cause: NonNull<u8>) {
     // SAFETY: two live errors.
-    unsafe { (*error.cast::<ErrorObject>().as_ptr()).cause = cause.as_ptr() };
+    unsafe { (*error.cast::<ErrorObject>().as_ptr()).cause = UnknownField::new(Unknown::object(cause)) };
 }
 
 #[test]

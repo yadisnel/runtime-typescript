@@ -21,7 +21,7 @@ use crate::alloc::{allocate, grow, mark_alike, new_array};
 use crate::array::Array;
 use crate::dynamic::{alignment, held_at, set_table, table_size};
 use crate::entry::{EntryPoint, named, object, thrown};
-use crate::error::ErrorClass;
+use crate::error::{ErrorClass, fields_of};
 use crate::fail::{error, string_error};
 use crate::string_object::{MakeError, bytes, from_wtf8};
 use crate::unwind::throwing;
@@ -65,8 +65,11 @@ pub(crate) enum Parts {
 
 /// What the objects of the type `id` have.
 pub(crate) fn parts(id: u32) -> Result<Parts, Failure> {
-    if id == kind::DYNAMIC || (kind::ERROR..kind::FIRST_PROGRAM).contains(&id) {
+    if id == kind::DYNAMIC {
         return Ok(Parts::Pointers(TypeInfo::of(id).pointer_offsets));
+    }
+    if let Some(fields) = fields_of(id) {
+        return Ok(Parts::Fields(fields));
     }
     match TypeInfo::places(id) {
         [0, fields @ ..] => Ok(Parts::Fields(fields)),

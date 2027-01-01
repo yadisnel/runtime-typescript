@@ -16,13 +16,12 @@ export class Error {
   }
   name: string = "Error";
   message: string;
-  cause?: Error;
+  cause?: unknown;
   code?: string;
-  constructor(message?: string, options?: { cause?: Error }) {
+  constructor(message?: string, options?: { cause?: unknown }) {
     this.message = message ?? "";
-    const cause = options?.cause;
-    if (cause !== undefined) {
-      this.cause = cause;
+    if (options !== undefined && "cause" in options) {
+      this.cause = options.cause;
     }
     captureStack(this);
   }
@@ -57,7 +56,7 @@ export class EvalError extends Error {
 export class AggregateError extends Error {
   override name: string = "AggregateError";
   errors: Error[];
-  constructor(errors: Iterable<Error>, message?: string, options?: { cause?: Error }) {
+  constructor(errors: Iterable<Error>, message?: string, options?: { cause?: unknown }) {
     super(message, options);
     this.errors = [...errors];
   }

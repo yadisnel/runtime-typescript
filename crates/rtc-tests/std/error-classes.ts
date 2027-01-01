@@ -1,7 +1,7 @@
 // Every class of errors of the contract, with each of its members.
 
 class NotFound extends RangeError {
-  constructor(readonly path: string, options?: { cause?: Error }) {
+  constructor(readonly path: string, options?: { cause?: unknown }) {
     super(`no ${path}`, options);
     this.name = "NotFound";
   }
@@ -18,7 +18,8 @@ function told(error: Error): string {
     error instanceof AggregateError ? `aggregate of ${error.errors.map((one) => one.message).join("+")}` : "",
     error instanceof SuppressedError ? `suppressed ${String(error.suppressed)} by ${String(error.error)}` : "",
   ].filter((kind) => kind !== "");
-  return `${error.name}|${error.message}|${error.toString()}|${String(error)}|${kinds.join()}|${error.cause?.message ?? "-"}`;
+  const cause = error.cause instanceof Error ? error.cause.message : "-";
+  return `${error.name}|${error.message}|${error.toString()}|${String(error)}|${kinds.join()}|${cause}`;
 }
 
 function caught(run: () => void): string {

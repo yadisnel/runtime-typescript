@@ -18,7 +18,8 @@ class NotFound extends HttpError {
 }
 class Plain extends TypeError {}
 function describe(e: Error): string {
-  return `${e.name}|${e.message}|${e.cause?.message ?? "-"}|${e.code ?? "-"}|${e.toString()}`;
+  const cause = e.cause instanceof Error ? e.cause.message : "-";
+  return `${e.name}|${e.message}|${cause}|${e.code ?? "-"}|${e.toString()}`;
 }
 export function run(): string {
   const inner = new RangeError("inner");

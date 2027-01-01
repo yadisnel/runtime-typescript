@@ -114,7 +114,9 @@ async function global(): Promise<void> {
   try {
     await fetch("https://a.test/cut");
   } catch (error) {
-    lines.push(error instanceof TypeError ? `${error.code} ${error.cause?.code}` : "another error");
+    const cause = error instanceof TypeError ? error.cause : undefined;
+    const isKnown = error instanceof TypeError && cause instanceof Error;
+    lines.push(isKnown ? `${error.code} ${cause.code}` : "another error");
   }
   const over = new AbortController();
   setTimeout(() => over.abort(new Error("during")), 1);

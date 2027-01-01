@@ -83,7 +83,7 @@ unwrap(): T;
 ```
 
 Throws the error when it is an `Error`. Any other error gives a `TypeError` `ERR_UNWRAP`, whose `cause` is an `Error` with
-the text of that value, since the `cause` of an error of rt is another error.
+the text of that value, so that the stack shows it.
 
 ### `Result.prototype.unwrapOr`
 

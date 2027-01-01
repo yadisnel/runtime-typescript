@@ -9,9 +9,9 @@ use rtc_ir::{Initializers, Module, Program, Signature, Type};
 
 use super::Test;
 
-/// The start of the module of the cases. `Thrown` is an error as `rt-abi` lays it out.
+/// The start of the module of the cases. `Thrown` is an error as `rt-abi` lays it out, with the words of its cause.
 const HEAD: &str = "module \"@cases\"\nfile \"cases\"\n\
-    shape 0 Thrown { vtable: i64, name: str, message: str, cause: ptr, code: str }\n";
+    shape 0 Thrown { vtable: i64, presence: i64, name: str, message: str, tag: i64, first: i64, second: i64, code: str }\n";
 const RUNTIME: &str = "runtime rt_string_concat(str, str, i8) -> str safepoint\n\
     runtime rt_integer_to_string(i64, i8) -> str safepoint\n\
     runtime rt_number_to_string(f64, i32, i8) -> str safepoint\n";
@@ -80,7 +80,7 @@ fn function(at: usize, call: &Call<'_>, signature: &Signature) -> String {
     let _ = writeln!(out, "    {result}call @{}({}) unwind block1", call.function, names.join(", "));
     out.push_str("    v60 = iconst.i8 0\n");
     out.push_str(&shown(&signature.ret));
-    out + &caught(1, "code", 4)
+    out + &caught(1, "code", 7)
 }
 
 /// The end of a block, which gives the text of `v50`, a value of type `ty`.
@@ -124,7 +124,7 @@ pub fn runner(ret: &Type, initializers: &Initializers) -> Module {
         Initializers::Each(_) => format!(
             "fn @{START}() -> str span(cases:3:1) {{\nblock0:\n    v0 = call_runtime rt_program_init() unwind block1\n    \
              v9 = strconst \"\"\n    return v9\n{}\n",
-            caught(1, "message", 2)
+            caught(1, "message", 3)
         ),
         Initializers::Waiting(_) => String::new(),
     };
@@ -139,9 +139,9 @@ pub fn runner(ret: &Type, initializers: &Initializers) -> Module {
              fn @case.0.settled(v0: {ret}) -> str span(cases:2:1) {{\nblock0:\n    v1 = promise_state v0\n    \
              v2 = iconst.i32 1\n    v3 = icmp.eq v1, v2\n    branch v3, block1, block2\nblock1:\n    \
              v4 = promise_value v0\n    return v4\nblock2:\n    v5 = promise_reason v0\n    jump block3(v5)\n{}",
-            caught(3, "message", 2)
+            caught(3, "message", 3)
         ),
-        _ => format!("{head}{}", caught(1, "message", 2)),
+        _ => format!("{head}{}", caught(1, "message", 3)),
     };
     parse(&text).unwrap_or_else(|error| panic!("{error:?}\n{text}"))
 }

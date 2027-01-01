@@ -20,7 +20,7 @@ export function run(): string {
     shown(plain),
     shown(traced),
     shown(new TypeError("made")),
-    outer.cause?.message ?? "no cause",
+    outer.cause === plain ? plain.message : "another cause",
     plain.toString(),
     String(traced),
     JSON.stringify(plain),

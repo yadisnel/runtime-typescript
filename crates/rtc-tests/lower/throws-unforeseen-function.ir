@@ -5,10 +5,8 @@ union 0 = bigint | closure<(rawptr) -> void> | f64 | i1 | i64 | ptr | str | symb
 global 0 @main.ts#seen: ptr
 global 1 @main.ts#odd: ptr
 runtime rt_value_is_array(ptr) -> i8 nothrow
-runtime rt_unknown_list(ptr) -> ptr safepoint
-runtime rt_string_to_number(str) -> f64 nothrow
-runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_property_type_fail(str) -> void safepoint
+runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 
 fn @main.ts#f(v0: ptr) -> f64 span(main.ts:7:1) {
     local v v0
@@ -37,36 +35,26 @@ block6:
     v11 = call_runtime rt_value_is_array(v0)
     v12 = iconst.i8 0
     v13 = icmp.ne v11, v12
-    branch v13, block7, block8
-block7:
-    v14 = call_runtime rt_unknown_list(v0)
-    v15 = cast.array<union<0>> v14
-    v16 = array_len v15
-    v17 = strconst "run"
-    v18 = call_runtime rt_string_to_number(v17)
-    v19 = ftosi.i64 v18
-    v20 = sitof.f64 v19
-    v21 = iconst.i32 10
-    v22 = iconst.i8 0
-    v23 = call_runtime rt_number_to_string(v20, v21, v22)
-    v24 = streq v23, v17
-    v25 = icmp.ult v19, v16
-    v26 = band v24, v25
-    jump block9(v26)
+    branch v13, block8, block9
+block7(v14: i1):
+    jump block4(v14)
 block8:
-    v27 = cast.promise<union<0>> v0
-    v28 = promise_of v27
-    branch v28, block10, block11
-block9(v29: i1):
-    jump block4(v29)
-block10:
-    v30 = iconst.i1 0
-    jump block12(v30)
+    v15 = iconst.i1 0
+    jump block10(v15)
+block9:
+    v16 = cast.promise<union<0>> v0
+    v17 = promise_of v16
+    branch v17, block11, block12
+block10(v18: i1):
+    jump block7(v18)
 block11:
-    v31 = iconst.i1 0
-    jump block4(v31)
-block12(v32: i1):
-    jump block4(v32)
+    v19 = iconst.i1 0
+    jump block13(v19)
+block12:
+    v20 = iconst.i1 0
+    jump block7(v20)
+block13(v21: i1):
+    jump block7(v21)
 }
 
 fn @main.ts#run() -> str span(main.ts:10:8) {

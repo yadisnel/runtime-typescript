@@ -35,7 +35,8 @@ order of their initializers, and changes only when one of those does.
   `instance_of` compares the id in the header with the range of the class.
 - `.rt_types` holds 32-bit words: the number of types and, for each one, its id, its size, the number of its pointers and
   their offsets, with the bit 0 set where the slot may hold something else. The bit 0 of the size is set in an array
-  and in a tuple, and the bit 1 in the array of `unknown`.
+  and in a tuple, and the bit 1 in the array of `unknown`. The bit 2 is set in the class `Error` and in
+  those that extend it.
 - Each type has after its offsets the number of words of its places and those words, with which `rt_unknown_list` and
   `rt_clone_list` read its objects. An array has the size of an element and how it is held; a tuple and an object
   with fields have a 0 and then, for each one, its offset and how it is held. A promise has none. That last word has a bit

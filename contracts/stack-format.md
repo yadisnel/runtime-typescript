@@ -17,7 +17,8 @@ Caused by: Error: connection refused
   a call of anything that does not end in a name, such as `f()()`, `a["b"]()` or `a.b?.()`; that of the `[` in a read of
   `a["b"]`; that of the text in a tagged template; and the start of any other expression. A write of a property has the
   start of the assignment, where V8 has its `=`.
-- `Caused by:` blocks for each `cause`, up to 8 levels.
+- `Caused by:` blocks for each `cause` that is an `Error`, up to 8 levels. Any other cause ends them and is not in the
+  stack, as in Node; `console` writes it after the stack, as `{ [cause]: 5 }`.
 - The awaiting frames go after the calls under way: the function that waits for the promise of the last one, at the place
   of its `await`, then the one that waits for that function. They end at a promise that nothing waits for, or that
   several functions wait for, as in Node.

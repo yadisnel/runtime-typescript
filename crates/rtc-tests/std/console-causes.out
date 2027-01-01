@@ -1,0 +1,16 @@
+[Error: n] { [cause]: 5 }
+[Error: t] { [cause]: 'why' }
+[Error: o] { [cause]: { a: [ 1, 2 ] } }
+[Error: u] { [cause]: undefined }
+[Error: without]
+<ref *1> [Error: round] { [cause]: { error: [Circular *1] } }
+[ [Error: n] { [cause]: 5 }, { e: [Error: t] { [cause]: 'why' } } ]
+[Error: long] {
+  [cause]: 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+}
+Error: n,Error: t,Error: o,Error: u,Error: without,Error: round
+{
+  traced: Error: traced
+    [cause]: [ 1, 2 ]
+  }
+}

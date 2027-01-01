@@ -35,7 +35,7 @@ function pick(at: number): Some | None {
 
 function wrapped(cause?: Error): string {
   const error = new TypeError("outer", cause === undefined ? {} : { cause });
-  return error.cause === undefined ? "no cause" : error.cause.message;
+  return error.cause instanceof Error ? error.cause.message : "no cause";
 }
 
 export function run(): string {

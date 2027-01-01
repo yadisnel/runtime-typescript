@@ -6,7 +6,7 @@ use std::ops::Range;
 
 use rt_abi::error::ErrorClass;
 use rt_abi::object::kind::FIRST_PROGRAM;
-use rt_abi::{LIST, UNKNOWN_LIST};
+use rt_abi::{ERROR, LIST, UNKNOWN_LIST};
 use rtc_ir::{Inst, Module, Op, Type, UNKNOWN_ARRAY};
 
 use crate::constants::ConstantEntry;
@@ -19,7 +19,10 @@ fn is_list(key: &str) -> bool {
     key.starts_with("@tuple.") || (key.starts_with("array<") && key.ends_with('>'))
 }
 
-/// What the size of the type `key` says besides its bytes.
+/// What the key of the class `Error` starts with, which every class of errors extends.
+const ERROR_ROOT: &str = "@error.Error{";
+
+/// What the size of the type `key` says besides its bytes, but for an error.
 fn size_marks(key: &str) -> u32 {
     let unknown = if key == UNKNOWN_ARRAY { UNKNOWN_LIST } else { 0 };
     unknown | if is_list(key) { LIST } else { 0 }
@@ -238,9 +241,12 @@ impl TypeTable {
         let count = |length: usize| u32::try_from(length).unwrap_or(u32::MAX);
         let mut types: Vec<&NumberedType> = self.types.values().collect();
         types.sort_by_key(|ty| ty.id);
+        let roots = types.iter().filter(|ty| ty.entry.key.starts_with(ERROR_ROOT));
+        let errors: Vec<Range<u32>> = roots.map(|root| root.id..root.id + root.span).collect();
         let words = types.iter().flat_map(|ty| {
             let TypeEntry { key, size, pointers, places, .. } = &ty.entry;
-            [ty.id, size | size_marks(key), count(pointers.len())]
+            let error = if errors.iter().any(|ids| ids.contains(&ty.id)) { ERROR } else { 0 };
+            [ty.id, size | size_marks(key) | error, count(pointers.len())]
                 .into_iter()
                 .chain(pointers.iter().copied())
                 .chain([count(places.len())])
@@ -265,7 +271,7 @@ pub fn runtime_errors(key: &str) -> Option<Range<u32>> {
 mod tests {
     use rtc_ir::parser::parse;
 
-    use super::{LIST, TypeFragment, TypeTable, UNKNOWN_ARRAY, UNKNOWN_LIST, runtime_errors};
+    use super::{ERROR, LIST, TypeFragment, TypeTable, UNKNOWN_ARRAY, UNKNOWN_LIST, runtime_errors};
 
     fn fragment(text: &str) -> TypeFragment {
         TypeFragment::of(&parse(&format!("module \"m.ts\"\nfile \"m.ts\"\n{text}")).expect("a module"))
@@ -367,6 +373,16 @@ mod tests {
             words[at + 1]
         };
         assert_eq!((marked(UNKNOWN_ARRAY), marked("array<f64>")), (32 | LIST | UNKNOWN_LIST, 32 | LIST));
+    }
+
+    #[test]
+    fn the_classes_of_errors_are_marked() {
+        let text = "shape 0 \"@error.Error\" { name: str }\nshape 1 \"@object.4\" extends 0 { name: str }\n\
+                    shape 2 \"@object.5\" { name: str }\n";
+        let bytes = TypeTable::join([&fragment(text)]).expect("a table").encode();
+        let words: Vec<u32> = bytes.as_chunks().0.iter().map(|word| u32::from_le_bytes(*word)).collect();
+        let marked: Vec<(u32, u32)> = words[1..].chunks(8).map(|ty| (ty[0], ty[1])).collect();
+        assert_eq!(marked, [(256, 16 | ERROR), (257, 16 | ERROR), (258, 16)]);
     }
 
     #[test]

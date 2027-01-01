@@ -56,6 +56,17 @@ class Counter {
   }
 }
 const counters: Counter[] = [];
+const failures: Error[] = [];
+
+function counterOf(count: number): Counter {
+  const counter = new Counter();
+  counter.count = count;
+  return counter;
+}
+
+function countOf(cause: unknown): number {
+  return cause instanceof Counter ? cause.count : 0;
+}
 
 function overwritten(depth: number): number {
   return depth === 0 ? 0 : overwritten(depth - 1) + 1;
@@ -96,14 +107,23 @@ export function counted(): void {
   overwritten(20);
 }
 
+export function caused(): void {
+  failures.push(new Error("given", { cause: counterOf(asked) }));
+  const failure = new Error("assigned");
+  failure.cause = counterOf(asked);
+  failures.push(failure);
+  overwritten(20);
+}
+
 export function told(): string {
   const counts = counters.reduce((sum, counter) => sum + counter.count, 0);
-  const last = [kept.at(-1)?.n, shared.last?.n, Shared.last?.n, counters.length, counts].join(" ");
+  const causes = failures.reduce((sum, failure) => sum + countOf(failure.cause), 0);
+  const last = [kept.at(-1)?.n, shared.last?.n, Shared.last?.n, counters.length, counts, causes].join(" ");
   return `${length} ${kept.reduce((sum, box) => sum + box.n, 0)} ${last}`;
 }
 "#;
 
-const HANDLERS: [&str; 7] = ["fields", "groups", "assigned", "patterns", "statics", "counted", "told"];
+const HANDLERS: [&str; 8] = ["fields", "groups", "assigned", "patterns", "statics", "counted", "caused", "told"];
 /// What the program needs of the library.
 const LIBRARY: [Module; 2] = [
     ("./native.ts", "rt:encoding/native.ts", include_str!("../../../std/encoding/native.ts")),
@@ -115,7 +135,7 @@ fn what_a_request_leaves_outlives_it() {
     let program = compiled(PROGRAM, &LIBRARY, &HANDLERS, false, BuildMode::Development);
     let (last, counters) = (REQUESTS, REQUESTS * 2);
     let sum = REQUESTS * (REQUESTS + 1) / 2;
-    let expected = format!("{} {sum} {last} {last} {last} {counters} {REQUESTS}", REQUESTS * 5);
+    let expected = format!("{} {sum} {last} {last} {last} {counters} {REQUESTS} {}", REQUESTS * 5, sum * 2);
     let (told, handlers) = HANDLERS.split_last().expect("a handler");
     assert_eq!(answer(program, BuildMode::Development, handlers, REQUESTS, told), expected);
 }

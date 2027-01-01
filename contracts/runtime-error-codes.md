@@ -127,7 +127,7 @@ every code of `std/`, `rt-std-*`, the runtime and compiled code is in this table
 | `ERR_NO_REQUEST` | `TypeError` | A page that is made for no request, with `prerender` or `revalidate`, reads something of one, as `ctx.cookies` |
 | `ERR_NOT_CLONEABLE` | `TypeError` | `structuredClone` of a value that is not serializable |
 | `ERR_NOT_COMPTIME` | `Error` | A function of `rt:comptime` called outside a build |
-| `ERR_NOT_SENDABLE` | `TypeError` | Something for another core has no copy and its type did not say so, as the `cause` of an error; so does an argument or a result of a cached function |
+| `ERR_NOT_SENDABLE` | `TypeError` | Something for another core has no copy and its type did not say so, as a function that is the `cause` of an error; so does an argument or a result of a cached function |
 | `ERR_NOT_INTERACTIVE` | `Error` | Prompt without a terminal |
 | `ERR_NATS_CLOSED` | `NatsError` | The client is closed |
 | `ERR_NATS_CONFIG` | `NatsError` | A server, a name, a key of a bucket or an option that the client cannot use |

@@ -86,13 +86,13 @@ pub mod value_entry;
 pub mod weak_entry;
 mod wide;
 
-pub use rt_gc::type_info::{AMBIGUOUS, HELD_OPTIONAL, HELD_UNION, LIST, UNKNOWN_LIST};
+pub use rt_gc::type_info::{AMBIGUOUS, ERROR, HELD_OPTIONAL, HELD_UNION, LIST, UNKNOWN_LIST};
 pub use rt_gc::{core_ctx, header, object};
 
 /// The version of what compiled code and this crate agree on: the layouts of the values, the entry points and their
 /// calling convention. It grows by one with every change of them, and an object file or a crate built for
 /// another version is refused.
-pub const ABI_VERSION: u32 = 37;
+pub const ABI_VERSION: u32 = 38;
 
 /// Prepares the current core, whose heap is made, to run compiled code: the types of the errors, the queue of
 /// microtasks, the unhandled rejections, and the roots they hold.

@@ -35,3 +35,10 @@ declare const rt: RtEnv;
 
 /** The place of the module in its project: `src/main.ts`, its folder and its `file:` URL. */
 interface ImportMeta { url: string; readonly filename: string; readonly dirname: string; }
+
+/**
+ * The errors of rt have the `code` of Node.js, a string. It is `any` here because the `code` of the `DOMException` of the
+ * DOM is a number.
+ */
+interface Error { code?: any; }
+interface ErrorConstructor { stackTraceLimit: number; }

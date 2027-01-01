@@ -1,12 +1,15 @@
 //! The error objects the runtime makes: the classes of `contracts/api-errors.md` and the layout they share. They
 //! are always in the heap: a `catch` may keep the error, and no analysis saw its allocation.
 
+use std::mem::offset_of;
 use std::ptr::NonNull;
 
 use rt_gc::header::Header;
-use rt_gc::object::kind;
+use rt_gc::object::{header, kind};
+use rt_gc::type_info::{AMBIGUOUS, HELD_POINTER};
 use rt_gc::{Heap, OutOfMemory, TypeInfo};
 
+use crate::dynamic::{HELD_UNKNOWN, UnknownField};
 use crate::layouts::{Vtable, undefined};
 use crate::string_object::{self, Literal};
 
@@ -43,31 +46,57 @@ pub struct ErrorObject {
     /// The vtable of the class. The tree of `Error` always has the pointer, so that the runtime can make errors
     /// without knowing the program; it is null while the program overrides nothing.
     pub vtable: *const Vtable,
+    /// The bit 0 says that the error has the property `cause`, whatever its value.
+    pub presence: u8,
     /// `name`, a string.
     pub name: *mut u8,
     /// `message`, a string.
     pub message: *mut u8,
-    /// `cause`, an error or `undefined`.
-    pub cause: *mut u8,
+    /// `cause`, any value.
+    pub cause: UnknownField,
     /// `code`, a string or `undefined`.
     pub code: *mut u8,
     /// The return addresses [`rt_error_capture`](crate::entry::rt_error_capture) recorded, or null.
     pub trace: *mut u8,
 }
 
-const SIZE: u32 = 56;
-const COMMON: &[u32] = &[16, 24, 32, 40, 48];
-const AGGREGATE: &[u32] = &[16, 24, 32, 40, 48, 56];
-const SUPPRESSED: &[u32] = &[16, 24, 32, 40, 48, 56, 64];
+const SIZE: u32 = 80;
+/// The two words of the cause, which may be numbers, as the collector takes them.
+const CAUSE: [u32; 2] = [0x30 | AMBIGUOUS, 0x38 | AMBIGUOUS];
+/// The pointers of an error.
+const COMMON: &[u32] = &[24, 32, CAUSE[0], CAUSE[1], 64, 72];
+const AGGREGATE: &[u32] = &[24, 32, CAUSE[0], CAUSE[1], 64, 72, 80];
+const SUPPRESSED: &[u32] = &[24, 32, CAUSE[0], CAUSE[1], 64, 72, 80, 88];
+/// The offset of each field and how it holds its value: those of a `SuppressedError`, whose first ones are those of the
+/// others.
+const FIELDS: &[u32] = &[
+    24,
+    HELD_POINTER,
+    32,
+    HELD_POINTER,
+    40,
+    HELD_UNKNOWN,
+    64,
+    HELD_POINTER,
+    72,
+    HELD_POINTER,
+    80,
+    HELD_POINTER,
+    88,
+    HELD_POINTER,
+];
+const COMMON_FIELDS: usize = 5;
 const _: () = assert!(size_of::<ErrorObject>() == SIZE as usize);
+const _: () = assert!(offset_of!(ErrorObject, cause) == 40 && offset_of!(ErrorObject, trace) == 72);
 
 /// The error thrown when there is no memory to make one, in read-only memory.
 static OUT_OF_MEMORY: OutOfMemoryError = OutOfMemoryError(ErrorObject {
     header: Header::immortal(kind::ERROR + ErrorClass::Range as u32),
     vtable: std::ptr::null(),
+    presence: 0,
     name: RANGE_ERROR.object(),
     message: NO_MEMORY.object(),
-    cause: undefined(),
+    cause: UnknownField::UNDEFINED,
     code: OUT_OF_MEMORY_CODE.object(),
     trace: std::ptr::null_mut(),
 });
@@ -127,6 +156,29 @@ impl ErrorClass {
     }
 }
 
+/// The fields of the errors that the runtime makes with the type `id`: the offset of each one and how it holds its value.
+pub(crate) fn fields_of(id: u32) -> Option<&'static [u32]> {
+    let class = ErrorClass::ALL.into_iter().find(|class| class.type_id() == id)?;
+    let own = match class {
+        ErrorClass::Aggregate => 1,
+        ErrorClass::Suppressed => 2,
+        _ => 0,
+    };
+    Some(&FIELDS[..2 * (COMMON_FIELDS + own)])
+}
+
+/// Whether `object` is of a class of errors: one of the runtime, or one that the program makes from them.
+///
+/// # Safety
+///
+/// `object` is live.
+#[must_use]
+pub unsafe fn is_error(object: NonNull<u8>) -> bool {
+    // SAFETY: the caller's contract.
+    let id = unsafe { header(object) }.type_id();
+    ErrorClass::ALL.into_iter().any(|class| class.type_id() == id) || TypeInfo::is_error(id)
+}
+
 /// Registers the types of the errors; called before the cores start.
 pub fn register_types() {
     for class in ErrorClass::ALL {
@@ -146,8 +198,13 @@ pub fn new_error(class: ErrorClass, code: &str, message: &str) -> Result<NonNull
     let handle = Heap::root(object);
     let fields = object.cast::<ErrorObject>().as_ptr();
     // SAFETY: a new object of the size of its class, which starts with the common fields.
-    unsafe { (*fields).cause = undefined() };
-    for (field, text) in [(16, class.name()), (24, message), (40, code)] {
+    unsafe { (*fields).cause = UnknownField::UNDEFINED };
+    let texts = [
+        (offset_of!(ErrorObject, name), class.name()),
+        (offset_of!(ErrorObject, message), message),
+        (offset_of!(ErrorObject, code), code),
+    ];
+    for (field, text) in texts {
         let string = string_object::from_str(text)?;
         // SAFETY: a live error and the offset of one of its fields. A collection of the string may have made the error
         // old, so the store has its barrier; both are in the heap, so it cannot fail.
@@ -171,7 +228,9 @@ pub fn suppressed_error(error: NonNull<u8>, suppressed: NonNull<u8>) -> Result<N
     let handles = [Heap::root(error), Heap::root(suppressed)];
     let made = new_error(ErrorClass::Suppressed, "", SUPPRESSED_MESSAGE)?;
     let fields = made.cast::<*mut u8>();
-    for (at, value) in [(40, undefined()), (SIZE as usize, error.as_ptr()), (SIZE as usize + 8, suppressed.as_ptr())] {
+    let own = SIZE as usize;
+    let code = (offset_of!(ErrorObject, code), undefined());
+    for (at, value) in [code, (own, error.as_ptr()), (own + 8, suppressed.as_ptr())] {
         // SAFETY: a live error of the class and the offset of one of its fields. All are errors of the heap or
         // immortal ones, so the barrier cannot fail.
         unsafe {

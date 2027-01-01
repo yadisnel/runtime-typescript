@@ -12,7 +12,7 @@ use std::sync::OnceLock;
 use rt_gc::generations::{write_barrier, write_barrier_ambiguous};
 use rt_gc::header::{Header, Region};
 use rt_gc::object::{NULL, UNDEFINED, header, is_object, kind};
-use rt_gc::type_info::{HELD_OPTIONAL, HELD_UNION};
+use rt_gc::type_info::{HELD_BIGINT, HELD_CLOSURE, HELD_OPTIONAL, HELD_POINTER, HELD_UNION};
 use rt_gc::{Heap, OutOfMemory, TypeInfo};
 
 use crate::alloc::{allocate, grow, new_array, region_to_hold};
@@ -110,6 +110,36 @@ impl Unknown {
     #[must_use]
     pub fn as_number(self) -> Option<f64> {
         (self.tag == tag::NUMBER).then(|| f64::from_bits(self.payload[0]))
+    }
+}
+
+/// How a field of a type that is not known holds its value, as the table of types says it: one of the ways of
+/// [`Unknown`].
+pub(crate) const HELD_UNKNOWN: u32 =
+    HELD_UNION | 1 | 1 << 6 | 1 << 7 | 1 << 8 | HELD_POINTER | HELD_BIGINT | HELD_CLOSURE;
+
+/// An [`Unknown`] in a field of an object. Compiled code writes only the first byte of its first word.
+#[derive(Clone, Copy, Debug)]
+#[repr(C)]
+pub struct UnknownField {
+    tag: u8,
+    payload: [u64; 2],
+}
+
+impl UnknownField {
+    /// `undefined`.
+    pub const UNDEFINED: Self = Self::new(Unknown::UNDEFINED);
+
+    /// The field with `value`.
+    #[must_use]
+    pub const fn new(value: Unknown) -> Self {
+        Self { tag: value.tag.to_le_bytes()[0], payload: value.payload }
+    }
+
+    /// The value.
+    #[must_use]
+    pub fn get(self) -> Unknown {
+        Unknown { tag: self.tag.into(), payload: self.payload }
     }
 }
 

@@ -24,7 +24,7 @@
 ; @cast_caught(5) = -1
 module "exceptions.ts"
 file "exceptions.ts"
-shape 0 Thrown { vtable: i64, name: str, message: str, cause: ptr, code: str }
+shape 0 Thrown { vtable: i64, presence: i64, name: str, message: str, tag: i64, first: i64, second: i64, code: str }
 shape 1 Animal vtable 0 { age: i32 }
 shape 2 "@error.Error" { name: str }
 shape 3 "@error.RangeError" extends 2 { name: str }
@@ -142,7 +142,7 @@ block0:
     unreachable
 block1(v1: ptr):
     v2 = cast.struct<0> v1
-    v3 = load_field v2, 4
+    v3 = load_field v2, 7
     return v3
 }
 

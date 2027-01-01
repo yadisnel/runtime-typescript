@@ -124,7 +124,10 @@ function builtIn(): void {
   views[0][1] = 7;
   say("bytes", `${views[0].join()} ${views[1].getUint8(1)} ${bytes.join()}`);
   const error = structuredClone(new RangeError("too far"));
-  say("error", `${error instanceof RangeError} ${error.name} ${error.message}`);
+  say("error", `${error instanceof RangeError} ${error.name} ${error.message} ${"cause" in error}`);
+  const reason = { why: "far" };
+  const caused = structuredClone(new Error("caused", { cause: reason }));
+  say("cause", `${JSON.stringify(caused.cause)} ${caused.cause === reason}`);
 }
 
 function refused(what: string, clone: () => unknown): void {

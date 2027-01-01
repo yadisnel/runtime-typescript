@@ -1,11 +1,12 @@
 # Contract: error classes
 
-Available as globals. Every subclass accepts `(message?: string, options?: { cause?: Error })`.
+Available as globals. The `cause` is any value, as in ECMAScript: `"cause" in error` says whether the error has one, also
+when it is `undefined`. Every subclass accepts `(message?: string, options?: { cause?: unknown })`.
 
 ### `Error`
 
 ```ts
-declare class Error { constructor(message?: string, options?: { cause?: Error }); name: string; message: string; readonly stack?: string; cause?: Error; code?: string; static stackTraceLimit: i32; }
+declare class Error { constructor(message?: string, options?: { cause?: unknown }); name: string; message: string; readonly stack?: string; cause?: unknown; code?: string; static stackTraceLimit: i32; }
 ```
 
 Base class. `stack` is computed on first read.
@@ -77,7 +78,7 @@ Exists for compatibility; nothing in rt throws it.
 ### `AggregateError`
 
 ```ts
-declare class AggregateError extends Error { constructor(errors: Iterable<Error>, message?: string, options?: { cause?: Error }); errors: Error[]; }
+declare class AggregateError extends Error { constructor(errors: Iterable<Error>, message?: string, options?: { cause?: unknown }); errors: Error[]; }
 ```
 
 Several errors, as thrown by `Promise.any`.

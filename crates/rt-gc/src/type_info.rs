@@ -17,6 +17,8 @@ pub const AMBIGUOUS: u32 = 1;
 pub const LIST: u32 = 1;
 /// In the size of a type of that table, with [`LIST`]: it is an array of values whose type is not known.
 pub const UNKNOWN_LIST: u32 = 2;
+/// In the size of a type of that table: its objects are of the class `Error` of the program or of one that extends it.
+pub const ERROR: u32 = 4;
 /// How a place holds its values: a bit for each way, in the order of the tags of a general union
 /// (`contracts/layouts.md`), from `boolean` in bit 0 to the closures in bit 12, and the two below.
 pub const HELD_POINTER: u32 = 1 << 9;
@@ -50,6 +52,8 @@ static REGISTERED: Mutex<Vec<Option<TypeInfo>>> = Mutex::new(Vec::new());
 static VERSION: AtomicU32 = AtomicU32::new(0);
 /// The ids of the lists of the program, which follow one another: the first one and the one after the last.
 static LISTS: [AtomicU32; 2] = [AtomicU32::new(u32::MAX), AtomicU32::new(0)];
+/// The ids of the classes of errors of the program, as those of the lists.
+static ERRORS: [AtomicU32; 2] = [AtomicU32::new(u32::MAX), AtomicU32::new(0)];
 /// The id of the arrays of values whose type is not known; 0 in a program without them.
 static UNKNOWN_LISTS: AtomicU32 = AtomicU32::new(kind::FREE);
 /// The places of the types of the program, by id.
@@ -99,9 +103,10 @@ impl TypeInfo {
     }
 
     /// Registers every type of a table of the compiler (the section `.rt_types`): the number of types and, for each one,
-    /// its id, its size with [`LIST`] added to that of a list and [`UNKNOWN_LIST`] when it applies, the number of its
-    /// pointers and their offsets, and the number of words of its places and those words, which [`TypeInfo::places`] gives;
-    /// all of them 32-bit words. The ids of the lists follow one another.
+    /// its id, its size with [`LIST`] added to that of a list, and [`UNKNOWN_LIST`] and [`ERROR`] when they apply, the
+    /// number of its pointers and their offsets, and the number of words of its places and those words, which
+    /// [`TypeInfo::places`] gives; all of them 32-bit words. The ids of the lists follow one another, and so do those of the
+    /// errors.
     ///
     /// # Panics
     ///
@@ -113,11 +118,13 @@ impl TypeInfo {
             let (offsets, after) = after.split_at(*pointers as usize);
             let (count, words) = after.split_first().expect("the table of types is cut");
             let (places, after) = words.split_at(*count as usize);
-            Self::register(*id, size & !(LIST | UNKNOWN_LIST), offsets);
+            Self::register(*id, size & !(LIST | UNKNOWN_LIST | ERROR), offsets);
             PLACES.write().unwrap_or_else(PoisonError::into_inner).insert(*id, places);
-            if size & LIST != 0 {
-                LISTS[0].fetch_min(*id, Ordering::Relaxed);
-                LISTS[1].fetch_max(id + 1, Ordering::Relaxed);
+            for (mark, [first, end]) in [(LIST, &LISTS), (ERROR, &ERRORS)] {
+                if size & mark != 0 {
+                    first.fetch_min(*id, Ordering::Relaxed);
+                    end.fetch_max(id + 1, Ordering::Relaxed);
+                }
             }
             if size & UNKNOWN_LIST != 0 {
                 UNKNOWN_LISTS.store(*id, Ordering::Relaxed);
@@ -131,6 +138,12 @@ impl TypeInfo {
     pub fn is_list(type_id: u32) -> bool {
         let of_program = LISTS[0].load(Ordering::Relaxed)..LISTS[1].load(Ordering::Relaxed);
         matches!(type_id, kind::ARRAY | kind::MATCH) || of_program.contains(&type_id)
+    }
+
+    /// Whether the objects of a type of the program are errors.
+    #[must_use]
+    pub fn is_error(type_id: u32) -> bool {
+        (ERRORS[0].load(Ordering::Relaxed)..ERRORS[1].load(Ordering::Relaxed)).contains(&type_id)
     }
 
     /// Whether the objects of a type are arrays of values whose type is not known.

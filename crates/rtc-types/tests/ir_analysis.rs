@@ -292,6 +292,18 @@ fn a_class_of_the_library_gives_its_constructor_to_the_class_that_extends_it() {
 }
 
 #[test]
+fn the_cause_of_an_error_is_any_value_and_nothing_is_known_of_it() {
+    let text = "export function out(e: Error): Error {\n  try {\n    throw e;\n  } catch (inner) {\n    \
+                return new AggregateError([e], \"out\", { cause: inner });\n  }\n}\n\
+                export const all = [new Error(\"a\", { cause: 5 }), new TypeError(\"b\", { cause: () => 1 })];\n";
+    assert_eq!(check(&[File { name: "main.ts", text }]).diagnostics, []);
+    let text = "export function told(e: Error): unknown {\n  return e.cause?.message;\n}\n";
+    let found: Vec<(&str, u32)> =
+        check(&[File { name: "main.ts", text }]).diagnostics.iter().map(|d| (d.code, d.official)).collect();
+    assert_eq!(found, [("type::no-property", 0)]);
+}
+
+#[test]
 fn the_module_of_the_error_classes_has_no_errors_and_joins_the_programs_that_use_one() {
     assert_eq!(check(&[File { name: "errors.ts", text: rtc_types::text_of("rt:errors.ts") }]).diagnostics, []);
     let modules = |text| check(&[File { name: "main.ts", text }]).program.modules.len();

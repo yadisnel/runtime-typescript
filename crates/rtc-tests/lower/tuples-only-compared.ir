@@ -28,18 +28,111 @@ block0:
 }
 module "rt:errors.ts"
 file "rt:errors.ts"
-shape 0 "@error.Error" vtable 0 { name: str, message: str, cause: union<1>, code: union<0>, "@trace": ptr }
+shape 0 "@error.Error" vtable 0 { name: str, message: str, cause?: union<2>, code: union<0>, "@trace": ptr }
+shape 1 "@object.f96c5758d81ad281" { #members: ptr }
+shape 2 "@object.7aef2c0c07e08eb7" { #names: ptr }
+shape 3 "@object.d4d12d39fa54ac3c" { #names: ptr }
+shape 4 "@object.364ce3f56374da13" vtable 1 {  }
+shape 5 "@object.9e52edd3af128bbf" extends 4 vtable 2 {  }
+shape 6 "@object.1ad8597b761567dc" extends 5 vtable 3 { list: array<str>, size: f64, hashes: array<f64>, slots: array<f64>, numbers: union<3>, added: f64, secret: f64 }
+shape 7 "@object.8a83209172db1f08" extends 6 vtable 4 { list: array<str>, size: f64, hashes: array<f64>, slots: array<f64>, numbers: union<3>, added: f64, secret: f64, held: array<str> }
+shape 8 "@recursive.96680ded49fb9421" { value: array<union<4>> }
+shape 9 "@object.10d02604c9d26f0e" extends 6 vtable 5 { list: array<str>, size: f64, hashes: array<f64>, slots: array<f64>, numbers: union<3>, added: f64, secret: f64, held: array<union<5>> }
+shape 10 "@object.f21d00dfe5472acd" vtable 6 {  }
+shape 11 "@tuple.str.str" { 0: str, 1: str }
+shape 12 "@object.22ba9a10b4e0445d" extends 10 vtable 7 { from: f64, keys: ptr }
+shape 13 "@object.ccdcbb82d9c09575" extends 12 vtable 8 { from: f64, keys: ptr, pairs: ptr }
+shape 14 "@object.9bee1ae677f4b1c2" extends 13 vtable 9 { from: f64, keys: ptr, pairs: ptr }
+shape 15 "@object.6da1749a1ecc7433" vtable 10 {  }
+shape 16 "@object.50ef70105afb519f" extends 15 vtable 11 { from: f64, keys: ptr }
+shape 17 "@object.4929b0efb0f202ab" extends 16 vtable 12 { from: f64, keys: ptr, pairs: ptr }
+shape 18 "@object.c52602956583c28a" extends 17 vtable 13 { from: f64, keys: ptr, pairs: ptr }
+shape 19 "@object.14cce420a45b8f56" vtable 14 {  }
+shape 20 "@tuple.str.(array<(@recursive.96680ded49fb9421|f64|i1|ptr|str|null)>|f64|i1|ptr|str|null)" { 0: str, 1: union<5> }
+shape 21 "@object.18303ff6458116e4" extends 19 vtable 15 { from: f64, keys: ptr }
+shape 22 "@object.bd581a079c53226f" extends 21 vtable 16 { from: f64, keys: ptr, pairs: ptr }
+shape 23 "@object.f6683fd740a62d39" extends 22 vtable 17 { from: f64, keys: ptr, pairs: ptr }
+shape 24 "@object.7ccca8d6a0232248" vtable 18 {  }
+shape 25 "@object.8a7b4063063716e2" extends 24 vtable 19 { from: f64, keys: ptr }
+shape 26 "@object.933541196cfd4319" extends 25 vtable 20 { from: f64, keys: ptr, pairs: ptr }
+shape 27 "@object.575a28b544a99481" extends 26 vtable 21 { from: f64, keys: ptr, pairs: ptr }
+shape 28 "@object.64b292600a85f8b3" { value: undefined, done: i1 }
+shape 29 "@object.038eee4cdd905cdc" { value: struct<11>, done: i1 }
+shape 30 "@object.7f485c374d1198d4" { value: str, done: i1 }
+shape 31 "@object.f7c8dd707a0de837" { value: struct<20>, done: i1 }
+shape 32 "@object.7a5964eafc8645c4" { value: union<5>, done: i1 }
 union 0 = str | undefined
 union 1 = ptr | undefined
+union 2 = bigint | closure<(rawptr) -> void> | f64 | i1 | i64 | ptr | str | symbol | u64 | null | undefined
+union 3 = array<f64> | undefined
+union 4 = struct<8> | f64 | i1 | ptr | str | null
+union 5 = array<union<4>> | f64 | i1 | ptr | str | null
 vtable 0 { "@get.stack"(struct<0>) -> str = abstract, toString(struct<0>) -> str = @"rt:errors.ts#Error.toString" }
+vtable 1 {  }
+vtable 2 extends 1 { rehash(struct<5>) -> void = abstract }
+vtable 3 extends 2 { rehash(struct<6>) -> void = abstract, add(struct<6>, str) -> f64 = @"rt:lang/collections.ts#Keys<string>.add", leaveBuild(struct<6>) -> void = @"rt:lang/collections.ts#Keys<string>.leaveBuild", remove(struct<6>, f64) -> void = abstract, "@get.isSparse"(struct<6>) -> i1 = abstract, packed(struct<6>) -> array<f64> = abstract, clear(struct<6>) -> void = abstract, next(struct<6>, f64) -> f64 = @"rt:lang/collections.ts#Keys<string>.next", numberFrom(struct<6>, f64) -> f64 = @"rt:lang/collections.ts#Keys<string>.numberFrom", numberAt(struct<6>, f64) -> f64 = @"rt:lang/collections.ts#Keys<string>.numberAt", firstFrom(struct<6>, f64) -> f64 = @"rt:lang/collections.ts#Keys<string>.firstFrom", index(struct<6>) -> void = @"rt:lang/collections.ts#Keys<string>.index", enter(struct<6>, f64, f64) -> void = @"rt:lang/collections.ts#Keys<string>.enter" }
+vtable 4 extends 3 { rehash(struct<6>) -> void = abstract, add(struct<6>, str) -> f64 = @"rt:lang/collections.ts#Keys<string>.add", leaveBuild(struct<6>) -> void = @"rt:lang/collections.ts#Keys<string>.leaveBuild", remove(struct<6>, f64) -> void = abstract, "@get.isSparse"(struct<6>) -> i1 = abstract, packed(struct<6>) -> array<f64> = abstract, clear(struct<6>) -> void = abstract, next(struct<6>, f64) -> f64 = @"rt:lang/collections.ts#Keys<string>.next", numberFrom(struct<6>, f64) -> f64 = @"rt:lang/collections.ts#Keys<string>.numberFrom", numberAt(struct<6>, f64) -> f64 = @"rt:lang/collections.ts#Keys<string>.numberAt", firstFrom(struct<6>, f64) -> f64 = @"rt:lang/collections.ts#Keys<string>.firstFrom", index(struct<6>) -> void = @"rt:lang/collections.ts#Keys<string>.index", enter(struct<6>, f64, f64) -> void = @"rt:lang/collections.ts#Keys<string>.enter" }
+vtable 5 extends 3 { rehash(struct<6>) -> void = abstract, add(struct<6>, str) -> f64 = @"rt:lang/collections.ts#Keys<string>.add", leaveBuild(struct<6>) -> void = @"rt:lang/collections.ts#Keys<string>.leaveBuild", remove(struct<6>, f64) -> void = abstract, "@get.isSparse"(struct<6>) -> i1 = abstract, packed(struct<6>) -> array<f64> = abstract, clear(struct<6>) -> void = abstract, next(struct<6>, f64) -> f64 = @"rt:lang/collections.ts#Keys<string>.next", numberFrom(struct<6>, f64) -> f64 = @"rt:lang/collections.ts#Keys<string>.numberFrom", numberAt(struct<6>, f64) -> f64 = @"rt:lang/collections.ts#Keys<string>.numberAt", firstFrom(struct<6>, f64) -> f64 = @"rt:lang/collections.ts#Keys<string>.firstFrom", index(struct<6>) -> void = @"rt:lang/collections.ts#Keys<string>.index", enter(struct<6>, f64, f64) -> void = @"rt:lang/collections.ts#Keys<string>.enter" }
+vtable 6 { next(struct<10>, union<2>) -> ptr = abstract, "@get.[Symbol.toStringTag]"(struct<10>) -> str = @"rt:lang/iterator.ts#Iterator<[string, string], undefined, unknown>.@get.[Symbol.toStringTag]", "[Symbol.iterator]"(struct<10>) -> ptr = @"rt:lang/iterator.ts#Iterator<[string, string], undefined, unknown>.[Symbol.iterator]", "[Symbol.dispose]"(struct<10>) -> void = @"rt:lang/iterator.ts#Iterator<[string, string], undefined, unknown>.[Symbol.dispose]", take(struct<10>, f64) -> ptr = abstract, drop(struct<10>, f64) -> ptr = abstract, reduce$1(struct<10>, closure<(struct<11>, struct<11>, f64) -> struct<11>>) -> struct<11> = abstract, toArray(struct<10>) -> array<struct<11>> = abstract, forEach(struct<10>, closure<(struct<11>, f64) -> void>) -> void = abstract, some(struct<10>, closure<(struct<11>, f64) -> union<2>>) -> i1 = abstract, every(struct<10>, closure<(struct<11>, f64) -> union<2>>) -> i1 = abstract }
+vtable 7 extends 6 { next(struct<12>, union<2>) -> ptr = @"rt:lang/collections.ts#Entries<string, [string, string]>.next.@as.Iterator<[string, string], undefined, unknown>", "@get.[Symbol.toStringTag]"(struct<10>) -> str = @"rt:lang/iterator.ts#Iterator<[string, string], undefined, unknown>.@get.[Symbol.toStringTag]", "[Symbol.iterator]"(struct<10>) -> ptr = @"rt:lang/iterator.ts#Iterator<[string, string], undefined, unknown>.[Symbol.iterator]", "[Symbol.dispose]"(struct<10>) -> void = @"rt:lang/iterator.ts#Iterator<[string, string], undefined, unknown>.[Symbol.dispose]", take(struct<10>, f64) -> ptr = abstract, drop(struct<10>, f64) -> ptr = abstract, reduce$1(struct<10>, closure<(struct<11>, struct<11>, f64) -> struct<11>>) -> struct<11> = abstract, toArray(struct<10>) -> array<struct<11>> = abstract, forEach(struct<10>, closure<(struct<11>, f64) -> void>) -> void = abstract, some(struct<10>, closure<(struct<11>, f64) -> union<2>>) -> i1 = abstract, every(struct<10>, closure<(struct<11>, f64) -> union<2>>) -> i1 = abstract, read(struct<12>, f64) -> struct<11> = abstract }
+vtable 8 extends 7 { next(struct<12>, union<2>) -> ptr = @"rt:lang/collections.ts#Entries<string, [string, string]>.next.@as.Iterator<[string, string], undefined, unknown>", "@get.[Symbol.toStringTag]"(struct<13>) -> str = @"rt:lang/collections.ts#MapIterator<string, string, [string, string]>.@get.[Symbol.toStringTag]", "[Symbol.iterator]"(struct<10>) -> ptr = @"rt:lang/iterator.ts#Iterator<[string, string], undefined, unknown>.[Symbol.iterator]", "[Symbol.dispose]"(struct<10>) -> void = @"rt:lang/iterator.ts#Iterator<[string, string], undefined, unknown>.[Symbol.dispose]", take(struct<10>, f64) -> ptr = abstract, drop(struct<10>, f64) -> ptr = abstract, reduce$1(struct<10>, closure<(struct<11>, struct<11>, f64) -> struct<11>>) -> struct<11> = abstract, toArray(struct<10>) -> array<struct<11>> = abstract, forEach(struct<10>, closure<(struct<11>, f64) -> void>) -> void = abstract, some(struct<10>, closure<(struct<11>, f64) -> union<2>>) -> i1 = abstract, every(struct<10>, closure<(struct<11>, f64) -> union<2>>) -> i1 = abstract, read(struct<12>, f64) -> struct<11> = abstract }
+vtable 9 extends 8 { next(struct<12>, union<2>) -> ptr = @"rt:lang/collections.ts#Entries<string, [string, string]>.next.@as.Iterator<[string, string], undefined, unknown>", "@get.[Symbol.toStringTag]"(struct<13>) -> str = @"rt:lang/collections.ts#MapIterator<string, string, [string, string]>.@get.[Symbol.toStringTag]", "[Symbol.iterator]"(struct<10>) -> ptr = @"rt:lang/iterator.ts#Iterator<[string, string], undefined, unknown>.[Symbol.iterator]", "[Symbol.dispose]"(struct<10>) -> void = @"rt:lang/iterator.ts#Iterator<[string, string], undefined, unknown>.[Symbol.dispose]", take(struct<10>, f64) -> ptr = abstract, drop(struct<10>, f64) -> ptr = abstract, reduce$1(struct<10>, closure<(struct<11>, struct<11>, f64) -> struct<11>>) -> struct<11> = abstract, toArray(struct<10>) -> array<struct<11>> = abstract, forEach(struct<10>, closure<(struct<11>, f64) -> void>) -> void = abstract, some(struct<10>, closure<(struct<11>, f64) -> union<2>>) -> i1 = abstract, every(struct<10>, closure<(struct<11>, f64) -> union<2>>) -> i1 = abstract, read(struct<14>, f64) -> struct<11> = @"rt:lang/collections.ts#MapEntries<string, string>.read" }
+vtable 10 { next(struct<15>, union<2>) -> ptr = abstract, "@get.[Symbol.toStringTag]"(struct<15>) -> str = @"rt:lang/iterator.ts#Iterator<string, undefined, unknown>.@get.[Symbol.toStringTag]", "[Symbol.iterator]"(struct<15>) -> ptr = @"rt:lang/iterator.ts#Iterator<string, undefined, unknown>.[Symbol.iterator]", "[Symbol.dispose]"(struct<15>) -> void = @"rt:lang/iterator.ts#Iterator<string, undefined, unknown>.[Symbol.dispose]", take(struct<15>, f64) -> ptr = abstract, drop(struct<15>, f64) -> ptr = abstract, reduce$1(struct<15>, closure<(str, str, f64) -> str>) -> str = abstract, toArray(struct<15>) -> array<str> = abstract, forEach(struct<15>, closure<(str, f64) -> void>) -> void = abstract, some(struct<15>, closure<(str, f64) -> union<2>>) -> i1 = abstract, every(struct<15>, closure<(str, f64) -> union<2>>) -> i1 = abstract }
+vtable 11 extends 10 { next(struct<16>, union<2>) -> ptr = @"rt:lang/collections.ts#Entries<string, string>.next.@as.Iterator<string, undefined, unknown>", "@get.[Symbol.toStringTag]"(struct<15>) -> str = @"rt:lang/iterator.ts#Iterator<string, undefined, unknown>.@get.[Symbol.toStringTag]", "[Symbol.iterator]"(struct<15>) -> ptr = @"rt:lang/iterator.ts#Iterator<string, undefined, unknown>.[Symbol.iterator]", "[Symbol.dispose]"(struct<15>) -> void = @"rt:lang/iterator.ts#Iterator<string, undefined, unknown>.[Symbol.dispose]", take(struct<15>, f64) -> ptr = abstract, drop(struct<15>, f64) -> ptr = abstract, reduce$1(struct<15>, closure<(str, str, f64) -> str>) -> str = abstract, toArray(struct<15>) -> array<str> = abstract, forEach(struct<15>, closure<(str, f64) -> void>) -> void = abstract, some(struct<15>, closure<(str, f64) -> union<2>>) -> i1 = abstract, every(struct<15>, closure<(str, f64) -> union<2>>) -> i1 = abstract, read(struct<16>, f64) -> str = abstract }
+vtable 12 extends 11 { next(struct<16>, union<2>) -> ptr = @"rt:lang/collections.ts#Entries<string, string>.next.@as.Iterator<string, undefined, unknown>", "@get.[Symbol.toStringTag]"(struct<17>) -> str = @"rt:lang/collections.ts#MapIterator<string, string, string>.@get.[Symbol.toStringTag]", "[Symbol.iterator]"(struct<15>) -> ptr = @"rt:lang/iterator.ts#Iterator<string, undefined, unknown>.[Symbol.iterator]", "[Symbol.dispose]"(struct<15>) -> void = @"rt:lang/iterator.ts#Iterator<string, undefined, unknown>.[Symbol.dispose]", take(struct<15>, f64) -> ptr = abstract, drop(struct<15>, f64) -> ptr = abstract, reduce$1(struct<15>, closure<(str, str, f64) -> str>) -> str = abstract, toArray(struct<15>) -> array<str> = abstract, forEach(struct<15>, closure<(str, f64) -> void>) -> void = abstract, some(struct<15>, closure<(str, f64) -> union<2>>) -> i1 = abstract, every(struct<15>, closure<(str, f64) -> union<2>>) -> i1 = abstract, read(struct<16>, f64) -> str = abstract }
+vtable 13 extends 12 { next(struct<16>, union<2>) -> ptr = @"rt:lang/collections.ts#Entries<string, string>.next.@as.Iterator<string, undefined, unknown>", "@get.[Symbol.toStringTag]"(struct<17>) -> str = @"rt:lang/collections.ts#MapIterator<string, string, string>.@get.[Symbol.toStringTag]", "[Symbol.iterator]"(struct<15>) -> ptr = @"rt:lang/iterator.ts#Iterator<string, undefined, unknown>.[Symbol.iterator]", "[Symbol.dispose]"(struct<15>) -> void = @"rt:lang/iterator.ts#Iterator<string, undefined, unknown>.[Symbol.dispose]", take(struct<15>, f64) -> ptr = abstract, drop(struct<15>, f64) -> ptr = abstract, reduce$1(struct<15>, closure<(str, str, f64) -> str>) -> str = abstract, toArray(struct<15>) -> array<str> = abstract, forEach(struct<15>, closure<(str, f64) -> void>) -> void = abstract, some(struct<15>, closure<(str, f64) -> union<2>>) -> i1 = abstract, every(struct<15>, closure<(str, f64) -> union<2>>) -> i1 = abstract, read(struct<18>, f64) -> str = @"rt:lang/collections.ts#MapValues<string, string>.read" }
+vtable 14 { next(struct<19>, union<2>) -> ptr = abstract, "@get.[Symbol.toStringTag]"(struct<19>) -> str = @"rt:lang/iterator.ts#Iterator<[string, Tree], undefined, unknown>.@get.[Symbol.toStringTag]", "[Symbol.iterator]"(struct<19>) -> ptr = @"rt:lang/iterator.ts#Iterator<[string, Tree], undefined, unknown>.[Symbol.iterator]", "[Symbol.dispose]"(struct<19>) -> void = @"rt:lang/iterator.ts#Iterator<[string, Tree], undefined, unknown>.[Symbol.dispose]", take(struct<19>, f64) -> ptr = abstract, drop(struct<19>, f64) -> ptr = abstract, reduce$1(struct<19>, closure<(struct<20>, struct<20>, f64) -> struct<20>>) -> struct<20> = abstract, toArray(struct<19>) -> array<struct<20>> = abstract, forEach(struct<19>, closure<(struct<20>, f64) -> void>) -> void = abstract, some(struct<19>, closure<(struct<20>, f64) -> union<2>>) -> i1 = abstract, every(struct<19>, closure<(struct<20>, f64) -> union<2>>) -> i1 = abstract }
+vtable 15 extends 14 { next(struct<21>, union<2>) -> ptr = @"rt:lang/collections.ts#Entries<string, [string, Tree]>.next.@as.Iterator<[string, Tree], undefined, unknown>", "@get.[Symbol.toStringTag]"(struct<19>) -> str = @"rt:lang/iterator.ts#Iterator<[string, Tree], undefined, unknown>.@get.[Symbol.toStringTag]", "[Symbol.iterator]"(struct<19>) -> ptr = @"rt:lang/iterator.ts#Iterator<[string, Tree], undefined, unknown>.[Symbol.iterator]", "[Symbol.dispose]"(struct<19>) -> void = @"rt:lang/iterator.ts#Iterator<[string, Tree], undefined, unknown>.[Symbol.dispose]", take(struct<19>, f64) -> ptr = abstract, drop(struct<19>, f64) -> ptr = abstract, reduce$1(struct<19>, closure<(struct<20>, struct<20>, f64) -> struct<20>>) -> struct<20> = abstract, toArray(struct<19>) -> array<struct<20>> = abstract, forEach(struct<19>, closure<(struct<20>, f64) -> void>) -> void = abstract, some(struct<19>, closure<(struct<20>, f64) -> union<2>>) -> i1 = abstract, every(struct<19>, closure<(struct<20>, f64) -> union<2>>) -> i1 = abstract, read(struct<21>, f64) -> struct<20> = abstract }
+vtable 16 extends 15 { next(struct<21>, union<2>) -> ptr = @"rt:lang/collections.ts#Entries<string, [string, Tree]>.next.@as.Iterator<[string, Tree], undefined, unknown>", "@get.[Symbol.toStringTag]"(struct<22>) -> str = @"rt:lang/collections.ts#MapIterator<string, Tree, [string, Tree]>.@get.[Symbol.toStringTag]", "[Symbol.iterator]"(struct<19>) -> ptr = @"rt:lang/iterator.ts#Iterator<[string, Tree], undefined, unknown>.[Symbol.iterator]", "[Symbol.dispose]"(struct<19>) -> void = @"rt:lang/iterator.ts#Iterator<[string, Tree], undefined, unknown>.[Symbol.dispose]", take(struct<19>, f64) -> ptr = abstract, drop(struct<19>, f64) -> ptr = abstract, reduce$1(struct<19>, closure<(struct<20>, struct<20>, f64) -> struct<20>>) -> struct<20> = abstract, toArray(struct<19>) -> array<struct<20>> = abstract, forEach(struct<19>, closure<(struct<20>, f64) -> void>) -> void = abstract, some(struct<19>, closure<(struct<20>, f64) -> union<2>>) -> i1 = abstract, every(struct<19>, closure<(struct<20>, f64) -> union<2>>) -> i1 = abstract, read(struct<21>, f64) -> struct<20> = abstract }
+vtable 17 extends 16 { next(struct<21>, union<2>) -> ptr = @"rt:lang/collections.ts#Entries<string, [string, Tree]>.next.@as.Iterator<[string, Tree], undefined, unknown>", "@get.[Symbol.toStringTag]"(struct<22>) -> str = @"rt:lang/collections.ts#MapIterator<string, Tree, [string, Tree]>.@get.[Symbol.toStringTag]", "[Symbol.iterator]"(struct<19>) -> ptr = @"rt:lang/iterator.ts#Iterator<[string, Tree], undefined, unknown>.[Symbol.iterator]", "[Symbol.dispose]"(struct<19>) -> void = @"rt:lang/iterator.ts#Iterator<[string, Tree], undefined, unknown>.[Symbol.dispose]", take(struct<19>, f64) -> ptr = abstract, drop(struct<19>, f64) -> ptr = abstract, reduce$1(struct<19>, closure<(struct<20>, struct<20>, f64) -> struct<20>>) -> struct<20> = abstract, toArray(struct<19>) -> array<struct<20>> = abstract, forEach(struct<19>, closure<(struct<20>, f64) -> void>) -> void = abstract, some(struct<19>, closure<(struct<20>, f64) -> union<2>>) -> i1 = abstract, every(struct<19>, closure<(struct<20>, f64) -> union<2>>) -> i1 = abstract, read(struct<23>, f64) -> struct<20> = @"rt:lang/collections.ts#MapEntries<string, Tree>.read" }
+vtable 18 { next(struct<24>, union<2>) -> ptr = abstract, "@get.[Symbol.toStringTag]"(struct<24>) -> str = @"rt:lang/iterator.ts#Iterator<Tree, undefined, unknown>.@get.[Symbol.toStringTag]", "[Symbol.iterator]"(struct<24>) -> ptr = @"rt:lang/iterator.ts#Iterator<Tree, undefined, unknown>.[Symbol.iterator]", "[Symbol.dispose]"(struct<24>) -> void = @"rt:lang/iterator.ts#Iterator<Tree, undefined, unknown>.[Symbol.dispose]", take(struct<24>, f64) -> ptr = abstract, drop(struct<24>, f64) -> ptr = abstract, reduce$1(struct<24>, closure<(union<5>, union<5>, f64) -> union<5>>) -> union<5> = abstract, toArray(struct<24>) -> array<union<5>> = abstract, forEach(struct<24>, closure<(union<5>, f64) -> void>) -> void = abstract, some(struct<24>, closure<(union<5>, f64) -> union<2>>) -> i1 = abstract, every(struct<24>, closure<(union<5>, f64) -> union<2>>) -> i1 = abstract }
+vtable 19 extends 18 { next(struct<25>, union<2>) -> ptr = @"rt:lang/collections.ts#Entries<string, Tree>.next.@as.Iterator<Tree, undefined, unknown>", "@get.[Symbol.toStringTag]"(struct<24>) -> str = @"rt:lang/iterator.ts#Iterator<Tree, undefined, unknown>.@get.[Symbol.toStringTag]", "[Symbol.iterator]"(struct<24>) -> ptr = @"rt:lang/iterator.ts#Iterator<Tree, undefined, unknown>.[Symbol.iterator]", "[Symbol.dispose]"(struct<24>) -> void = @"rt:lang/iterator.ts#Iterator<Tree, undefined, unknown>.[Symbol.dispose]", take(struct<24>, f64) -> ptr = abstract, drop(struct<24>, f64) -> ptr = abstract, reduce$1(struct<24>, closure<(union<5>, union<5>, f64) -> union<5>>) -> union<5> = abstract, toArray(struct<24>) -> array<union<5>> = abstract, forEach(struct<24>, closure<(union<5>, f64) -> void>) -> void = abstract, some(struct<24>, closure<(union<5>, f64) -> union<2>>) -> i1 = abstract, every(struct<24>, closure<(union<5>, f64) -> union<2>>) -> i1 = abstract, read(struct<25>, f64) -> union<5> = abstract }
+vtable 20 extends 19 { next(struct<25>, union<2>) -> ptr = @"rt:lang/collections.ts#Entries<string, Tree>.next.@as.Iterator<Tree, undefined, unknown>", "@get.[Symbol.toStringTag]"(struct<26>) -> str = @"rt:lang/collections.ts#MapIterator<string, Tree, Tree>.@get.[Symbol.toStringTag]", "[Symbol.iterator]"(struct<24>) -> ptr = @"rt:lang/iterator.ts#Iterator<Tree, undefined, unknown>.[Symbol.iterator]", "[Symbol.dispose]"(struct<24>) -> void = @"rt:lang/iterator.ts#Iterator<Tree, undefined, unknown>.[Symbol.dispose]", take(struct<24>, f64) -> ptr = abstract, drop(struct<24>, f64) -> ptr = abstract, reduce$1(struct<24>, closure<(union<5>, union<5>, f64) -> union<5>>) -> union<5> = abstract, toArray(struct<24>) -> array<union<5>> = abstract, forEach(struct<24>, closure<(union<5>, f64) -> void>) -> void = abstract, some(struct<24>, closure<(union<5>, f64) -> union<2>>) -> i1 = abstract, every(struct<24>, closure<(union<5>, f64) -> union<2>>) -> i1 = abstract, read(struct<25>, f64) -> union<5> = abstract }
+vtable 21 extends 20 { next(struct<25>, union<2>) -> ptr = @"rt:lang/collections.ts#Entries<string, Tree>.next.@as.Iterator<Tree, undefined, unknown>", "@get.[Symbol.toStringTag]"(struct<26>) -> str = @"rt:lang/collections.ts#MapIterator<string, Tree, Tree>.@get.[Symbol.toStringTag]", "[Symbol.iterator]"(struct<24>) -> ptr = @"rt:lang/iterator.ts#Iterator<Tree, undefined, unknown>.[Symbol.iterator]", "[Symbol.dispose]"(struct<24>) -> void = @"rt:lang/iterator.ts#Iterator<Tree, undefined, unknown>.[Symbol.dispose]", take(struct<24>, f64) -> ptr = abstract, drop(struct<24>, f64) -> ptr = abstract, reduce$1(struct<24>, closure<(union<5>, union<5>, f64) -> union<5>>) -> union<5> = abstract, toArray(struct<24>) -> array<union<5>> = abstract, forEach(struct<24>, closure<(union<5>, f64) -> void>) -> void = abstract, some(struct<24>, closure<(union<5>, f64) -> union<2>>) -> i1 = abstract, every(struct<24>, closure<(union<5>, f64) -> union<2>>) -> i1 = abstract, read(struct<27>, f64) -> union<5> = @"rt:lang/collections.ts#MapValues<string, Tree>.read" }
+declare @"rt:lang/collections.ts#Keys<string>.add"(struct<6>, str) -> f64
+declare @"rt:lang/collections.ts#Keys<string>.leaveBuild"(struct<6>) -> void
+declare @"rt:lang/collections.ts#Keys<string>.next"(struct<6>, f64) -> f64
+declare @"rt:lang/collections.ts#Keys<string>.numberFrom"(struct<6>, f64) -> f64
+declare @"rt:lang/collections.ts#Keys<string>.numberAt"(struct<6>, f64) -> f64
+declare @"rt:lang/collections.ts#Keys<string>.firstFrom"(struct<6>, f64) -> f64
+declare @"rt:lang/collections.ts#Keys<string>.index"(struct<6>) -> void
+declare @"rt:lang/collections.ts#Keys<string>.enter"(struct<6>, f64, f64) -> void
+declare @"rt:lang/iterator.ts#Iterator<[string, string], undefined, unknown>.@get.[Symbol.toStringTag]"(struct<10>) -> str
+declare @"rt:lang/iterator.ts#Iterator<[string, string], undefined, unknown>.[Symbol.iterator]"(struct<10>) -> ptr
+declare @"rt:lang/iterator.ts#Iterator<[string, string], undefined, unknown>.[Symbol.dispose]"(struct<10>) -> void
+declare @"rt:lang/collections.ts#Entries<string, [string, string]>.next"(struct<12>) -> ptr
+declare @"rt:lang/collections.ts#Entries<string, [string, string]>.next.@as.Iterator<[string, string], undefined, unknown>"(struct<12>, union<2>) -> ptr
+declare @"rt:lang/collections.ts#MapIterator<string, string, [string, string]>.@get.[Symbol.toStringTag]"(struct<13>) -> str
+declare @"rt:lang/collections.ts#MapEntries<string, string>.read"(struct<14>, f64) -> struct<11>
+declare @"rt:lang/iterator.ts#Iterator<string, undefined, unknown>.@get.[Symbol.toStringTag]"(struct<15>) -> str
+declare @"rt:lang/iterator.ts#Iterator<string, undefined, unknown>.[Symbol.iterator]"(struct<15>) -> ptr
+declare @"rt:lang/iterator.ts#Iterator<string, undefined, unknown>.[Symbol.dispose]"(struct<15>) -> void
+declare @"rt:lang/collections.ts#Entries<string, string>.next"(struct<16>) -> ptr
+declare @"rt:lang/collections.ts#Entries<string, string>.next.@as.Iterator<string, undefined, unknown>"(struct<16>, union<2>) -> ptr
+declare @"rt:lang/collections.ts#MapIterator<string, string, string>.@get.[Symbol.toStringTag]"(struct<17>) -> str
+declare @"rt:lang/collections.ts#MapValues<string, string>.read"(struct<18>, f64) -> str
+declare @"rt:lang/iterator.ts#Iterator<[string, Tree], undefined, unknown>.@get.[Symbol.toStringTag]"(struct<19>) -> str
+declare @"rt:lang/iterator.ts#Iterator<[string, Tree], undefined, unknown>.[Symbol.iterator]"(struct<19>) -> ptr
+declare @"rt:lang/iterator.ts#Iterator<[string, Tree], undefined, unknown>.[Symbol.dispose]"(struct<19>) -> void
+declare @"rt:lang/collections.ts#Entries<string, [string, Tree]>.next"(struct<21>) -> ptr
+declare @"rt:lang/collections.ts#Entries<string, [string, Tree]>.next.@as.Iterator<[string, Tree], undefined, unknown>"(struct<21>, union<2>) -> ptr
+declare @"rt:lang/collections.ts#MapIterator<string, Tree, [string, Tree]>.@get.[Symbol.toStringTag]"(struct<22>) -> str
+declare @"rt:lang/collections.ts#MapEntries<string, Tree>.read"(struct<23>, f64) -> struct<20>
+declare @"rt:lang/iterator.ts#Iterator<Tree, undefined, unknown>.@get.[Symbol.toStringTag]"(struct<24>) -> str
+declare @"rt:lang/iterator.ts#Iterator<Tree, undefined, unknown>.[Symbol.iterator]"(struct<24>) -> ptr
+declare @"rt:lang/iterator.ts#Iterator<Tree, undefined, unknown>.[Symbol.dispose]"(struct<24>) -> void
+declare @"rt:lang/collections.ts#Entries<string, Tree>.next"(struct<25>) -> ptr
+declare @"rt:lang/collections.ts#Entries<string, Tree>.next.@as.Iterator<Tree, undefined, unknown>"(struct<25>, union<2>) -> ptr
+declare @"rt:lang/collections.ts#MapIterator<string, Tree, Tree>.@get.[Symbol.toStringTag]"(struct<26>) -> str
+declare @"rt:lang/collections.ts#MapValues<string, Tree>.read"(struct<27>, f64) -> union<5>
 runtime rt_cast_fail(str) -> void safepoint
+runtime rt_value_is_array(ptr) -> i8 nothrow
 runtime rt_error_capture(ptr) -> void safepoint nothrow
 runtime rt_string_concat(str, str, i8) -> str safepoint
 
 fn @"rt:errors.ts#Error.@constructor"(v0: struct<0>, v1: union<0>, v2: union<1>) -> void span("rt:errors.ts":10:8) {
     local message v1
     local options v2
-    local cause v21
     local this v0
 block0:
     v3 = strconst "Error" span(17:18)
@@ -71,111 +164,232 @@ block6:
     v16 = union_payload v1, 0
     jump block4(v16)
 block7(v17: undefined):
-    v18 = union_tag v2 span(23:28)
+    v18 = union_tag v2 span(23:9)
     v19 = iconst.i32 1
     v20 = icmp.eq v18, v19
-    branch v20, block9, block10
-block8(v21: union<1>):
-    v22 = union_tag v21 span(24:9)
+    v21 = bnot v20
+    branch v21, block11, block9 span(23:5)
+block8:
+    v22 = union_tag v2 span(24:20)
     v23 = iconst.i32 1
     v24 = icmp.eq v22, v23
-    v25 = bnot v24
-    branch v25, block16, block17 span(24:5)
+    branch v24, block53, block54
 block9:
-    v26 = undefined span(23:28)
-    v27 = make_union 1, 1, v26
-    jump block8(v27)
+    jump block10 span(23:5)
 block10:
-    v28 = union_tag v2
-    v29 = iconst.i32 1
-    v30 = icmp.eq v28, v29
-    branch v30, block11, block12
-block11:
-    v31 = strconst "object"
-    call_runtime rt_cast_fail(v31)
-    unreachable
-block12:
-    v32 = union_payload v2, 0
-    v33 = instance_of v32, struct<0>
-    branch v33, block14, block15
-block13(v34: union<1>):
-    jump block8(v34)
-block14:
-    v35 = cast.struct<0> v32
-    v36 = load_field v35, 2
-    jump block13(v36)
-block15:
-    v37 = undefined
-    v38 = make_union 1, 1, v37
-    jump block13(v38)
-block16:
-    v39 = union_tag v21 span(25:20)
-    v40 = iconst.i32 1
-    v41 = icmp.eq v39, v40
-    branch v41, block19, block20
-block17:
-    jump block18 span(24:5)
-block18:
-    v42 = cast.ptr v0 span(27:18)
-    call_runtime rt_error_capture(v42) span(27:5)
+    v25 = cast.ptr v0 span(26:18)
+    call_runtime rt_error_capture(v25) span(26:5)
     return span(10:8)
-block19:
-    v43 = strconst "object" span(25:20)
-    call_runtime rt_cast_fail(v43)
+block11:
+    v26 = union_tag v2 span(23:45)
+    v27 = iconst.i32 1
+    v28 = icmp.eq v26, v27
+    branch v28, block12, block13
+block12:
+    v29 = strconst "object"
+    call_runtime rt_cast_fail(v29)
     unreachable
+block13:
+    v30 = union_payload v2, 0
+    v31 = shape_index v30, [struct<7>, struct<9>, struct<14>, struct<18>, struct<23>, struct<27>, struct<6>, struct<13>, struct<17>, struct<22>, struct<26>, struct<5>, struct<12>, struct<16>, struct<21>, struct<25>, struct<0>, struct<1>, struct<2>, struct<3>, struct<4>, struct<10>, struct<15>, struct<19>, struct<24>, struct<28>, struct<29>, struct<30>, struct<31>, struct<32>] span(23:34)
+    switch v31, block15 [0: block16, 1: block17, 2: block18, 3: block19, 4: block20, 5: block21, 6: block22, 7: block23, 8: block24, 9: block25, 10: block26, 11: block27, 12: block28, 13: block29, 14: block30, 15: block31, 16: block32, 17: block33, 18: block34, 19: block35, 20: block36, 21: block37, 22: block38, 23: block39, 24: block40, 25: block41, 26: block42, 27: block43, 28: block44, 29: block45]
+block14(v32: i1):
+    branch v32, block8, block9 span(23:5)
+block15:
+    v33 = call_runtime rt_value_is_array(v30) span(23:34)
+    v34 = iconst.i8 0
+    v35 = icmp.ne v33, v34
+    branch v35, block47, block48
+block16:
+    v36 = iconst.i1 0
+    jump block14(v36)
+block17:
+    v37 = iconst.i1 0
+    jump block14(v37)
+block18:
+    v38 = iconst.i1 0
+    jump block14(v38)
+block19:
+    v39 = iconst.i1 0
+    jump block14(v39)
 block20:
-    v44 = union_payload v21, 0
-    v45 = make_union 1, 0, v44 span(25:7)
-    store_field.barrier v0, 2, v45
-    v46 = undefined
-    jump block21(v46)
-block21(v47: undefined):
-    jump block18 span(24:5)
+    v40 = iconst.i1 0
+    jump block14(v40)
+block21:
+    v41 = iconst.i1 0
+    jump block14(v41)
+block22:
+    v42 = iconst.i1 0
+    jump block14(v42)
+block23:
+    v43 = iconst.i1 0
+    jump block14(v43)
+block24:
+    v44 = iconst.i1 0
+    jump block14(v44)
+block25:
+    v45 = iconst.i1 0
+    jump block14(v45)
+block26:
+    v46 = iconst.i1 0
+    jump block14(v46)
+block27:
+    v47 = iconst.i1 0
+    jump block14(v47)
+block28:
+    v48 = iconst.i1 0
+    jump block14(v48)
+block29:
+    v49 = iconst.i1 0
+    jump block14(v49)
+block30:
+    v50 = iconst.i1 0
+    jump block14(v50)
+block31:
+    v51 = iconst.i1 0
+    jump block14(v51)
+block32:
+    v52 = iconst.i1 0
+    v53 = iconst.i1 1
+    v54 = cast.struct<0> v30
+    v55 = has_field v54, 2
+    v56 = band v53, v55
+    v57 = bor v52, v56
+    jump block14(v57)
+block33:
+    v58 = iconst.i1 0
+    jump block14(v58)
+block34:
+    v59 = iconst.i1 0
+    jump block14(v59)
+block35:
+    v60 = iconst.i1 0
+    jump block14(v60)
+block36:
+    v61 = iconst.i1 0
+    jump block14(v61)
+block37:
+    v62 = iconst.i1 0
+    jump block14(v62)
+block38:
+    v63 = iconst.i1 0
+    jump block14(v63)
+block39:
+    v64 = iconst.i1 0
+    jump block14(v64)
+block40:
+    v65 = iconst.i1 0
+    jump block14(v65)
+block41:
+    v66 = iconst.i1 0
+    jump block14(v66)
+block42:
+    v67 = iconst.i1 0
+    jump block14(v67)
+block43:
+    v68 = iconst.i1 0
+    jump block14(v68)
+block44:
+    v69 = iconst.i1 0
+    jump block14(v69)
+block45:
+    v70 = iconst.i1 0
+    jump block14(v70)
+block46(v71: i1):
+    jump block14(v71)
+block47:
+    v72 = iconst.i1 0
+    jump block49(v72)
+block48:
+    v73 = cast.promise<union<2>> v30
+    v74 = promise_of v73
+    branch v74, block50, block51
+block49(v75: i1):
+    jump block46(v75)
+block50:
+    v76 = iconst.i1 0
+    jump block52(v76)
+block51:
+    v77 = iconst.i1 0
+    jump block46(v77)
+block52(v78: i1):
+    jump block46(v78)
+block53:
+    v79 = strconst "object" span(24:20)
+    call_runtime rt_cast_fail(v79)
+    unreachable
+block54:
+    v80 = union_payload v2, 0
+    v81 = instance_of v80, struct<0> span(24:28)
+    branch v81, block56, block57
+block55(v82: union<2>):
+    store_field.barrier v0, 2, v82 span(24:7)
+    v83 = undefined
+    jump block61(v83)
+block56:
+    v84 = cast.struct<0> v80 span(24:28)
+    v85 = has_field v84, 2
+    branch v85, block59, block60
+block57:
+    v86 = undefined
+    v87 = make_union 2, 10, v86
+    jump block55(v87)
+block58(v88: union<2>):
+    jump block55(v88)
+block59:
+    v89 = load_field v84, 2
+    jump block58(v89)
+block60:
+    v90 = undefined
+    v91 = make_union 2, 10, v90
+    jump block58(v91)
+block61(v92: undefined):
+    jump block10 span(23:5)
 }
 
-fn @"rt:errors.ts#Error.toString"(v0: struct<0>) -> str span("rt:errors.ts":32:3) {
+fn @"rt:errors.ts#Error.toString"(v0: struct<0>) -> str span("rt:errors.ts":31:3) {
     local this v0
 block0:
-    v1 = load_field v0, 0 span(33:14)
+    v1 = load_field v0, 0 span(32:14)
     jump block4(v1)
 block1:
-    v2 = load_field v0, 1 span(34:19)
+    v2 = load_field v0, 1 span(33:19)
     jump block5(v2)
 block2:
-    jump block3 span(33:5)
+    jump block3 span(32:5)
 block3:
-    v3 = load_field v0, 1 span(36:17)
+    v3 = load_field v0, 1 span(35:17)
     jump block9(v3)
 block4(v4: str):
-    v5 = strconst "" span(33:23)
-    v6 = streq v4, v5 span(33:9)
-    branch v6, block1, block2 span(33:5)
+    v5 = strconst "" span(32:23)
+    v6 = streq v4, v5 span(32:9)
+    branch v6, block1, block2 span(32:5)
 block5(v7: str):
-    return v7 span(34:7)
+    return v7 span(33:7)
 block6:
-    v8 = load_field v0, 0 span(36:39)
+    v8 = load_field v0, 0 span(35:39)
     jump block10(v8)
 block7:
-    v9 = load_field v0, 0 span(36:54)
+    v9 = load_field v0, 0 span(35:54)
     jump block11(v9)
 block8(v10: str):
-    return v10 span(36:5)
+    return v10 span(35:5)
 block9(v11: str):
-    v12 = strconst "" span(36:29)
-    v13 = streq v11, v12 span(36:12)
+    v12 = strconst "" span(35:29)
+    v13 = streq v11, v12 span(35:12)
     branch v13, block6, block7
 block10(v14: str):
     jump block8(v14)
 block11(v15: str):
-    v16 = strconst ": " span(36:46)
+    v16 = strconst ": " span(35:46)
     v17 = iconst.i8 1
     v18 = call_runtime rt_string_concat(v15, v16, v17)
-    v19 = load_field v0, 1 span(36:68)
+    v19 = load_field v0, 1 span(35:68)
     jump block12(v19)
 block12(v20: str):
-    v21 = iconst.i8 1 span(36:46)
+    v21 = iconst.i8 1 span(35:46)
     v22 = call_runtime rt_string_concat(v18, v20, v21)
-    jump block8(v22) span(36:12)
+    jump block8(v22) span(35:12)
 }
 
 fn @"rt:errors.ts#@init"() -> void span("rt:errors.ts":5:1) {

@@ -32,7 +32,8 @@ set with it: true
 map of texts: 1 2 false
 date: 1970-01-02T00:00:00.000Z
 bytes: 1,7,3,4 7 9,2,3,4
-error: true RangeError too far
+error: true RangeError too far false
+cause: {"why":"far"} false
 function: refused
 method: refused
 symbol: refused

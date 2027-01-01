@@ -5,6 +5,7 @@ use std::ptr::NonNull;
 
 use rt_abi::array::{Array, ELEMENTS_OFFSET};
 use rt_abi::bigint;
+use rt_abi::dynamic::Unknown;
 use rt_abi::error::ErrorObject;
 use rt_abi::header::{Header, Region};
 use rt_abi::layouts::UNDEFINED;
@@ -340,7 +341,8 @@ fn errors(rows: &Rows) {
     // The runtime makes the error, and compiled code reads it.
     let error = rows.give("error", 0_u64);
     let start = error.at::<ErrorObject>(0);
-    assert_eq!((error.size(), start.vtable.is_null(), start.cause.addr()), (56, true, UNDEFINED));
+    assert_eq!((error.size(), start.vtable.is_null()), (80, true));
+    assert_eq!((start.presence, start.cause.get()), (0, Unknown::UNDEFINED));
     let texts = rows.give("error_texts", error.0);
     let [name, message, code] = [8, 16, 24].map(|at| texts.object(at).text());
     assert_eq!((&*name, &*message, &*code), ("ReferenceError", "Cannot access 'x' before initialization", "ERR_TDZ"));

@@ -21,20 +21,35 @@ block0:
 }
 module "rt:errors.ts"
 file "rt:errors.ts"
-shape 0 "@error.Error" vtable 0 { name: str, message: str, cause: union<1>, code: union<0>, "@trace": ptr }
-shape 1 "@error.TypeError" extends 0 vtable 1 { name: str, message: str, cause: union<1>, code: union<0>, "@trace": ptr }
+shape 0 "@error.Error" vtable 0 { name: str, message: str, cause?: union<2>, code: union<0>, "@trace": ptr }
+shape 1 "@error.TypeError" extends 0 vtable 1 { name: str, message: str, cause?: union<2>, code: union<0>, "@trace": ptr }
+shape 2 "@object.b726234b91d52ad6" { from: f64 }
+shape 3 "@object.44b8ffd37e3d4ca2" { stage: str, requests: array<ptr>, resume: closure<(f64, union<2>, union<2>, union<2>, closure<(ptr) -> void>, closure<(union<2>) -> void>) -> void> }
+shape 4 "@object.34eb9c1c25d0ac09" { stage: str, requests: array<ptr>, resume: closure<(f64, union<2>, union<3>, union<2>, closure<(ptr) -> void>, closure<(union<2>) -> void>) -> void> }
+shape 5 "@object.243f55321396899d" { at: f64 }
+shape 6 "@object.cc5f20a167bffaed" { value: ptr, done: i1 }
+shape 7 "@object.4d74200bfda5d90d" { value: union<2>, done: i1 }
+shape 8 "@object.7f485c374d1198d4" { value: str, done: i1 }
+shape 9 "@object.64b292600a85f8b3" { value: undefined, done: i1 }
+shape 10 "@object.16fcb49642596648" { how: f64, sent: union<2>, given: union<2>, error: union<2>, settle: closure<(ptr) -> void>, reject: closure<(union<2>) -> void> }
+shape 11 "@object.69cc43331e2e016d" { how: f64, sent: union<2>, given: union<3>, error: union<2>, settle: closure<(ptr) -> void>, reject: closure<(union<2>) -> void> }
+shape 12 "@object.c5a6e8d1427f6ae3" { promise: promise<ptr>, resolve: closure<(union<4>) -> void>, reject: closure<(union<2>) -> void> }
+shape 13 "@object.bc1c24282cb5d1f8" { promise: promise<ptr>, resolve: closure<(union<4>) -> void>, reject: closure<(union<2>) -> void> }
 union 0 = str | undefined
 union 1 = ptr | undefined
+union 2 = bigint | closure<(rawptr) -> void> | f64 | i1 | i64 | ptr | str | symbol | u64 | null | undefined
+union 3 = promise<void> | undefined
+union 4 = promise<ptr> | ptr
 vtable 0 { "@get.stack"(struct<0>) -> str = abstract, toString(struct<0>) -> str = @"rt:errors.ts#Error.toString" }
 vtable 1 extends 0 { "@get.stack"(struct<0>) -> str = abstract, toString(struct<0>) -> str = @"rt:errors.ts#Error.toString" }
 runtime rt_cast_fail(str) -> void safepoint
+runtime rt_value_is_array(ptr) -> i8 nothrow
 runtime rt_error_capture(ptr) -> void safepoint nothrow
 runtime rt_string_concat(str, str, i8) -> str safepoint
 
 fn @"rt:errors.ts#Error.@constructor"(v0: struct<0>, v1: union<0>, v2: union<1>) -> void span("rt:errors.ts":10:8) {
     local message v1
     local options v2
-    local cause v21
     local this v0
 block0:
     v3 = strconst "Error" span(17:18)
@@ -66,120 +81,198 @@ block6:
     v16 = union_payload v1, 0
     jump block4(v16)
 block7(v17: undefined):
-    v18 = union_tag v2 span(23:28)
+    v18 = union_tag v2 span(23:9)
     v19 = iconst.i32 1
     v20 = icmp.eq v18, v19
-    branch v20, block9, block10
-block8(v21: union<1>):
-    v22 = union_tag v21 span(24:9)
+    v21 = bnot v20
+    branch v21, block11, block9 span(23:5)
+block8:
+    v22 = union_tag v2 span(24:20)
     v23 = iconst.i32 1
     v24 = icmp.eq v22, v23
-    v25 = bnot v24
-    branch v25, block16, block17 span(24:5)
+    branch v24, block37, block38
 block9:
-    v26 = undefined span(23:28)
-    v27 = make_union 1, 1, v26
-    jump block8(v27)
+    jump block10 span(23:5)
 block10:
-    v28 = union_tag v2
-    v29 = iconst.i32 1
-    v30 = icmp.eq v28, v29
-    branch v30, block11, block12
-block11:
-    v31 = strconst "object"
-    call_runtime rt_cast_fail(v31)
-    unreachable
-block12:
-    v32 = union_payload v2, 0
-    v33 = instance_of v32, struct<0>
-    branch v33, block14, block15
-block13(v34: union<1>):
-    jump block8(v34)
-block14:
-    v35 = cast.struct<0> v32
-    v36 = load_field v35, 2
-    jump block13(v36)
-block15:
-    v37 = undefined
-    v38 = make_union 1, 1, v37
-    jump block13(v38)
-block16:
-    v39 = union_tag v21 span(25:20)
-    v40 = iconst.i32 1
-    v41 = icmp.eq v39, v40
-    branch v41, block19, block20
-block17:
-    jump block18 span(24:5)
-block18:
-    v42 = cast.ptr v0 span(27:18)
-    call_runtime rt_error_capture(v42) span(27:5)
+    v25 = cast.ptr v0 span(26:18)
+    call_runtime rt_error_capture(v25) span(26:5)
     return span(10:8)
-block19:
-    v43 = strconst "object" span(25:20)
-    call_runtime rt_cast_fail(v43)
+block11:
+    v26 = union_tag v2 span(23:45)
+    v27 = iconst.i32 1
+    v28 = icmp.eq v26, v27
+    branch v28, block12, block13
+block12:
+    v29 = strconst "object"
+    call_runtime rt_cast_fail(v29)
     unreachable
+block13:
+    v30 = union_payload v2, 0
+    v31 = shape_index v30, [struct<1>, struct<0>, struct<2>, struct<3>, struct<4>, struct<5>, struct<6>, struct<7>, struct<8>, struct<9>, struct<10>, struct<11>, struct<12>, struct<13>] span(23:34)
+    switch v31, block15 [0: block16, 1: block17, 2: block18, 3: block19, 4: block20, 5: block21, 6: block22, 7: block23, 8: block24, 9: block25, 10: block26, 11: block27, 12: block28, 13: block29]
+block14(v32: i1):
+    branch v32, block8, block9 span(23:5)
+block15:
+    v33 = call_runtime rt_value_is_array(v30) span(23:34)
+    v34 = iconst.i8 0
+    v35 = icmp.ne v33, v34
+    branch v35, block31, block32
+block16:
+    v36 = iconst.i1 0
+    v37 = iconst.i1 1
+    v38 = cast.struct<1> v30
+    v39 = has_field v38, 2
+    v40 = band v37, v39
+    v41 = bor v36, v40
+    jump block14(v41)
+block17:
+    v42 = iconst.i1 0
+    v43 = iconst.i1 1
+    v44 = cast.struct<0> v30
+    v45 = has_field v44, 2
+    v46 = band v43, v45
+    v47 = bor v42, v46
+    jump block14(v47)
+block18:
+    v48 = iconst.i1 0
+    jump block14(v48)
+block19:
+    v49 = iconst.i1 0
+    jump block14(v49)
 block20:
-    v44 = union_payload v21, 0
-    v45 = make_union 1, 0, v44 span(25:7)
-    store_field.barrier v0, 2, v45
-    v46 = undefined
-    jump block21(v46)
-block21(v47: undefined):
-    jump block18 span(24:5)
+    v50 = iconst.i1 0
+    jump block14(v50)
+block21:
+    v51 = iconst.i1 0
+    jump block14(v51)
+block22:
+    v52 = iconst.i1 0
+    jump block14(v52)
+block23:
+    v53 = iconst.i1 0
+    jump block14(v53)
+block24:
+    v54 = iconst.i1 0
+    jump block14(v54)
+block25:
+    v55 = iconst.i1 0
+    jump block14(v55)
+block26:
+    v56 = iconst.i1 0
+    jump block14(v56)
+block27:
+    v57 = iconst.i1 0
+    jump block14(v57)
+block28:
+    v58 = iconst.i1 0
+    jump block14(v58)
+block29:
+    v59 = iconst.i1 0
+    jump block14(v59)
+block30(v60: i1):
+    jump block14(v60)
+block31:
+    v61 = iconst.i1 0
+    jump block33(v61)
+block32:
+    v62 = cast.promise<union<2>> v30
+    v63 = promise_of v62
+    branch v63, block34, block35
+block33(v64: i1):
+    jump block30(v64)
+block34:
+    v65 = iconst.i1 0
+    jump block36(v65)
+block35:
+    v66 = iconst.i1 0
+    jump block30(v66)
+block36(v67: i1):
+    jump block30(v67)
+block37:
+    v68 = strconst "object" span(24:20)
+    call_runtime rt_cast_fail(v68)
+    unreachable
+block38:
+    v69 = union_payload v2, 0
+    v70 = instance_of v69, struct<0> span(24:28)
+    branch v70, block40, block41
+block39(v71: union<2>):
+    store_field.barrier v0, 2, v71 span(24:7)
+    v72 = undefined
+    jump block45(v72)
+block40:
+    v73 = cast.struct<0> v69 span(24:28)
+    v74 = has_field v73, 2
+    branch v74, block43, block44
+block41:
+    v75 = undefined
+    v76 = make_union 2, 10, v75
+    jump block39(v76)
+block42(v77: union<2>):
+    jump block39(v77)
+block43:
+    v78 = load_field v73, 2
+    jump block42(v78)
+block44:
+    v79 = undefined
+    v80 = make_union 2, 10, v79
+    jump block42(v80)
+block45(v81: undefined):
+    jump block10 span(23:5)
 }
 
-fn @"rt:errors.ts#Error.toString"(v0: struct<0>) -> str span("rt:errors.ts":32:3) {
+fn @"rt:errors.ts#Error.toString"(v0: struct<0>) -> str span("rt:errors.ts":31:3) {
     local this v0
 block0:
-    v1 = load_field v0, 0 span(33:14)
+    v1 = load_field v0, 0 span(32:14)
     jump block4(v1)
 block1:
-    v2 = load_field v0, 1 span(34:19)
+    v2 = load_field v0, 1 span(33:19)
     jump block5(v2)
 block2:
-    jump block3 span(33:5)
+    jump block3 span(32:5)
 block3:
-    v3 = load_field v0, 1 span(36:17)
+    v3 = load_field v0, 1 span(35:17)
     jump block9(v3)
 block4(v4: str):
-    v5 = strconst "" span(33:23)
-    v6 = streq v4, v5 span(33:9)
-    branch v6, block1, block2 span(33:5)
+    v5 = strconst "" span(32:23)
+    v6 = streq v4, v5 span(32:9)
+    branch v6, block1, block2 span(32:5)
 block5(v7: str):
-    return v7 span(34:7)
+    return v7 span(33:7)
 block6:
-    v8 = load_field v0, 0 span(36:39)
+    v8 = load_field v0, 0 span(35:39)
     jump block10(v8)
 block7:
-    v9 = load_field v0, 0 span(36:54)
+    v9 = load_field v0, 0 span(35:54)
     jump block11(v9)
 block8(v10: str):
-    return v10 span(36:5)
+    return v10 span(35:5)
 block9(v11: str):
-    v12 = strconst "" span(36:29)
-    v13 = streq v11, v12 span(36:12)
+    v12 = strconst "" span(35:29)
+    v13 = streq v11, v12 span(35:12)
     branch v13, block6, block7
 block10(v14: str):
     jump block8(v14)
 block11(v15: str):
-    v16 = strconst ": " span(36:46)
+    v16 = strconst ": " span(35:46)
     v17 = iconst.i8 1
     v18 = call_runtime rt_string_concat(v15, v16, v17)
-    v19 = load_field v0, 1 span(36:68)
+    v19 = load_field v0, 1 span(35:68)
     jump block12(v19)
 block12(v20: str):
-    v21 = iconst.i8 1 span(36:46)
+    v21 = iconst.i8 1 span(35:46)
     v22 = call_runtime rt_string_concat(v18, v20, v21)
-    jump block8(v22) span(36:12)
+    jump block8(v22) span(35:12)
 }
 
-fn @"rt:errors.ts#TypeError.@constructor"(v0: struct<1>, v1: union<0>, v2: union<1>) -> void span("rt:errors.ts":39:8) {
+fn @"rt:errors.ts#TypeError.@constructor"(v0: struct<1>, v1: union<0>, v2: union<1>) -> void span("rt:errors.ts":38:8) {
     local this v0
 block0:
     v3 = cast.struct<0> v0
     call @"rt:errors.ts#Error.@constructor"(v3, v1, v2)
-    v4 = strconst "TypeError" span(40:27)
-    store_field.barrier v0, 0, v4 span(39:8)
+    v4 = strconst "TypeError" span(39:27)
+    store_field.barrier v0, 0, v4 span(38:8)
     v5 = undefined
     jump block1(v5)
 block1(v6: undefined):
@@ -619,25 +712,25 @@ block0:
 }
 module "rt:lang/promise.ts"
 file "rt:lang/promise.ts"
-shape 0 "@error.Error" vtable 0 { name: str, message: str, cause: union<1>, code: union<2>, "@trace": ptr }
-shape 1 "@error.TypeError" extends 0 vtable 1 { name: str, message: str, cause: union<1>, code: union<2>, "@trace": ptr }
+shape 0 "@error.Error" vtable 0 { name: str, message: str, cause?: union<0>, code: union<1>, "@trace": ptr }
+shape 1 "@error.TypeError" extends 0 vtable 1 { name: str, message: str, cause?: union<0>, code: union<1>, "@trace": ptr }
 shape 2 cell { value: i1 }
-shape 3 "@object.c5a6e8d1427f6ae3" { promise: promise<ptr>, resolve: closure<(union<3>) -> void>, reject: closure<(union<0>) -> void> }
+shape 3 "@object.c5a6e8d1427f6ae3" { promise: promise<ptr>, resolve: closure<(union<2>) -> void>, reject: closure<(union<0>) -> void> }
 shape 4 "rt:lang/promise.ts#withResolvers<IteratorResult<Tick, unknown>>.@arrow.@env" { isResolved: struct<2>, promise: promise<ptr> }
 shape 5 "rt:lang/promise.ts#withResolvers<IteratorResult<Tick, unknown>>.@arrow@2.@env" { isResolved: struct<2>, promise: promise<ptr> }
-shape 6 "@object.bc1c24282cb5d1f8" { promise: promise<ptr>, resolve: closure<(union<3>) -> void>, reject: closure<(union<0>) -> void> }
+shape 6 "@object.bc1c24282cb5d1f8" { promise: promise<ptr>, resolve: closure<(union<2>) -> void>, reject: closure<(union<0>) -> void> }
 shape 7 "rt:lang/promise.ts#withResolvers<IteratorResult<string, void>>.@arrow.@env" { isResolved: struct<2>, promise: promise<ptr> }
 shape 8 "rt:lang/promise.ts#withResolvers<IteratorResult<string, void>>.@arrow@2.@env" { isResolved: struct<2>, promise: promise<ptr> }
 union 0 = bigint | closure<(rawptr) -> void> | f64 | i1 | i64 | ptr | str | symbol | u64 | null | undefined
-union 1 = ptr | undefined
-union 2 = str | undefined
-union 3 = promise<ptr> | ptr
-union 4 = promise<ptr> | undefined
+union 1 = str | undefined
+union 2 = promise<ptr> | ptr
+union 3 = promise<ptr> | undefined
+union 4 = ptr | undefined
 vtable 0 { "@get.stack"(struct<0>) -> str = abstract, toString(struct<0>) -> str = @"rt:errors.ts#Error.toString" }
 vtable 1 extends 0 { "@get.stack"(struct<0>) -> str = abstract, toString(struct<0>) -> str = @"rt:errors.ts#Error.toString" }
 global 0 @"rt:lang/promise.ts#CYCLE": str
 declare @"rt:errors.ts#Error.toString"(struct<0>) -> str
-declare @"rt:errors.ts#TypeError.@constructor"(struct<1>, union<2>, union<1>) -> void
+declare @"rt:errors.ts#TypeError.@constructor"(struct<1>, union<1>, union<4>) -> void
 runtime rt_cast_fail(str) -> void safepoint
 runtime rt_property_type_fail(str) -> void safepoint
 
@@ -825,23 +918,23 @@ block4(v6: ptr):
     jump block2 span(43:3)
 }
 
-fn @"rt:lang/promise.ts#settle<IteratorResult<Tick, unknown>>"(v0: promise<ptr>, v1: union<3>) -> void span("rt:lang/promise.ts":50:1) {
+fn @"rt:lang/promise.ts#settle<IteratorResult<Tick, unknown>>"(v0: promise<ptr>, v1: union<2>) -> void span("rt:lang/promise.ts":50:1) {
     local made v0
     local value v1
     local followed v3
 block0:
     v2 = union_tag v1 span(51:20)
     switch v2, block2 [0: block3, 1: block4]
-block1(v3: union<4>):
+block1(v3: union<3>):
     v4 = union_tag v3 span(52:3)
     switch v4, block11 [0: block10]
 block2:
     v5 = undefined span(51:20)
-    v6 = make_union 4, 1, v5
+    v6 = make_union 3, 1, v5
     jump block1(v6)
 block3:
     v7 = union_payload v1, 0
-    v8 = make_union 4, 0, v7
+    v8 = make_union 3, 0, v7
     jump block1(v8)
 block4:
     v9 = union_payload v1, 1
@@ -850,7 +943,7 @@ block4:
     branch v11, block5, block6
 block5:
     v12 = cast.promise<ptr> v10
-    v13 = make_union 4, 0, v12
+    v13 = make_union 3, 0, v12
     jump block1(v13)
 block6:
     jump block2
@@ -887,59 +980,56 @@ block15:
     v26 = alloc_heap struct<1> span(57:25)
     v27 = undefined
     v28 = make_union 1, 1, v27
-    store_field.barrier v26, 2, v28
-    v29 = undefined
-    v30 = make_union 2, 1, v29
-    store_field.barrier v26, 3, v30
-    v31 = load_global 0 span(57:39)
-    v32 = undefined span(57:25)
-    v33 = make_union 2, 0, v31
-    v34 = make_union 1, 1, v32
-    call @"rt:errors.ts#TypeError.@constructor"(v26, v33, v34)
-    v35 = cast.ptr v26
-    promise_reject v0, v35 span(57:5)
+    store_field.barrier v26, 3, v28
+    v29 = load_global 0 span(57:39)
+    v30 = undefined span(57:25)
+    v31 = make_union 1, 0, v29
+    v32 = make_union 4, 1, v30
+    call @"rt:errors.ts#TypeError.@constructor"(v26, v31, v32)
+    v33 = cast.ptr v26
+    promise_reject v0, v33 span(57:5)
     return span(58:5)
 block16:
     jump block17 span(56:3)
 block17:
-    v36 = union_tag v3 span(60:22)
-    v37 = iconst.i32 1
-    v38 = icmp.eq v36, v37
-    branch v38, block23, block24
+    v34 = union_tag v3 span(60:22)
+    v35 = iconst.i32 1
+    v36 = icmp.eq v34, v35
+    branch v36, block23, block24
 block18:
-    v39 = strconst "object" span(56:7)
-    call_runtime rt_cast_fail(v39)
+    v37 = strconst "object" span(56:7)
+    call_runtime rt_cast_fail(v37)
     unreachable
 block19:
-    v40 = union_payload v3, 0
-    v41 = cast.ptr v40
-    v42 = cast.ptr v0
-    v43 = icmp.eq v41, v42
-    branch v43, block15, block16 span(56:3)
+    v38 = union_payload v3, 0
+    v39 = cast.ptr v38
+    v40 = cast.ptr v0
+    v41 = icmp.eq v39, v40
+    branch v41, block15, block16 span(56:3)
 block20:
-    v44 = union_tag v3 span(61:27)
-    v45 = iconst.i32 1
-    v46 = icmp.eq v44, v45
-    branch v46, block25, block26
+    v42 = union_tag v3 span(61:27)
+    v43 = iconst.i32 1
+    v44 = icmp.eq v42, v43
+    branch v44, block25, block26
 block21:
     jump block22 span(60:3)
 block22:
     return span(50:1)
 block23:
-    v47 = strconst "object" span(60:22)
-    call_runtime rt_cast_fail(v47)
+    v45 = strconst "object" span(60:22)
+    call_runtime rt_cast_fail(v45)
     unreachable
 block24:
-    v48 = union_payload v3, 0
-    v49 = iconst.i1 0 span(60:8)
-    branch v49, block21, block20 span(60:3)
+    v46 = union_payload v3, 0
+    v47 = iconst.i1 0 span(60:8)
+    branch v47, block21, block20 span(60:3)
 block25:
-    v50 = strconst "object" span(61:27)
-    call_runtime rt_cast_fail(v50)
+    v48 = strconst "object" span(61:27)
+    call_runtime rt_cast_fail(v48)
     unreachable
 block26:
-    v51 = union_payload v3, 0
-    v52 = call @"rt:lang/promise.ts#follow<IteratorResult<Tick, unknown>>"(v0, v51) span(61:14)
+    v49 = union_payload v3, 0
+    v50 = call @"rt:lang/promise.ts#follow<IteratorResult<Tick, unknown>>"(v0, v49) span(61:14)
     jump block22 span(60:3)
 }
 
@@ -1058,23 +1148,23 @@ block6:
     return v95
 }
 
-fn @"rt:lang/promise.ts#settle<IteratorResult<string, void>>"(v0: promise<ptr>, v1: union<3>) -> void span("rt:lang/promise.ts":50:1) {
+fn @"rt:lang/promise.ts#settle<IteratorResult<string, void>>"(v0: promise<ptr>, v1: union<2>) -> void span("rt:lang/promise.ts":50:1) {
     local made v0
     local value v1
     local followed v3
 block0:
     v2 = union_tag v1 span(51:20)
     switch v2, block2 [0: block3, 1: block4]
-block1(v3: union<4>):
+block1(v3: union<3>):
     v4 = union_tag v3 span(52:3)
     switch v4, block11 [0: block10]
 block2:
     v5 = undefined span(51:20)
-    v6 = make_union 4, 1, v5
+    v6 = make_union 3, 1, v5
     jump block1(v6)
 block3:
     v7 = union_payload v1, 0
-    v8 = make_union 4, 0, v7
+    v8 = make_union 3, 0, v7
     jump block1(v8)
 block4:
     v9 = union_payload v1, 1
@@ -1083,7 +1173,7 @@ block4:
     branch v11, block5, block6
 block5:
     v12 = cast.promise<ptr> v10
-    v13 = make_union 4, 0, v12
+    v13 = make_union 3, 0, v12
     jump block1(v13)
 block6:
     jump block2
@@ -1120,59 +1210,56 @@ block15:
     v26 = alloc_heap struct<1> span(57:25)
     v27 = undefined
     v28 = make_union 1, 1, v27
-    store_field.barrier v26, 2, v28
-    v29 = undefined
-    v30 = make_union 2, 1, v29
-    store_field.barrier v26, 3, v30
-    v31 = load_global 0 span(57:39)
-    v32 = undefined span(57:25)
-    v33 = make_union 2, 0, v31
-    v34 = make_union 1, 1, v32
-    call @"rt:errors.ts#TypeError.@constructor"(v26, v33, v34)
-    v35 = cast.ptr v26
-    promise_reject v0, v35 span(57:5)
+    store_field.barrier v26, 3, v28
+    v29 = load_global 0 span(57:39)
+    v30 = undefined span(57:25)
+    v31 = make_union 1, 0, v29
+    v32 = make_union 4, 1, v30
+    call @"rt:errors.ts#TypeError.@constructor"(v26, v31, v32)
+    v33 = cast.ptr v26
+    promise_reject v0, v33 span(57:5)
     return span(58:5)
 block16:
     jump block17 span(56:3)
 block17:
-    v36 = union_tag v3 span(60:22)
-    v37 = iconst.i32 1
-    v38 = icmp.eq v36, v37
-    branch v38, block23, block24
+    v34 = union_tag v3 span(60:22)
+    v35 = iconst.i32 1
+    v36 = icmp.eq v34, v35
+    branch v36, block23, block24
 block18:
-    v39 = strconst "object" span(56:7)
-    call_runtime rt_cast_fail(v39)
+    v37 = strconst "object" span(56:7)
+    call_runtime rt_cast_fail(v37)
     unreachable
 block19:
-    v40 = union_payload v3, 0
-    v41 = cast.ptr v40
-    v42 = cast.ptr v0
-    v43 = icmp.eq v41, v42
-    branch v43, block15, block16 span(56:3)
+    v38 = union_payload v3, 0
+    v39 = cast.ptr v38
+    v40 = cast.ptr v0
+    v41 = icmp.eq v39, v40
+    branch v41, block15, block16 span(56:3)
 block20:
-    v44 = union_tag v3 span(61:27)
-    v45 = iconst.i32 1
-    v46 = icmp.eq v44, v45
-    branch v46, block25, block26
+    v42 = union_tag v3 span(61:27)
+    v43 = iconst.i32 1
+    v44 = icmp.eq v42, v43
+    branch v44, block25, block26
 block21:
     jump block22 span(60:3)
 block22:
     return span(50:1)
 block23:
-    v47 = strconst "object" span(60:22)
-    call_runtime rt_cast_fail(v47)
+    v45 = strconst "object" span(60:22)
+    call_runtime rt_cast_fail(v45)
     unreachable
 block24:
-    v48 = union_payload v3, 0
-    v49 = iconst.i1 0 span(60:8)
-    branch v49, block21, block20 span(60:3)
+    v46 = union_payload v3, 0
+    v47 = iconst.i1 0 span(60:8)
+    branch v47, block21, block20 span(60:3)
 block25:
-    v50 = strconst "object" span(61:27)
-    call_runtime rt_cast_fail(v50)
+    v48 = strconst "object" span(61:27)
+    call_runtime rt_cast_fail(v48)
     unreachable
 block26:
-    v51 = union_payload v3, 0
-    v52 = call @"rt:lang/promise.ts#follow<IteratorResult<string, void>>"(v0, v51) span(61:14)
+    v49 = union_payload v3, 0
+    v50 = call @"rt:lang/promise.ts#follow<IteratorResult<string, void>>"(v0, v49) span(61:14)
     jump block22 span(60:3)
 }
 
@@ -1200,7 +1287,7 @@ block0:
     return v8 span(187:3)
 }
 
-fn @"rt:lang/promise.ts#withResolvers<IteratorResult<Tick, unknown>>.@arrow"(v0: struct<4>, v1: union<3>) -> void span("rt:lang/promise.ts":189:14) {
+fn @"rt:lang/promise.ts#withResolvers<IteratorResult<Tick, unknown>>.@arrow"(v0: struct<4>, v1: union<2>) -> void span("rt:lang/promise.ts":189:14) {
     local promise v0, 1
     local isResolved v0, 0, 0
     local value v1
@@ -1266,7 +1353,7 @@ block0:
     return v8 span(187:3)
 }
 
-fn @"rt:lang/promise.ts#withResolvers<IteratorResult<string, void>>.@arrow"(v0: struct<7>, v1: union<3>) -> void span("rt:lang/promise.ts":189:14) {
+fn @"rt:lang/promise.ts#withResolvers<IteratorResult<string, void>>.@arrow"(v0: struct<7>, v1: union<2>) -> void span("rt:lang/promise.ts":189:14) {
     local promise v0, 1
     local isResolved v0, 0, 0
     local value v1
@@ -1308,7 +1395,7 @@ block3:
     return span(195:13)
 }
 
-fn @"rt:lang/promise.ts#made<IteratorResult<Tick, unknown>>"(v0: closure<(closure<(union<3>) -> void>, closure<(union<0>) -> void>) -> void>) -> promise<ptr> span("rt:lang/promise.ts":204:1) {
+fn @"rt:lang/promise.ts#made<IteratorResult<Tick, unknown>>"(v0: closure<(closure<(union<2>) -> void>, closure<(union<0>) -> void>) -> void>) -> promise<ptr> span("rt:lang/promise.ts":204:1) {
     local executor v0
     local promise v3
     local resolve v9
@@ -1332,7 +1419,7 @@ block4:
     v8 = strconst "promise"
     call_runtime rt_property_type_fail(v8)
     unreachable
-block5(v9: closure<(union<3>) -> void>):
+block5(v9: closure<(union<2>) -> void>):
     v10 = instance_of v1, struct<3>
     branch v10, block10, block11
 block6:
@@ -1368,7 +1455,7 @@ block14(v20: ptr):
     jump block13 span(211:3)
 }
 
-fn @"rt:lang/promise.ts#made<IteratorResult<string, void>>"(v0: closure<(closure<(union<3>) -> void>, closure<(union<0>) -> void>) -> void>) -> promise<ptr> span("rt:lang/promise.ts":204:1) {
+fn @"rt:lang/promise.ts#made<IteratorResult<string, void>>"(v0: closure<(closure<(union<2>) -> void>, closure<(union<0>) -> void>) -> void>) -> promise<ptr> span("rt:lang/promise.ts":204:1) {
     local executor v0
     local promise v3
     local resolve v9
@@ -1392,7 +1479,7 @@ block4:
     v8 = strconst "promise"
     call_runtime rt_property_type_fail(v8)
     unreachable
-block5(v9: closure<(union<3>) -> void>):
+block5(v9: closure<(union<2>) -> void>):
     v10 = instance_of v1, struct<3>
     branch v10, block10, block11
 block6:
@@ -1436,16 +1523,16 @@ block0:
     v1 = cast.promise<union<0>> v0 span(227:20)
     v2 = promise_of v1
     branch v2, block3, block4
-block1(v3: union<4>):
+block1(v3: union<3>):
     v4 = union_tag v3 span(228:3)
     switch v4, block9 [0: block8]
 block2:
     v5 = undefined span(227:20)
-    v6 = make_union 4, 1, v5
+    v6 = make_union 3, 1, v5
     jump block1(v6)
 block3:
     v7 = cast.promise<ptr> v1
-    v8 = make_union 4, 0, v7
+    v8 = make_union 3, 0, v7
     jump block1(v8)
 block4:
     jump block2
@@ -1486,16 +1573,16 @@ block0:
     v1 = cast.promise<union<0>> v0 span(227:20)
     v2 = promise_of v1
     branch v2, block3, block4
-block1(v3: union<4>):
+block1(v3: union<3>):
     v4 = union_tag v3 span(228:3)
     switch v4, block9 [0: block8]
 block2:
     v5 = undefined span(227:20)
-    v6 = make_union 4, 1, v5
+    v6 = make_union 3, 1, v5
     jump block1(v6)
 block3:
     v7 = cast.promise<ptr> v1
-    v8 = make_union 4, 0, v7
+    v8 = make_union 3, 0, v7
     jump block1(v8)
 block4:
     jump block2
@@ -1540,8 +1627,8 @@ shape 0 "@object.cc5f20a167bffaed" { value: ptr, done: i1 }
 shape 1 "@object.7f485c374d1198d4" { value: str, done: i1 }
 shape 2 "@object.4d74200bfda5d90d" { value: union<0>, done: i1 }
 shape 3 "@object.64b292600a85f8b3" { value: undefined, done: i1 }
-shape 4 "@error.Error" vtable 0 { name: str, message: str, cause: union<1>, code: union<2>, "@trace": ptr }
-shape 5 "@error.TypeError" extends 4 vtable 1 { name: str, message: str, cause: union<1>, code: union<2>, "@trace": ptr }
+shape 4 "@error.Error" vtable 0 { name: str, message: str, cause?: union<0>, code: union<1>, "@trace": ptr }
+shape 5 "@error.TypeError" extends 4 vtable 1 { name: str, message: str, cause?: union<0>, code: union<1>, "@trace": ptr }
 shape 6 "rt:lang/generator.ts#delegatedAsync<Tick, unknown, unknown>.@arrow.@env" { iterator: ptr }
 shape 7 "@object.44b8ffd37e3d4ca2" { stage: str, requests: array<ptr>, resume: closure<(f64, union<0>, union<0>, union<0>, closure<(ptr) -> void>, closure<(union<0>) -> void>) -> void> }
 shape 8 "@object.34eb9c1c25d0ac09" { stage: str, requests: array<ptr>, resume: closure<(f64, union<0>, union<3>, union<0>, closure<(ptr) -> void>, closure<(union<0>) -> void>) -> void> }
@@ -1556,8 +1643,8 @@ shape 16 "rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.ask.@arrow.
 shape 17 "rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.goOn.@arrow.@env" { this: struct<8> }
 shape 18 "rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.goOn.@arrow@2.@env" { this: struct<8> }
 union 0 = bigint | closure<(rawptr) -> void> | f64 | i1 | i64 | ptr | str | symbol | u64 | null | undefined
-union 1 = ptr | undefined
-union 2 = str | undefined
+union 1 = str | undefined
+union 2 = ptr | undefined
 union 3 = promise<void> | undefined
 union 4 = promise<ptr> | undefined
 union 5 = promise<ptr> | ptr
@@ -1569,7 +1656,7 @@ global 0 @"rt:lang/generator.ts#NEXT": f64
 global 1 @"rt:lang/generator.ts#RETURN": f64
 global 2 @"rt:lang/generator.ts#THROW": f64
 declare @"rt:errors.ts#Error.toString"(struct<4>) -> str
-declare @"rt:errors.ts#TypeError.@constructor"(struct<5>, union<2>, union<1>) -> void
+declare @"rt:errors.ts#TypeError.@constructor"(struct<5>, union<1>, union<2>) -> void
 declare @"rt:lang/promise.ts#resolve<IteratorResult<Tick, unknown>, IteratorResult<Tick, unknown>>"(ptr) -> promise<ptr>
 declare @"rt:lang/promise.ts#resolve<IteratorResult<string, unknown>, IteratorResult<string, unknown>>"(ptr) -> promise<ptr>
 declare @"rt:lang/promise.ts#made<IteratorResult<Tick, unknown>>"(closure<(closure<(union<5>) -> void>, closure<(union<0>) -> void>) -> void>) -> promise<ptr>
@@ -1640,17 +1727,14 @@ block0:
     v0 = alloc_heap struct<5> span(73:9)
     v1 = undefined
     v2 = make_union 1, 1, v1
-    store_field.barrier v0, 2, v2
-    v3 = undefined
-    v4 = make_union 2, 1, v3
-    store_field.barrier v0, 3, v4
-    v5 = strconst "The iterator does not provide a 'throw' method." span(73:23)
-    v6 = undefined span(73:9)
-    v7 = make_union 2, 0, v5
-    v8 = make_union 1, 1, v6
-    call @"rt:errors.ts#TypeError.@constructor"(v0, v7, v8)
-    v9 = cast.ptr v0
-    throw v9 span(73:3)
+    store_field.barrier v0, 3, v2
+    v3 = strconst "The iterator does not provide a 'throw' method." span(73:23)
+    v4 = undefined span(73:9)
+    v5 = make_union 1, 0, v3
+    v6 = make_union 2, 1, v4
+    call @"rt:errors.ts#TypeError.@constructor"(v0, v5, v6)
+    v7 = cast.ptr v0
+    throw v7 span(73:3)
 }
 
 fn @"rt:lang/generator.ts#delegatedAsync<Tick, unknown, unknown>"(v0: ptr) -> closure<(f64, union<0>, union<0>, union<0>) -> promise<ptr>> span("rt:lang/generator.ts":98:8) {
@@ -1666,7 +1750,7 @@ block0:
     return v5
 }
 
-fn @"rt:lang/generator.ts#delegatedAsync<Tick, unknown, unknown>.@arrow"(v0: struct<6>, v1: f64, v2: union<0>, v3: union<0>, v4: union<0>) -> promise<union<1>> span("rt:lang/generator.ts":101:10) {
+fn @"rt:lang/generator.ts#delegatedAsync<Tick, unknown, unknown>.@arrow"(v0: struct<6>, v1: f64, v2: union<0>, v3: union<0>, v4: union<0>) -> promise<union<2>> span("rt:lang/generator.ts":101:10) {
     local iterator v0, 0
     local how v1
     local sent v2
@@ -1687,7 +1771,7 @@ block3:
     v10 = fcmp.eq v1, v9 span(105:9)
     branch v10, block9, block10 span(105:5)
 block4(v11: promise<ptr>):
-    v12 = cast.promise<union<1>> v11 span(103:7)
+    v12 = cast.promise<union<2>> v11 span(103:7)
     return v12
 block5:
     v13 = cast.struct<7> v7 span(103:23)
@@ -1885,7 +1969,7 @@ block40:
     v125 = icmp.eq v123, v124
     branch v125, block42, block43
 block41(v126: promise<ptr>):
-    v127 = cast.promise<union<1>> v126 span(106:7)
+    v127 = cast.promise<union<2>> v126 span(106:7)
     return v127
 block42:
     v128 = strconst "object" span(106:14)
@@ -1920,14 +2004,14 @@ block49:
 block50:
     v142 = load_field v0, 0 span(108:46)
     v143 = call @"rt:lang/generator.ts#closed<Tick, unknown, unknown>"(v142) span(108:39)
-    v144 = cast.promise<union<1>> v143 span(108:12)
+    v144 = cast.promise<union<2>> v143 span(108:12)
     jump block52(v144)
 block51:
     v145 = union_tag v130
     v146 = iconst.i32 1
     v147 = icmp.eq v145, v146
     branch v147, block53, block54
-block52(v148: promise<union<1>>):
+block52(v148: promise<union<2>>):
     return v148 span(108:5)
 block53:
     v149 = strconst "object" span(108:12)
@@ -1935,34 +2019,34 @@ block53:
     unreachable
 block54:
     v150 = union_payload v130, 0
-    v151 = cast.promise<union<1>> v150
+    v151 = cast.promise<union<2>> v150
     jump block52(v151)
 }
 
-fn @"rt:lang/generator.ts#@settled.0"(v0: promise<ptr>) -> union<1> span("rt:lang/generator.ts":103:7) {
+fn @"rt:lang/generator.ts#@settled.0"(v0: promise<ptr>) -> union<2> span("rt:lang/generator.ts":103:7) {
 block0:
     v1 = promise_value v0
-    v2 = make_union 1, 0, v1
+    v2 = make_union 2, 0, v1
     return v2
 }
 
-fn @"rt:lang/generator.ts#@settled.1"(v0: promise<void>) -> union<1> span("rt:lang/generator.ts":108:39) {
+fn @"rt:lang/generator.ts#@settled.1"(v0: promise<void>) -> union<2> span("rt:lang/generator.ts":108:39) {
 block0:
     v1 = undefined
-    v2 = make_union 1, 1, v1
+    v2 = make_union 2, 1, v1
     return v2
 }
 
 fn @"rt:lang/generator.ts#@adapter.2"(v0: struct<9>, v1: f64, v2: union<0>, v3: union<0>, v4: union<0>) -> promise<ptr> span("rt:lang/generator.ts":101:3) {
 block0:
     v5 = load_field v0, 0
-    v6 = cast.closure<(f64, union<0>, union<0>, union<0>) -> promise<union<1>>> v5
+    v6 = cast.closure<(f64, union<0>, union<0>, union<0>) -> promise<union<2>>> v5
     v7 = call_indirect v6(v1, v2, v3, v4)
     v8 = cast.promise<ptr> v7
     return v8
 }
 
-fn @"rt:lang/generator.ts#@settled.3"(v0: promise<union<1>>) -> ptr span("rt:lang/generator.ts":101:3) {
+fn @"rt:lang/generator.ts#@settled.3"(v0: promise<union<2>>) -> ptr span("rt:lang/generator.ts":101:3) {
 block0:
     v1 = promise_value v0
     v2 = union_tag v1
@@ -2000,7 +2084,7 @@ block0:
     return v5
 }
 
-fn @"rt:lang/generator.ts#delegatedAsync<string, unknown, unknown>.@arrow"(v0: struct<10>, v1: f64, v2: union<0>, v3: union<0>, v4: union<0>) -> promise<union<1>> span("rt:lang/generator.ts":101:10) {
+fn @"rt:lang/generator.ts#delegatedAsync<string, unknown, unknown>.@arrow"(v0: struct<10>, v1: f64, v2: union<0>, v3: union<0>, v4: union<0>) -> promise<union<2>> span("rt:lang/generator.ts":101:10) {
     local iterator v0, 0
     local how v1
     local sent v2
@@ -2021,7 +2105,7 @@ block3:
     v10 = fcmp.eq v1, v9 span(105:9)
     branch v10, block9, block10 span(105:5)
 block4(v11: promise<ptr>):
-    v12 = cast.promise<union<1>> v11 span(103:7)
+    v12 = cast.promise<union<2>> v11 span(103:7)
     return v12
 block5:
     v13 = cast.struct<7> v7 span(103:23)
@@ -2219,7 +2303,7 @@ block40:
     v125 = icmp.eq v123, v124
     branch v125, block42, block43
 block41(v126: promise<ptr>):
-    v127 = cast.promise<union<1>> v126 span(106:7)
+    v127 = cast.promise<union<2>> v126 span(106:7)
     return v127
 block42:
     v128 = strconst "object" span(106:14)
@@ -2254,14 +2338,14 @@ block49:
 block50:
     v142 = load_field v0, 0 span(108:46)
     v143 = call @"rt:lang/generator.ts#closed<string, unknown, unknown>"(v142) span(108:39)
-    v144 = cast.promise<union<1>> v143 span(108:12)
+    v144 = cast.promise<union<2>> v143 span(108:12)
     jump block52(v144)
 block51:
     v145 = union_tag v130
     v146 = iconst.i32 1
     v147 = icmp.eq v145, v146
     branch v147, block53, block54
-block52(v148: promise<union<1>>):
+block52(v148: promise<union<2>>):
     return v148 span(108:5)
 block53:
     v149 = strconst "object" span(108:12)
@@ -2269,7 +2353,7 @@ block53:
     unreachable
 block54:
     v150 = union_payload v130, 0
-    v151 = cast.promise<union<1>> v150
+    v151 = cast.promise<union<2>> v150
     jump block52(v151)
 }
 
@@ -2439,7 +2523,7 @@ block26:
     jump block27(v98)
 block27(v99: union<3>):
     jump block11(v99)
-block28(v100: union<1>):
+block28(v100: union<2>):
     call @"rt:lang/generator.ts#noThrow"() span(114:10)
     unreachable
 block29:
@@ -2450,7 +2534,7 @@ block30:
     v102 = union_payload v4, 0
     suspend v102, block31
 block31(v103: ptr):
-    v104 = make_union 1, 0, v103
+    v104 = make_union 2, 0, v103
     jump block28(v104)
 block32:
     v105 = union_tag v4
@@ -2463,7 +2547,7 @@ block33:
     unreachable
 block34:
     v109 = undefined
-    v110 = make_union 1, 1, v109
+    v110 = make_union 2, 1, v109
     jump block28(v110)
 }
 
@@ -2633,7 +2717,7 @@ block26:
     jump block27(v98)
 block27(v99: union<3>):
     jump block11(v99)
-block28(v100: union<1>):
+block28(v100: union<2>):
     call @"rt:lang/generator.ts#noThrow"() span(114:10)
     unreachable
 block29:
@@ -2644,7 +2728,7 @@ block30:
     v102 = union_payload v4, 0
     suspend v102, block31
 block31(v103: ptr):
-    v104 = make_union 1, 0, v103
+    v104 = make_union 2, 0, v103
     jump block28(v104)
 block32:
     v105 = union_tag v4
@@ -2657,7 +2741,7 @@ block33:
     unreachable
 block34:
     v109 = undefined
-    v110 = make_union 1, 1, v109
+    v110 = make_union 2, 1, v109
     jump block28(v110)
 }
 
@@ -2859,7 +2943,7 @@ block5(v7: array<ptr>):
     v11 = sitof.f64 v10
     v12 = fcmp.eq v11, v8
     branch v12, block7, block9
-block6(v13: union<1>):
+block6(v13: union<2>):
     v14 = union_tag v13 span(286:11)
     v15 = iconst.i32 1
     v16 = icmp.eq v14, v15
@@ -2869,11 +2953,11 @@ block7:
     branch v17, block8, block9
 block8:
     v18 = load_elem v7, v10
-    v19 = make_union 1, 0, v18
+    v19 = make_union 2, 0, v18
     jump block6(v19)
 block9:
     v20 = undefined
-    v21 = make_union 1, 1, v20
+    v21 = make_union 2, 1, v20
     jump block6(v21)
 block10:
     return span(287:9)
@@ -3262,7 +3346,7 @@ block1(v2: array<ptr>):
     v6 = sitof.f64 v5
     v7 = fcmp.eq v6, v3
     branch v7, block3, block5
-block2(v8: union<1>):
+block2(v8: union<2>):
     v9 = load_field v0, 1 span(317:26)
     jump block6(v9)
 block3:
@@ -3270,11 +3354,11 @@ block3:
     branch v10, block4, block5
 block4:
     v11 = load_elem v2, v5
-    v12 = make_union 1, 0, v11
+    v12 = make_union 2, 0, v11
     jump block2(v12)
 block5:
     v13 = undefined
-    v14 = make_union 1, 1, v13
+    v14 = make_union 2, 1, v13
     jump block2(v14)
 block6(v15: array<ptr>):
     v16 = fconst.f64 1.0 span(317:41)
@@ -3634,7 +3718,7 @@ block5(v7: array<ptr>):
     v11 = sitof.f64 v10
     v12 = fcmp.eq v11, v8
     branch v12, block7, block9
-block6(v13: union<1>):
+block6(v13: union<2>):
     v14 = union_tag v13 span(286:11)
     v15 = iconst.i32 1
     v16 = icmp.eq v14, v15
@@ -3644,11 +3728,11 @@ block7:
     branch v17, block8, block9
 block8:
     v18 = load_elem v7, v10
-    v19 = make_union 1, 0, v18
+    v19 = make_union 2, 0, v18
     jump block6(v19)
 block9:
     v20 = undefined
-    v21 = make_union 1, 1, v20
+    v21 = make_union 2, 1, v20
     jump block6(v21)
 block10:
     return span(287:9)
@@ -4213,7 +4297,7 @@ block1(v2: array<ptr>):
     v6 = sitof.f64 v5
     v7 = fcmp.eq v6, v3
     branch v7, block3, block5
-block2(v8: union<1>):
+block2(v8: union<2>):
     v9 = load_field v0, 1 span(317:26)
     jump block6(v9)
 block3:
@@ -4221,11 +4305,11 @@ block3:
     branch v10, block4, block5
 block4:
     v11 = load_elem v2, v5
-    v12 = make_union 1, 0, v11
+    v12 = make_union 2, 0, v11
     jump block2(v12)
 block5:
     v13 = undefined
-    v14 = make_union 1, 1, v13
+    v14 = make_union 2, 1, v13
     jump block2(v14)
 block6(v15: array<ptr>):
     v16 = fconst.f64 1.0 span(317:41)
@@ -4466,12 +4550,11 @@ shape 4 "@object.4d74200bfda5d90d" { value: union<0>, done: i1 }
 shape 5 "@object.7f485c374d1198d4" { value: str, done: i1 }
 shape 6 "@object.64b292600a85f8b3" { value: undefined, done: i1 }
 shape 7 "@object.243f55321396899d" { at: f64 }
-shape 8 "@error.Error" vtable 0 { name: str, message: str, cause: union<3>, code: union<4>, "@trace": ptr }
+shape 8 "@error.Error" vtable 0 { name: str, message: str, cause?: union<0>, code: union<3>, "@trace": ptr }
 union 0 = bigint | closure<(rawptr) -> void> | f64 | i1 | i64 | ptr | str | symbol | u64 | null | undefined
 union 1 = promise<void> | undefined
 union 2 = i1 | undefined
-union 3 = ptr | undefined
-union 4 = str | undefined
+union 3 = str | undefined
 vtable 0 { "@get.stack"(struct<8>) -> str = abstract, toString(struct<8>) -> str = @"rt:errors.ts#Error.toString" }
 declare @"rt:lang/generator.ts#delegatedAsync<Tick, unknown, unknown>"(ptr) -> closure<(f64, union<0>, union<0>, union<0>) -> promise<ptr>>
 declare @"rt:lang/generator.ts#AsyncGenerator<Tick, unknown, unknown>.[Symbol.asyncIterator]"(struct<1>) -> ptr
@@ -4484,7 +4567,7 @@ declare @"rt:errors.ts#Error.toString"(struct<8>) -> str
 declare @"rt:lang/generator.ts#asyncGeneratorOf<string, void, unknown>"(closure<(f64, union<0>, union<1>, union<0>, closure<(ptr) -> void>, closure<(union<0>) -> void>) -> void>) -> ptr
 declare @"rt:lang/generator.ts#yielded<string, void>"(str) -> ptr
 declare @"rt:lang/generator.ts#ended<string, void>"(undefined) -> ptr
-declare @"rt:lang/array.ts#join<string>"(array<str>, union<4>) -> str
+declare @"rt:lang/array.ts#join<string>"(array<str>, union<3>) -> str
 runtime rt_property_type_fail(str) -> void safepoint
 runtime rt_cast_fail(str) -> void safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
@@ -5008,7 +5091,7 @@ block2(v9: str):
 block3(v13: str):
     array_push v1, v13 span(24:17)
     v14 = strconst ", " span(33:21)
-    v15 = make_union 4, 0, v14 span(33:16)
+    v15 = make_union 3, 0, v14 span(33:16)
     v16 = call @"rt:lang/array.ts#join<string>"(v1, v15)
     return v16 span(33:3)
 }

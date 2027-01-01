@@ -30,7 +30,8 @@ async function failure(asked: Promise<unknown>): Promise<void> {
     lines.push("no error");
   } catch (error) {
     if (error instanceof Error) {
-      lines.push(`${error.name} ${error.code} ${error.cause?.code}`);
+      const cause = error.cause instanceof Error ? error.cause.code : undefined;
+      lines.push(`${error.name} ${error.code} ${cause}`);
     }
   }
 }
