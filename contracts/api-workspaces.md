@@ -11,7 +11,7 @@ exclude = ["modules/legacy"]
 default-members = ["apps/shop"]
 ```
 
-In the root `rt.toml`: the packages of the workspace. Members share one `rt.lock`, one `.rt/cache/`, one `rt-env.d.ts` and one `tsconfig.json`, whose `include` has the folders of each member and whose `paths` have the names that it exports. A project reference per member would not do: TypeScript asks a referenced project to emit files (TS6310), and rt has none to write.
+In the root `rt.toml`: the packages of the workspace. A pattern with `*` may take none, and a member without it that is no package is an error of the project (code 78), as is a pattern of `default-members` that takes no member. Members share one `rt.lock`, one `.rt/cache/`, one `rt-env.d.ts` and one `tsconfig.json`, whose `include` has the folders of each member and whose `paths` have the names that it exports. A project reference per member would not do: TypeScript asks a referenced project to emit files (TS6310), and rt has none to write.
 
 ### `[workspace.dependencies]`
 

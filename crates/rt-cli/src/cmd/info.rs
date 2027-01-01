@@ -72,9 +72,13 @@ impl Facts {
             format!("  user cache  {}", size(self.user_cache)),
         ];
         if let Some(project) = &self.project {
+            // The root of a workspace may have no package.
+            let is_package = !project.name.is_empty();
+            let title =
+                if is_package { format!("{} {}", project.name, project.version) } else { "workspace".to_owned() };
             lines.extend([
                 String::new(),
-                format!("{} {}", project.name, project.version),
+                title,
                 format!("  folder      {}", project.folder),
                 format!("  cache       {}", size(project.cache)),
                 String::new(),

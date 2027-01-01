@@ -68,6 +68,20 @@ fn a_right_workspace_checks_from_its_root_and_from_a_member() {
 }
 
 #[test]
+fn a_member_that_is_no_package_is_an_error_and_a_pattern_may_take_none() {
+    let project = shop();
+    project.write("rt.toml", b"[workspace]\nmembers = [\"modules/*\", \"apps/shop\", \"tools/*\"]\n");
+    accepted(&project);
+    project.write("rt.toml", b"[workspace]\nmembers = [\"modules/*\", \"apps/shops\"]\n");
+    let ran = project.rt("check");
+    assert!(ran.code == 78 && ran.err.contains("`workspace.members` has `apps/shops`, which is no package"), "{ran:?}");
+    project.write("rt.toml", format!("{ROOT}default-members = [\"apps/shop\", \"apps/shops\"]\n").as_bytes());
+    let ran = project.rt("check");
+    let wanted = "`workspace.default-members` has `apps/shops`, which is no package";
+    assert!(ran.code == 78 && ran.err.contains(wanted), "{ran:?}");
+}
+
+#[test]
 fn a_file_that_a_package_does_not_export_is_refused() {
     let project = shop();
     let main = "import { table } from \"@shop/catalog/src/infra/db\";\nconsole.log(table);\n";

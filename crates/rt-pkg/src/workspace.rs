@@ -54,7 +54,11 @@ impl Workspace {
         let mut folders: Vec<PathBuf> = Vec::new();
         for pattern in &table.members {
             let parts: Vec<&str> = pattern.split('/').filter(|part| !matches!(*part, "" | ".")).collect();
+            let before = folders.len();
             expand(&root.folder, &parts, &mut folders);
+            if folders.len() == before && !pattern.contains('*') {
+                return Err(without_package(&root, "members", pattern));
+            }
         }
         folders.sort();
         folders.dedup();
@@ -69,7 +73,12 @@ impl Workspace {
             }
             members.push(member);
         }
-        Ok(Self { root, members })
+        let found = Self { root, members };
+        let is_of_none = |pattern: &&String| !found.members.iter().any(|one| matches(pattern, &found.path(one)));
+        match table.default_members.iter().find(is_of_none) {
+            Some(pattern) => Err(without_package(&found.root, "default-members", pattern)),
+            None => Ok(found),
+        }
     }
 
     /// The table of the root.
@@ -104,6 +113,12 @@ impl Workspace {
         };
         self.members.iter().filter(is_usual).collect()
     }
+}
+
+/// A folder that a key of the table says and that is no package of the workspace.
+fn without_package(root: &Local, key: &str, pattern: &str) -> Trouble {
+    let manifest = root.folder.join(MANIFEST_FILE);
+    Trouble::Missing(format!("`workspace.{key}` has `{pattern}`, which is no package: `{}`", manifest.display()))
 }
 
 /// Whether a path from the root is that of a member.

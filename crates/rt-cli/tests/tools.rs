@@ -121,6 +121,8 @@ fn a_member_of_a_workspace_has_the_cache_of_its_workspace() {
         [("rt.toml", "[workspace]\nmembers = [\"member\"]\n"), ("member/rt.toml", &*member), (".rt/cache/a", "12345")];
     let ran = Project::new(&files).rt_in("member", "info");
     assert!(ran.out.contains("  cache       5 bytes\n"), "{ran:?}");
+    let root = Project::new(&files).rt("info");
+    assert!(root.out.contains("\n\nworkspace\n  folder "), "{root:?}");
 }
 
 #[test]
