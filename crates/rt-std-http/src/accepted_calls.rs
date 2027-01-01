@@ -69,13 +69,14 @@ fn found(id: i64, place: Option<usize>) -> Option<Rc<Accepted>> {
 
 /// The answer to a request that starts no WebSocket.
 fn refusal(refused: Refused) -> Answer {
-    let (status, field) = match refused {
-        Refused::NotAnUpgrade => (UPGRADE_REQUIRED, Some(("Upgrade", "websocket"))),
-        Refused::Version => (UPGRADE_REQUIRED, Some(("Sec-WebSocket-Version", "13"))),
-        Refused::Request(_) | Refused::Answer(_) => (BAD_REQUEST, None),
+    // A 426 says what the client has to ask for (RFC 9110, section 15.5.22).
+    let (status, fields) = match refused {
+        Refused::NotAnUpgrade => (UPGRADE_REQUIRED, &["Upgrade", "websocket"][..]),
+        Refused::Version => (UPGRADE_REQUIRED, &["Upgrade", "websocket", "Sec-WebSocket-Version", "13"][..]),
+        Refused::Request(_) | Refused::Answer(_) => (BAD_REQUEST, &[][..]),
     };
-    let field = field.into_iter().flat_map(|(name, value)| [name.to_owned(), value.to_owned()]);
-    let texts = std::iter::once(refused.to_string()).chain(field).collect();
+    let fields = fields.iter().map(ToString::to_string);
+    let texts = std::iter::once(refused.to_string()).chain(fields).collect();
     Answer { numbers: vec![status, NOWHERE], texts, ..Answer::default() }
 }
 

@@ -83,6 +83,20 @@ fn a_field_of_http1_has_a_character_for_each_byte() {
     assert!(sent.windows(13).any(|part| part == b"x: \xe9\r\nx: \xc3\xa9\r\n"), "{sent:?}");
 }
 
+/// RFC 9110, sections 7.8 and 15.5.22.
+#[test]
+fn an_answer_that_offers_another_protocol_says_that_it_is_of_the_connection() {
+    for (fields, connection) in
+        [("", "Connection: upgrade"), ("Connection: close\r\n", "Connection: close, upgrade")]
+    {
+        let mut c = h1();
+        c.feed(format!("GET / HTTP/1.1\r\nHost: h\r\n{fields}\r\n").as_bytes(), 0);
+        c.respond(1, Response { status: 426, headers: self::fields(), body: Vec::new() });
+        let out = String::from_utf8(c.take_output()).expect("a text");
+        assert!(out.lines().any(|line| line == connection), "{out}");
+    }
+}
+
 #[test]
 fn http1_connections_close_when_asked_or_refused() {
     let mut c = h1();

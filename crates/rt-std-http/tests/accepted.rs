@@ -204,7 +204,7 @@ fn a_handshake_says_what_goes_to_the_client() {
     let cases = [
         ("GET", Some(("upgrade", "h2c")), 426, &["Upgrade", "websocket"][..]),
         ("POST", None, 426, &["Upgrade", "websocket"]),
-        ("GET", Some(("sec-websocket-version", "8")), 426, &["Sec-WebSocket-Version", "13"]),
+        ("GET", Some(("sec-websocket-version", "8")), 426, &["Upgrade", "websocket", "Sec-WebSocket-Version", "13"]),
         ("GET", Some(("sec-websocket-key", "x")), 400, &[]),
     ];
     for (method, changed, status, headers) in cases {

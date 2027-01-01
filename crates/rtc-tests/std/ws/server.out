@@ -4,7 +4,7 @@ another page: 403 The WebSocket comes from another site []
 allowed page: 101 [["connection","Upgrade"],["sec-websocket-accept","s3pPLMBiTxaQ9kYGzzhZRbK+xOo="],["sec-websocket-extensions","permessage-deflate; server_no_context_takeover; client_no_context_takeover"],["sec-websocket-protocol","chat"],["upgrade","websocket"]] false
 any page: 101 [["connection","Upgrade"],["sec-websocket-accept","s3pPLMBiTxaQ9kYGzzhZRbK+xOo="],["sec-websocket-extensions","permessage-deflate; server_no_context_takeover; client_no_context_takeover"],["sec-websocket-protocol","chat"],["upgrade","websocket"]] false
 a page: 426 the request asks for no WebSocket [["upgrade","websocket"]]
-another version: 426 the request is of another version of WebSocket [["sec-websocket-version","13"]]
+another version: 426 the request is of another version of WebSocket [["sec-websocket-version","13"],["upgrade","websocket"]]
 a wrong key: 400 the request of a WebSocket is wrong: a key that is not of 16 bytes []
 no protocol: 101 [["connection","Upgrade"],["sec-websocket-accept","s3pPLMBiTxaQ9kYGzzhZRbK+xOo="],["sec-websocket-extensions","permessage-deflate; server_no_context_takeover; client_no_context_takeover"],["upgrade","websocket"]] false
 loop: 101

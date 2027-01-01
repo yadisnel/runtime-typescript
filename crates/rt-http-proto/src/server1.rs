@@ -482,6 +482,9 @@ const REASONS: [(u16, &str); 60] = [
     (511, "Network Authentication Required"),
 ];
 
+/// The field with the protocols that a server offers, and the option of its connection.
+const UPGRADE: &str = "upgrade";
+
 /// What a server knows of the request it answers.
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct Asked {
@@ -513,8 +516,12 @@ pub(crate) fn encode_head(answer: &Answer, asked: Asked, chunked: bool) -> Vec<u
         Asked { http10: true, .. } => Some(KEEP_ALIVE),
         _ => None,
     };
+    // Who offers another protocol says that the field is of this connection (RFC 9110, section 7.8).
+    let upgrade = values(&answer.fields, UPGRADE).next().map(|_| UPGRADE);
+    let options: Vec<&str> = connection.into_iter().chain(upgrade).collect();
+    let options = options.join(", ");
     let own = [
-        ("Connection", connection),
+        ("Connection", Some(options.as_str()).filter(|options| !options.is_empty())),
         ("Content-Length", answer.length.as_deref()),
         ("Transfer-Encoding", chunked.then_some(CHUNKED)),
     ];
