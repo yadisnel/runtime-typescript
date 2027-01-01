@@ -47,6 +47,9 @@ const RESERVED_V6: [([u16; 3], u8); 12] = [
 /// The first bits of an address that a translator takes to the IPv4 address of its last 32 bits (RFC 6052).
 const TRANSLATED: [u8; 12] = [0, 0x64, 0xff, 0x9b, 0, 0, 0, 0, 0, 0, 0, 0];
 
+/// The bits of an IPv6 address before the IPv4 one that it may have inside.
+const BEFORE_V4: u8 = 96;
+
 /// A block of addresses, as `10.0.0.0/8`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Block {
@@ -66,15 +69,29 @@ impl fmt::Display for NotABlock {
 
 impl std::error::Error for NotABlock {}
 
+/// The address that a connection reaches: the IPv4 one inside an IPv6 one, also behind the translator.
+fn reached(address: IpAddr) -> IpAddr {
+    let IpAddr::V6(v6) = address else { return address };
+    match v6.octets().strip_prefix(&TRANSLATED) {
+        Some([a, b, c, d]) => Ipv4Addr::new(*a, *b, *c, *d).into(),
+        _ => address.to_canonical(),
+    }
+}
+
 fn first_bits(address: u128, width: u8, bits: u8) -> u128 {
     address.checked_shr((width - bits).into()).unwrap_or_default()
 }
 
 impl Block {
-    /// Whether `address` is in the block. An IPv4 address inside an IPv6 one counts as itself.
+    /// Whether `address` is in the block. An IPv4 address inside an IPv6 one counts as itself, and as the IPv6 one only for a
+    /// block of those: `::/0` does not open the private addresses of IPv4.
     #[must_use]
     pub fn has(&self, address: IpAddr) -> bool {
-        match (self.first, address.to_canonical()) {
+        self.covers(reached(address)) || (self.first.is_ipv6() && self.bits >= BEFORE_V4 && self.covers(address))
+    }
+
+    fn covers(&self, address: IpAddr) -> bool {
+        match (self.first, address) {
             (IpAddr::V4(first), IpAddr::V4(address)) => {
                 let bits = |ip: Ipv4Addr| first_bits(u32::from(ip).into(), 32, self.bits);
                 bits(first) == bits(address)
@@ -106,19 +123,13 @@ impl FromStr for Block {
 /// clouds at 169.254.169.254), of a group or reserved. The IPv4 address inside an IPv6 one is what counts.
 #[must_use]
 pub fn is_public(address: IpAddr) -> bool {
-    match address.to_canonical() {
-        IpAddr::V4(_) => {
-            !RESERVED_V4.iter().any(|(first, bits)| Block { first: IpAddr::from(*first), bits: *bits }.has(address))
-        }
-        IpAddr::V6(v6) => {
-            if let Some([a, b, c, d]) = v6.octets().strip_prefix(&TRANSLATED) {
-                return is_public(Ipv4Addr::new(*a, *b, *c, *d).into());
-            }
-            !RESERVED_V6.iter().any(|([a, b, c], bits)| {
-                Block { first: Ipv6Addr::new(*a, *b, *c, 0, 0, 0, 0, 0).into(), bits: *bits }.has(address)
-            })
-        }
+    let address = reached(address);
+    if address.is_ipv4() {
+        return !RESERVED_V4.iter().any(|(first, bits)| Block { first: (*first).into(), bits: *bits }.covers(address));
     }
+    !RESERVED_V6.iter().any(|([a, b, c], bits)| {
+        Block { first: Ipv6Addr::new(*a, *b, *c, 0, 0, 0, 0, 0).into(), bits: *bits }.covers(address)
+    })
 }
 
 /// Where the requests of a client may go.

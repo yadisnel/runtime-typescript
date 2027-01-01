@@ -39,6 +39,24 @@ fn only_the_addresses_of_the_internet_are_public() {
 }
 
 #[test]
+fn a_block_has_an_address_in_every_form_of_it() {
+    let has = |written: &str, text: &str| block(written).has(ip(text));
+    for text in ["10.0.0.1", "::ffff:10.0.0.1", "64:ff9b::10.0.0.1"] {
+        assert!(has("10.0.0.0/8", text), "{text}");
+        assert!(!has("11.0.0.0/8", text), "{text}");
+    }
+    assert!(has("64:ff9b::/96", "64:ff9b::8.8.8.8"));
+    assert!(has("::ffff:0:0/96", "::ffff:8.8.8.8"));
+    assert!(!has("10.0.0.0/8", "64:ff9b:1::10.0.0.1"));
+    for text in ["10.0.0.1", "::ffff:10.0.0.1", "64:ff9b::10.0.0.1"] {
+        assert!(!has("::/0", text), "{text}");
+    }
+    let metadata = Policy { allow_private: true, deny: vec![block("169.254.169.254")], ..Policy::default() };
+    assert!(metadata.check_target(false, "[64:ff9b::a9fe:a9fe]", None).is_err());
+    assert_eq!(metadata.check_target(false, "[64:ff9b::a9fe:a9ff]", None), Ok(()));
+}
+
+#[test]
 fn a_policy_opens_and_closes_blocks() {
     let policy = Policy {
         allow: vec![block("10.0.0.0/8")],
