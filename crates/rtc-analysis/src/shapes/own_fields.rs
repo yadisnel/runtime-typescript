@@ -1,7 +1,7 @@
 //! The fields that a class declares itself, and whether its objects have a table of methods.
 
 use rtc_swc::ast::{ClassMember, Expr};
-use rtc_types::intern::TypeId;
+use rtc_types::intern::{Type, TypeId};
 
 use crate::collect::{constructor_param, field_name};
 use crate::model::{ClassId, ClassInfo, Model, key_name};
@@ -12,12 +12,19 @@ pub(super) struct OwnField {
     pub optional: bool,
     /// The type of its initializer, or of the parameter that declares it.
     pub value: Option<TypeId>,
+    /// Whether it begins with nothing: it has no initializer, or one that is `undefined` or `null`.
+    pub is_empty: bool,
 }
 
 /// The names of the fields a class declares itself.
 pub(crate) fn field_names(model: &Model<'_>, class: &ClassInfo<'_>) -> Vec<String> {
     let id = model.functions[class.constructor].class;
     id.map(|id| own_fields(model, id)).unwrap_or_default().into_iter().map(|f| f.name).collect()
+}
+
+/// The names of the fields that `class` declares itself, and whether each begins with nothing.
+pub(crate) fn empty_field_names(model: &Model<'_>, class: ClassId) -> Vec<(String, bool)> {
+    own_fields(model, class).into_iter().map(|field| (field.name, field.is_empty)).collect()
 }
 
 /// The names of the static fields that `class` declares itself.
@@ -55,25 +62,33 @@ pub(crate) fn initialized_field(model: &Model<'_>, file: usize, member: &ClassMe
 pub(super) fn own_fields(model: &Model<'_>, class: ClassId) -> Vec<OwnField> {
     let Some(info) = &model.classes[class] else { return Vec::new() };
     let type_of = |value: Option<&Expr>| value.and_then(|v| model.program.type_of(info.file, v));
+    let is_empty = |value: Option<&Expr>| {
+        let nothing = |ty| matches!(model.program.types.get(ty), Type::Undefined | Type::Null);
+        value.is_none() || type_of(value).is_some_and(nothing)
+    };
     let mut out = Vec::new();
     for member in &info.ast.body {
         match member {
             ClassMember::ClassProp(p) if !p.is_static && !p.declare => {
                 let Some(name) = key_name(model, info.file, &p.key) else { continue };
-                out.push(OwnField { name, optional: p.is_optional, value: type_of(p.value.as_deref()) });
+                let value = p.value.as_deref();
+                let (value, is_empty) = (type_of(value), is_empty(value));
+                out.push(OwnField { name, optional: p.is_optional, value, is_empty });
             }
             ClassMember::PrivateProp(p) if !p.is_static => out.push(OwnField {
                 name: format!("#{}", p.key.name),
                 optional: p.is_optional,
                 value: type_of(p.value.as_deref()),
+                is_empty: is_empty(p.value.as_deref()),
             }),
             ClassMember::AutoAccessor(a) if !a.is_static => {
                 let name = match &a.key {
                     rtc_swc::ast::Key::Private(name) => Some(format!("#{}", name.name)),
                     rtc_swc::ast::Key::Public(key) => key_name(model, info.file, key),
                 };
-                let value = type_of(a.value.as_deref());
-                out.extend(name.map(|name| OwnField { name, optional: false, value }));
+                let value = a.value.as_deref();
+                let (value, is_empty) = (type_of(value), is_empty(value));
+                out.extend(name.map(|name| OwnField { name, optional: false, value, is_empty }));
             }
             ClassMember::Constructor(c) if c.body.is_some() => {
                 let fields = c.params.iter().map(constructor_param).filter_map(|p| field_name(&p));
@@ -82,6 +97,7 @@ pub(super) fn own_fields(model: &Model<'_>, class: ClassId) -> Vec<OwnField> {
                     optional: binding.id.optional,
                     // The parameter's own type: the instance's leaves out the one its default gives.
                     value: model.declared(info.file, &binding.id).map(|id| model.program.symbols[id].ty),
+                    is_empty: false,
                 }));
             }
             _ => {}

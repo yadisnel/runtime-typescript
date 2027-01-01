@@ -11,7 +11,7 @@ use crate::Options;
 use crate::compat::{
     admits, gives_promise, has_no_literal, is_function, may_be_library, share_only_objects, share_some_kind,
 };
-use crate::escape::held;
+use crate::escape::{held, unset};
 use crate::model::{ClassId, ClassInfo, FunctionId, FunctionKind, Model, key_name, member_name};
 use crate::reach::{Reach, exported};
 use crate::served::{self, Served};
@@ -50,6 +50,8 @@ pub struct Facts {
     written: BTreeSet<String>,
     /// Whether a property is written by a key whose names are not known.
     writes_any: bool,
+    /// The names of the fields for a function that no code gives.
+    unset: BTreeSet<String>,
     /// The classes with instances.
     instantiated: BTreeSet<ClassId>,
     /// The classes with instances that have a method or an accessor of each name, their own or of an ancestor.
@@ -110,6 +112,10 @@ impl Facts {
                 facts.static_accessors.entry(accessor.name.clone()).or_default().extend(runs);
             }
             facts.static_fields.extend(static_field_names(model, class));
+        }
+        if !facts.writes_any {
+            let is_given = |name: &String| facts.written.contains(name) || facts.static_fields.contains(name);
+            facts.unset = unset::find(model).into_iter().filter(|name| !is_given(name)).collect();
         }
         for uses in model.uses.iter().chain(model.binding_uses.values()) {
             facts.fields_copied(model, uses);
@@ -263,6 +269,12 @@ impl Facts {
     #[must_use]
     pub fn is_stored(&self, name: &str) -> bool {
         self.stored.contains(name) || self.fields.contains_key(name) || self.static_fields.contains(name)
+    }
+
+    /// Whether `name` is that of a field for a function that no code gives: who reads it gets nothing.
+    #[must_use]
+    pub fn is_unset(&self, name: &str) -> bool {
+        self.unset.contains(name)
     }
 
     /// The static accessors of kind `kind` with the name `name`.

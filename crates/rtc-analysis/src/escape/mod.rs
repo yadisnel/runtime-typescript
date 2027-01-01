@@ -18,6 +18,7 @@ mod rests;
 mod settled;
 mod summaries;
 pub mod summary;
+mod unset;
 pub mod versions;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -102,7 +103,8 @@ pub struct Escape {
     /// value of one has an environment, it goes in the heap, and so does the cell of a variable that is one of them.
     pub constant: BTreeSet<Node>,
     /// The functions whose rest parameter lives as long as the core. What calls one through a type with its rest
-    /// parameter elsewhere makes the array without knowing which function it is for, so the function takes it to the heap.
+    /// parameter elsewhere makes the array without knowing which function it is for, so the function takes it to the
+    /// heap.
     pub kept_rests: BTreeSet<Node>,
     /// Where each function runs.
     pub functions: BTreeMap<FunctionId, Runs>,
@@ -120,9 +122,9 @@ struct Context {
     outside: bool,
 }
 
-/// Analyses the functions `reach` found. `handlers` are the exports the server calls with a request, each a file and
-/// a name; `options` what else the build knows; `mono` has the types that the program gives to its generic code; `workers`
-/// reads the functions.
+/// Analyses the functions `reach` found. `handlers` are the exports the server calls with a request, each a file and a
+/// name; `options` what else the build knows; `mono` has the types that the program gives to its generic code;
+/// `workers` reads the functions.
 #[must_use]
 pub fn analyze(
     model: &Model<'_>,
@@ -211,8 +213,8 @@ impl Escape {
     }
 }
 
-/// The functions in the order in which their summaries are made: those that a function names in its code come before it,
-/// and those that name each other in a circle are together.
+/// The functions in the order in which their summaries are made: those that a function names in its code come before
+/// it, and those that name each other in a circle are together.
 struct Order {
     functions: Vec<FunctionId>,
     /// The place of each function in the order.
@@ -298,8 +300,8 @@ struct Known<'m, 'p> {
 }
 
 impl Known<'_, '_> {
-    /// What the call `invoked`, at the place `at` of those of `id`, runs: the version for requests of a function that has
-    /// it while the call asks for nothing longer.
+    /// What the call `invoked`, at the place `at` of those of `id`, runs: the version for requests of a function that
+    /// has it while the call asks for nothing longer.
     fn callee(&self, (id, at): (FunctionId, usize), invoked: &Invoked, demands: &Demands) -> FunctionId {
         let version = self.doubled.for_requests(invoked.function);
         let version = version.filter(|_| invoked.node.is_some() && !demands.longer.contains(&(id, at)));
@@ -340,8 +342,8 @@ impl Known<'_, '_> {
             }
             // Code that is not known may call it, so what it asks of its captures may have no caller to go to.
             for (place, life) in demands.captured.get(&made).into_iter().flatten() {
-                // A function whose result must live as long, also a text and nothing else, is one that any code may call.
-                // Who calls `made` here has that call too, and finds what the function gives.
+                // A function whose result must live as long, also a text and nothing else, is one that any code may
+                // call. Who calls `made` here has that call too, and finds what the function gives.
                 let (place, life) = match place.label {
                     Label::CallbackReturn(..) | Label::CallbackThrow(..) if !demands.unseen.contains(&made) => continue,
                     Label::CallbackReturn(holder, _) | Label::CallbackThrow(holder, _) => {
@@ -500,8 +502,8 @@ impl Down<'_, '_> {
     }
 
     fn run(&mut self) {
-        // From who calls to who is called, and again from the start for what the last ones asked of the first: a function
-        // gets most of what its callers ask before its turn.
+        // From who calls to who is called, and again from the start for what the last ones asked of the first: a
+        // function gets most of what its callers ask before its turn.
         let mut last = self.order.functions.len();
         while let Some(place) = self.pending.range(..last).next_back().or_else(|| self.pending.last()).copied() {
             self.pending.remove(&place);
@@ -532,8 +534,8 @@ impl Down<'_, '_> {
         }
     }
 
-    /// What the call `invoked` runs, when its values live what `levels` says. A call that goes to the usual version asks
-    /// again for what that one needs.
+    /// What the call `invoked` runs, when its values live what `levels` says. A call that goes to the usual version
+    /// asks again for what that one needs.
     fn version(&mut self, of: (FunctionId, usize), invoked: &Invoked, levels: &BTreeMap<Place, Life>) -> FunctionId {
         let callee = self.known.callee(of, invoked, &self.demands);
         if callee == invoked.function || !self.known.makes_longer(callee, levels, &self.demands) {

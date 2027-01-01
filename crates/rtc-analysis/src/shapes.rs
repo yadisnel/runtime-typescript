@@ -6,7 +6,7 @@
 
 mod own_fields;
 
-pub(crate) use own_fields::{field_names, initialized_field, own_field_names, static_field_names};
+pub(crate) use own_fields::{empty_field_names, field_names, initialized_field, own_field_names, static_field_names};
 use own_fields::{is_error, needs_vtable, own_fields};
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -439,7 +439,8 @@ impl Shapes {
         self.place_added();
     }
 
-    /// Gives a place to the optional field `name`, of type `ty`, in the objects of the shape `id`, which is of no class.
+    /// Gives a place to the optional field `name`, of type `ty`, in the objects of the shape `id`, which is of no
+    /// class.
     fn add_to(&mut self, types: &mut Interner, id: ShapeId, name: &str, ty: TypeId) {
         let spec = field(types, name, ty, true);
         let shape = &mut self.shapes[id];

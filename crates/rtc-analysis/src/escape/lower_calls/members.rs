@@ -12,7 +12,8 @@ impl Lower<'_, '_> {
     /// The value of the member `name` of `object`, which may be an accessor.
     pub fn read_member(&mut self, object: Var, ty: Option<TypeId>, names: &[String]) -> Var {
         let into = self.var();
-        if self.may_hold(names) {
+        let is_unset = !names.is_empty() && names.iter().all(|name| self.facts.is_unset(name));
+        if !is_unset && self.may_hold(names) {
             self.push(Op::Load { object, into });
         }
         for name in names.iter().filter(|n| self.facts.is_accessor(n)) {
