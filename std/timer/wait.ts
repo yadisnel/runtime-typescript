@@ -35,12 +35,12 @@ async function after(end: Promise<void>, f: () => void): Promise<void> {
  * none of those that a test leaves: the program has no way to take it away.
  */
 export function runAt(time: i64, f: () => void, isApart: boolean = false): () => void {
-  const clock = replacedClock();
-  if (clock !== null) {
+  const keep = replacedClock()?.wait;
+  if (keep !== undefined) {
     // It runs in the context of who asked for it, as a timer does, and not in that of who moves the clock.
     const { promise, resolve } = Promise.withResolvers<void>();
     unattended(after(promise, f));
-    return clock.wait(time, resolve, isApart);
+    return keep(time, resolve, isApart);
   }
   let id = 0;
   const wait = (): void => {

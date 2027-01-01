@@ -11,9 +11,9 @@ export interface ClockSource {
   monotonic(): i64;
   /**
    * Calls `end` when the clock that never goes back is at `time`. What it gives takes the wait away. One that is apart is
-   * none of those that a test leaves.
+   * none of those that a test leaves. Without this the waits go by the timers of the machine.
    */
-  wait(time: i64, end: () => void, isApart: boolean): () => void;
+  readonly wait?: (time: i64, end: () => void, isApart: boolean) => () => void;
 }
 
 let source: ClockSource | null = null;
