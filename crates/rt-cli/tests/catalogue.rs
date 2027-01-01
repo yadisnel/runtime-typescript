@@ -18,7 +18,7 @@ mod library;
 use library::{checked, root};
 
 /// The codes whose program is not a text a page can hold, with the suite that has it and what the suite calls it.
-const ELSEWHERE: [(Code, &str, &str); 56] = [
+const ELSEWHERE: [(Code, &str, &str); 57] = [
     (Code::AssetFont, "crates/rt-project/tests/assets.rs", "Code::AssetFont"),
     (Code::BuildAssetsTooLarge, "crates/rtc-link/tests/sections.rs", "Code::BuildAssetsTooLarge.name()"),
     (Code::BuildDynamicLib, "crates/rtc-link/tests/inputs.rs", "Code::BuildDynamicLib.name()"),
@@ -32,6 +32,7 @@ const ELSEWHERE: [(Code, &str, &str); 56] = [
     (Code::ComptimeDeniedRead, "crates/rt-cli/tests/comptime_confined.rs", "comptime::denied-read"),
     (Code::ComptimeDeniedWrite, "crates/rtc-codegen-harness/tests/confine_linux.rs", "Denied::Write"),
     (Code::ComptimeMemory, "crates/rt-cli/tests/comptime_confined.rs", "comptime::memory"),
+    (Code::ComptimeNotReproducible, "crates/rtc-comptime/tests/programs/main.rs", "Denied::Varying"),
     (Code::ComptimeSandboxUnavailable, "crates/rt-cli/tests/comptime_unconfined.rs", "comptime::sandbox-unavailable"),
     (Code::ComptimeThrew, "crates/rt-cli/tests/comptime_confined.rs", "comptime::threw"),
     (Code::ComptimeTimeout, "crates/rt-cli/tests/comptime_confined.rs", "comptime::timeout"),

@@ -156,6 +156,10 @@ impl Build<'_> {
             let call = calls.iter().find(|call| Some(&call.function) == failure.function.as_ref());
             Refused { node: call.unwrap_or(&calls[0]).node, why: Why::Failed(failure.reason) }
         })?;
+        if !request.is_answered_by(&results) {
+            let reason = Reason::Broken("its answer is of something else".to_owned());
+            return Err(Refused { node: calls[0].node, why: Why::Failed(reason) });
+        }
         if let Some((store, key)) = kept {
             cache::keep(store, &key, &results);
         }
@@ -180,9 +184,9 @@ fn pages(results: &mut Results, calls: &[&Evaluated]) -> Vec<String> {
     pages.iter().filter_map(text).collect()
 }
 
-/// The first of `calls` that needs a variable without a value, with its name in its module. One that the program assigns
-/// again has none for a closure of `comptime`, whose result would depend on what ran before. For a page it has the value of
-/// its declaration, as in a server that starts.
+/// The first of `calls` that needs a variable without a value, with its name in its module. One that the program
+/// assigns again has none for a closure of `comptime`, whose result would depend on what ran before. For a page it has
+/// the value of its declaration, as in a server that starts.
 fn unknown_of(program: &Program, calls: &[&Evaluated]) -> Option<Refused> {
     calls.iter().find_map(|call| {
         let Trimmed { mut unknown, mut changing, .. } = trim(program, &functions(call).collect::<Vec<_>>(), PREPARE);

@@ -17,6 +17,7 @@ const MACHINE: Machine = if cfg!(target_arch = "x86_64") { Machine::X64 } else {
 const PRCTL_NO_NEW_PRIVILEGES: c_int = 38;
 const SYS_SECCOMP: c_long = if cfg!(target_arch = "x86_64") { 317 } else { 277 };
 const SECCOMP_SET_MODE_FILTER: c_long = 1;
+const SYS_CLOSE_RANGE: c_long = 436;
 const SYS_LANDLOCK_CREATE_RULESET: c_long = 444;
 const SYS_LANDLOCK_ADD_RULE: c_long = 445;
 const SYS_LANDLOCK_RESTRICT_SELF: c_long = 446;
@@ -86,6 +87,7 @@ fn failed(call: &str) -> String {
 
 pub(super) fn confine(allowed: &Allowed, denied: fn(Denied) -> !) -> Result<(), String> {
     ON_DENIED.set(denied).map_err(|_| "the process is confined already".to_owned())?;
+    close_open()?;
     // A core dump would write the memory of the process in a file.
     limit(RLIMIT_CORE, 0)?;
     limit(RLIMIT_AS, allowed.memory)?;
@@ -96,6 +98,15 @@ pub(super) fn confine(allowed: &Allowed, denied: fn(Denied) -> !) -> Result<(), 
     close_files(allowed)?;
     catch_denied()?;
     close_calls()
+}
+
+/// Closes the files that the process has but its three streams, as those that it got from the program that started it:
+/// the rules are only for the ones that it opens later.
+fn close_open() -> Result<(), String> {
+    const FIRST: c_long = 3;
+    // SAFETY: a call that takes numbers. The caller of `confine` uses none of its files afterwards.
+    let closed = unsafe { syscall(SYS_CLOSE_RANGE, FIRST, c_long::from(u32::MAX), 0 as c_long) };
+    if closed == 0 { Ok(()) } else { Err(failed("close_range")) }
 }
 
 /// Lowers a limit of the process to `value`.

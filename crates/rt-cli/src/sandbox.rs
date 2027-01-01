@@ -23,6 +23,8 @@ const GRACE: Duration = Duration::from_secs(5);
 const OVERHEAD: u64 = 512 << 20;
 /// How many of its last lines are told of a worker that ended without an answer.
 const LINES_TOLD: usize = 3;
+/// The bytes that are shown of what the functions print, which a build has in its own memory.
+const PRINTED: u64 = 16 << 20;
 
 /// What a worker can use.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -47,7 +49,8 @@ struct Written {
     err: Vec<u8>,
 }
 
-/// This program. On Linux it is the one that runs, also when another version has taken its place in the middle of a build.
+/// This program. On Linux it is the one that runs, also when another version has taken its place in the middle of a
+/// build.
 fn itself() -> io::Result<PathBuf> {
     if cfg!(target_os = "linux") { Ok(PathBuf::from("/proc/self/exe")) } else { std::env::current_exe() }
 }
@@ -83,7 +86,7 @@ fn ended(request: &Request, limits: Limits) -> io::Result<Option<(ExitStatus, Wr
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()?;
-    let written = reading(&mut child);
+    let written = reading(&mut child, limits.memory);
     if let Some(mut input) = child.stdin.take() {
         // A worker that ended before it read all has an answer that says why.
         let _ = input.write_all(&request.encode());
@@ -96,19 +99,22 @@ fn ended(request: &Request, limits: Limits) -> io::Result<Option<(ExitStatus, Wr
     Ok(Some((child.wait()?, written)))
 }
 
-/// Reads what `child` writes in both outputs at once, so that neither fills up.
-fn reading(child: &mut Child) -> Receiver<Written> {
-    fn all(from: Option<impl Read>) -> Vec<u8> {
-        let mut bytes = Vec::new();
-        // What was read before an error is all there is.
-        let _ = from.map(|mut from| from.read_to_end(&mut bytes));
-        bytes
-    }
+/// The first `limit` bytes of `from`, which is read until its end.
+fn first(mut from: impl Read, limit: u64) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    // What was read before an error is all there is.
+    let _ = from.by_ref().take(limit).read_to_end(&mut bytes).and_then(|_| io::copy(&mut from, &mut io::sink()));
+    bytes
+}
+
+/// Reads what `child` writes in both outputs at once, so that neither fills up. Its answer has at most `answered`
+/// bytes.
+fn reading(child: &mut Child, answered: u64) -> Receiver<Written> {
     let (out, err) = (child.stdout.take(), child.stderr.take());
     let (send, receive) = channel();
     thread::spawn(move || {
-        let err = thread::spawn(move || all(err));
-        let out = all(out);
+        let err = thread::spawn(move || err.map(|err| first(err, PRINTED)).unwrap_or_default());
+        let out = out.map(|out| first(out, answered)).unwrap_or_default();
         // Nobody waits for it when the time ended.
         let _ = send.send(Written { out, err: err.join().unwrap_or_default() });
     });
@@ -117,18 +123,22 @@ fn reading(child: &mut Child) -> Receiver<Written> {
 
 /// The answer of a worker that ended with `status`.
 fn answer(written: &Written, status: ExitStatus) -> Answer {
-    let (printed, answer) = answer_of(&written.out).unwrap_or_else(|| {
+    let given = status.success().then(|| answer_of(&written.out)).flatten();
+    let answer = given.unwrap_or_else(|| {
         if let Some(denied) = confine::denied_in(status) {
-            return (&written.out, broken(reason(denied)));
+            return broken(reason(denied));
         }
         let said = String::from_utf8_lossy(&written.err);
         let last: Vec<&str> = said.lines().rev().take(LINES_TOLD).collect();
         let last: Vec<&str> = last.into_iter().rev().collect();
-        (&written.out, broken(Reason::Broken(format!("{status}\n{}", last.join("\n")).trim_end().to_owned())))
+        broken(Reason::Broken(format!("{status}\n{}", last.join("\n")).trim_end().to_owned()))
     });
     let mut err = io::stderr().lock();
     // A reader that is gone reads nothing.
-    let _ = err.write_all(printed).and_then(|()| err.write_all(&written.err));
+    let _ = err.write_all(&written.err);
+    if written.err.len() as u64 == PRINTED {
+        let _ = writeln!(err, "\nrt: the functions of `comptime` printed more, which is not shown");
+    }
     answer
 }
 
@@ -170,6 +180,7 @@ fn reason(denied: confine::Denied) -> Reason {
 
 #[cfg(test)]
 mod tests {
+    use std::io::Cursor;
     use std::os::unix::process::ExitStatusExt as _;
 
     use super::*;
@@ -182,5 +193,14 @@ mod tests {
         };
         assert_eq!(reason(31), Reason::Denied(Denied::Process));
         assert!(matches!(reason(9), Reason::Broken(how) if how.contains("signal: 9") && how.ends_with("one\ntwo")));
+    }
+
+    #[test]
+    fn a_worker_that_prints_without_an_end_fills_no_memory() {
+        let mut printed = Cursor::new(vec![b'a'; 100_000]);
+        assert_eq!(first(&mut printed, 10), [b'a'; 10]);
+        // The rest is read too: a worker with a full pipe would wait until its time ends.
+        assert_eq!(printed.position(), 100_000);
+        assert_eq!(first(Cursor::new(b"all"), 10), b"all");
     }
 }

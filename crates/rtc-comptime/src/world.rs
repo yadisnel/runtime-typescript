@@ -9,6 +9,8 @@ use std::sync::{Mutex, OnceLock, PoisonError};
 
 use rt_abi::calls::{Asked, Module, set_guard};
 use rt_abi::comptime_entry::{Form, set_comptime_read};
+use rt_abi::console_entry::set_writer;
+use rt_abi::crypto_entry::set_random_call;
 use rt_abi::date_entry::set_clock;
 use rt_abi::log_entry::{self, Destination, Host};
 use rt_abi::math_entry::set_random_seed;
@@ -23,9 +25,14 @@ use crate::worker::{Reason, stop};
 const SEED: u64 = 0;
 /// The nanoseconds of a millisecond.
 const NANOSECONDS: i64 = 1_000_000;
-/// The operations of `rt:fs` that change nothing, by their numbers in `std/fs/calls.ts`: the folder of the process, the
-/// reads, the walks of a folder and what is known of a path.
-const FILE_READS: [i64; 10] = [0, 1, 3, 4, 5, 6, 7, 8, 14, 15];
+/// The operations of `rt:fs`, by their numbers in `std/fs/calls.ts`: the folder of the process, the bytes of a file and
+/// whether there is something at a path.
+const WORKING_FOLDER: i64 = 0;
+const READ: i64 = 1;
+const EXISTS: i64 = 3;
+/// Those that give what the system says of a path, as its dates, its number in the disk, its real place and every name
+/// of a folder. The sources of the program have none of it, so it is another one in each machine.
+const OF_THE_SYSTEM: [i64; 5] = [4, 5, 6, 14, 15];
 /// What separates the names of a folder, which no name has.
 const SEPARATOR: &str = "/";
 
@@ -38,6 +45,14 @@ pub struct World {
     pub patterns: Vec<String>,
     /// `SOURCE_DATE_EPOCH` in milliseconds.
     pub time: Option<i64>,
+}
+
+impl World {
+    /// Whether the closures may know what is at `path`.
+    #[must_use]
+    pub fn knows(&self, path: &str) -> bool {
+        is_declared(&self.patterns, path) || is_listed(&self.patterns, path)
+    }
 }
 
 /// Something that a closure asked for and does not have.
@@ -53,6 +68,8 @@ pub enum Denied {
     Process,
     /// The time, which the build was not given.
     Clock,
+    /// This, which changes from one build to another.
+    Varying(String),
 }
 
 /// A read of a closure.
@@ -84,6 +101,8 @@ pub(crate) fn enter(world: World) {
     smp_entry::set_host(CORE);
     set_clocks(Clocks { now: nanoseconds, monotonic: stopped });
     set_comptime_read(read);
+    set_writer(|text, _| log(text));
+    set_random_call(random);
     set_guard(guard);
 }
 
@@ -121,6 +140,14 @@ fn log(line: &str) {
     let _ = io::stderr().lock().write_all(line.as_bytes());
 }
 
+fn varying(what: impl Into<String>) -> ! {
+    stop(Reason::Denied(Denied::Varying(what.into())))
+}
+
+fn random(_: &mut [u8]) -> io::Result<usize> {
+    varying("random bytes")
+}
+
 fn end_log(line: &str) {
     log(line);
     stop(Reason::Broken(line.trim_end().to_owned()));
@@ -140,19 +167,30 @@ fn stopped() -> i64 {
     0
 }
 
-/// Stops the build at an operation of the library that a worker does not have. One that reads a declared path goes on: it
-/// gives a promise, for which no closure can wait.
+/// Stops the build at an operation of the library that a worker does not have. One that reads a declared path goes on,
+/// and what it reads is noted: a page of the build waits for its promise.
 fn guard(module: &'static Module, asked: &Asked) {
     if !is_of_files(module) {
         stop(Reason::Denied(Denied::Network));
     }
-    if !FILE_READS.contains(&asked.operation) {
-        stop(Reason::Denied(Denied::Write));
+    let is_of_system = OF_THE_SYSTEM.contains(&asked.operation);
+    match asked.operation {
+        WORKING_FOLDER => varying("the folder of the process"),
+        READ | EXISTS => {}
+        _ if is_of_system => {}
+        _ => stop(Reason::Denied(Denied::Write)),
     }
-    let path = asked.texts.first().map_or(".", String::as_str);
-    let declares = |world: &World| is_declared(&world.patterns, path) || is_listed(&world.patterns, path);
-    if !WORLD.get().is_some_and(declares) {
+    let path = asked.texts.first().map_or("", String::as_str);
+    let Some(world) = WORLD.get().filter(|world| world.knows(path)) else {
         stop(Reason::Denied(Denied::Read(path.to_owned())));
+    };
+    if is_of_system {
+        varying(format!("what the system says of `{path}`"));
+    }
+    // The operation reads it again and tells the program what went wrong.
+    let _ = noted(world, path, false);
+    if asked.operation == EXISTS {
+        let _ = noted(world, path, true);
     }
 }
 
@@ -163,6 +201,11 @@ fn read(path: &str, form: Form) -> io::Result<Vec<u8>> {
     if !is_right(&world.patterns, path) {
         stop(Reason::Denied(Denied::Read(path.to_owned())));
     }
+    noted(world, path, is_folder)
+}
+
+/// What is at `path`, whose hash is noted for the cache.
+fn noted(world: &World, path: &str, is_folder: bool) -> io::Result<Vec<u8>> {
     let given = look(&world.root, &world.patterns, path, is_folder);
     if given.as_ref().is_err_and(|error| error.kind() == io::ErrorKind::PermissionDenied) {
         stop(Reason::Denied(Denied::Read(path.to_owned())));
@@ -198,8 +241,8 @@ pub fn is_same(world: &World, read: &Read) -> bool {
     now.ok().map(|bytes| rt_blake3::hash(&bytes)) == read.hash
 }
 
-/// The files and the folders of a project that its patterns declare, with their paths in the system. What a link leads to
-/// outside the folder of the project is none of them.
+/// The files and the folders of a project that its patterns declare, with their paths in the system. What a link leads
+/// to outside the folder of the project is none of them.
 #[must_use]
 pub fn declared_paths(world: &World) -> (Vec<PathBuf>, Vec<PathBuf>) {
     let Ok(root) = world.root.canonicalize() else { return Default::default() };

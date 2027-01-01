@@ -1,6 +1,6 @@
 //! The pages that a build makes, from the files of a project to the section of the executable. The
-//! functions of the build run in a process of their own, which is this executable, without the confinement of `rt build`:
-//! that one is of Linux.
+//! functions of the build run in a process of their own, which is this executable, without the confinement of `rt
+//! build`: that one is of Linux.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -22,6 +22,7 @@ use rtc_codegen_cranelift::Cranelift;
 use rtc_comptime::build::{Build, Package, Refused, Why};
 use rtc_comptime::wire::{Request, answer_of};
 use rtc_comptime::worker::{Answer, HOST, Reason, give, run};
+use rtc_comptime::world::Read;
 use rtc_driver::Driver;
 use rtc_lower::Evaluated;
 use rtc_types::APPLICATION;
@@ -119,8 +120,16 @@ fn analysed(project: &Project) -> Analysis {
     Analysis { checked: analysis.checked.link(), ..analysis }
 }
 
+/// What stops a build, and what it says.
+type Stopped = (Reason, String);
+
 /// The section with the pages of `project`, or what stops the build with the place of the export that asks for them.
-fn built(project: &Project) -> Result<&'static [u8], (Reason, String)> {
+fn built(project: &Project) -> Result<&'static [u8], Stopped> {
+    built_reading(project, &[]).map(|(section, _)| section)
+}
+
+/// The same when the project declares the files of `patterns`, and what the pages read.
+fn built_reading(project: &Project, patterns: &[&str]) -> Result<(&'static [u8], Vec<Read>), Stopped> {
     let analysis = &analysed(project);
     let options = CodegenOptions::new(HOST, BuildMode::Development);
     let driver =
@@ -134,7 +143,7 @@ fn built(project: &Project) -> Result<&'static [u8], (Reason, String)> {
     assert_eq!(lowered.evaluated.iter().filter(is_table).count(), 3, "{:?}", lowered.evaluated);
     let package = Package {
         root: project.folder.clone(),
-        patterns: Vec::new(),
+        patterns: patterns.iter().map(|pattern| (*pattern).to_owned()).collect(),
         files: analysis.checked.program.modules.iter().map(|module| module.file).collect::<BTreeSet<_>>(),
     };
     let build = Build {
@@ -159,17 +168,19 @@ fn built(project: &Project) -> Result<&'static [u8], (Reason, String)> {
     let left: Vec<&str> = functions.map(|f| &*f.name).filter(is_of_build).collect();
     assert_eq!(left, [""; 0]);
     let pages = stills::made(analysis, ran.iter().flat_map(|ran| &ran.pages)).expect("the pages");
-    Ok(stills::section(pages).expect("a section").leak())
+    let section = stills::section(pages).expect("a section").leak();
+    Ok((section, ran.into_iter().flat_map(|ran| ran.reads).collect()))
 }
 
 /// The answer of a process of its own to `request`.
 fn evaluated(request: &Request) -> Answer {
     let mut command = Command::new(std::env::current_exe().expect("this program"));
+    command.current_dir(&request.world.root);
     let mut child = command.arg(EVALUATE).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().expect("a process");
     child.stdin.take().expect("its input").write_all(&request.encode()).expect("a reader");
     let output = child.wait_with_output().expect("its end");
     let answer = answer_of(&output.stdout);
-    answer.unwrap_or_else(|| panic!("{:?}: {}", output.status, String::from_utf8_lossy(&output.stdout))).1
+    answer.unwrap_or_else(|| panic!("{:?}: {}", output.status, String::from_utf8_lossy(&output.stdout)))
 }
 
 fn evaluate() {
@@ -216,6 +227,41 @@ fn a_page_that_cannot_be_made_stops_the_build() {
     assert!(format!("{reason:?}").contains("build.site"), "{reason:?}");
 }
 
+/// A page of files of the project: the text of one, and whether another one is there.
+const FILES: &str = "import { exists, readText } from \"rt:fs\";
+import type { JSX } from \"rt:ui\";
+export const prerender = true;
+export default async function Files(): Promise<JSX.Element> {
+  const isThere = await exists(\"data/b.txt\");
+  return <h1>{await readText(\"data/a.txt\")} {isThere ? \"yes\" : \"no\"}</h1>;
+}
+";
+/// One that asks for what each machine has of its own.
+const FOLDER: &str = "import { stat } from \"rt:fs\";
+import type { JSX } from \"rt:ui\";
+export const prerender = true;
+export default async function Folder(): Promise<JSX.Element> {
+  return <h1>{`${(await stat(\"data/a.txt\")).ino}`}</h1>;
+}
+";
+
+fn a_page_is_made_again_when_a_file_that_it_read_changes() {
+    let files = [("src/routes/index.tsx", FILES), ("data/a.txt", "one")];
+    let (_folder, project) = project("files", SITE, &files);
+    let (section, reads) = built_reading(&project, &["data/*.txt"]).unwrap_or_else(|(reason, _)| panic!("{reason:?}"));
+    assert!(text(section, "/").contains("<h1>one no</h1>"), "{}", text(section, "/"));
+    let read = |path: &str, is_folder, hash| Read { path: path.to_owned(), is_folder, hash };
+    let one = read("data/a.txt", false, Some(rt_blake3::hash(b"one")));
+    // What comes to be at a path that had nothing may be a file or a folder.
+    assert_eq!(reads, [one, read("data/b.txt", false, None), read("data/b.txt", true, None)]);
+}
+
+fn a_page_has_nothing_that_only_this_machine_knows() {
+    let (_folder, project) = project("machine", SITE, &[("src/routes/index.tsx", FOLDER), ("data/a.txt", "one")]);
+    let (reason, _) = built_reading(&project, &["data/*.txt"]).expect_err("an error");
+    assert!(format!("{reason:?}").contains("data/a.txt"), "{reason:?}");
+}
+
 fn a_build_writes_the_service_worker_with_the_pages_that_it_made() {
     let files = [
         ("src/routes/_layout.tsx", LAYOUT),
@@ -254,6 +300,8 @@ fn main() {
         a_build_makes_the_pages_that_ask_for_it();
         a_project_without_them_has_no_section();
         a_page_that_cannot_be_made_stops_the_build();
+        a_page_is_made_again_when_a_file_that_it_read_changes();
+        a_page_has_nothing_that_only_this_machine_knows();
         a_build_writes_the_service_worker_with_the_pages_that_it_made();
     });
 }

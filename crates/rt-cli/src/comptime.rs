@@ -95,8 +95,8 @@ fn limits(manifest: &Manifest) -> Limits {
     Limits { memory: schema::size(manifest.text("comptime.memory")).unwrap_or(MEMORY), time }
 }
 
-/// The packages of the program, in the order in which their modules initialize. The modules that the compiler writes, as
-/// the router with its tables, go with the library: nothing that they call reads a file.
+/// The packages of the program, in the order in which their modules initialize. The modules that the compiler writes,
+/// as the router with its tables, go with the library: nothing that they call reads a file.
 fn packages(project: &Project, analysis: &Analysis, files: &dyn SourceProvider) -> Result<Vec<Package>, Failure> {
     let context = project.context()?;
     let modules = &analysis.graph.modules;
@@ -200,6 +200,10 @@ fn failed(reason: &Reason) -> (Code, String, Option<String>) {
         Reason::Denied(Denied::Process) => only(Code::ComptimeDeniedProcess, "the function starts a process"),
         Reason::Denied(Denied::Clock) => {
             only(Code::ComptimeDeniedClock, "the function reads the clock, and the build has no date")
+        }
+        Reason::Denied(Denied::Varying(what)) => {
+            let message = format!("the function asks for {what}, which changes from one build to another");
+            (Code::ComptimeNotReproducible, message, None)
         }
         Reason::Codegen(error) => {
             (Code::BuildUnsupported, format!("the build cannot compile the function: {error}"), None)

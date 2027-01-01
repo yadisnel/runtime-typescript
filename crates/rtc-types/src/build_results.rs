@@ -16,6 +16,11 @@ const COMPTIME: &str = "comptime";
 /// The collections with a read-only interface, and its name.
 const READ_ONLY: [(&str, &str); 2] = [("Map", "ReadonlyMap"), ("Set", "ReadonlySet")];
 
+/// How many types one inside another a result may have, and how many in all. A generic type that uses itself with a
+/// longer argument has no last one, and such a result is not serializable.
+const MOST_LEVELS: usize = 100;
+const MOST_TYPES: usize = 10_000;
+
 /// The types of a result that are being made read-only, or are.
 #[derive(Default)]
 struct ReadOnly {
@@ -32,7 +37,7 @@ impl Checker {
             return ty;
         }
         let interfaces = crate::interfaces_of(self, crate::lang_classes::interfaces());
-        if self.is_written_by_code(ty, &interfaces, &mut HashSet::new()) {
+        if self.is_written_by_code((ty, 0), &interfaces, &mut HashSet::new()) {
             self.ir.copied_results.insert((self.file, span));
             return ty;
         }
@@ -46,13 +51,17 @@ impl Checker {
         Some(self.symbols[index].file) == self.declared.environment
     }
 
-    /// Whether a value of type `ty` has an object whose methods may change it.
+    /// Whether a value of type `ty`, inside `level` other types, has an object whose methods may change it. It may have one
+    /// when its types do not end.
     fn is_written_by_code(
         &mut self,
-        ty: TypeId,
+        (ty, level): (TypeId, usize),
         interfaces: &HashMap<String, u32>,
         seen: &mut HashSet<TypeId>,
     ) -> bool {
+        if level == MOST_LEVELS || seen.len() > MOST_TYPES {
+            return true;
+        }
         let opened = self.types.expand(ty);
         if !seen.insert(opened) {
             return false;
@@ -69,7 +78,7 @@ impl Checker {
                 _ => return false,
             },
         };
-        parts.into_iter().any(|part| self.is_written_by_code(part, interfaces, seen))
+        parts.into_iter().any(|part| self.is_written_by_code((part, level + 1), interfaces, seen))
     }
 
     /// `ty` with every part read-only.

@@ -60,6 +60,10 @@ pub const NUMBER: u32 = 0;
 pub const ARCHITECTURE: u32 = 4;
 /// The place of the low half of its first argument.
 pub const FIRST_ARGUMENT: u32 = 16;
+/// That of the second one.
+pub const SECOND_ARGUMENT: u32 = 24;
+/// That of the third one.
+pub const THIRD_ARGUMENT: u32 = 32;
 
 /// The kernel makes the call.
 pub const ALLOW: u32 = 0x7fff_0000;
@@ -91,10 +95,24 @@ struct Calls {
     /// Those that send a signal to the process of their first argument.
     signals: &'static [u32],
     clone: u32,
+    /// `prlimit64`, for the process of its first argument, where 0 is the one that calls.
+    limits: u32,
+    /// `fcntl`, whose second argument is a command.
+    control: u32,
+    /// Those that open a file, with the place of their flags.
+    opens: &'static [(u32, u32)],
 }
 
 /// `clone3`, whose flags are in memory, where no filter can read them.
 const CLONE3: u32 = 435;
+/// `openat2`, whose flags are in memory too.
+const OPENAT2: u32 = 437;
+/// The first call that is not in these lists. The kernels that come add theirs from here on, the same on every machine.
+const UNKNOWN: u32 = 453;
+/// The commands of `fcntl` that make a file send signals, to any process: `F_SETOWN`, `F_SETSIG` and `F_SETOWN_EX`.
+const SIGNAL_COMMANDS: [u32; 3] = [8, 10, 15];
+/// `O_TRUNC`: the file is emptied. Landlock knows it since its third version.
+const EMPTY: u32 = 0x200;
 
 const X64: Calls = Calls {
     architecture: 0xc000_003e,
@@ -105,14 +123,22 @@ const X64: Calls = Calls {
     // `truncate`, the calls of modes, owners, times and attributes, which Landlock does not know.
     write: &[76, 90, 91, 92, 93, 94, 132, 188, 189, 190, 197, 198, 199, 235, 260, 261, 268, 280, 452],
     // `ptrace`, `pivot_root`, `chroot`, mounts, keys, `unshare`, `perf_event_open`, `open_by_handle_at`, `setns`, the
-    // memory of other processes, `bpf`, `userfaultfd`, pidfds, `io_uring` and signals through a queue.
+    // memory of other processes, `bpf`, `userfaultfd`, pidfds, `io_uring` and signals through a queue. Then what
+    // processes share by a number (`shmget`, `semget`, `msgget`, `mq_open`), the priority and the cores of others, and
+    // the clock, the names, the modules, the log and the end of the machine.
     privileged: &[
         101, 129, 155, 161, 165, 166, 248, 249, 250, 272, 297, 298, 304, 308, 310, 311, 321, 323, 424, 425, 426, 427,
-        428, 429, 430, 434, 438, 440,
+        428, 429, 430, 434, 438, 440, 442, 443, 448, 29, 30, 31, 64, 65, 66, 68, 69, 70, 71, 220, 240, 241, 141, 142,
+        144, 203, 251, 256, 279, 314, 103, 159, 163, 164, 167, 168, 169, 170, 171, 172, 173, 175, 176, 179, 227, 246,
+        305, 313, 320,
     ],
     // `kill`, `tkill` and `tgkill`.
     signals: &[62, 200, 234],
     clone: 56,
+    limits: 302,
+    control: 72,
+    // `open` and `openat`.
+    opens: &[(2, SECOND_ARGUMENT), (257, THIRD_ARGUMENT)],
 };
 
 const ARM64: Calls = Calls {
@@ -122,10 +148,15 @@ const ARM64: Calls = Calls {
     write: &[5, 6, 7, 14, 15, 16, 45, 52, 53, 54, 55, 88, 452],
     privileged: &[
         39, 40, 41, 51, 97, 117, 138, 217, 218, 219, 240, 241, 265, 268, 270, 271, 280, 282, 424, 425, 426, 427, 428,
-        429, 430, 434, 438, 440,
+        429, 430, 434, 438, 440, 442, 443, 448, 194, 195, 196, 190, 191, 192, 193, 186, 187, 188, 189, 180, 181, 140,
+        118, 119, 122, 30, 238, 239, 274, 116, 171, 89, 170, 224, 225, 142, 161, 162, 105, 106, 60, 112, 104, 266, 273,
+        294,
     ],
     signals: &[129, 130, 131],
     clone: 220,
+    limits: 261,
+    control: 25,
+    opens: &[(56, THIRD_ARGUMENT)],
 };
 
 const fn does(code: u16, operand: u32) -> Instruction {
@@ -161,19 +192,37 @@ pub fn filter(machine: Machine, process: u32) -> Vec<Instruction> {
         (calls.process, trap(Denied::Process)),
         (calls.write, trap(Denied::Write)),
         (calls.privileged, FAIL | EPERM),
-        (&[CLONE3], FAIL | ENOSYS),
+        (&[CLONE3, OPENAT2], FAIL | ENOSYS),
     ];
     for (numbers, answer) in groups {
         out.extend(numbers.iter().flat_map(|number| [only(*number, 1), does(RETURN, answer)]));
     }
-    let test = |code, operand| Instruction { code, if_true: 1, if_false: 0, operand };
-    let mut by_argument = |number: u32, test: Instruction, answer: u32| {
-        out.extend([only(number, 4), does(LOAD, FIRST_ARGUMENT), test, does(RETURN, answer), does(RETURN, ALLOW)]);
-    };
-    by_argument(calls.clone, test(HAS_BITS, THREAD), trap(Denied::Process));
-    for signal in calls.signals {
-        by_argument(*signal, test(IS_EQUAL, process), FAIL | EPERM);
-    }
+    out.extend([
+        Instruction { code: IS_AT_LEAST, if_true: 0, if_false: 1, operand: UNKNOWN },
+        does(RETURN, FAIL | ENOSYS),
+    ]);
+    by_argument(&mut out, calls, process);
     out.push(does(RETURN, ALLOW));
     out
+}
+
+/// Adds to `out` the tests of the calls whose arguments say whether the worker has them.
+fn by_argument(out: &mut Vec<Instruction>, calls: &Calls, process: u32) {
+    let mut test = |number: u32, place: u32, test: Instruction, answer: u32| {
+        out.extend([only(number, 4), does(LOAD, place), test, does(RETURN, answer), does(RETURN, ALLOW)]);
+    };
+    let allowed = |code, operand| Instruction { code, if_true: 1, if_false: 0, operand };
+    let denied = |code, operand| Instruction { code, if_true: 0, if_false: 1, operand };
+    test(calls.clone, FIRST_ARGUMENT, allowed(HAS_BITS, THREAD), trap(Denied::Process));
+    test(calls.limits, FIRST_ARGUMENT, allowed(IS_EQUAL, 0), FAIL | EPERM);
+    for signal in calls.signals {
+        test(*signal, FIRST_ARGUMENT, allowed(IS_EQUAL, process), FAIL | EPERM);
+    }
+    for (number, flags) in calls.opens {
+        test(*number, *flags, denied(HAS_BITS, EMPTY), trap(Denied::Write));
+    }
+    for command in SIGNAL_COMMANDS {
+        out.extend([only(calls.control, 3), does(LOAD, SECOND_ARGUMENT), only(command, 1), does(RETURN, FAIL | EPERM)]);
+        out.push(does(LOAD, NUMBER));
+    }
 }

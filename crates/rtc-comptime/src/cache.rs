@@ -22,7 +22,8 @@ pub fn key(request: &Request, toolchain: &str) -> Key {
 pub fn find(store: &Store, key: &Key, request: &Request) -> Option<Results> {
     // A damaged entry is written again.
     let Found::Entry(bytes) = store.get(Kind::Comptime, key) else { return None };
-    Results::decode(&bytes).filter(|results| results.reads.iter().all(|read| is_same(&request.world, read)))
+    let results = Results::decode(&bytes).filter(|results| request.is_answered_by(results))?;
+    results.reads.iter().all(|read| is_same(&request.world, read)).then_some(results)
 }
 
 /// Keeps `results`. Without the entry the next build runs the functions again.

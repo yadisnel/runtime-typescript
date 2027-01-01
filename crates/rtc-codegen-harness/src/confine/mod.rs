@@ -33,7 +33,8 @@ pub struct Allowed {
     pub memory: u64,
 }
 
-/// Confines this process, which has one thread. `denied` ends it when it asks for something it does not have.
+/// Confines this process, which has one thread, and closes its files but the three streams. `denied` ends it when it
+/// asks for something it does not have.
 ///
 /// # Errors
 ///

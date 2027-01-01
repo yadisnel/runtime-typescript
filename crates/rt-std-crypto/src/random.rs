@@ -3,6 +3,7 @@
 use std::fmt;
 use std::time::Duration;
 
+pub use rt_random::Call;
 use rt_random::Source;
 use rt_std_encoding::base64;
 
@@ -47,6 +48,12 @@ impl Pool {
     #[must_use]
     pub fn new() -> Self {
         Self::over(Source::os())
+    }
+
+    /// An empty buffer over the bytes that `call` gives.
+    #[must_use]
+    pub fn from_call(call: Call) -> Self {
+        Self::over(Source::from_call(call))
     }
 
     /// An empty buffer over `source`.
@@ -142,8 +149,8 @@ impl Pool {
     }
 
     /// A UUID of version 7 for the time since 1970. Those of a pool are in order: the 12 bits after the milliseconds
-    /// have the fraction of the millisecond (RFC 9562, section 6.2, method 3), and a time that is not later than the last
-    /// one counts one more.
+    /// have the fraction of the millisecond (RFC 9562, section 6.2, method 3), and a time that is not later than the
+    /// last one counts one more.
     ///
     /// # Errors
     ///

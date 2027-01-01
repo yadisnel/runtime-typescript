@@ -103,7 +103,7 @@ fn begin(function: &str) {
     seed();
 }
 
-/// Gives the build `answer`, after what the functions printed.
+/// Gives the build `answer`.
 ///
 /// # Errors
 ///
@@ -121,7 +121,8 @@ pub fn stop(reason: Reason) -> ! {
     std::process::exit(0)
 }
 
-/// Why the worker stops when its runtime ends the process with `message` and `code`, as it does when a list cannot grow.
+/// Why the worker stops when its runtime ends the process with `message` and `code`, as it does when a list cannot
+/// grow.
 #[must_use]
 pub fn reason_of_end(message: &str, code: i32) -> Reason {
     if code == EXIT_OUT_OF_MEMORY { Reason::Memory } else { Reason::Broken(message.to_owned()) }
@@ -166,7 +167,8 @@ fn kept(module: &mut Module, name: String, call: Op, ret: &Type) {
     });
 }
 
-/// `program` with a function that keeps the result of each of `evaluations`, and another one that runs the declarations.
+/// `program` with a function that keeps the result of each of `evaluations`, and another one that runs the
+/// declarations.
 #[must_use]
 pub fn with_results(mut program: Program, evaluations: &[Evaluation]) -> Program {
     for module in &mut program.modules {

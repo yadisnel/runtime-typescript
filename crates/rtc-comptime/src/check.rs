@@ -42,6 +42,11 @@ pub struct Problem {
 const COLLECTIONS: [&str; 2] = ["Map", "Set"];
 /// The other objects of the language that are written. The rest hold what only a running program has.
 const VALUES: [&str; 3] = ["Date", "URL", "Uint8Array"];
+/// How many types one inside another a result may have. A generic type that uses itself with a longer argument has no
+/// last one.
+const MOST_LEVELS: usize = 100;
+/// How many types a result may have in all. One that uses itself twice in that way doubles them at each level.
+const MOST_TYPES: usize = 10_000;
 
 /// The variables that the closure of `site` may not use.
 #[must_use]
@@ -101,7 +106,10 @@ fn is_known(model: &Model<'_>, symbol: SymbolId, inside: &BTreeSet<FunctionId>, 
 /// The part of a result of type `ty`, that of the call at `node`, that is not serializable.
 #[must_use]
 pub fn result(program: &mut Program, node: Node, ty: TypeId) -> Option<Problem> {
-    let (path, ty) = Walk { program, seen: HashSet::new() }.refused(ty, "")?;
+    let mut walk = Walk { program, seen: HashSet::new(), levels: 0, is_endless: false };
+    let found = walk.refused(ty, "");
+    // The deepest type of an endless one says less than the whole.
+    let (path, ty) = if walk.is_endless { (String::new(), ty) } else { found? };
     let ty = program.types.display(ty);
     Some(Problem { node, refused: Refused::NotSerializable { path, ty } })
 }
@@ -110,6 +118,10 @@ struct Walk<'p> {
     program: &'p mut Program,
     /// The types met, which a type that names itself meets again.
     seen: HashSet<TypeId>,
+    /// How many types are open around the one that is looked at.
+    levels: usize,
+    /// Whether the walk ended before the types did.
+    is_endless: bool,
 }
 
 impl Walk<'_> {
@@ -118,6 +130,18 @@ impl Walk<'_> {
         if !self.seen.insert(ty) {
             return None;
         }
+        if self.levels == MOST_LEVELS || self.seen.len() > MOST_TYPES {
+            self.is_endless = true;
+            return Some((path.to_owned(), ty));
+        }
+        self.levels += 1;
+        let found = self.refused_in(ty, path);
+        self.levels -= 1;
+        found
+    }
+
+    /// The same for a type that was not met before.
+    fn refused_in(&mut self, ty: TypeId, path: &str) -> Option<(String, TypeId)> {
         if self.program.types.promised(ty).is_some() {
             return Some((path.to_owned(), ty));
         }

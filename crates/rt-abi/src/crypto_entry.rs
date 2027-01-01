@@ -9,12 +9,13 @@
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::ptr::NonNull;
+use std::sync::OnceLock;
 
 use rt_gc::object::kind;
 use rt_gc::{Heap, OutOfMemory};
 use rt_std_crypto::call::{Arguments, Operation, hash_algorithm, run};
 use rt_std_crypto::hash::Hasher;
-use rt_std_crypto::random::Pool;
+use rt_std_crypto::random::{Call, Pool};
 use rt_std_crypto::{Error, Secret};
 use rt_std_encoding::hex;
 
@@ -30,6 +31,23 @@ const FINE: u8 = 0;
 /// The object of a hash in progress: its header and its number.
 const HASHER_SIZE: usize = 16;
 
+/// What gives the random bytes of the process when it is not the system.
+static CALL: OnceLock<Call> = OnceLock::new();
+
+/// Sets what gives the random bytes, before the first ones are asked for: the worker of a build has none, and ends
+/// there.
+///
+/// # Panics
+///
+/// When it is set already.
+pub fn set_random_call(call: Call) {
+    assert!(CALL.set(call).is_ok(), "the random bytes of the process are set twice");
+}
+
+fn pool() -> Pool {
+    CALL.get().map_or_else(Pool::new, |call| Pool::from_call(*call))
+}
+
 /// `length` random bytes of the core in base64url; nothing when the system gives none.
 pub(crate) fn token(length: usize) -> Option<String> {
     RANDOM.with_borrow_mut(|random| random.token(length)).ok()
@@ -44,7 +62,7 @@ pub(crate) fn random_hex<const N: usize>() -> Option<String> {
 
 thread_local! {
     /// The random bytes of the core.
-    static RANDOM: RefCell<Pool> = RefCell::new(Pool::new());
+    static RANDOM: RefCell<Pool> = RefCell::new(pool());
     /// The hashes in progress of the core, by their number.
     static HASHERS: RefCell<BTreeMap<u64, Hasher>> = const { RefCell::new(BTreeMap::new()) };
     static LAST_HASHER: Cell<u64> = const { Cell::new(0) };
@@ -197,7 +215,7 @@ pub unsafe extern "C" fn rt_crypto_start(
     let memory_kib = memory_kib();
     let work: Work = Box::new(move || {
         let parts: Vec<&[u8]> = parts.iter().map(|part| &**part).collect();
-        let result = run(operation, &Arguments { parts: &parts, numbers: &numbers, memory_kib }, &mut Pool::new());
+        let result = run(operation, &Arguments { parts: &parts, numbers: &numbers, memory_kib }, &mut pool());
         let ending: Ending = Box::new(move |out| {
             // SAFETY: the table of the work keeps `out`.
             unsafe { answer(operation, result, out) }.map_err(memory_error)

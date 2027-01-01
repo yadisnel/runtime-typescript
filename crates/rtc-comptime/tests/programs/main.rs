@@ -1,7 +1,7 @@
 //! Programs with calls of `comptime`: those of `crates/rtc-tests/comptime` with an
 //! output, which give it with the results in their place, and those with a first line `// @threw: `, whose build ends
-//! with that error. A process runs one program, so this executable runs itself: once to evaluate the calls, which writes
-//! the results, and once to run the program with them.
+//! with that error. A process runs one program, so this executable runs itself: once to evaluate the calls, which
+//! writes the results, and once to run the program with them.
 
 mod compile;
 #[path = "../support/mod.rs"]
@@ -29,12 +29,15 @@ const EVALUATE: &str = "--evaluate";
 const RUN: &str = "--run";
 /// The error of a program whose heap has no room, as its first line has it.
 const MEMORY: &str = "out of memory";
-/// That of a program that asks for the time without a date, and the start of that of one that reads what is not declared.
+/// That of a program that asks for the time without a date, and the start of that of one that reads what is not
+/// declared.
 const CLOCK: &str = "no clock";
 const DENIED: &str = "denied ";
 /// Those of a program that changes a file, and of one that uses the network.
 const WRITE: &str = "write";
 const NETWORK: &str = "network";
+/// The start of that of one that asks for what changes from one build to another.
+const VARIES: &str = "varies ";
 /// The memory of the objects of an evaluation.
 const HEAP: u64 = 64 << 20;
 /// The line of a program whose build has a date, and that date.
@@ -88,7 +91,7 @@ fn use_hosts() {
 /// Runs the program at `path` with `results`, an answer.
 fn with(path: &Path, results: &[u8]) -> String {
     let Compiled { mut whole, trimmed, evaluations, schemas } = compile(path);
-    let (_, results) = answer_of(results).expect("an answer");
+    let results = answer_of(results).expect("an answer");
     let mut results = results.expect("the results");
     // The first message of a file is the one of the call.
     let read = |text: &str| parse(text).map(|schema| schema.described(0));
@@ -136,7 +139,7 @@ fn check(path: &Path) -> Option<Result<(), String>> {
     let source = std::fs::read_to_string(path).expect("a program");
     if let Some(thrown) = source.lines().next().and_then(|line| line.strip_prefix("// @threw: ")) {
         let given = itself(EVALUATE, path, &request(path).encode());
-        let answer = given.map(|given| answer_of(&given).map(|(_, answer)| answer));
+        let answer = given.map(|given| answer_of(&given));
         let is_right = match &answer {
             Ok(Some(Err(Failure { reason, .. }))) => match reason {
                 Reason::Threw(stack) => stack.starts_with(thrown) && stack.contains("main.ts:3:"),
@@ -144,6 +147,7 @@ fn check(path: &Path) -> Option<Result<(), String>> {
                 Reason::Denied(Denied::Clock) => thrown == CLOCK,
                 Reason::Denied(Denied::Write) => thrown == WRITE,
                 Reason::Denied(Denied::Network) => thrown == NETWORK,
+                Reason::Denied(Denied::Varying(what)) => thrown.strip_prefix(VARIES) == Some(what),
                 Reason::Denied(Denied::Read(path)) => thrown.strip_prefix(DENIED) == Some(path),
                 _ => false,
             },

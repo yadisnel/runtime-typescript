@@ -69,7 +69,7 @@ fn results_cut_anywhere_are_none() {
 }
 
 #[test]
-fn an_answer_comes_after_what_the_program_printed() {
+fn an_answer_is_read_as_it_was_written() {
     let reasons = [
         Reason::Threw("Error: no\n    at f (main.ts:1:2)".to_owned()),
         Reason::Codegen(CodegenError::new("main.ts", "too large")),
@@ -83,16 +83,17 @@ fn an_answer_comes_after_what_the_program_printed() {
         Reason::Denied(Denied::Network),
         Reason::Denied(Denied::Process),
         Reason::Denied(Denied::Clock),
+        Reason::Denied(Denied::Varying("random bytes".to_owned())),
     ];
     let failures = reasons.into_iter().flat_map(|reason| {
         [Some("main.ts#@comptime".to_owned()), None].map(|function| Err(Failure { function, reason: reason.clone() }))
     });
     for answer in failures.chain([Ok(results()), Ok(Results::default())]) {
-        for printed in ["", "loading\n"] {
-            let mut out = printed.as_bytes().to_vec();
-            out.extend(framed(&answer));
-            assert_eq!(answer_of(&out), Some((printed.as_bytes(), answer.clone())));
-        }
+        let out = framed(&answer);
+        assert_eq!(answer_of(&out), Some(answer));
+        // Nothing goes before it nor after it.
+        assert_eq!(answer_of(&[b"loading\n", &*out].concat()), None);
+        assert_eq!(answer_of(&[&*out, b"\n"].concat()), None);
     }
 }
 

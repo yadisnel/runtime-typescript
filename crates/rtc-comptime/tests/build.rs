@@ -211,6 +211,34 @@ fn a_failure_is_of_its_call() {
     assert_eq!(project.cached(), [false, false], "a failure is not kept");
 }
 
+/// The functions of an answer take the place of those of the program with their names, so a worker gives only the ones
+/// that it was asked for.
+#[test]
+fn an_answer_to_something_else_stops_the_build() {
+    let project = Project::new("answers");
+    let given = |name: &str| giving("main.ts", name, "v0 = iconst.i32 7");
+    let answer = |functions: &[String]| module(&format!("module \"r\"\nfile \"main.ts\"\n{}", functions.concat()));
+    let read = |path: &str, is_folder| Read { path: path.to_owned(), is_folder, hash: None };
+    let right = answer(&[given("@comptime")]);
+    let calls = &evaluated()[..1];
+    for (modules, reads) in [
+        (vec![answer(&[given("run")])], vec![]),
+        (vec![answer(&[given("@comptime"), given("run")])], vec![]),
+        (vec![right.clone(), answer(&[given("run")])], vec![]),
+        (vec![answer(&[])], vec![]),
+        (vec![], vec![]),
+        (vec![right.clone()], vec![read("/etc/passwd", false)]),
+        (vec![right.clone()], vec![read("other", true)]),
+    ] {
+        let results = Results { modules, reads };
+        let run = |_: &Request| Ok(results.clone());
+        let refused = project.resolve_calls(&mut program(), calls, &run).expect_err("another answer");
+        assert!(matches!(refused.why, Why::Failed(Reason::Broken(_))), "{refused:?}");
+    }
+    let run = |_: &Request| Ok(Results { modules: vec![right.clone()], reads: vec![read(FILE, false)] });
+    assert!(project.resolve_calls(&mut program(), calls, &run).is_ok());
+}
+
 #[test]
 fn a_binding_without_a_value_is_told_at_its_call() {
     let project = Project::new("unknown");

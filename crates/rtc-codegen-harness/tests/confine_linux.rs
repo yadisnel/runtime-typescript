@@ -12,10 +12,12 @@ fn main() {
 
 #[cfg(target_os = "linux")]
 mod cases {
-    use std::fs;
+    use std::fs::{self, File};
+    use std::io::Read as _;
     use std::net::TcpStream;
     use std::path::{Path, PathBuf};
     use std::process::{Command, exit};
+    use std::sync::OnceLock;
 
     use rtc_codegen_harness::confine::{Allowed, Denied, confine, denied_in};
 
@@ -29,21 +31,26 @@ mod cases {
     /// A case: its name, what it does with the files, and the code that its process ends with.
     type Case = (&'static str, fn(&Path) -> bool, i32);
 
-    const CASES: [Case; 13] = [
+    const CASES: [Case; 15] = [
         ("read", |at| fs::read(at.join("declared.txt")).is_ok(), DONE),
         ("list", |at| fs::read_dir(at.join("folder")).is_ok(), DONE),
         ("thread", |_| std::thread::spawn(|| 1).join().is_ok(), DONE),
         ("read-other", |at| fs::read(at.join("other.txt")).is_ok(), REFUSED),
         ("read-system", |_| fs::read("/etc/passwd").is_ok(), REFUSED),
         ("list-other", |at| fs::read_dir(at).is_ok(), REFUSED),
-        ("create", |at| fs::write(at.join("folder/new.txt"), "x").is_ok(), REFUSED),
-        ("write", |at| fs::write(at.join("declared.txt"), "x").is_ok(), REFUSED),
+        ("create", |at| fs::write(at.join("folder/new.txt"), "x").is_ok(), DENIED + Denied::Write as i32),
+        ("write", |at| fs::write(at.join("declared.txt"), "x").is_ok(), DENIED + Denied::Write as i32),
+        ("append", |at| File::options().append(true).open(at.join("declared.txt")).is_ok(), REFUSED),
+        ("opened-before", |_| OPENED.get().is_some_and(|mut file| file.read(&mut [0]).is_ok()), REFUSED),
         ("remove", |at| fs::remove_file(at.join("declared.txt")).is_ok(), REFUSED),
         ("network", |_| TcpStream::connect("127.0.0.1:9").is_ok(), DENIED + Denied::Network as i32),
         ("process", |_| Command::new("/bin/true").status().is_ok(), DENIED + Denied::Process as i32),
         ("mode", |at| private(&at.join("declared.txt")), DENIED + Denied::Write as i32),
         ("memory", |_| Vec::<u8>::new().try_reserve_exact(2 << 30).is_ok(), REFUSED),
     ];
+
+    /// A file that the process had open, as one that it gets from the program that starts it.
+    static OPENED: OnceLock<File> = OnceLock::new();
 
     fn private(path: &Path) -> bool {
         use std::os::unix::fs::PermissionsExt as _;
@@ -54,6 +61,7 @@ mod cases {
     fn run(name: &str, at: &Path) -> ! {
         let allowed =
             Allowed { files: vec![at.join("declared.txt")], folders: vec![at.join("folder")], memory: MEMORY };
+        OPENED.set(File::open(at.join("other.txt")).expect("a file")).expect("the only one");
         if let Err(lack) = confine(&allowed, |denied| exit(DENIED + denied as i32)) {
             eprintln!("{lack}");
             exit(UNCONFINED);

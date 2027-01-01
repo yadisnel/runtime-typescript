@@ -1,6 +1,6 @@
 //! What the build and the program that evaluates its calls of `comptime` say to each other: the build writes
-//! a request in the standard input of that program, which writes an answer at the end of its standard output, after what
-//! the functions printed.
+//! a request in the standard input of that program, which writes an answer in its standard output and nothing else.
+//! What the functions print goes to the standard error, so none of it is ever read as an answer.
 
 use std::time::Duration;
 
@@ -27,9 +27,6 @@ pub struct Request {
     pub locales: Vec<u8>,
 }
 
-/// The bytes of the length of an answer, which are the last ones.
-const LENGTH: usize = size_of::<u64>();
-
 /// The kinds of initializers, of answers and of denials.
 const EACH: u8 = 0;
 const WAITING: u8 = 1;
@@ -47,6 +44,7 @@ const WRITE: u8 = 1;
 const NETWORK: u8 = 2;
 const PROCESS: u8 = 3;
 const CLOCK: u8 = 4;
+const VARYING: u8 = 5;
 
 /// A number takes eight bytes; a text and a list have their length before them. What may be missing is a list.
 #[derive(Default)]
@@ -127,6 +125,18 @@ impl Reader<'_> {
 }
 
 impl Request {
+    /// Whether `results` are of this request: a module for each function, which has only that one, and reads of paths
+    /// that its functions may know.
+    #[must_use]
+    pub fn is_answered_by(&self, results: &Results) -> bool {
+        let gives = |module: &Module, asked: &Evaluation| {
+            module.functions.len() == 1 && module.functions[0].name == asked.function
+        };
+        results.modules.len() == self.evaluations.len()
+            && results.modules.iter().zip(&self.evaluations).all(|(module, asked)| gives(module, asked))
+            && results.reads.iter().all(|read| self.world.knows(&read.path))
+    }
+
     /// The request as bytes.
     #[must_use]
     pub fn encode(&self) -> Vec<u8> {
@@ -212,6 +222,10 @@ fn write_reason(out: &mut Writer, reason: &Reason) {
                 Denied::Network => out.0.push(NETWORK),
                 Denied::Process => out.0.push(PROCESS),
                 Denied::Clock => out.0.push(CLOCK),
+                Denied::Varying(what) => {
+                    out.0.push(VARYING);
+                    out.text(what);
+                }
             }
         }
     }
@@ -232,6 +246,7 @@ fn read_reason(from: &mut Reader<'_>, kind: u8) -> Option<Reason> {
             NETWORK => Denied::Network,
             PROCESS => Denied::Process,
             CLOCK => Denied::Clock,
+            VARYING => Denied::Varying(from.text()?),
             _ => return None,
         }),
         _ => return None,
@@ -264,7 +279,7 @@ impl Results {
     }
 }
 
-/// `answer` as bytes, to go after whatever was printed.
+/// `answer` as bytes.
 #[must_use]
 pub fn framed(answer: &Answer) -> Vec<u8> {
     let mut out = Writer::default();
@@ -278,23 +293,18 @@ pub fn framed(answer: &Answer) -> Vec<u8> {
             out.list(function.as_slice(), |out, function| out.text(function));
         }
     }
-    let length = out.0.len() as u64;
-    out.number(length);
     out.0
 }
 
-/// What was printed before the answer at the end of `bytes`, and the answer; none when there is no answer.
+/// The answer that [`framed`] wrote as `bytes`; none when they are something else.
 #[must_use]
-pub fn answer_of(bytes: &[u8]) -> Option<(&[u8], Answer)> {
-    let (rest, length) = bytes.split_last_chunk::<LENGTH>()?;
-    let length = usize::try_from(u64::from_le_bytes(*length)).ok()?;
-    let (printed, answer) = rest.split_at_checked(rest.len().checked_sub(length)?)?;
-    let (kind, answer) = answer.split_first()?;
+pub fn answer_of(bytes: &[u8]) -> Option<Answer> {
+    let (kind, answer) = bytes.split_first()?;
     if *kind == RESULTS {
-        return Some((printed, Ok(Results::decode(answer)?)));
+        return Some(Ok(Results::decode(answer)?));
     }
     let mut from = Reader(answer);
     let reason = read_reason(&mut from, *kind)?;
     let function = from.list(Reader::text)?.pop();
-    from.whole((printed, Err(Failure { function, reason })))
+    from.whole(Err(Failure { function, reason }))
 }
