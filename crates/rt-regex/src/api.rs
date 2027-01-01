@@ -150,6 +150,33 @@ pub enum BudgetedMatch {
     BudgetExhausted,
 }
 
+/// How many backtracks a search may take: a number, or one that several searches share, where each one leaves what the
+/// next ones have.
+pub trait Budget {
+    /// The backtracks that the search may take.
+    fn most(&self) -> u64;
+    /// Notes how many it left.
+    fn leave(&mut self, left: u64);
+}
+
+impl Budget for u64 {
+    fn most(&self) -> u64 {
+        *self
+    }
+
+    fn leave(&mut self, _left: u64) {}
+}
+
+impl Budget for &mut u64 {
+    fn most(&self) -> u64 {
+        **self
+    }
+
+    fn leave(&mut self, left: u64) {
+        **self = left;
+    }
+}
+
 /// A Match represents a portion of a string which was found to match a Regex.
 #[derive(Debug, Clone)]
 pub struct Match {
@@ -477,7 +504,12 @@ impl Regex {
     /// Panics if `start` is not on a UTF-8 character boundary of `text`, as
     /// for [`Regex::find_from`]. An out-of-range `start` is
     /// [`BudgetedMatch::NoMatch`].
-    pub fn find_from_budgeted(&self, text: &str, start: usize, budget: u64) -> BudgetedMatch {
+    pub fn find_from_budgeted(
+        &self,
+        text: &str,
+        start: usize,
+        budget: impl Budget,
+    ) -> BudgetedMatch {
         use crate::exec::Executor;
         assert!(
             start >= text.len() || text.is_char_boundary(start),
@@ -721,7 +753,7 @@ impl Regex {
         &self,
         text: &[u16],
         start: usize,
-        budget: u64,
+        budget: impl Budget,
     ) -> BudgetedMatch {
         let input = Utf16Input::new(text, self.cr.flags.unicode_or_unicode_sets());
         let exec = classicalbacktrack::BacktrackExecutor::new(
@@ -739,7 +771,7 @@ impl Regex {
         &self,
         text: &[u16],
         start: usize,
-        budget: u64,
+        budget: impl Budget,
     ) -> BudgetedMatch {
         let input = Ucs2Input::new(text, self.cr.flags.unicode_or_unicode_sets());
         let exec = classicalbacktrack::BacktrackExecutor::new(
@@ -755,7 +787,12 @@ impl Regex {
     /// # Panics
     ///
     /// Panics if `start` is not on a UTF-8 character boundary of `text`.
-    pub fn match_at_budgeted(&self, text: &str, start: usize, budget: u64) -> BudgetedMatch {
+    pub fn match_at_budgeted(
+        &self,
+        text: &str,
+        start: usize,
+        budget: impl Budget,
+    ) -> BudgetedMatch {
         use crate::exec::Executor;
         assert!(
             start >= text.len() || text.is_char_boundary(start),
@@ -770,7 +807,7 @@ impl Regex {
         &self,
         text: &[u16],
         start: usize,
-        budget: u64,
+        budget: impl Budget,
     ) -> BudgetedMatch {
         if start > text.len() {
             return BudgetedMatch::NoMatch;
@@ -784,7 +821,12 @@ impl Regex {
     }
 
     /// [`Regex::match_at_ucs2`] that gives up after `budget` backtracks.
-    pub fn match_at_ucs2_budgeted(&self, text: &[u16], start: usize, budget: u64) -> BudgetedMatch {
+    pub fn match_at_ucs2_budgeted(
+        &self,
+        text: &[u16],
+        start: usize,
+        budget: impl Budget,
+    ) -> BudgetedMatch {
         let input = Ucs2Input::new(text, self.cr.flags.unicode_or_unicode_sets());
         let exec = classicalbacktrack::BacktrackExecutor::new(
             input,
@@ -1028,14 +1070,15 @@ impl FromStr for Regex {
 fn run_budgeted<Input: indexing::InputIndexer>(
     mut exec: classicalbacktrack::BacktrackExecutor<'_, Input>,
     start: usize,
-    budget: u64,
+    mut budget: impl Budget,
 ) -> BudgetedMatch {
-    exec.set_backtrack_budget(budget);
+    exec.set_backtrack_budget(budget.most());
     let Some(pos) = exec.initial_position(start) else {
         return BudgetedMatch::NoMatch;
     };
     let mut next_start = None;
     let found = exec.next_match(pos, &mut next_start);
+    budget.leave(exec.backtrack_budget());
     outcome(found, &exec)
 }
 
@@ -1043,13 +1086,14 @@ fn run_budgeted<Input: indexing::InputIndexer>(
 fn attempt_budgeted<Input: indexing::InputIndexer>(
     mut exec: classicalbacktrack::BacktrackExecutor<'_, Input>,
     start: usize,
-    budget: u64,
+    mut budget: impl Budget,
 ) -> BudgetedMatch {
-    exec.set_backtrack_budget(budget);
+    exec.set_backtrack_budget(budget.most());
     let Some(pos) = exec.initial_position(start) else {
         return BudgetedMatch::NoMatch;
     };
     let found = exec.match_at(pos);
+    budget.leave(exec.backtrack_budget());
     outcome(found, &exec)
 }
 

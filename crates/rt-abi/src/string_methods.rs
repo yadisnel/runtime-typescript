@@ -133,7 +133,7 @@ impl<'a> Str<'a> {
         self.units
     }
 
-    const fn is_ascii(self) -> bool {
+    pub(crate) const fn is_ascii(self) -> bool {
         self.flags & FLAG_ASCII != 0
     }
 
@@ -143,7 +143,7 @@ impl<'a> Str<'a> {
     }
 
     /// The text, when it has no lone surrogate.
-    fn utf8(self) -> Option<&'a str> {
+    pub(crate) fn utf8(self) -> Option<&'a str> {
         // SAFETY: WTF-8 without lone surrogates is UTF-8, and the flag says whether there is one.
         self.is_well_formed().then(|| unsafe { std::str::from_utf8_unchecked(self.bytes) })
     }
@@ -155,7 +155,7 @@ impl<'a> Str<'a> {
 
     /// The byte offset of the code point that holds the unit at `at`, and whether `at` is the second half of a pair.
     /// The end is after the last one.
-    fn place(self, at: u32) -> (usize, bool) {
+    pub(crate) fn place(self, at: u32) -> (usize, bool) {
         if at >= self.units {
             return (self.bytes.len(), false);
         }

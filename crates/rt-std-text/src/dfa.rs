@@ -39,8 +39,8 @@ const MATCH: u32 = 1;
 /// The state from which nothing matches.
 const DEAD: usize = 0;
 
-/// In a cell of a pair of bytes, whether the text matches before the first one and before the second one. The bits under
-/// them are the next state, as the place of its first cell of pairs.
+/// In a cell of a pair of bytes, whether the text matches before the first one and before the second one. The bits
+/// under them are the next state, as the place of its first cell of pairs.
 const MATCH_FIRST: u32 = 1 << 31;
 const MATCH_SECOND: u32 = 1 << 30;
 /// The bytes of the pairs read at once, and the high bit of each one.
@@ -148,30 +148,47 @@ impl<'t> Dfa<'t> {
         Some(place)
     }
 
+    /// The place of the unit `unit`, whose character is at `byte`; `is_second` is whether it is the second one of the
+    /// character. It is the one that [`Dfa::place`] looks for.
+    pub(crate) const fn place_at(&self, byte: usize, unit: usize, is_second: bool) -> Place {
+        let is_half = is_second && !self.has(POINTS);
+        Place { byte, unit: if is_second && !is_half { unit - 1 } else { unit }, is_half }
+    }
+
     /// Whether the pattern matches from a place on.
     #[must_use]
     pub fn test(&self, text: &[u8], from: Place) -> bool {
-        self.end(text, from, true).is_some()
+        self.end(text, from, true).0.is_some()
     }
 
     /// The first match from a place on.
     #[must_use]
     pub fn find(&self, text: &[u8], from: Place) -> Option<Range<Place>> {
-        let end = self.end(text, from, false)?;
+        self.first(text, from).map(|(found, _)| found)
+    }
+
+    /// The same, with the place where the search ended.
+    fn first(&self, text: &[u8], from: Place) -> Option<(Range<Place>, Place)> {
+        let (end, read) = self.end(text, from, false);
+        let end = end?;
         let start = if self.has(STICKY) { from } else { self.start(text, from, end)? };
-        Some(start..end)
+        Some((start..end, read))
+    }
+
+    /// The first match from `from` on, which moves to where the next search starts, and the bytes that this one read.
+    pub(crate) fn take(&self, text: &[u8], from: &mut Option<Place>) -> Option<(Range<Place>, usize)> {
+        let start = (*from)?;
+        let (found, read) = self.first(text, start)?;
+        // After the empty text the search goes on from the next character.
+        *from = if found.is_empty_text() { self.next(text, found.end).map(|next| next.1) } else { Some(found.end) };
+        Some((found, read.byte - start.byte))
     }
 
     /// The matches of a text from a place on, one after another.
     pub fn matches<'s>(&self, text: &'s [u8], from: Place) -> impl Iterator<Item = Range<Place>> + use<'t, 's> {
         let dfa = *self;
         let mut from = Some(from);
-        std::iter::from_fn(move || {
-            let found = dfa.find(text, from?)?;
-            // After the empty text the search goes on from the next character.
-            from = if found.is_empty_text() { dfa.next(text, found.end).map(|next| next.1) } else { Some(found.end) };
-            Some(found)
-        })
+        std::iter::from_fn(move || dfa.take(text, &mut from).map(|(found, _)| found))
     }
 
     const fn has(&self, flag: u32) -> bool {
@@ -224,8 +241,9 @@ impl<'t> Dfa<'t> {
         Some((character, Place { byte, unit: at.unit - if is_half { 1 } else { 2 }, is_half }))
     }
 
-    /// The end of the first match from a place; with `any`, that of any beginning of it that matches.
-    fn end(&self, text: &[u8], from: Place, any: bool) -> Option<Place> {
+    /// The end of the first match from a place, and where the search ended; with `any`, that of any beginning of it
+    /// that matches.
+    fn end(&self, text: &[u8], from: Place, any: bool) -> (Option<Place>, Place) {
         let mut state = number(self.forward_starts[self.class_or_edge(self.previous(text, from))]);
         let (mut at, mut end) = (from, None);
         loop {
@@ -236,14 +254,14 @@ impl<'t> Dfa<'t> {
                 (at, state) = self.run(text, at, state, &mut end);
             }
             if state == DEAD || any && end.is_some() {
-                return end;
+                return (end, at);
             }
             let next = self.next(text, at);
             let cell = number(self.forward[state + self.class_or_edge(next)]);
             if cell & MATCH as usize != 0 {
                 end = Some(at);
             }
-            let Some((_, after)) = next else { return end };
+            let Some((_, after)) = next else { return (end, at) };
             (at, state) = (after, cell >> 1);
         }
     }

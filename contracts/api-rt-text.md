@@ -121,7 +121,10 @@ interface RegexMatch<Groups> {
 
 `text` is what the pattern matched, `index` is the UTF-16 unit where it starts and `groups` has a property for each name, in the order of the pattern. A property is `undefined` when its group took no part.
 
-A search that takes more steps than the limit throws `RangeError` `ERR_REGEX_STEPS` in any of the methods.
+A search that takes more steps than the limit throws `RangeError` `ERR_REGEX_STEPS` in any of the methods. The limit of a
+search is `limits.regex_max_steps` and 16 more for each unit of the text. The searches of a method that looks for every
+match have together the steps of 8 searches, and one with an automaton takes a step for each 8 characters that it reads.
+The members of `RegExp` and of `String` have the same limits.
 
 ### `Regex.compile`
 

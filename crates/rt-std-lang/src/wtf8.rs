@@ -73,7 +73,7 @@ pub fn places(text: &[u8]) -> impl Iterator<Item = (usize, u32)> + Clone + '_ {
 }
 
 /// The units of UTF-16 of `text`.
-pub(crate) fn units(text: &[u8]) -> impl Iterator<Item = u16> + Clone + '_ {
+pub fn units(text: &[u8]) -> impl Iterator<Item = u16> + Clone + '_ {
     units_from(text, 0)
 }
 

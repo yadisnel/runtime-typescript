@@ -23,6 +23,7 @@ use crate::entry::{EntryPoint, named, object, or_throw};
 use crate::error::ErrorClass;
 use crate::fail::{error, memory_error, string_error};
 use crate::image::constant_bytes;
+use crate::regex_text::searched;
 use crate::string_methods::{list_of, new_string};
 use crate::string_object::{MakeError, bytes};
 use crate::unwind::{throw, throwing};
@@ -167,8 +168,12 @@ unsafe extern "C" fn names(source: *mut u8, flags: *mut u8, to: u8) -> *mut u8 {
 
 unsafe extern "C" fn test(source: *mut u8, flags: *mut u8, text: *mut u8) -> i64 {
     // SAFETY: the contract of `rt_regex_test`.
-    let (source, flags, text) = unsafe { (bytes(object(source)), bytes(object(flags)), bytes(object(text))) };
-    let found = || Ok(compiled(source, flags)?.test(text)?);
+    let (source, flags) = unsafe { (bytes(object(source)), bytes(object(flags))) };
+    let found = || {
+        let regex = compiled(source, flags)?;
+        // SAFETY: the contract of `rt_regex_test`.
+        Ok(unsafe { searched(object(text), |text| regex.test(text)) }?)
+    };
     match found() {
         Ok(true) => MATCHES,
         Ok(false) => DOES_NOT_MATCH,
@@ -181,9 +186,12 @@ unsafe extern "C" fn test(source: *mut u8, flags: *mut u8, text: *mut u8) -> i64
 
 unsafe extern "C" fn matches(source: *mut u8, flags: *mut u8, text: *mut u8, from: i64, most: i64, to: u8) -> *mut u8 {
     // SAFETY: the contract of `rt_regex_matches`.
-    let (source, flags, text) = unsafe { (bytes(object(source)), bytes(object(flags)), bytes(object(text))) };
+    let (source, flags) = unsafe { (bytes(object(source)), bytes(object(flags))) };
     let made = || {
-        let found = compiled(source, flags)?.matches(text, count(from, 0), count(most, usize::MAX), true)?;
+        let regex = compiled(source, flags)?;
+        let (from, most) = (count(from, 0), count(most, usize::MAX));
+        // SAFETY: the contract of `rt_regex_matches`.
+        let found = unsafe { searched(object(text), |text| regex.matches(text, from, most, true)) }?;
         ends_of(found.concat().into_iter(), to)
     };
     or_throw(made(), thrown)
@@ -191,10 +199,12 @@ unsafe extern "C" fn matches(source: *mut u8, flags: *mut u8, text: *mut u8, fro
 
 unsafe extern "C" fn split(source: *mut u8, flags: *mut u8, text: *mut u8, limit: i64, to: u8) -> *mut u8 {
     // SAFETY: the contract of `rt_regex_split`.
-    let (source, flags, text) = unsafe { (bytes(object(source)), bytes(object(flags)), bytes(object(text))) };
+    let (source, flags) = unsafe { (bytes(object(source)), bytes(object(flags))) };
     let made = || {
         let flags: Vec<u8> = flags.iter().copied().filter(|flag| *flag != STICKY).collect();
-        let pieces = compiled(source, &flags)?.split(text, count(limit, usize::MAX))?;
+        let regex = compiled(source, &flags)?;
+        // SAFETY: the contract of `rt_regex_split`.
+        let pieces = unsafe { searched(object(text), |text| regex.split(text, count(limit, usize::MAX))) }?;
         ends_of(pieces.into_iter(), to)
     };
     or_throw(made(), thrown)
@@ -210,11 +220,15 @@ unsafe extern "C" fn replace(
     to: u8,
 ) -> *mut u8 {
     // SAFETY: the contract of `rt_regex_replace`.
-    let (source, flags, text, replacement) =
-        unsafe { (bytes(object(source)), bytes(object(flags)), bytes(object(text)), bytes(object(replacement))) };
+    let (source, flags, replacement) =
+        unsafe { (bytes(object(source)), bytes(object(flags)), bytes(object(replacement))) };
     let made = || {
         let most = if all == 0 { 1 } else { usize::MAX };
-        Ok(new_string(&compiled(source, flags)?.replace(text, replacement, count(from, 0), most)?, region(to))?)
+        let regex = compiled(source, flags)?;
+        // SAFETY: the contract of `rt_regex_replace`.
+        let replaced =
+            unsafe { searched(object(text), |text| regex.replace(text, replacement, count(from, 0), most)) }?;
+        Ok(new_string(&replaced, region(to))?)
     };
     or_throw(made(), thrown)
 }
@@ -239,7 +253,8 @@ unsafe extern "C" fn match_list(list: *mut u8, record: *mut u8, to: u8) -> *mut 
 fn match_array(list: NonNull<u8>, record: NonNull<u8>, region: Region) -> Result<NonNull<u8>, OutOfMemory> {
     let _alive = (Heap::root(list), Heap::root(record));
     let made = allocate(kind::MATCH, size_of::<MatchArray>(), region)?;
-    // SAFETY: a new object of that size, and a live array. Nothing is older than the new object, so there is no barrier.
+    // SAFETY: a new object of that size, and a live array. Nothing is older than the new object, so there is no
+    // barrier.
     unsafe {
         let (from, to) = (list.cast::<Array>().as_ref(), made.cast::<MatchArray>().as_mut());
         to.array.length = from.length;

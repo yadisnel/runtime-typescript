@@ -14,6 +14,7 @@
 
 use std::fmt::{self, Write as _};
 use std::ops::{BitOr, Range};
+use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 pub use rt_regex::{Assertion, Match, Shape};
@@ -25,12 +26,44 @@ use crate::wtf8::{code_points, from_units, units};
 const DEFAULT_STEPS: u64 = 1_000_000;
 /// Those that a search has besides for each unit of the text it may read.
 const STEPS_PER_UNIT: u64 = 16;
+/// The searches of an operation, as the replacement of every match, have together the steps of so many of them: each
+/// one may read all the text that is left.
+const SEARCHES: u64 = 8;
+/// The characters that an automaton reads in a step.
+const READ_PER_STEP: usize = 8;
 
 static MAX_STEPS: AtomicU64 = AtomicU64::new(DEFAULT_STEPS);
 
 /// Gives every search of the program `steps` steps, which `limits.regex_max_steps` of the project says.
 pub fn limit_steps(steps: u64) {
     MAX_STEPS.store(steps, Ordering::Relaxed);
+}
+
+/// The steps of a search in a text of `length` units.
+fn steps_of(length: usize) -> u64 {
+    MAX_STEPS.load(Ordering::Relaxed).saturating_add(STEPS_PER_UNIT.saturating_mul(length as u64))
+}
+
+/// The steps that the searches of an operation have left.
+#[derive(Debug)]
+pub struct Steps(u64);
+
+impl Steps {
+    /// Those of an operation on a text of `length` units.
+    #[must_use]
+    pub fn of(length: usize) -> Self {
+        Self(steps_of(length).saturating_mul(SEARCHES))
+    }
+
+    /// Takes those of a search with an automaton, which read `length` characters.
+    ///
+    /// # Errors
+    ///
+    /// [`Failure::Steps`] when there are not so many.
+    pub fn read(&mut self, length: usize) -> Result<(), Failure> {
+        self.0 = self.0.checked_sub(1 + (length / READ_PER_STEP) as u64).ok_or(Failure::Steps)?;
+        Ok(())
+    }
 }
 
 /// The longest string.
@@ -159,7 +192,7 @@ pub struct Text<'t>(Form<'t>);
 #[derive(Debug)]
 enum Form<'t> {
     Ascii(&'t str),
-    Units(Vec<u16>),
+    Units(Rc<[u16]>),
 }
 
 impl<'t> Text<'t> {
@@ -168,6 +201,18 @@ impl<'t> Text<'t> {
     pub fn new(text: &'t [u8]) -> Self {
         let ascii = std::str::from_utf8(text).ok().filter(|text| text.is_ascii());
         Self(ascii.map_or_else(|| Form::Units(units(text).collect()), Form::Ascii))
+    }
+
+    /// The text of `text`, which has no characters but those of ASCII.
+    #[must_use]
+    pub const fn ascii(text: &'t str) -> Self {
+        Self(Form::Ascii(text))
+    }
+
+    /// The text of these UTF-16 units.
+    #[must_use]
+    pub const fn of_units(units: Rc<[u16]>) -> Self {
+        Self(Form::Units(units))
     }
 
     /// Its UTF-16 units.
@@ -269,22 +314,32 @@ impl Pattern {
     ///
     /// [`Failure::Steps`].
     pub fn exec(&self, text: &Text<'_>, at: usize) -> Result<Option<Match>, Failure> {
-        self.search(text, at, self.flags.has(Flags::STICKY))
+        self.exec_with(text, at, &mut Steps::of(text.len()))
     }
 
-    /// The match that begins at `at`.
+    /// The same for a search of an operation, which leaves in `steps` those of the next ones.
     ///
     /// # Errors
     ///
     /// [`Failure::Steps`].
-    pub fn match_at(&self, text: &Text<'_>, at: usize) -> Result<Option<Match>, Failure> {
-        self.search(text, at, true)
+    pub fn exec_with(&self, text: &Text<'_>, at: usize, steps: &mut Steps) -> Result<Option<Match>, Failure> {
+        self.search(text, at, self.flags.has(Flags::STICKY), steps)
     }
 
-    fn search(&self, text: &Text<'_>, at: usize, only_there: bool) -> Result<Option<Match>, Failure> {
+    /// The match that begins at `at`, for a search of an operation.
+    ///
+    /// # Errors
+    ///
+    /// [`Failure::Steps`].
+    pub fn match_at(&self, text: &Text<'_>, at: usize, steps: &mut Steps) -> Result<Option<Match>, Failure> {
+        self.search(text, at, true, steps)
+    }
+
+    fn search(&self, text: &Text<'_>, at: usize, only_there: bool, all: &mut Steps) -> Result<Option<Match>, Failure> {
         let Some(left) = text.len().checked_sub(at) else { return Ok(None) };
-        let steps = MAX_STEPS.load(Ordering::Relaxed).saturating_add(STEPS_PER_UNIT.saturating_mul(left as u64));
-        let regex = &self.regex;
+        let most = steps_of(left).min(all.0);
+        let (mut own, regex) = (most, &self.regex);
+        let steps = &mut own;
         let found = match (&text.0, self.flags.by_code_points(), only_there) {
             (Form::Ascii(text), _, false) => regex.find_from_budgeted(text, at, steps),
             (Form::Ascii(text), _, true) => regex.match_at_budgeted(text, at, steps),
@@ -293,6 +348,7 @@ impl Pattern {
             (Form::Units(units), true, false) => regex.find_from_utf16_budgeted(units, at, steps),
             (Form::Units(units), true, true) => regex.match_at_utf16_budgeted(units, at, steps),
         };
+        all.0 -= most - own;
         match found {
             BudgetedMatch::Match(found) => Ok(Some(found)),
             BudgetedMatch::NoMatch => Ok(None),
@@ -307,8 +363,8 @@ impl Pattern {
     /// [`Failure::Steps`].
     pub fn matches(&self, text: &Text<'_>, at: usize) -> Result<Vec<Match>, Failure> {
         let mut matches = Vec::new();
-        let mut at = at;
-        while let Some(found) = self.exec(text, at)? {
+        let (mut at, mut steps) = (at, Steps::of(text.len()));
+        while let Some(found) = self.exec_with(text, at, &mut steps)? {
             at = if found.range.is_empty() { self.after(text, found.range.end) } else { found.range.end };
             matches.push(found);
             if !self.flags.has(Flags::GLOBAL) {
@@ -370,9 +426,11 @@ impl Pattern {
     fn parts<'r>(&'r self, replacement: &'r [u8]) -> Vec<Part<'r>> {
         let mut parts = Vec::new();
         let (mut from, mut at) = (0, 0);
+        // Without it, each `$<` of a text that never closes a name would look for the end in all the rest.
+        let last_close = replacement.iter().rposition(|byte| *byte == b'>');
         while let Some(found) = replacement[at..].iter().position(|byte| *byte == b'$') {
             at += found;
-            if let Some((part, length)) = self.part(&replacement[at + 1..]) {
+            if let Some((part, length)) = self.part(&replacement[at + 1..], last_close > Some(at)) {
                 parts.extend([Part::Text(&replacement[from..at]), part]);
                 at += length;
                 from = at + 1;
@@ -383,14 +441,15 @@ impl Pattern {
         parts
     }
 
-    /// The part that `after`, what follows a `$`, begins with, and its bytes; none when the `$` is text.
-    fn part(&self, after: &[u8]) -> Option<(Part<'static>, usize)> {
+    /// The part that `after`, what follows a `$`, begins with, and its bytes; none when the `$` is text. `has_close` is
+    /// whether `after` has a `>`.
+    fn part(&self, after: &[u8], has_close: bool) -> Option<(Part<'static>, usize)> {
         let part = match after.first()? {
             b'$' => Part::Text(b"$"),
             b'&' => Part::Groups(vec![0]),
             b'`' => Part::Before,
             b'\'' => Part::After,
-            b'<' if !self.names.is_empty() => {
+            b'<' if has_close && !self.names.is_empty() => {
                 let end = after.iter().position(|byte| *byte == b'>')?;
                 let named = self.names.iter().find(|(name, _)| name.as_bytes() == &after[1..end]);
                 return Some((Part::Groups(named.map_or_else(Vec::new, |(_, groups)| groups.clone())), end + 1));
@@ -415,13 +474,14 @@ impl Pattern {
     ///
     /// [`Failure::Steps`].
     pub fn split(&self, text: &Text<'_>, limit: usize) -> Result<Vec<Option<Range<usize>>>, Failure> {
-        if limit == 0 || text.is_empty() && self.search(text, 0, true)?.is_some() {
+        let mut steps = Steps::of(text.len());
+        if limit == 0 || text.is_empty() && self.search(text, 0, true, &mut steps)?.is_some() {
             return Ok(Vec::new());
         }
         let mut pieces = Vec::new();
         let (mut done, mut at) = (0, 0);
         while pieces.len() < limit && at < text.len() {
-            let Some(found) = self.search(text, at, false)? else { break };
+            let Some(found) = self.search(text, at, false, &mut steps)? else { break };
             let Range { start, end } = found.range;
             if start == text.len() {
                 break;
@@ -480,9 +540,13 @@ fn joined(text: &Text<'_>, pieces: &[Piece<'_>], is_utf8: bool) -> Result<Vec<u8
     if length > MAX_LENGTH {
         return Err(Failure::TooLong);
     }
-    let whole = match &text.0 {
+    let made: Vec<u16>;
+    let whole: &[u16] = match &text.0 {
         Form::Ascii(text) if is_utf8 => return Ok(joined_ascii(text, pieces, length)),
-        Form::Ascii(text) => &text.encode_utf16().collect(),
+        Form::Ascii(text) => {
+            made = text.encode_utf16().collect();
+            &made
+        }
         Form::Units(units) => units,
     };
     // Two halves that become neighbours are one code point.

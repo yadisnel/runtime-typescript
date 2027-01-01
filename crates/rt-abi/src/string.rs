@@ -23,6 +23,8 @@ pub const FLAG_LONE_SURROGATES: u32 = 1 << 1;
 pub const FLAG_INTERNED: u32 = 1 << 2;
 /// Flag: the UTF-16 index is built.
 pub const FLAG_INDEX_BUILT: u32 = 1 << 3;
+/// Flag: the core of the string kept its UTF-16 units for the next search of a regular expression.
+pub const FLAG_UNITS_KEPT: u32 = 1 << 4;
 /// Code units between two entries of the UTF-16 index.
 pub const INDEX_STRIDE: u32 = 64;
 /// The longest string, in bytes: lengths are 32-bit.

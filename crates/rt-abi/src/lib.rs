@@ -53,6 +53,7 @@ pub mod preempt;
 pub mod process_entry;
 pub mod promise;
 pub mod regex_entry;
+mod regex_text;
 pub mod rejection;
 pub mod request_entry;
 #[cfg(not(miri))]

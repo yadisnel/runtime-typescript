@@ -1253,6 +1253,11 @@ impl<Input: InputIndexer> BacktrackExecutor<'_, Input> {
         self.matcher.set_backtrack_budget(budget);
     }
 
+    /// The backtracks that the last search left.
+    pub fn backtrack_budget(&self) -> u64 {
+        self.matcher.budget
+    }
+
     /// Did the last search stop because the budget ran out rather than because
     /// there is no match?
     pub fn budget_exhausted(&self) -> bool {

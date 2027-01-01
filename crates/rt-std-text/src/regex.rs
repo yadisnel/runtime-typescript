@@ -11,15 +11,91 @@
 
 use std::borrow::Cow;
 use std::cell::OnceCell;
+use std::fmt;
 use std::ops::Range;
+use std::rc::Rc;
 
 pub use rt_std_lang::regexp::{Failure, Invalid};
-use rt_std_lang::regexp::{Pattern, Text};
+use rt_std_lang::regexp::{Pattern, Steps, Text};
 
 use crate::dfa::{self, Dfa};
 
 /// The places of a match in UTF-16 units: those of the whole and, when they are asked for, those of each group.
 pub type Found = Vec<Option<Range<usize>>>;
+
+/// A text to search. Whoever has it as an object knows things of it that would take a look at all of it, and each match
+/// of a loop asks for them.
+#[derive(Clone, Copy)]
+pub struct Subject<'t> {
+    bytes: &'t [u8],
+    form: Form<'t>,
+}
+
+#[derive(Clone, Copy)]
+enum Form<'t> {
+    Ascii(&'t str),
+    /// Nothing is known.
+    Bytes,
+    Known {
+        units: &'t dyn Fn() -> Rc<[u16]>,
+        place: &'t dyn Fn(usize) -> Option<(usize, bool)>,
+    },
+}
+
+impl fmt::Debug for Subject<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Subject").field("bytes", &self.bytes).finish_non_exhaustive()
+    }
+}
+
+impl<'t> From<&'t [u8]> for Subject<'t> {
+    fn from(bytes: &'t [u8]) -> Self {
+        Self { bytes, form: Form::Bytes }
+    }
+}
+
+impl<'t, const N: usize> From<&'t [u8; N]> for Subject<'t> {
+    fn from(bytes: &'t [u8; N]) -> Self {
+        Self::from(&bytes[..])
+    }
+}
+
+impl<'t> Subject<'t> {
+    /// A text with no characters but those of ASCII.
+    #[must_use]
+    pub const fn ascii(text: &'t str) -> Self {
+        Self { bytes: text.as_bytes(), form: Form::Ascii(text) }
+    }
+
+    /// The text of these bytes of WTF-8, with what gives its UTF-16 units and what gives the byte of the character that
+    /// has one of them, and whether it is its second one; none past the end.
+    #[must_use]
+    pub const fn known(
+        bytes: &'t [u8],
+        units: &'t dyn Fn() -> Rc<[u16]>,
+        place: &'t dyn Fn(usize) -> Option<(usize, bool)>,
+    ) -> Self {
+        Self { bytes, form: Form::Known { units, place } }
+    }
+
+    /// The text for the engine of `RegExp`.
+    fn read(&self) -> Text<'t> {
+        match self.form {
+            Form::Ascii(text) => Text::ascii(text),
+            Form::Bytes => Text::new(self.bytes),
+            Form::Known { units, .. } => Text::of_units(units()),
+        }
+    }
+
+    fn place(&self, dfa: &Dfa<'_>, unit: usize) -> Option<dfa::Place> {
+        let (byte, is_second) = match self.form {
+            Form::Ascii(text) => (unit <= text.len()).then_some((unit, false))?,
+            Form::Bytes => return dfa.place(self.bytes, unit),
+            Form::Known { place, .. } => place(unit)?,
+        };
+        Some(dfa.place_at(byte, unit, is_second))
+    }
+}
 
 /// A compiled pattern.
 #[derive(Debug)]
@@ -101,10 +177,11 @@ impl Regex {
     /// # Errors
     ///
     /// [`Failure::Steps`].
-    pub fn test(&self, text: &[u8]) -> Result<bool, Failure> {
+    pub fn test<'t>(&self, text: impl Into<Subject<'t>>) -> Result<bool, Failure> {
+        let text = text.into();
         match self.dfa() {
-            Some(dfa) => Ok(dfa.test(text, dfa::Place::START)),
-            None => Ok(self.engine().exec(&Text::new(text), 0)?.is_some()),
+            Some(dfa) => Ok(dfa.test(text.bytes, dfa::Place::START)),
+            None => Ok(self.engine().exec(&text.read(), 0)?.is_some()),
         }
     }
 
@@ -113,28 +190,41 @@ impl Regex {
     /// # Errors
     ///
     /// [`Failure::Steps`].
-    pub fn matches(&self, text: &[u8], from: usize, most: usize, with_groups: bool) -> Result<Vec<Found>, Failure> {
-        let Some(dfa) = self.dfa() else { return self.searched(&Text::new(text), from, most, with_groups) };
-        let Some(from) = dfa.place(text, from) else { return Ok(Vec::new()) };
-        let places = dfa.matches(text, from).take(most).map(|found| found.start.unit()..found.end.unit());
-        if !with_groups || self.engine().group_count() == 0 {
-            return Ok(places.map(|place| vec![Some(place)]).collect());
+    pub fn matches<'t>(
+        &self,
+        text: impl Into<Subject<'t>>,
+        from: usize,
+        most: usize,
+        with_groups: bool,
+    ) -> Result<Vec<Found>, Failure> {
+        let text = text.into();
+        let Some(dfa) = self.dfa() else { return self.searched(&text.read(), from, most, with_groups) };
+        let mut from = text.place(&dfa, from);
+        let read = (with_groups && self.engine().group_count() > 0).then(|| text.read());
+        let (mut all, mut steps) = (Vec::new(), Steps::of(text.bytes.len()));
+        while all.len() < most
+            && let Some((found, length)) = dfa.take(text.bytes, &mut from)
+        {
+            steps.read(length)?;
+            let place = found.start.unit()..found.end.unit();
+            let groups = match &read {
+                Some(read) => {
+                    let found = self.engine().match_at(read, place.start, &mut steps)?;
+                    found.map_or_else(|| vec![None; self.engine().group_count()], |found| found.captures)
+                }
+                None => Vec::new(),
+            };
+            all.push([vec![Some(place)], groups].concat());
         }
-        let read = Text::new(text);
-        let with_its_groups = |place: Range<usize>| {
-            let found = self.engine().match_at(&read, place.start)?;
-            let groups = found.map_or_else(|| vec![None; self.engine().group_count()], |found| found.captures);
-            Ok([vec![Some(place)], groups].concat())
-        };
-        places.map(with_its_groups).collect()
+        Ok(all)
     }
 
     /// The same with the other engine alone.
     fn searched(&self, text: &Text<'_>, from: usize, most: usize, with_groups: bool) -> Result<Vec<Found>, Failure> {
         let pattern = self.engine();
-        let (mut all, mut at) = (Vec::new(), from);
+        let (mut all, mut at, mut steps) = (Vec::new(), from, Steps::of(text.len()));
         while all.len() < most
-            && let Some(found) = pattern.exec(text, at)?
+            && let Some(found) = pattern.exec_with(text, at, &mut steps)?
         {
             at = if found.range.is_empty() { pattern.after(text, found.range.end) } else { found.range.end };
             let groups = if with_groups { found.captures } else { Vec::new() };
@@ -143,15 +233,22 @@ impl Regex {
         Ok(all)
     }
 
-    /// `text` with `replacement` in place of its first `most` matches from the unit `from` on. `$1`, `$<name>`, `$&` and the rest are those of
-    /// `String.prototype.replace`.
+    /// `text` with `replacement` in place of its first `most` matches from the unit `from` on. `$1`, `$<name>`, `$&`
+    /// and the rest are those of `String.prototype.replace`.
     ///
     /// # Errors
     ///
     /// [`Failure`].
-    pub fn replace(&self, text: &[u8], replacement: &[u8], from: usize, most: usize) -> Result<Vec<u8>, Failure> {
+    pub fn replace<'t>(
+        &self,
+        text: impl Into<Subject<'t>>,
+        replacement: &[u8],
+        from: usize,
+        most: usize,
+    ) -> Result<Vec<u8>, Failure> {
+        let text = text.into();
         let found = self.matches(text, from, most, replacement.contains(&b'$'))?;
-        self.engine().replace_found(&Text::new(text), &found, replacement)
+        self.engine().replace_found(&text.read(), &found, replacement)
     }
 
     /// The first `limit` pieces of `text` between the matches, with the groups of each match after the piece before it,
@@ -160,8 +257,9 @@ impl Regex {
     /// # Errors
     ///
     /// [`Failure::Steps`].
-    pub fn split(&self, text: &[u8], limit: usize) -> Result<Found, Failure> {
-        let length = Text::new(text).len();
+    pub fn split<'t>(&self, text: impl Into<Subject<'t>>, limit: usize) -> Result<Found, Failure> {
+        let text = text.into();
+        let length = text.read().len();
         let found = self.matches(text, 0, usize::MAX, true)?;
         if limit == 0 || length == 0 && !found.is_empty() {
             return Ok(Vec::new());
