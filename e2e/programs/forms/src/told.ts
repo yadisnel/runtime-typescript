@@ -82,7 +82,7 @@ async function sent() {
 
 /** A button sends the form to another window: this page has nothing to wait for. */
 async function elsewhere() {
-  const form = at("called").querySelector("form");
+  const form = at("sent").querySelector("form");
   const button = form.querySelector("button");
   const frame = document.createElement("iframe");
   frame.name = "other";
@@ -93,13 +93,13 @@ async function elsewhere() {
   form.append(other);
   fill(form, { name: "E", email: "bad", password: "short" });
   other.click();
-  await until(() => frame.contentDocument?.querySelector("#called output") !== null && frame.contentDocument?.readyState === "complete", "the other window");
-  say("elsewhere " + state(at("called", frame.contentDocument)) + ", button " + button.textContent + " " + button.disabled);
+  await until(() => frame.contentDocument?.querySelector("#sent output") !== null && frame.contentDocument?.readyState === "complete", "the other window");
+  say("elsewhere " + state(at("sent", frame.contentDocument)) + ", button " + button.textContent + " " + button.disabled);
   const before = calls(form);
   form.requestSubmit(button);
   await until(() => calls(form) > before, "a call after it");
   await free(form);
-  say("after it " + state(at("called")));
+  say("after it " + state(at("sent")));
   other.remove();
   frame.remove();
 }
