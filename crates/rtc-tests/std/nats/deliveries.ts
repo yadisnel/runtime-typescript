@@ -1,7 +1,7 @@
 // The messages of a task that come before their time and again, and the key of a run. `e2e/tests/tasks.rs` has the server.
-// @std: nats/tasks
+// @std: nats/deliveries
 
-import { deliveryOf, isOfRun } from "rt:nats/tasks";
+import { deliveryOf, isOfRun } from "rt:nats/deliveries";
 
 function shown(due: number | undefined, deliveries: i64, now: number): string {
   const { wait, attempt } = deliveryOf(due, deliveries, now);

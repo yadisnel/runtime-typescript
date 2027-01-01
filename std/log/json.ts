@@ -102,8 +102,8 @@ export class ValueWriter {
       return `[${values.map((item) => this.value(item)).join(",")}]`;
     }
     if (value instanceof Map) {
-      const names = [...value.keys()].map((key) => String(key));
-      return this.#fields(names, [...value.values()]);
+      const keys = [...value.keys()].map((key) => String(key));
+      return this.#fields(keys, [...value.values()]);
     }
     if (value instanceof RegExp) {
       return JSON.stringify(String(value));

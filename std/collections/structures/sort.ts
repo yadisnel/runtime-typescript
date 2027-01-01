@@ -101,7 +101,7 @@ export function sortStable<T>(items: T[], compare: Compare<T>): T[] {
 }
 
 /** Moves the element at `root` down the heap that starts at `low` and has `length` elements. */
-export function sink<T>(
+function sink<T>(
   items: T[],
   low: i64,
   [root, length]: readonly [i64, i64],

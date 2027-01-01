@@ -1,10 +1,10 @@
 // The runs of a task in a stream of JetStream, which keeps a message until a process says that its run ended.
 import { Bytes } from "../bytes/bytes.ts";
 import { LEASE, type TakenRun, type TaskStore } from "../http/task_store.ts";
-import { i32 as toI32 } from "../num/convert.ts";
 import { Duration } from "../time/duration.ts";
 import { crypto } from "../web/crypto.ts";
 import type { NatsClient } from "./client.ts";
+import { deliveryOf, isOfRun } from "./deliveries.ts";
 import type { Consumer } from "./jetstream.ts";
 import type { KvBucket } from "./kv.ts";
 import type { JsMessage } from "./message.ts";
@@ -20,8 +20,6 @@ const FORGOTTEN = 60_000;
 const PULL = Duration.seconds(1);
 /** The messages that wait for their time count too. */
 const PENDING: i64 = 1_000_000;
-/** How many milliseconds the clocks of two processes may differ. It is less than a lease. */
-const SKEW = 5000;
 
 /** A message of the stream. */
 interface Kept {
@@ -32,29 +30,6 @@ interface Kept {
   id?: string;
   /** The milliseconds of the clock before which it does not start. */
   due?: number;
-}
-
-/** What to do with a delivery of a message: to wait these milliseconds, or to run it as this attempt. */
-interface Delivery {
-  readonly wait: number;
-  readonly attempt: i32;
-}
-
-/** What a delivery of a run whose time is `due` is at `now`; `deliveries` counts it. */
-export function deliveryOf(due: number | undefined, deliveries: i64, now: number): Delivery {
-  if (due === undefined) {
-    return { wait: 0, attempt: toI32(deliveries) };
-  }
-  // The server has waited already for one that comes again, by the clock of the process that had it.
-  const left = due - now;
-  const wait = left > (deliveries > 1 ? SKEW : 0) ? left : 0;
-  // The delivery before its time was no attempt.
-  return { wait, attempt: toI32(deliveries > 1 ? deliveries - 1 : 1) };
-}
-
-/** Whether the text of a key is of the run `id`. */
-export function isOfRun(text: string, id: string | undefined): boolean {
-  return id !== undefined && text.endsWith(` ${id}`);
 }
 
 export class NatsTasks implements TaskStore {
