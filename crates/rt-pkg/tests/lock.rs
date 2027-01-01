@@ -147,3 +147,11 @@ fn the_file_is_replaced_whole() {
         .expect("made");
     assert!(matches!(Lock::read(&folder.join("sub")), Err(Trouble::Missing(_))));
 }
+
+#[test]
+fn a_branch_may_have_the_sign_that_comes_before_the_commit() {
+    let commit = "0123456789abcdef0123456789abcdef01234567";
+    let source = format!("git+https://git.example/pay?branch=fix#12#{commit}");
+    let lock = Lock { packages: vec![package("pay", &source, &[])], crates: Vec::new() };
+    assert_eq!(parse(&lock.text(), 0).expect("a right lock"), lock);
+}

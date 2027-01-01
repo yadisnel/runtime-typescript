@@ -314,7 +314,7 @@ fn is_version(text: &str) -> bool {
 fn is_source(text: &str) -> bool {
     match text.split_once('+') {
         Some(("registry" | "path", address)) => !address.is_empty(),
-        Some(("git", address)) => address.split_once('#').is_some_and(|(address, commit)| {
+        Some(("git", address)) => address.rsplit_once('#').is_some_and(|(address, commit)| {
             !address.is_empty() && commit.len() >= 40 && commit.bytes().all(|b| b.is_ascii_hexdigit())
         }),
         _ => false,
