@@ -59,34 +59,19 @@ impl Decoder {
         if left > 0 && total > 0 && !(total == 1 && max == 1) {
             return Err(TableError::Incomplete);
         }
-        // First code of each length and symbols in canonical order.
-        let mut next = [0u32; MAX_BITS + 2];
+        // Entries in canonical order: by length, and by symbol in each one.
         let mut offs = [0u16; MAX_BITS + 2];
-        let mut code = 0u32;
         for len in 1..=MAX_BITS {
-            code = (code + u32::from(count[len - 1])) << 1;
-            next[len] = code;
             offs[len + 1] = offs[len] + count[len];
         }
         let mut entries = vec![Entry::NONE; total as usize];
-        let mut fast = vec![Entry::NONE; 1 << max.min(FAST_BITS as usize)];
         for (&l, meaning) in lengths.iter().zip(meanings) {
-            if l == 0 {
-                continue;
-            }
-            let l = u32::from(l);
-            let entry = meaning.coded(l);
-            entries[offs[l as usize] as usize] = entry;
-            offs[l as usize] += 1;
-            let c = next[l as usize];
-            next[l as usize] += 1;
-            if l <= FAST_BITS {
-                let r = reverse(c, l);
-                for slot in fast.iter_mut().skip(r as usize).step_by(1 << l) {
-                    *slot = entry;
-                }
+            if l > 0 {
+                entries[offs[l as usize] as usize] = meaning.coded(u32::from(l));
+                offs[l as usize] += 1;
             }
         }
+        let fast = first_level(&count, &entries, max.min(FAST_BITS as usize));
         Ok(Decoder { fast, count, entries, empty: total == 0 })
     }
 
@@ -143,6 +128,23 @@ impl Decoder {
         }
         Err(())
     }
+}
+
+/// The table for the codes of up to `most` bits. One more bit doubles it, and the shorter codes are in
+/// both halves.
+fn first_level(count: &[u16; MAX_BITS + 1], entries: &[Entry], most: usize) -> Vec<Entry> {
+    let mut fast = Vec::with_capacity(1 << most);
+    fast.push(Entry::NONE);
+    let (mut left, mut code) = (entries.iter(), 0u32);
+    for (len, &count) in (1u32..).zip(&count[1..=most]) {
+        fast.extend_from_within(..);
+        code <<= 1;
+        for &entry in left.by_ref().take(usize::from(count)) {
+            fast[reverse(code, len) as usize] = entry;
+            code += 1;
+        }
+    }
+    fast
 }
 
 /// Huffman code lengths for `freqs` with at most `limit` bits (symbols with frequency 0 get no
