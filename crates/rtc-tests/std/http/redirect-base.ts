@@ -4,6 +4,10 @@
 import { Ctx } from "rt:http";
 import { back } from "rt:back";
 
+function backTo(referer: string): Response {
+  return back(Ctx.of(new Request("https://a.example/_rt/fn/save?x=1", { headers: { referer } }), {}));
+}
+
 export function run(): string {
   const headers = { referer: "https://a.example/app/news?page=2" };
   const ctx = Ctx.of(new Request("https://a.example/news/1", { headers }), {});
@@ -15,6 +19,9 @@ export function run(): string {
     ctx.redirect("/app/_a/prices.1.pdf"),
     // The browser says the whole path of its page.
     back(ctx),
+    // A path may begin as the name of another site does.
+    backTo("https://a.example//b.example/x"),
+    backTo("https://b.example/x"),
   ];
   return answers.map((answer) => answer.headers.get("location") ?? "").join("\n");
 }

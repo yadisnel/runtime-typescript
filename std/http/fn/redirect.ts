@@ -88,8 +88,12 @@ export function invalidateAfter(
 /** Sends a form without JavaScript back to its page. */
 export function back(ctx: Ctx): Response {
   const from = ctx.headers.get("referer") ?? "";
-  const page = URL.canParse(from) ? new URL(from) : ctx.url;
-  const isKnown = from !== "" && page.host === ctx.url.host;
+  const to = new URL(ctx.url);
+  const page = URL.canParse(from) ? new URL(from) : to;
+  if (from === "" || page.host !== to.host) {
+    return ctx.redirect(HOME, SEE_OTHER);
+  }
   // The browser says the whole path of its page.
-  return ctx.redirect(isKnown ? new URL(page.pathname + page.search, ctx.url) : HOME, SEE_OTHER);
+  [to.pathname, to.search] = [page.pathname, page.search];
+  return ctx.redirect(to, SEE_OTHER);
 }
