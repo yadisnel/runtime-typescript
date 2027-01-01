@@ -228,6 +228,23 @@ fn a_text_that_is_no_bigint_is_refused_before_its_digits_are_read() {
 }
 
 #[test]
+fn a_long_text_has_the_white_space_of_javascript_at_its_sides() {
+    // Enough digits to take a minute if they were read.
+    let digits = "9".repeat(5_000_000);
+    // SAFETY: nothing is allocated for a text that is refused.
+    let read = |text: &str| unsafe { bigint::from_text(text, |_| None) };
+    let start = std::time::Instant::now();
+    assert_eq!(read(&format!("\u{feff}{digits}\u{feff}")), Err(BigIntError::TooLarge));
+    assert_eq!(read(&format!("\u{85}{digits}")), Err(BigIntError::NotDigits));
+    // SAFETY: an inline value.
+    let compare = |text: &str| unsafe { bigint::compare_text(inline(1).expect("a small value"), text) };
+    assert_eq!(compare(&format!("\u{feff}{digits}")), Some(Ordering::Less));
+    assert_eq!(compare(&format!("\u{feff}-{digits}")), Some(Ordering::Greater));
+    assert_eq!(compare(&format!("\u{85}{digits}")), None);
+    assert!(start.elapsed().as_secs() < 10, "{:?}", start.elapsed());
+}
+
+#[test]
 fn a_bigint_is_written_and_read_in_every_radix() {
     let value = BigInt::parse("0x123456789abcdef00000000000000000fedcba9876543210").expect("a BigInt");
     for radix in 2..=36 {

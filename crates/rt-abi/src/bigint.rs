@@ -9,6 +9,7 @@ use std::ptr::NonNull;
 
 use rt_gc::header::Header;
 use rt_jsnum::bigint::BigInt;
+use rt_jsnum::number::is_space;
 
 pub use rt_jsnum::bigint::MAX_BITS;
 
@@ -419,16 +420,20 @@ pub unsafe fn from_text(text: &str, alloc: impl FnOnce(usize) -> Option<NonNull<
 pub unsafe fn compare_text(a: u64, text: &str) -> Option<Ordering> {
     if is_too_long(text) {
         // No value reaches it.
-        return Some(if text.trim_start().starts_with('-') { Ordering::Greater } else { Ordering::Less });
+        return Some(if text.trim_start_matches(is_space).starts_with('-') {
+            Ordering::Greater
+        } else {
+            Ordering::Less
+        });
     }
     // SAFETY: the caller's contract.
     BigInt::parse(text).map(|number| unsafe { read(a) }.cmp(&number))
 }
 
-/// Whether `text` is a decimal integer of more than [`MAX_BITS`] bits by its count of digits alone, each of which takes
-/// more than 3: reading them to find out takes the square of their count.
+/// Whether `text` is an integer of more than [`MAX_BITS`] bits by its count of digits alone: reading them to find out
+/// takes the square of their count.
 fn is_too_long(text: &str) -> bool {
-    let text = text.trim();
+    let text = text.trim_matches(is_space);
     // The radix, and the bits that each digit adds at least.
     let (digits, radix, bits) = match text.as_bytes() {
         [b'0', b'x' | b'X', ..] => (&text[2..], 16, 4),
