@@ -234,6 +234,7 @@ export class TransformStream<I = unknown, O = unknown> implements Output<O> {
       await this.#finish;
     } catch {
       // Its error is the one of the writable end.
+      return this.writable.error$;
     }
     return this.writable.error$;
   }
