@@ -475,4 +475,7 @@ fn the_options_of_a_release_build_need_one_and_a_profile_that_can_be_read() {
     project.write("cut.profraw", b"\x81rforpl\xff");
     let ran = project.rt("build --release --pgo cut.profraw");
     assert!(ran.code == 2 && ran.err.contains("is not a whole profile"), "{}", ran.err);
+    project.write("notes.profdata", b"no profile");
+    let ran = project.rt("build --release --pgo notes.profdata");
+    assert!(ran.code == 2 && ran.err.contains("notes.profdata` is not a profile"), "{}", ran.err);
 }

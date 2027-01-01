@@ -3,6 +3,7 @@
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::Duration;
 use std::{fs, io};
 
 use rt_project::project::toolchain;
@@ -22,6 +23,12 @@ use crate::toolchain::BITCODE;
 const PROFDATA: &str = "llvm-profdata";
 /// How a file with the counts of one run starts, read as a number of 64 bits: `\xffrofl\r\x81`, with the letters `lpr`.
 const RAW_PROFILE: [u8; 8] = 0xFF6C_7072_6F66_7281_u64.to_le_bytes();
+/// How a profile starts that LLVM reads: `\xfflprofi\x81`.
+const PROFILE: [u8; 8] = *b"\xfflprofi\x81";
+/// How the names start of the profiles in the cache.
+const KEPT: &str = "pgo-";
+/// How long a profile stays in the cache after it was written.
+const OLD: Duration = Duration::from_hours(24);
 /// The options that only a release build has.
 const OPTIONS: [&str; 3] = ["--lto", "--pgo", "--pgo-generate"];
 
@@ -58,31 +65,65 @@ fn profile(path: &Path, cache: &Path) -> Result<Profile, String> {
         move |error: io::Error| format!("cannot read or write the profile `{name}`: {error}")
     };
     let content = fs::read(path).map_err(failed(path))?;
-    if !content.starts_with(&RAW_PROFILE) {
-        return Ok(Profile::Use { path: path.to_path_buf(), content });
+    let content = if content.starts_with(&RAW_PROFILE) { merged(path, cache)? } else { content };
+    if !content.starts_with(&PROFILE) {
+        return Err(format!("`{}` is not a profile", path.display()));
     }
-    fs::create_dir_all(cache).map_err(failed(cache))?;
-    let made = cache.join(format!("pgo-{}.profdata", std::process::id()));
+    let place = kept(&content, cache).map_err(failed(cache))?;
+    Ok(Profile::Use { path: place, content })
+}
+
+/// The profile with the counts of the run at `path`.
+fn merged(path: &Path, cache: &Path) -> Result<Vec<u8>, String> {
     let tool = profdata().ok_or_else(|| format!("this toolchain has no `{PROFDATA}`, which reads a `.profraw`"))?;
-    let ran = Command::new(&tool).args(["merge", "-o"]).args([&made, path]).output().map_err(failed(&tool))?;
+    let made = own(cache);
+    let failed = |error: io::Error| format!("cannot read the profile `{}`: {error}", path.display());
+    fs::create_dir_all(cache).map_err(failed)?;
+    let ran = Command::new(&tool).args(["merge", "-o"]).args([&made, path]).output().map_err(failed)?;
     if !ran.status.success() {
         return Err(format!("`{}` is not a whole profile: {}", path.display(), String::from_utf8_lossy(&ran.stderr)));
     }
-    let indexed = cache.join("pgo.profdata");
-    let content = settled(&made, &indexed).map_err(failed(&indexed))?;
-    Ok(Profile::Use { path: indexed, content })
+    let content = fs::read(&made).map_err(failed)?;
+    fs::remove_file(&made).map_err(failed)?;
+    Ok(content)
 }
 
-/// Puts the file `made` at `place`, and gives its bytes. A file that is there with the same bytes stays as it is: its time
-/// tells the next build that nothing has changed.
-fn settled(made: &Path, place: &Path) -> io::Result<Vec<u8>> {
-    let content = fs::read(made)?;
-    if fs::read(place).is_ok_and(|before| before == content) {
-        fs::remove_file(made)?;
-    } else {
-        fs::rename(made, place)?;
+/// A file that only this process writes.
+fn own(cache: &Path) -> PathBuf {
+    cache.join(format!("{KEPT}{}.new", std::process::id()))
+}
+
+/// Where the folder `cache` has the profile `content`, in a file of its own: LLVM reads it in the middle of a build, when
+/// another build may have another profile or the program may have written the one of the person again. One that is there
+/// stays as it is, as its time tells the next build that nothing has changed. Those that no build made for a day go.
+fn kept(content: &[u8], cache: &Path) -> io::Result<PathBuf> {
+    fs::create_dir_all(cache)?;
+    let hash = u128::from_le_bytes(*rt_blake3::hash(content).first_chunk().unwrap_or(&[0; 16]));
+    let place = cache.join(format!("{KEPT}{hash:032x}.profdata"));
+    if fs::read(&place).is_ok_and(|before| before == content) {
+        tidy(cache, &place)?;
+        return Ok(place);
     }
-    Ok(content)
+    let made = own(cache);
+    fs::write(&made, content)?;
+    fs::rename(made, &place)?;
+    tidy(cache, &place)?;
+    Ok(place)
+}
+
+/// Takes out of `cache` the old profiles, except that of `place`.
+fn tidy(cache: &Path, place: &Path) -> io::Result<()> {
+    for entry in fs::read_dir(cache)? {
+        let entry = entry?;
+        let is_profile = entry.file_name().to_string_lossy().starts_with(KEPT);
+        // Another build may take it out first.
+        let changed = entry.metadata().and_then(|about| about.modified());
+        let is_old = changed.is_ok_and(|time| time.elapsed().is_ok_and(|age| age > OLD));
+        if is_profile && is_old && entry.path() != place {
+            let _ = fs::remove_file(entry.path());
+        }
+    }
+    Ok(())
 }
 
 /// `llvm-profdata`: that of the toolchain or, in an `rt` built for development, that of `rustc`.
@@ -123,25 +164,36 @@ pub fn backend(settings: &Settings) -> Result<Box<dyn Backend + Sync>, Failure> 
 
 #[cfg(test)]
 mod tests {
-    use std::time::{Duration, SystemTime};
+    use std::time::SystemTime;
 
-    use super::{fs, settled};
+    use super::{Duration, Path, PathBuf, fs, kept};
+
+    fn touch(path: &Path, time: SystemTime) {
+        fs::File::options().write(true).open(path).and_then(|file| file.set_modified(time)).expect("its time");
+    }
 
     #[test]
-    fn the_same_profile_keeps_its_time() {
-        let folder = std::env::temp_dir().join(format!("rt-settled-{}", std::process::id()));
+    fn each_profile_has_its_own_file_and_keeps_its_time() {
+        let folder = std::env::temp_dir().join(format!("rt-kept-{}", std::process::id()));
         fs::create_dir_all(&folder).expect("a folder");
-        let (made, place) = (folder.join("made"), folder.join("place"));
-        let time = || fs::metadata(&place).and_then(|about| about.modified()).expect("a time");
-        let before = SystemTime::UNIX_EPOCH + Duration::from_secs(1000);
-        for (content, is_same) in [("one", false), ("one", true), ("two", false)] {
-            fs::write(&made, content).expect("written");
-            assert_eq!(settled(&made, &place).expect("settled"), content.as_bytes());
-            assert_eq!(fs::read(&place).expect("the profile"), content.as_bytes());
-            assert!(!made.exists(), "only one file stays");
-            assert_eq!(time() == before, is_same, "{content}");
-            fs::File::options().write(true).open(&place).and_then(|file| file.set_modified(before)).expect("its time");
-        }
+        let keep = |content: &[u8]| -> PathBuf { kept(content, &folder).expect("kept") };
+        let (one, two) = (keep(b"one"), keep(b"two"));
+        let read = |path: &Path| fs::read(path).expect("the profile");
+        assert_eq!(
+            (read(&one), read(&two)),
+            (b"one".to_vec(), b"two".to_vec()),
+            "a build does not take that of another"
+        );
+        let long_ago = SystemTime::UNIX_EPOCH + Duration::from_secs(1000);
+        touch(&one, long_ago);
+        touch(&two, long_ago);
+        assert_eq!(keep(b"one"), one);
+        assert_eq!(fs::metadata(&one).and_then(|about| about.modified()).expect("a time"), long_ago);
+        // One that no build has made for a day goes, and nothing else of the folder does.
+        assert!(!two.exists());
+        fs::write(&one, "cut").expect("written");
+        assert_eq!(read(&keep(b"one")), b"one");
+        assert_eq!(fs::read_dir(&folder).expect("the folder").count(), 1);
         fs::remove_dir_all(&folder).expect("removed");
     }
 }
