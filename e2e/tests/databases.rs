@@ -42,6 +42,8 @@ fn every_database_answers_alike() {
     let errors = "ERR_SQL_QUERY\nERR_SQL_NO_ROWS\nERR_SQL_DECODE\nERR_SQL_DECODE\nERR_SQL_QUERY\nERR_SQL_QUERY\n1";
     check(&DATABASES, "errors", errors);
     check(&DATABASES, "pool", "1 1 0 1\nERR_SQL_CLOSED");
+    check(&["postgres", "mysql", "mariadb"], "deadlock", "3 attempts\n2 2 2");
+    check(&["postgres"], "swallowed", "seen\nERR_SQL_QUERY 23505\n0");
     let migrations = "2\n0001_homes=true 0002_street=true\n0002_street 0001_homes\n0001_homes\nERR_MIGRATION_CHANGED";
     check(&DATABASES, "migrations", migrations);
     let sessions = "nobody\nñ '\\\nnobody ñ '\\\nnobody\ntrue true false\nfirst\nnull null\n\

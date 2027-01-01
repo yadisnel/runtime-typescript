@@ -92,6 +92,38 @@ fn the_queries_go_one_after_another() {
     assert_eq!(session.pending(), 0);
 }
 
+/// A deadlock undoes the whole transaction, and what came after it would be kept by itself.
+#[test]
+fn nothing_runs_after_a_deadlock_until_the_end_of_its_transaction() {
+    const DEADLOCK: u16 = 1213;
+    const OPEN: u16 = 3;
+    let mut session = open();
+    let start = |session: &mut Session| {
+        session.script("start transaction");
+        events(session, &packets(1, &[finish(0, 0, 0, OPEN)]));
+        session.script("a");
+        assert_eq!(ends(&events(session, &packets(1, &[error(DEADLOCK)]))).len(), 1);
+        session.take_output();
+    };
+    start(&mut session);
+    session.query("b", vec![]);
+    session.script("rollback to savepoint rt_1");
+    assert_eq!(
+        (ends(&events(&mut session, &[])), commands(&mut session)),
+        (vec!["failed 3: it failed (1213, 42000)".to_owned(), "failed 4: it failed (1213, 42000)".to_owned()], vec![])
+    );
+    session.script("commit");
+    assert_eq!(ends(&events(&mut session, &packets(1, &[ok(0, 0)]))), ["failed 5: it failed (1213, 42000)"]);
+    assert!(!session.is_in_transaction());
+    start(&mut session);
+    session.script("rollback");
+    assert_eq!(ends(&events(&mut session, &packets(1, &[ok(0, 0)]))), ["done 8 0 None"]);
+    session.script("c");
+    assert_eq!(ends(&events(&mut session, &packets(1, &[error(DEADLOCK)]))), ["failed 9: it failed (1213, 42000)"]);
+    session.script("d");
+    assert_eq!(ends(&events(&mut session, &packets(1, &[ok(0, 0)]))), ["done 10 0 None"], "there was no transaction");
+}
+
 #[test]
 fn a_procedure_gives_several_results() {
     let mut session = open();

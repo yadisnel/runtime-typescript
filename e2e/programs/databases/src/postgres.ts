@@ -42,6 +42,30 @@ export async function copies(db: Database): Promise<string[]> {
   return lines;
 }
 
+/** A transaction whose program does not look at the error of a query. */
+export async function swallowed(db: Database): Promise<string[]> {
+  const lines: string[] = [];
+  await db.sql`drop table if exists items`;
+  await db.sql`create table items (id integer primary key, name text)`;
+  try {
+    await db.transaction(async (tx) => {
+      await tx.sql`insert into items (id) values (1)`;
+      try {
+        await tx.sql`insert into items (id) values (1)`;
+      } catch {
+        lines.push("seen");
+      }
+    });
+    lines.push("no error");
+  } catch (error) {
+    lines.push(error instanceof SqlError ? `${error.code} ${error.sqlState}` : String(error));
+  }
+  const { n } = await db.sql<{ n: i64 }>`select count(*) as n from items`.one();
+  lines.push(String(n));
+  await db.sql`drop table items`;
+  return lines;
+}
+
 export async function listens(db: Database): Promise<string[]> {
   const lines: string[] = [];
   const hear = async (): Promise<void> => {

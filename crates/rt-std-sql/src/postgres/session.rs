@@ -228,6 +228,8 @@ struct Query {
     failure: Option<Box<ServerError>>,
     has_started: bool,
     was_retried: bool,
+    /// Whether it asked to keep a transaction and the server undid it.
+    was_undone: bool,
 }
 
 /// A connection.
@@ -244,6 +246,8 @@ pub struct Session {
     key: Option<(u32, Vec<u8>)>,
     parameters: Vec<(String, String)>,
     transaction: Transaction,
+    /// Why the transaction that is open failed.
+    broken: Option<Box<ServerError>>,
     queries: VecDeque<Query>,
     /// The statements that the server has, from the one that was used the longest time ago.
     statements: VecDeque<(Rc<str>, Rc<Statement>)>,
@@ -266,6 +270,7 @@ impl Session {
             key: None,
             parameters: Vec::new(),
             transaction: Transaction::None,
+            broken: None,
             queries: VecDeque::new(),
             statements: VecDeque::new(),
             last_id: 0,
@@ -386,6 +391,7 @@ impl Session {
             failure: None,
             has_started: false,
             was_retried: false,
+            was_undone: false,
         });
         self.send();
         self.last_id
@@ -614,20 +620,31 @@ impl Session {
         Ok(())
     }
 
+    /// The server ended the first query, and says how the transaction is.
+    fn ready(&mut self, state: u8) -> Result<(), Error> {
+        self.transaction = match state {
+            b'I' => Transaction::None,
+            b'T' => Transaction::Open,
+            b'E' => Transaction::Failed,
+            _ => return Err(Error::Malformed),
+        };
+        let broken = self.broken.take();
+        let query = self.queries.front_mut().ok_or(Error::Malformed)?;
+        if query.was_undone {
+            // For the server this is no error, and the program would take its rows for kept.
+            query.failure = broken;
+        } else if self.transaction == Transaction::Failed {
+            self.broken = broken.or_else(|| query.failure.clone());
+        }
+        self.end()
+    }
+
     /// The answers to the first query that has not ended.
     fn answer(&mut self, message: Message) -> Result<(), Error> {
         let query = self.queries.front_mut().ok_or(Error::Malformed)?;
         let id = query.id;
         match (&query.step, message) {
-            (_, Message::Ready(state)) => {
-                self.transaction = match state {
-                    b'I' => Transaction::None,
-                    b'T' => Transaction::Open,
-                    b'E' => Transaction::Failed,
-                    _ => return Err(Error::Malformed),
-                };
-                return self.end();
-            }
+            (_, Message::Ready(state)) => return self.ready(state),
             (Step::Queued, _) => return Err(Error::Malformed),
             (_, Message::Error(error)) => {
                 query.failure = Some(error);
@@ -656,6 +673,7 @@ impl Session {
             (Step::Executing(_), Message::Complete(tag)) => {
                 let count = tag.rsplit(' ').next().and_then(|count| count.parse().ok());
                 query.rows = query.rows.saturating_add(count.unwrap_or(0));
+                query.was_undone = tag == "ROLLBACK" && query.text.eq_ignore_ascii_case("commit");
             }
             // Data in the middle of other queries has no way back to them, so only a `COPY` of `start_copy` takes it.
             (Step::Executing(_), Message::CopyIn) if query.kind == Kind::Copy && query.copying == Copying::No => {

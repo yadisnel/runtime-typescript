@@ -111,7 +111,7 @@ Exported as `sql.in`; a parameter for each value, between brackets: `where id in
 function transaction<T>(f: (tx: Transaction) => Promise<T>, options?: { isolation?: "read committed" | "repeatable read" | "serializable"; readOnly?: boolean; retries?: i32 }): Promise<T>;
 ```
 
-Commits when `f` resolves, rolls back when it throws; retries on serialization failures (`40001`) and deadlocks (`40P01`) up to `retries` (default 3).
+Commits when `f` resolves, rolls back when it throws; retries on serialization failures (`40001`) and deadlocks (`40P01`) up to `retries` (default 3). When an error of a query undid the transaction in the server and `f` resolves all the same, the promise rejects with that error, and it is tried again as if `f` had thrown it: any error does so in PostgreSQL, and a deadlock in MySQL, where no later query of the transaction runs.
 
 ### `Transaction.prototype.sql`
 

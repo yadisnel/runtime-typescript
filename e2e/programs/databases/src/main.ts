@@ -4,8 +4,9 @@ import { postgres } from "rt:postgres";
 import { type Database, SqlError, useDatabase } from "rt:sql";
 import { sqlite } from "rt:sqlite";
 
+import { deadlock } from "./deadlock.ts";
 import { left, sleeps } from "./left.ts";
-import { copies, listens } from "./postgres.ts";
+import { copies, listens, swallowed } from "./postgres.ts";
 import { sessions } from "./sessions.ts";
 import { errors, migrations, pool, queries, streams, transactions, types } from "./shared.ts";
 
@@ -43,6 +44,10 @@ async function answer(name: string, check: string, db: Database): Promise<string
       return await streams(db);
     case "transactions":
       return await transactions(db);
+    case "deadlock":
+      return await deadlock(db);
+    case "swallowed":
+      return await swallowed(db);
     case "errors":
       return await errors(db);
     case "migrations":

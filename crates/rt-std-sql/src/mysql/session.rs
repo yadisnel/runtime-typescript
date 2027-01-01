@@ -52,6 +52,11 @@ const IN_TRANSACTION: u16 = 1;
 const MORE_RESULTS: u16 = 8;
 /// The errors of a statement that the server does not have any more, and of one that has to be prepared again.
 const STALE: [u16; 2] = [1243, 1615];
+/// Two transactions waited for each other, and the server undid the whole of this one.
+const DEADLOCK: u16 = 1213;
+/// What ends a transaction.
+const COMMIT: &str = "commit";
+const ROLLBACK: &str = "rollback";
 
 /// Whether the connection has TLS.
 pub use crate::postgres::session::Tls;
@@ -235,6 +240,8 @@ pub struct Session {
     plugin: String,
     nonce: Vec<u8>,
     status: u16,
+    /// The deadlock that undid the transaction that the program has open.
+    undone: Option<Box<ServerError>>,
     queries: VecDeque<Query>,
     /// The statements that the server has, from the one that was used the longest time ago.
     statements: VecDeque<(Rc<str>, Statement)>,
@@ -257,6 +264,7 @@ impl Session {
             plugin: String::new(),
             nonce: Vec::new(),
             status: 0,
+            undone: None,
             queries: VecDeque::new(),
             statements: VecDeque::new(),
             last: 0,
@@ -477,6 +485,14 @@ impl Session {
         while self.phase == Phase::Open {
             let Some(query) = self.queries.front_mut().filter(|query| query.step == Step::Queued) else { return };
             let text = Rc::clone(&query.text);
+            if let Some(error) = &self.undone
+                && ![COMMIT, ROLLBACK].iter().any(|end| text.eq_ignore_ascii_case(end))
+            {
+                // The server has no transaction now, so it would keep this by itself.
+                self.events.push_back(Event::Failed(query.id, Failure::Server(error.clone())));
+                self.queries.pop_front();
+                continue;
+            }
             if query.kind == Kind::Script {
                 query.step = Step::Running;
                 return self.command(command::QUERY, text.as_bytes());
@@ -626,8 +642,13 @@ impl Session {
             return Ok(());
         }
         let (id, rows, last_id) = (query.id, query.rows, (query.last_id != 0).then_some(query.last_id));
+        let undone = self.undone.take().filter(|_| query.text.eq_ignore_ascii_case(COMMIT));
         self.queries.pop_front();
-        self.events.push_back(if id == 0 { Event::Ready } else { Event::Done { id, rows, last_id } });
+        self.events.push_back(match undone {
+            Some(error) => Event::Failed(id, Failure::Server(error)),
+            None if id == 0 => Event::Ready,
+            None => Event::Done { id, rows, last_id },
+        });
         self.send();
         Ok(())
     }
@@ -647,6 +668,9 @@ impl Session {
             query.step = Step::Queued;
             self.queries.push_front(query);
         } else {
+            if error.number == DEADLOCK && self.is_in_transaction() {
+                self.undone = Some(error.clone());
+            }
             self.events.push_back(Event::Failed(query.id, Failure::Server(error)));
         }
         self.send();

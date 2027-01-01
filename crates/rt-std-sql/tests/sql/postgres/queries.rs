@@ -229,6 +229,27 @@ fn the_state_of_the_transaction_is_known() {
     assert_eq!(session.transaction(), Transaction::None);
 }
 
+/// PostgreSQL answers `ROLLBACK`, and no error, to the `commit` of a transaction that failed.
+#[test]
+fn the_end_of_a_transaction_that_failed_gives_its_error() {
+    let mut session = open();
+    let mut run = |text: &str, answer: Vec<u8>, state: u8| {
+        session.script(text);
+        ends(&events(&mut session, &[answer, ready(state)].concat()))
+    };
+    run("start transaction", complete("START TRANSACTION"), b'T');
+    run("a", error("40001", &[]), b'E');
+    run("b", error("25P02", &[]), b'E');
+    assert_eq!(run("commit", complete("ROLLBACK"), b'I'), ["failed 4: it failed (40001)"]);
+    run("start transaction", complete("START TRANSACTION"), b'T');
+    run("a", error("23505", &[]), b'E');
+    assert_eq!(run("rollback", complete("ROLLBACK"), b'I'), ["done 7 0"], "that is what the program asked for");
+    run("start transaction", complete("START TRANSACTION"), b'T');
+    run("a", error("23505", &[]), b'E');
+    run("rollback to savepoint rt_1", complete("ROLLBACK"), b'T');
+    assert_eq!(run("commit", complete("COMMIT"), b'I'), ["done 11 0"]);
+}
+
 #[test]
 fn data_goes_to_a_copy_and_comes_from_it() {
     let mut session = open();
