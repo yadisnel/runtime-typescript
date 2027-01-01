@@ -96,12 +96,14 @@ class Events<V> {
 
   async pull(controller: ReadableStreamDefaultController<Uint8Array>): Promise<void> {
     let last: string;
+    let hasMore = false;
     try {
       const next = await this.#source.next();
       if (this.#isOver) {
         return;
       }
       if (next.done !== true) {
+        hasMore = true;
         this.#give(controller, this.#writer.write(next.value));
         this.#wait(controller);
         return;
@@ -112,6 +114,10 @@ class Events<V> {
       last = this.#writer.fail(error);
     }
     this.#end(controller, last);
+    if (hasMore) {
+      // A value that cannot be written ends the source, as leaving a loop over it does.
+      await this.#source.return?.();
+    }
   }
 
   #end(controller: ReadableStreamDefaultController<Uint8Array>, last: string): void {

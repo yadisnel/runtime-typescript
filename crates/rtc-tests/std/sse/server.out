@@ -46,6 +46,12 @@ data:
 data: 1
 
 
+-- wrong 200
+event: error
+data: There is no text
+
+
 -- comments true true
 The heartbeat of a stream of events is of a millisecond at least
-the source has ended!TypeError: a secret
+the source has ended
+so has the one of a wrong value!TypeError: a secret

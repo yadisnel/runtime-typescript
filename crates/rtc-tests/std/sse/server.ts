@@ -39,6 +39,19 @@ async function* endless(): AsyncGenerator<i32> {
   }
 }
 
+async function* unwritten(): AsyncGenerator<i32> {
+  try {
+    yield 1;
+    yield 2;
+  } finally {
+    seen.push("so has the one of a wrong value");
+  }
+}
+
+function wrong(): string {
+  throw new HttpError(410, "There is no text");
+}
+
 async function* slow(): AsyncGenerator<i32> {
   await new Promise<void>((resolve) => {
     setTimeout(resolve, 60);
@@ -77,6 +90,7 @@ export async function run(): Promise<string> {
     await shown("known", sse(ctx(), failing(true))),
     await shown("unknown", sse(ctx(), failing(false))),
     `-- left\n${await left()}`,
+    await shown("wrong", sse(ctx(), unwritten(), { serialize: wrong })),
     `-- comments ${beats.startsWith(":\n\n:\n\n")} ${beats.endsWith("\n\ndata: 1\n\n")}`,
     refused(),
     ...seen,
