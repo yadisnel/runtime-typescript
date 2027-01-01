@@ -51,6 +51,6 @@ fn a_row_in_parts_is_read_once() {
         found = rows.next_row(&kinds).expect("no damage");
     }
     let allocated = ALLOCATED.with(Cell::get) - before;
-    assert_eq!(found, Some(row));
+    assert!(found == Some(row), "the row is another one");
     assert!(allocated < 16 * SIZE, "{allocated} bytes for a row of {}", 2 * SIZE);
 }
