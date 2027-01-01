@@ -2,7 +2,7 @@
 
 use crate::support::{Project, Ran};
 use crate::toolchain::install;
-use rt_pkg_test::{Registry, VERIFIED, manifest};
+use rt_pkg_test::{Folder, Registry, VERIFIED, manifest};
 
 /// A project that asks this registry, with a main module.
 fn shop(registry: &Registry, needs: &str, main: &str) -> Project {
@@ -267,4 +267,21 @@ fn the_bill_of_an_executable_has_the_packages_it_reaches() {
         assert!(bill.contains(has), "{has}: {bill}");
     }
     assert!(!bill.contains("mocks"), "{bill}");
+}
+
+#[test]
+fn the_filters_of_the_person_do_not_change_a_git_package() {
+    let folder = Folder::new(&[("pay/rt.toml", &manifest("pay", "1.0.0", ""))]);
+    folder.write("pay/.gitattributes", "*.ts filter=loud\n");
+    folder.write("pay/src/mod.ts", "export const n = 1;\n");
+    folder.commit("pay");
+    folder.write("config", "[filter \"loud\"]\n\tsmudge = sed s/1/2/\n");
+    let needs = format!("pay = {{ git = \"file://{}\" }}", folder.0.join("pay").display());
+    let project =
+        Project::new(&[("app/rt.toml", &manifest("shop", "1.0.0", &needs)), ("app/src/main.ts", "export {};\n")]);
+    assert_eq!(rt(&project, "check").code, 0);
+    std::fs::remove_dir_all(project.0.join("user-cache")).expect("the cache");
+    let mut command = project.command("app", "check --locked");
+    let ran = Ran::of(&command.env("GIT_CONFIG_GLOBAL", folder.0.join("config")).output().expect("rt runs"));
+    assert_eq!(ran.code, 0, "{}", ran.err);
 }

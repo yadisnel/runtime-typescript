@@ -34,6 +34,15 @@ fn git(folder: &Path, arguments: &[&str]) -> Result<Vec<u8>, String> {
     run(command, arguments)
 }
 
+/// A commit as a tar. The filters and the attributes of the person or of the machine would change its files, and then
+/// its checksum.
+fn archive(folder: &Path, commit: &str) -> Result<Vec<u8>, String> {
+    let mut command = Command::new("git");
+    command.arg("--git-dir").arg(folder).args(["-c", "core.attributesFile=/dev/null"]);
+    command.env("GIT_CONFIG_GLOBAL", "/dev/null").env("GIT_CONFIG_SYSTEM", "/dev/null").env("GIT_ATTR_NOSYSTEM", "1");
+    run(command, &["archive", "--format=tar", commit])
+}
+
 /// The files of a folder of a repository that are not as in a commit, with those that git does not know, by their paths
 /// from the folder.
 ///
@@ -167,7 +176,7 @@ impl Repositories {
     pub fn files(&self, address: &str, commit: &str) -> Result<Files, Trouble> {
         let folder = self.copy(address)?;
         let commit = self.revision(address, &folder, commit)?;
-        let tar = git(&folder, &["archive", "--format=tar", &commit]).map_err(|why| failed(address, why))?;
+        let tar = archive(&folder, &commit).map_err(|why| failed(address, why))?;
         let files = untar(&tar, Links::Skipped).and_then(|files| check(&files).map(|()| files));
         files.map_err(|why| Trouble::of(Code::DepArchive, format!("the git repository `{address}` {why}")))
     }
