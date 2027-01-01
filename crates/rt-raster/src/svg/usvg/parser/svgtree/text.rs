@@ -4,6 +4,7 @@
 #![allow(clippy::comparison_chain)]
 
 use crate::svg::roxmltree::Error;
+use crate::svg::usvg::parser::work::Work;
 
 use super::parse::Ancestors;
 use super::{AId, Document, EId, NodeId, NodeKind, SvgNode};
@@ -46,6 +47,7 @@ fn parse_svg_text_element_impl<'input>(
     for node in parent.children() {
         if node.is_text() {
             let text = trim_text(node.text().unwrap(), space);
+            doc.work.spend(1 + Work::of_bytes(text.len()))?;
             doc.append(parent_id, NodeKind::Text(text));
             continue;
         }
@@ -84,8 +86,11 @@ fn parse_svg_text_element_impl<'input>(
             let link_value = node.attribute((XLINK_NS, "href")).or_else(|| node.attribute("href"));
 
             if let Some(href) = link_value {
+                // The whole document is searched.
+                doc.work.spend(1 + Work::of_bytes(node.document().input_text().len()) / 32)?;
                 if let Some(text) = resolve_tref_text(node.document(), href) {
                     let text = trim_text(&text, space);
+                    doc.work.spend(1 + Work::of_bytes(text.len()))?;
                     doc.append(node_id, NodeKind::Text(text));
                 }
             }

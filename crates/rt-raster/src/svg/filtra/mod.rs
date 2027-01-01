@@ -83,6 +83,16 @@ pub fn apply<I>(
     });
 }
 
+/// The pixels that [`apply`] writes in an image with these `bounds`, each as many times as it is worked on.
+pub(crate) fn cost<I>(filter: &types::Filter<I>, transform: Transform, bounds: IntRect) -> u64 {
+    let plan = plan::plan(filter, transform, bounds);
+    plan.steps.iter().fold(0, |cost: u64, step| {
+        let rect = plan.rects[step.writes().0];
+        let area = u64::from(rect.width()) * u64::from(rect.height());
+        cost.saturating_add(area.saturating_mul(step.weight()))
+    })
+}
+
 /// A scale and translation that maps user space to pixels.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Transform {

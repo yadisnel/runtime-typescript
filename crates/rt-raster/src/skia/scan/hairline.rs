@@ -90,9 +90,11 @@ fn hair_line_rgn(points: &[Point], clip: Option<&ScreenIntRect>, blitter: &mut d
             let max_y =
                 if let Some(clip_bounds) = clip_bounds { fdot16::from_f32(clip_bounds.bottom()) } else { i32::MAX };
 
+            let max_ix = clip_bounds.map_or(i32::MAX, |bounds| bounds.right() as i32);
+
             debug_assert!(ix0 < ix1);
             loop {
-                if ix0 >= 0 && start_y >= 0 && start_y < max_y {
+                if ix0 >= 0 && ix0 < max_ix && start_y >= 0 && start_y < max_y {
                     blitter.blit_h(ix0 as u32, (start_y >> 16) as u32, LENGTH_U32_ONE);
                 }
 
@@ -122,9 +124,14 @@ fn hair_line_rgn(points: &[Point], clip: Option<&ScreenIntRect>, blitter: &mut d
             #[allow(clippy::precedence)]
             let mut start_x = fdot6::to_fdot16(x0) + (slope * ((32 - y0) & 63) >> 6);
 
+            // As above, for the column after the last one. The cut of a line that goes far away is not exact, so it can
+            // end in the row after the last one.
+            let (max_x, max_iy) = clip_bounds
+                .map_or((i32::MAX, i32::MAX), |bounds| (fdot16::from_f32(bounds.right()), bounds.bottom() as i32));
+
             debug_assert!(iy0 < iy1);
             loop {
-                if start_x >= 0 && iy0 >= 0 {
+                if start_x >= 0 && start_x < max_x && iy0 >= 0 && iy0 < max_iy {
                     blitter.blit_h((start_x >> 16) as u32, iy0 as u32, LENGTH_U32_ONE);
                 }
 
@@ -360,6 +367,11 @@ fn hair_quad(
     line_proc: LineProc,
     blitter: &mut dyn Blitter,
 ) {
+    // The caps of a line and the cuts of a curve with enormous coordinates can go out of the numbers.
+    if !points.iter().all(Point::is_finite) {
+        return;
+    }
+
     if let Some(inset_clip) = inset_clip {
         debug_assert!(outset_clip.is_some());
         let inset_clip = inset_clip.to_rect();
@@ -478,6 +490,11 @@ fn hair_cubic(
     line_proc: LineProc,
     blitter: &mut dyn Blitter,
 ) {
+    // The caps of a line and the cuts of a curve with enormous coordinates can go out of the numbers.
+    if !points.iter().all(Point::is_finite) {
+        return;
+    }
+
     if let Some(inset_clip) = inset_clip {
         debug_assert!(outset_clip.is_some());
         let inset_clip = inset_clip.to_rect();

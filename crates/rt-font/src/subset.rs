@@ -55,7 +55,7 @@ impl Font {
         // The formulas take their large signs from their own table, and no rule here reads it.
         if !tables.contains_key(b"MATH") {
             let mut rules = self.rules()?;
-            rules.push(always(map.selected(characters)));
+            rules.push(always(map.selected(characters).ok_or(FontError::Broken(*b"cmap"))?));
             let kept = reached(glyphs.values().copied(), &rules);
             tables.extend(self.cut(&kept)?);
         }

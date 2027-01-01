@@ -163,50 +163,48 @@ impl<'a> Selector<'a> {
         assert!(!self.components.is_empty(), "selector must not be empty");
         assert_eq!(self.components[0].combinator, Combinator::None, "the first component must not have a combinator");
 
-        self.matches_impl(self.components.len() - 1, element)
+        matches!(self.matches_impl(self.components.len() - 1, element), Found::Yes)
     }
 
-    fn matches_impl<E: Element>(&self, idx: usize, element: &E) -> bool {
+    fn matches_impl<E: Element>(&self, idx: usize, element: &E) -> Found {
         let component = &self.components[idx];
 
         if !match_selector(&component.selector, element) {
-            return false;
+            return Found::NotHere;
         }
 
         match component.combinator {
             Combinator::Descendant => {
                 let mut parent = element.parent_element();
                 while let Some(e) = parent {
-                    if self.matches_impl(idx - 1, &e) {
-                        return true;
+                    match self.matches_impl(idx - 1, &e) {
+                        Found::NotHere => parent = e.parent_element(),
+                        found => return found,
                     }
-
-                    parent = e.parent_element();
                 }
 
-                false
+                Found::Nowhere
             }
             Combinator::Child => {
-                if let Some(parent) = element.parent_element() {
-                    if self.matches_impl(idx - 1, &parent) {
-                        return true;
-                    }
-                }
-
-                false
+                element.parent_element().map_or(Found::NotHere, |parent| self.matches_impl(idx - 1, &parent))
             }
             Combinator::AdjacentSibling => {
-                if let Some(prev) = element.prev_sibling_element() {
-                    if self.matches_impl(idx - 1, &prev) {
-                        return true;
-                    }
-                }
-
-                false
+                element.prev_sibling_element().map_or(Found::NotHere, |prev| self.matches_impl(idx - 1, &prev))
             }
-            Combinator::None => true,
+            Combinator::None => Found::Yes,
         }
     }
+}
+
+/// Whether an element and those around it are what a selector asks for.
+#[derive(Clone, Copy, PartialEq)]
+enum Found {
+    Yes,
+    /// They are not, and those of an outer element may be.
+    NotHere,
+    /// None of the outer elements is what the start of the selector asks for. An outer element has fewer around it,
+    /// so it is not looked for again from there: with many descendant combinators that would never end.
+    Nowhere,
 }
 
 fn match_selector<E: Element>(selector: &SimpleSelector<'_>, element: &E) -> bool {

@@ -1,31 +1,28 @@
 // Copyright 2018 the Resvg Authors
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
+use crate::svg::resvg::budget::{Budget, area};
+
 pub(crate) fn render(
     image: &crate::svg::usvg::Image,
     transform: crate::skia::Transform,
     pixmap: &mut crate::skia::PixmapMut,
+    budget: &Budget,
 ) {
     if !image.is_visible() {
         return;
     }
 
-    render_inner(image.kind(), transform, image.rendering_mode(), pixmap);
-}
+    if let crate::svg::usvg::ImageKind::SVG(tree) = image.kind() {
+        render_vector(tree, transform, pixmap, budget);
+        return;
+    }
 
-fn render_inner(
-    image_kind: &crate::svg::usvg::ImageKind,
-    transform: crate::skia::Transform,
-    #[allow(unused_variables)] rendering_mode: crate::svg::usvg::ImageRendering,
-    pixmap: &mut crate::skia::PixmapMut,
-) {
-    match image_kind {
-        crate::svg::usvg::ImageKind::SVG(tree) => {
-            render_vector(tree, transform, pixmap);
-        }
-        _ => {
-            raster_images::render_raster(image_kind, transform, rendering_mode, pixmap);
-        }
+    // Its pixels are read, and then each one of the image takes its colour from them.
+    let own = image.size().to_int_size();
+    let pixels = area(own.width(), own.height()) + area(pixmap.width(), pixmap.height());
+    if budget.spend(pixels.saturating_mul(2)).is_some() {
+        raster_images::render_raster(image.kind(), transform, image.rendering_mode(), pixmap);
     }
 }
 
@@ -33,9 +30,11 @@ fn render_vector(
     tree: &crate::svg::usvg::Tree,
     transform: crate::skia::Transform,
     pixmap: &mut crate::skia::PixmapMut,
+    budget: &Budget,
 ) -> Option<()> {
+    budget.spend_layer(pixmap.width(), pixmap.height())?;
     let mut sub_pixmap = crate::skia::Pixmap::new(pixmap.width(), pixmap.height()).unwrap();
-    crate::svg::resvg::render(tree, transform, &mut sub_pixmap.as_mut());
+    crate::svg::resvg::render_within(tree, transform, &mut sub_pixmap.as_mut(), budget);
     pixmap.draw_pixmap(
         0,
         0,

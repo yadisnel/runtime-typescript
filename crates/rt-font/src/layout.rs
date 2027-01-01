@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 
 use crate::closure::coverage;
-use crate::data::{Data, set16};
+use crate::data::{Data, Work, set16};
 
 /// The lookups that only point to others.
 const EXTENDED_SUBSTITUTION: u16 = 7;
@@ -29,6 +29,7 @@ struct Cut<'a> {
     /// The lists of pairs whose first glyph is kept, with how many bytes a pair has.
     pairs: BTreeMap<usize, usize>,
     rows: Rows,
+    work: Work,
 }
 
 /// The bytes of a value with a format.
@@ -64,8 +65,14 @@ impl Cut<'_> {
     }
 
     /// Marks bytes as used or as left over.
-    fn mark(&mut self, range: Range<usize>, is_used: bool) {
-        if is_used { self.used.push(range) } else { self.erased.push(range) }
+    fn mark(&mut self, range: Range<usize>, is_used: bool) -> Option<()> {
+        self.work.take(range.len())?;
+        if is_used {
+            self.used.push(range);
+        } else {
+            self.erased.push(range);
+        }
+        Some(())
     }
 
     /// The variation at an offset from `parent`, which is written at `at`.
@@ -75,7 +82,7 @@ impl Cut<'_> {
         if offset == 0 || self.table.u16(from + 4)? != VARIATION {
             return Some(());
         }
-        self.mark(from..from + VARIATION_LENGTH, is_used);
+        self.mark(from..from + VARIATION_LENGTH, is_used)?;
         if is_used {
             self.rows.insert((self.table.u16(from)?, self.table.u16(from + 2)?));
         }
@@ -109,8 +116,7 @@ impl Cut<'_> {
             self.variation(from, from + 8, is_used)?;
         }
         // The format stays, so an anchor that nobody uses is still one.
-        self.mark(from + 2..from + length, is_used);
-        Some(())
+        self.mark(from + 2..from + length, is_used)
     }
 
     fn lookups(&mut self, extended: u16, cut: fn(&mut Self, u16, usize) -> Option<()>) -> Option<()> {
@@ -122,8 +128,10 @@ impl Cut<'_> {
         for place in 0..table.index(list)? {
             let lookup = list + table.index(list + 2 + 2 * place)?;
             let kind = table.u16(lookup)?;
+            self.work.take(0)?;
             for place in 0..table.index(lookup + 4)? {
                 let part = lookup + table.index(lookup + 6 + 2 * place)?;
+                self.work.take(0)?;
                 if kind == extended {
                     cut(self, table.u16(part + 2)?, part + table.long(part + 4)?)?;
                 } else {
@@ -134,8 +142,10 @@ impl Cut<'_> {
         Some(())
     }
 
-    fn covered(&self, part: usize, at: usize) -> Option<Vec<u16>> {
-        coverage(self.table.from(part + self.table.index(part + at)?)?)
+    fn covered(&mut self, part: usize, at: usize) -> Option<Vec<u16>> {
+        let glyphs = coverage(self.table.from(part + self.table.index(part + at)?)?)?;
+        self.work.take(2 * glyphs.len())?;
+        Some(glyphs)
     }
 
     fn substitution(&mut self, kind: u16, part: usize) -> Option<()> {
@@ -147,11 +157,11 @@ impl Cut<'_> {
         for (glyph, place) in covered.into_iter().zip(0..table.index(part + 4)?) {
             let (at, is_kept) = (part + 6 + 2 * place, self.is_kept(glyph));
             match kind {
-                1 => self.mark(at..at + 2, is_kept),
+                1 => self.mark(at..at + 2, is_kept)?,
                 4 => self.ligatures(part + table.index(at)?, is_kept)?,
                 _ => {
                     let sequence = part + table.index(at)?;
-                    self.mark(sequence..sequence + 2 + 2 * table.index(sequence)?, is_kept);
+                    self.mark(sequence..sequence + 2 + 2 * table.index(sequence)?, is_kept)?;
                 }
             }
         }
@@ -160,11 +170,11 @@ impl Cut<'_> {
 
     fn ligatures(&mut self, set: usize, is_used: bool) -> Option<()> {
         let count = self.table.index(set)?;
-        self.mark(set..set + 2 + 2 * count, is_used);
+        self.mark(set..set + 2 + 2 * count, is_used)?;
         for place in 0..count {
             let ligature = set + self.table.index(set + 2 + 2 * place)?;
             let length = 2 + 2 * self.table.index(ligature + 2)?;
-            self.mark(ligature..ligature + length, is_used);
+            self.mark(ligature..ligature + length, is_used)?;
         }
         Some(())
     }
@@ -187,7 +197,7 @@ impl Cut<'_> {
         for (glyph, place) in covered.into_iter().zip(0..self.table.index(part + 6)?) {
             let at = part + 8 + size_of(format) * place;
             let is_kept = self.is_kept(glyph);
-            self.mark(at..at + size_of(format), is_kept);
+            self.mark(at..at + size_of(format), is_kept)?;
             self.value(part, at, format, is_kept)?;
         }
         Some(())
@@ -205,7 +215,7 @@ impl Cut<'_> {
             if is_kept {
                 self.pairs.insert(set, size);
             }
-            self.erased.push(set..set + 2 + size * count);
+            self.mark(set..set + 2 + size * count, false)?;
             for pair in 0..count {
                 let at = set + 2 + size * pair;
                 let is_used = is_kept && self.is_kept(table.u16(at)?);
@@ -222,6 +232,7 @@ impl Cut<'_> {
         let formats = [table.u16(part + 4)?, table.u16(part + 6)?];
         let of = |at: usize| classes(table.from(part + table.index(part + at)?)?);
         let (first, second) = (of(8)?, of(10)?);
+        self.work.take(4 * (first.len() + second.len()) + 2 * self.kept.len())?;
         let class = |classes: &BTreeMap<u16, u16>, glyph: &u16| usize::from(classes.get(glyph).copied().unwrap_or(0));
         let covered = self.covered(part, 2)?;
         let rows: BTreeSet<usize> =
@@ -232,7 +243,7 @@ impl Cut<'_> {
         for row in 0..table.index(part + 12)? {
             for column in 0..table.index(part + 14)? {
                 let is_used = rows.contains(&row) && columns.contains(&column);
-                self.mark(at..at + size, is_used);
+                self.mark(at..at + size, is_used)?;
                 self.value(part, at, formats[0], is_used)?;
                 self.value(part, at + size_of(formats[0]), formats[1], is_used)?;
                 at += size;
@@ -269,6 +280,7 @@ impl Cut<'_> {
             } else {
                 (others, others + 2 + 2 * count * place, 1)
             };
+            self.work.take(2 * count * parts)?;
             for anchor in 0..count * parts {
                 self.anchor(parent, first + 2 * anchor, is_kept)?;
             }
@@ -315,7 +327,15 @@ impl Cut<'_> {
 
 impl<'a> Cut<'a> {
     const fn new(table: Data<'a>, kept: &'a BTreeSet<u16>) -> Self {
-        Self { table, kept, erased: Vec::new(), used: Vec::new(), pairs: BTreeMap::new(), rows: Rows::new() }
+        Self {
+            table,
+            kept,
+            erased: Vec::new(),
+            used: Vec::new(),
+            pairs: BTreeMap::new(),
+            rows: Rows::new(),
+            work: Work::new(),
+        }
     }
 }
 

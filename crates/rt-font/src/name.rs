@@ -8,6 +8,8 @@ const FAMILIES: [u16; 2] = [16, 1];
 const ENGLISH: u16 = 0x0409;
 const WINDOWS: u16 = 3;
 const MACINTOSH: u16 = 1;
+/// The bytes of the longest name that is read. Those of the real families have some tens.
+const LONGEST: usize = 1024;
 
 /// A name in the table.
 struct Name {
@@ -21,7 +23,8 @@ fn name(table: Data<'_>, at: usize, wanted: u16) -> Option<Name> {
         return None;
     }
     let (platform, language) = (table.u16(at)?, table.u16(at + 4)?);
-    let bytes = table.bytes(table.index(4)? + table.index(at + 10)?, table.index(at + 8)?)?;
+    let length = table.index(at + 8).filter(|length| *length <= LONGEST)?;
+    let bytes = table.bytes(table.index(4)? + table.index(at + 10)?, length)?;
     let text = if platform == MACINTOSH {
         // Its characters after ASCII depend on the script, so only a name in ASCII is read.
         str::from_utf8(bytes).ok().filter(|text| text.is_ascii())?.to_owned()

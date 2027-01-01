@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::closure::Rule;
-use crate::data::{Data, long, put16, put32};
+use crate::data::{Data, Work, long, put16, put32};
 
 const UNICODE: u16 = 0;
 const WINDOWS: u16 = 3;
@@ -63,16 +63,18 @@ impl<'a> Characters<'a> {
         lookup(self.map, SYMBOLS + code).filter(|glyph| *glyph != 0)
     }
 
-    /// The glyphs that a selector gives to `characters`.
-    pub fn selected(&self, characters: &BTreeSet<char>) -> Vec<u16> {
+    /// The glyphs that a selector gives to `characters`; nothing when that part of the table is broken.
+    pub fn selected(&self, characters: &BTreeSet<char>) -> Option<Vec<u16>> {
         let read = |table: Data<'_>| {
-            let mut glyphs = Vec::new();
+            let (mut glyphs, mut work) = (Vec::new(), Work::new());
             for place in 0..table.long(6)? {
                 let own = table.long(10 + 11 * place + 7)?;
                 if own == 0 {
                     continue;
                 }
-                for pair in 0..table.long(own)? {
+                let pairs = table.long(own)?;
+                work.take(5 * pairs)?;
+                for pair in 0..pairs {
                     let at = own + 4 + 5 * pair;
                     if char::from_u32(table.u24(at)?).is_some_and(|character| characters.contains(&character)) {
                         glyphs.push(table.u16(at + 3)?);
@@ -81,7 +83,7 @@ impl<'a> Characters<'a> {
             }
             Some(glyphs)
         };
-        self.variations.and_then(read).unwrap_or_default()
+        self.variations.map_or_else(|| Some(Vec::new()), read)
     }
 
     /// The table with only the characters of `glyphs`.

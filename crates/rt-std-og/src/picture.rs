@@ -9,6 +9,10 @@ use crate::MOST_PIXELS;
 use crate::error::Error;
 use crate::number::whole;
 
+/// How many elements of a drawing may be one inside another, with those that each one refers to. A drawing is read and
+/// painted from the outside in, over the stack of its thread.
+const MOST_DEPTH: u32 = 128;
+
 /// A picture that is read.
 pub enum Picture {
     Pixels(Image),
@@ -29,7 +33,8 @@ impl Picture {
         } else if file.starts_with(b"RIFF") {
             webp::decode(file, most)
         } else {
-            let drawing = Tree::from_data(file, &Options::default(), &Resolvers::default());
+            let options = Options { max_depth: MOST_DEPTH, ..Options::default() };
+            let drawing = Tree::from_data(file, &options, &Resolvers::default());
             return drawing.map(|tree| Self::Drawing(Box::new(tree))).map_err(|_| Error::Picture);
         };
         image.map(Self::Pixels).map_err(|_| Error::Picture)
@@ -43,7 +48,7 @@ impl Picture {
         }
     }
 
-    /// The picture with another size, or nothing when that has too many pixels.
+    /// The picture with another size, or nothing when that has too many pixels or a drawing paints too many.
     pub fn drawn(&self, size: IntSize) -> Option<Pixmap> {
         let (width, height) = (size.width(), size.height());
         width.checked_mul(height).filter(|area| *area <= MOST_PIXELS)?;
@@ -59,7 +64,7 @@ impl Picture {
             Self::Drawing(tree) => {
                 let [own_width, own_height] = self.size();
                 let larger = Transform::from_scale(whole(width) / own_width, whole(height) / own_height);
-                resvg::render(tree, larger, &mut pixels.as_mut());
+                resvg::render(tree, larger, &mut pixels.as_mut())?;
             }
         }
         Some(pixels)

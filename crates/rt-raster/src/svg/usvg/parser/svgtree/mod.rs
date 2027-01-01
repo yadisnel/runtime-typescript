@@ -7,6 +7,7 @@ use std::str::FromStr;
 
 #[rustfmt::skip] mod names;
 mod parse;
+mod references;
 mod text;
 
 use crate::path::Transform;
@@ -15,6 +16,11 @@ use crate::svg::usvg::{
     BlendMode, ImageRendering, Opacity, ShapeRendering, SpreadMethod, TextRendering, Units, Visibility,
 };
 pub(crate) use names::{AId, EId};
+
+use super::work::Work;
+
+/// The most elements of an `xlink:href` chain. Each attribute of its first one is looked for in all of them.
+const MOST_LINKS: usize = 64;
 
 /// An SVG tree container.
 ///
@@ -27,6 +33,10 @@ pub(crate) struct Document<'input> {
     // Keyed by the element that uses a reference rather than the one that sets it, so that an
     // inherited reference stays valid outside the cycle it closes.
     circular_references: HashSet<(NodeId, AId)>,
+    /// What the drawing may still ask for.
+    work: Work,
+    /// The length of the style sheets, which each element is compared with.
+    style_length: usize,
 }
 
 impl<'input> Document<'input> {
@@ -326,6 +336,11 @@ impl<'a, 'input: 'a> SvgNode<'a, 'input> {
             NodeKind::Element { ref attributes, .. } => &self.doc.attrs[attributes.to_urange()],
             _ => &[],
         }
+    }
+
+    /// How many bytes the values of its attributes have.
+    pub(crate) fn attribute_bytes(&self) -> usize {
+        self.attributes().iter().map(|attribute| attribute.value.len()).sum()
     }
 
     /// Finds a [`Node`] that contains the required attribute.
@@ -633,6 +648,15 @@ impl<'a, 'input: 'a> Iterator for HrefIter<'a, 'input> {
         if self.is_first {
             self.is_first = false;
             return Some(self.doc.get(self.curr));
+        }
+
+        if matches!(&self.visited, VisitedLinks::Heap(ids) if ids.len() >= MOST_LINKS) {
+            crate::svg::log::warn!(
+                "The 'xlink:href' chain of '#{}' is too long.",
+                self.doc.get(self.origin).element_id()
+            );
+            self.is_finished = true;
+            return None;
         }
 
         if let Some(link) = self.doc.get(self.curr).try_attribute::<SvgNode>(AId::Href) {

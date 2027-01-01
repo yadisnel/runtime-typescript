@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::data::Data;
+use crate::data::{Data, Work};
 
 /// With all the glyphs of `needs` in a text, the ones of `gives` may be shown.
 pub(crate) struct Rule {
@@ -41,28 +41,32 @@ pub(crate) fn reached(glyphs: impl Iterator<Item = u16>, rules: &[Rule]) -> BTre
 /// The substitutions of `GSUB`, of every feature: a style sheet may turn any of them on. Those that depend on what is
 /// around do theirs with other lookups of the same list, so they add nothing.
 pub(crate) fn substitutions(table: Data<'_>) -> Option<Vec<Rule>> {
-    let mut rules = Vec::new();
+    let (mut rules, mut work) = (Vec::new(), Work::new());
     let Some(lookups) = table.follow(8) else { return Some(rules) };
     for place in 0..lookups.index(0)? {
         let lookup = lookups.follow(2 + 2 * place)?;
         let kind = lookup.u16(0)?;
+        work.take(0)?;
         for place in 0..lookup.index(4)? {
             let part = lookup.follow(6 + 2 * place)?;
             if kind == 7 {
-                substitution(part.u16(2)?, part.from(part.long(4)?)?, &mut rules)?;
+                substitution(part.u16(2)?, part.from(part.long(4)?)?, &mut rules, &mut work)?;
             } else {
-                substitution(kind, part, &mut rules)?;
+                substitution(kind, part, &mut rules, &mut work)?;
             }
         }
     }
     Some(rules)
 }
 
-fn substitution(kind: u16, part: Data<'_>, rules: &mut Vec<Rule>) -> Option<()> {
+fn substitution(kind: u16, part: Data<'_>, rules: &mut Vec<Rule>, work: &mut Work) -> Option<()> {
+    work.take(0)?;
     if !matches!(kind, 1..=4 | 8) {
         return Some(());
     }
     let covered = coverage(part.follow(2)?)?;
+    // A rule of its own for each glyph, with its two lists.
+    work.take(size_of::<Rule>() * covered.len())?;
     let mut add = |glyph: u16, gives: Vec<u16>| rules.push(Rule { needs: vec![glyph], gives });
     match (kind, part.u16(0)?) {
         (1, 1) => {
@@ -78,12 +82,14 @@ fn substitution(kind: u16, part: Data<'_>, rules: &mut Vec<Rule>) -> Option<()> 
         (2 | 3, _) => {
             for (glyph, place) in covered.iter().zip(0..part.index(4)?) {
                 let sequence = part.follow(6 + 2 * place)?;
-                add(*glyph, sequence.list(2, sequence.index(0)?)?);
+                let given = sequence.list(2, sequence.index(0)?)?;
+                work.take(2 * given.len())?;
+                add(*glyph, given);
             }
         }
         (4, _) => {
             for (glyph, place) in covered.iter().zip(0..part.index(4)?) {
-                ligatures(*glyph, part.follow(6 + 2 * place)?, rules)?;
+                ligatures(*glyph, part.follow(6 + 2 * place)?, rules, work)?;
             }
         }
         _ => {
@@ -96,10 +102,11 @@ fn substitution(kind: u16, part: Data<'_>, rules: &mut Vec<Rule>) -> Option<()> 
     Some(())
 }
 
-fn ligatures(first: u16, set: Data<'_>, rules: &mut Vec<Rule>) -> Option<()> {
+fn ligatures(first: u16, set: Data<'_>, rules: &mut Vec<Rule>, work: &mut Work) -> Option<()> {
     for place in 0..set.index(0)? {
         let ligature = set.follow(2 + 2 * place)?;
         let mut needs = ligature.list(4, ligature.index(2)?.checked_sub(1)?)?;
+        work.take(size_of::<Rule>() + 2 * needs.len())?;
         needs.push(first);
         rules.push(Rule { needs, gives: vec![ligature.u16(0)?] });
     }

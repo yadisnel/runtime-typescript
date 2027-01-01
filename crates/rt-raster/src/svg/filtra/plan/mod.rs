@@ -111,6 +111,20 @@ pub(crate) enum Step {
 }
 
 impl Step {
+    /// How many times the step works on each pixel that it writes.
+    pub(crate) fn weight(&self) -> u64 {
+        /// What an octave of noise costs. The kernel has no more than 24 of them.
+        const OCTAVE: u64 = 16;
+        const MOST_OCTAVES: u32 = 24;
+        match self {
+            Self::ConvolveMatrix { convolution, .. } => convolution.weights.len() as u64 + 1,
+            Self::Turbulence { turbulence, .. } => u64::from(turbulence.octaves.min(MOST_OCTAVES)) * OCTAVE + 1,
+            Self::Merge { srcs, .. } => srcs.len() as u64 + 1,
+            Self::Morphology { .. } | Self::Lighting { .. } | Self::GaussianBlur { .. } => 8,
+            _ => 2,
+        }
+    }
+
     pub(crate) fn reads(&self) -> impl Iterator<Item = ImageId> {
         let (fixed, rest): ([Option<ImageId>; 2], &[ImageId]) = match self {
             Self::Flood { .. } | Self::Image { .. } => ([None, None], &[]),

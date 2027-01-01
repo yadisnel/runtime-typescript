@@ -221,6 +221,11 @@ fn pin_unsorted_f64(value: f64, mut limit0: f64, mut limit1: f64) -> f64 {
 /// segments on the sides to show where the line extended beyond the
 /// left or right sides. `intersect` does not.
 pub fn intersect(src: &[Point; 2], clip: &Rect, dst: &mut [Point; 2]) -> bool {
+    // A place in the middle of a curve with enormous coordinates can go out of the numbers.
+    if !src.iter().all(Point::is_finite) {
+        return false;
+    }
+
     let bounds =
         Rect::from_ltrb(src[0].x.min(src[1].x), src[0].y.min(src[1].y), src[0].x.max(src[1].x), src[0].y.max(src[1].y));
 

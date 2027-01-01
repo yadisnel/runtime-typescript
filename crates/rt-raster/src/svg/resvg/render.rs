@@ -2,11 +2,14 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
 use crate::svg::resvg::OptionLog;
+use crate::svg::resvg::budget::Budget;
 
-pub(crate) struct Context {
+pub(crate) struct Context<'a> {
     pub(crate) max_bbox: crate::skia::IntRect,
     /// The part of the target pixmap that contributes to the final image.
     pub(crate) needed_bbox: crate::skia::IntRect,
+    /// What may still be painted.
+    pub(crate) budget: &'a Budget,
 }
 
 pub(crate) fn render_nodes(
@@ -26,6 +29,10 @@ pub(crate) fn render_node(
     transform: crate::skia::Transform,
     pixmap: &mut crate::skia::PixmapMut,
 ) {
+    if ctx.budget.spend(1).is_none() {
+        return;
+    }
+
     match node {
         crate::svg::usvg::Node::Group(group) => {
             render_group(group, ctx, transform, pixmap);
@@ -34,7 +41,7 @@ pub(crate) fn render_node(
             crate::svg::resvg::path::render(path, crate::skia::BlendMode::SourceOver, ctx, transform, pixmap);
         }
         crate::svg::usvg::Node::Image(image) => {
-            crate::svg::resvg::image::render(image, transform, pixmap);
+            crate::svg::resvg::image::render(image, transform, pixmap, ctx.budget);
         }
         crate::svg::usvg::Node::Text(text) => {
             render_group(text.flattened(), ctx, transform, pixmap);
@@ -74,6 +81,7 @@ fn render_group(
     let layer_ctx = Context {
         max_bbox: ctx.max_bbox.to_rect().transform(inv_rest)?.round_out()?,
         needed_bbox: ctx.needed_bbox.to_rect().transform(inv_rest)?.round_out()?,
+        budget: ctx.budget,
     };
     let (layer, ibbox) = render_layer(group, &layer_ctx, inv_rest.pre_concat(transform))?;
 
@@ -143,7 +151,10 @@ fn render_layer(
     let ctx = &Context {
         max_bbox: ctx.max_bbox.translate(-ibbox.x(), -ibbox.y())?,
         needed_bbox: crate::skia::IntRect::from_xywh(0, 0, ibbox.width(), ibbox.height())?,
+        budget: ctx.budget,
     };
+
+    ctx.budget.spend_layer(ibbox.width(), ibbox.height())?;
 
     let mut sub_pixmap = crate::skia::Pixmap::new(ibbox.width(), ibbox.height())
         .log_none(|| crate::svg::log::warn!("Failed to allocate a group layer for: {:?}.", ibbox))?;
@@ -152,16 +163,16 @@ fn render_layer(
 
     if !group.filters().is_empty() {
         for filter in group.filters() {
-            crate::svg::resvg::filter::apply(filter, transform, &mut sub_pixmap);
+            crate::svg::resvg::filter::apply(filter, transform, &mut sub_pixmap, ctx.budget)?;
         }
     }
 
     if let Some(clip_path) = group.clip_path() {
-        crate::svg::resvg::clip::apply(clip_path, transform, &mut sub_pixmap);
+        crate::svg::resvg::clip::apply(clip_path, transform, &mut sub_pixmap, ctx.budget)?;
     }
 
     if let Some(mask) = group.mask() {
-        crate::svg::resvg::mask::apply(mask, ctx, transform, &mut sub_pixmap);
+        crate::svg::resvg::mask::apply(mask, ctx, transform, &mut sub_pixmap)?;
     }
 
     Some((sub_pixmap, ibbox))

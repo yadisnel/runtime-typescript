@@ -49,6 +49,13 @@ struct Part {
     starts: Vec<usize>,
 }
 
+impl Part {
+    /// The place in the text of the characters `range` of the part.
+    fn bytes(&self, range: &Range<usize>) -> Range<usize> {
+        self.starts[range.start]..self.starts[range.end]
+    }
+}
+
 /// A line of a paragraph.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Line {
@@ -72,13 +79,15 @@ pub struct Drawn<'p> {
 /// Collects the text of an element and gives it as its `white-space` says.
 pub struct Writer {
     text: String,
+    /// The characters of the last line.
+    column: usize,
     spans: Vec<(usize, TextStyle)>,
     block: TextStyle,
 }
 
 impl Writer {
     pub fn new(block: &TextStyle) -> Self {
-        Self { text: String::new(), spans: Vec::new(), block: block.clone() }
+        Self { text: String::new(), column: 0, spans: Vec::new(), block: block.clone() }
     }
 
     /// Adds `text`, which has `style`. Spaces that follow others are one, and a line does not start with them.
@@ -88,16 +97,21 @@ impl Writer {
             let is_space = matches!(c, ' ' | '\t' | '\n' | '\r');
             match c {
                 '\t' if style.space.is_kept => {
-                    let line = self.text.rsplit('\n').next().unwrap_or_default();
-                    let column = line.chars().count();
-                    self.text.extend(std::iter::repeat_n(' ', TAB - column % TAB));
+                    for _ in self.column % TAB..TAB {
+                        self.add(' ');
+                    }
                 }
                 '\r' => {}
-                c if !is_space || style.space.is_kept => self.text.push(c),
+                c if !is_space || style.space.is_kept => self.add(c),
                 _ if self.text.is_empty() || self.text.ends_with([' ', '\n']) => {}
-                _ => self.text.push(' '),
+                _ => self.add(' '),
             }
         }
+    }
+
+    fn add(&mut self, c: char) {
+        self.text.push(c);
+        self.column = if c == '\n' { 0 } else { self.column + 1 };
     }
 
     /// The paragraph, or nothing when there is no text.
@@ -160,11 +174,13 @@ impl Paragraph {
 
     fn measured(&self, fonts: &Fonts<'_>) -> Vec<f32> {
         let mut widths = vec![0.0; self.text.len() + 1];
-        for piece in &self.pieces {
-            for (run, is_right_to_left) in self.runs(piece) {
-                let style = (piece.font, &self.styles[piece.style]);
-                for glyph in fonts.glyphs((&self.text, run), style, (piece.script, is_right_to_left)) {
-                    widths[glyph.at + 1] += glyph.advance;
+        for part in &self.parts {
+            for run in part.levels.runs(0..part.starts.len() - 1) {
+                for (piece, range) in self.pieces_in(&part.bytes(&run.characters)) {
+                    let style = (piece.font, &self.styles[piece.style]);
+                    for glyph in fonts.glyphs((&self.text, range), style, (piece.script, run.is_right_to_left)) {
+                        widths[glyph.at + 1] += glyph.advance;
+                    }
                 }
             }
         }
@@ -176,17 +192,12 @@ impl Paragraph {
         widths
     }
 
-    /// The parts of `piece` that go in one direction.
-    fn runs(&self, piece: &Piece) -> Vec<(Range<usize>, bool)> {
-        let Some(part) = self.parts.iter().find(|part| part.range.contains(&piece.range.start)) else {
-            return Vec::new();
-        };
-        let runs = part
-            .levels
-            .runs(0..part.starts.len() - 1)
-            .into_iter()
-            .map(|run| (part.starts[run.characters.start]..part.starts[run.characters.end], run.is_right_to_left));
-        runs.map(|(run, way)| (shared(&run, &piece.range), way)).filter(|(run, _)| !run.is_empty()).collect()
+    /// The pieces in `range`, each with its part of it. They are in the order of the text, so only these are looked at.
+    fn pieces_in(&self, range: &Range<usize>) -> impl DoubleEndedIterator<Item = (&Piece, Range<usize>)> {
+        let start = self.pieces.partition_point(|piece| piece.range.end <= range.start);
+        let end = self.pieces.partition_point(|piece| piece.range.start < range.end).max(start);
+        let range = range.clone();
+        self.pieces[start..end].iter().map(move |piece| (piece, shared(&piece.range, &range)))
     }
 
     /// The width of a part of the text without the spaces at its end.
@@ -269,34 +280,35 @@ impl Paragraph {
 
     /// Where the graphemes of `range` that fit in `width` end: one at least, and nothing when all of them are one.
     fn cut(&self, range: Range<usize>, width: f32) -> Option<usize> {
-        let ends = self.graphemes(&range);
-        let count = ends.iter().take_while(|end| self.width(&(range.start..**end)) <= width + SLACK).count();
-        ends.get(count.max(1) - 1).copied().filter(|end| *end < range.end)
+        let fits = |end: &usize| self.width(&(range.start..*end)) <= width + SLACK;
+        let mut ends = self.graphemes(&range);
+        let first = ends.next()?;
+        let last = if fits(&first) { ends.take_while(fits).last() } else { None };
+        Some(last.unwrap_or(first)).filter(|end| *end < range.end)
     }
 
-    fn graphemes(&self, range: &Range<usize>) -> Vec<usize> {
-        let text = &self.text[range.clone()];
+    /// Where each grapheme of `range` ends. They are read one by one: a line has few of those that are left.
+    fn graphemes(&self, range: &Range<usize>) -> impl Iterator<Item = usize> {
+        let (start, text) = (range.start, &self.text[range.clone()]);
         let places = text.char_indices().map(|(at, c)| (at, u32::from(c)));
-        breaks(Granularity::Grapheme, places, text.len()).map(|end| range.start + end).collect()
+        breaks(Granularity::Grapheme, places, text.len()).map(move |end| start + end)
     }
 
     /// Leaves in `line` the graphemes that fit in `width` with an ellipsis after them.
     fn shorten(&self, line: &mut Line, width: f32, fonts: &Fonts<'_>) {
-        let own = |at: usize| self.ellipsis(at, fonts).1.iter().map(|glyph| glyph.advance).sum::<f32>();
-        let ends = self.graphemes(&line.range);
-        let fits = |end: &&usize| {
-            let kept = line.range.start..**end;
-            self.width(&kept) + own(kept.start) <= width + SLACK
-        };
+        let own: f32 = self.ellipsis(line.range.start, fonts).1.iter().map(|glyph| glyph.advance).sum();
+        let ends: Vec<usize> = self.graphemes(&line.range).collect();
+        let fits = |end: &&usize| self.width(&(line.range.start..**end)) + own <= width + SLACK;
         line.range.end = ends.iter().rev().find(fits).copied().unwrap_or(line.range.start);
         line.range.end = line.range.start + self.text[line.range.clone()].trim_end().len();
-        line.width = self.width(&line.range) + own(line.range.start);
+        line.width = self.width(&line.range) + own;
         line.has_ellipsis = true;
     }
 
     /// The piece at `at` and the glyphs of an ellipsis of its style.
     fn ellipsis(&self, at: usize, fonts: &Fonts<'_>) -> (&Piece, Vec<Glyph>) {
-        let piece = self.pieces.iter().rfind(|piece| piece.range.start <= at).unwrap_or(&self.pieces[0]);
+        let after = self.pieces.partition_point(|piece| piece.range.start <= at);
+        let piece = &self.pieces[after.saturating_sub(1)];
         let style = &self.styles[piece.style];
         let font = fonts.with(&fonts.order(style), '…').unwrap_or(piece.font);
         (piece, fonts.glyphs((ELLIPSIS, 0..ELLIPSIS.len()), (font, style), (*b"Zyyy", false)))
@@ -312,15 +324,15 @@ impl Paragraph {
                 LineHeight::Times(times) => style.size * times,
                 LineHeight::Px(height) => height,
             };
-            // What the line has over the letters goes half above them, in whole pixels as browsers have it, and the rest
-            // below.
+            // What the line has over the letters goes half above them, in whole pixels as browsers have it, and the
+            // rest below.
             let free = height - up - down;
             let above = (free / 2.0).floor();
             most = [most[0].max(up + above), most[1].max(down + free - above)];
         };
         let first = |style: &TextStyle| fonts.order(style).first().copied();
         let mut is_empty = true;
-        for piece in self.pieces.iter().filter(|piece| !shared(&piece.range, &line.range).is_empty()) {
+        for (piece, _) in self.pieces_in(&line.range) {
             is_empty = false;
             let style = &self.styles[piece.style];
             let is_normal = style.line_height == LineHeight::Normal;
@@ -390,10 +402,7 @@ impl Paragraph {
         // The spaces at the end of a line are out of its width.
         let end = line.range.start + self.text[line.range.clone()].trim_end_matches(' ').len();
         for run in part.levels.runs(place(line.range.start)..place(end)) {
-            let range = part.starts[run.characters.start]..part.starts[run.characters.end];
-            let mut pieces: Vec<(&Piece, Range<usize>)> =
-                self.pieces.iter().map(|piece| (piece, shared(&piece.range, &range))).collect();
-            pieces.retain(|(_, range)| !range.is_empty());
+            let mut pieces: Vec<(&Piece, Range<usize>)> = self.pieces_in(&part.bytes(&run.characters)).collect();
             if run.is_right_to_left {
                 pieces.reverse();
             }

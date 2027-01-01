@@ -16,9 +16,11 @@ mod switch;
 mod text;
 mod units;
 mod use_node;
+mod work;
 
 pub use image::{ImageHrefDataResolverFn, ImageHrefResolver, ImageHrefStringResolverFn};
 pub use options::{DEFAULT_MAX_DEPTH, Options, Resolvers};
+pub use work::Work;
 
 /// List of all errors.
 #[derive(Debug)]
@@ -32,10 +34,10 @@ pub enum Error {
     /// Compressed SVG must use the GZip algorithm.
     MalformedGZip,
 
-    /// We do not allow SVGZ data that decompresses to more than 1 GiB for security reasons.
+    /// We do not allow SVGZ data that decompresses to more text than a drawing may have.
     SvgzDecompressionLimitReached,
 
-    /// We do not allow SVG with more than 1_000_000 elements for security reasons.
+    /// We do not allow SVG that asks for more [`Work`] than that of 1_000_000 elements.
     ElementsLimitReached,
 
     /// SVG doesn't have a valid size.
@@ -104,21 +106,28 @@ impl crate::svg::usvg::Tree {
     ///
     /// Can contain an SVG string or a gzip compressed data.
     pub fn from_data(data: &[u8], opt: &Options, resolvers: &Resolvers) -> Result<Self, Error> {
+        with_own_work(opt, |opt| Self::data_within(data, opt, resolvers))
+    }
+
+    /// The tree of `data` with the work that `opt` still has.
+    fn data_within(data: &[u8], opt: &Options, resolvers: &Resolvers) -> Result<Self, Error> {
         if data.starts_with(&[0x1f, 0x8b]) {
-            {
-                let data = decompress_svgz(data)?;
-                let text = std::str::from_utf8(&data).map_err(|_| Error::NotAnUtf8Str)?;
-                Self::from_str(text, opt, resolvers)
-            }
+            let data = decompress_svgz_with_limit(data, opt.work.bytes_left()).inspect_err(|error| {
+                if matches!(error, Error::SvgzDecompressionLimitReached) {
+                    opt.work.end();
+                }
+            })?;
+            let text = std::str::from_utf8(&data).map_err(|_| Error::NotAnUtf8Str)?;
+            Self::text_within(text, opt, resolvers)
         } else {
             let text = std::str::from_utf8(data).map_err(|_| Error::NotAnUtf8Str)?;
-            Self::from_str(text, opt, resolvers)
+            Self::text_within(text, opt, resolvers)
         }
     }
 
     /// Similar to the `from_data` method, except that it ignores all `image` elements linking to
     /// external files, as required by the SVG specification when SVG files are loaded
-    /// for `<image href="..." />` tags.
+    /// for `<image href="..." />` tags. The tree takes its work from that of `opt`.
     pub fn from_data_nested(data: &[u8], opt: &Options, resolvers: &Resolvers) -> Result<Self, Error> {
         let nested_opt = Options {
             resources_dir: None,
@@ -130,6 +139,7 @@ impl crate::svg::usvg::Tree {
             image_rendering: opt.image_rendering,
             default_size: opt.default_size,
             max_depth: opt.max_depth,
+            work: opt.work.inside().ok_or(Error::ElementsLimitReached)?,
             ..Options::default()
         };
         let resolve_data = &resolvers.image_href.resolve_data;
@@ -141,19 +151,29 @@ impl crate::svg::usvg::Tree {
             },
         };
 
-        Self::from_data(data, &nested_opt, &nested_resolvers)
+        Self::data_within(data, &nested_opt, &nested_resolvers)
     }
 
     /// Parses `Tree` from an SVG string.
     pub fn from_str(text: &str, opt: &Options, resolvers: &Resolvers) -> Result<Self, Error> {
-        let xml_opt = crate::svg::roxmltree::ParsingOptions { allow_dtd: true, ..Default::default() };
+        with_own_work(opt, |opt| Self::text_within(text, opt, resolvers))
+    }
+
+    /// The tree of `text` with the work that `opt` still has.
+    fn text_within(text: &str, opt: &Options, resolvers: &Resolvers) -> Result<Self, Error> {
+        opt.work.spend(Work::of_bytes(text.len()))?;
+        let xml_opt = crate::svg::roxmltree::ParsingOptions {
+            allow_dtd: true,
+            nodes_limit: MOST_XML_NODES,
+            ..Default::default()
+        };
 
         // The XML document is no longer needed once `svgtree` is built, so drop it
         // before the conversion to lower the peak memory usage.
         let doc = {
             let xml =
                 crate::svg::roxmltree::Document::parse_with_options(text, xml_opt).map_err(Error::ParsingFailed)?;
-            svgtree::Document::parse_tree(&xml, opt.style_sheet.as_deref(), opt.max_depth)?
+            svgtree::Document::parse_tree(&xml, opt.style_sheet.as_deref(), opt.max_depth, &opt.work)?
         };
 
         self::converter::convert_doc(&doc, opt, resolvers)
@@ -165,19 +185,27 @@ impl crate::svg::usvg::Tree {
         opt: &Options,
         resolvers: &Resolvers,
     ) -> Result<Self, Error> {
-        let doc = svgtree::Document::parse_tree(doc, opt.style_sheet.as_deref(), opt.max_depth)?;
-        self::converter::convert_doc(&doc, opt, resolvers)
+        with_own_work(opt, |opt| {
+            let doc = svgtree::Document::parse_tree(doc, opt.style_sheet.as_deref(), opt.max_depth, &opt.work)?;
+            self::converter::convert_doc(&doc, opt, resolvers)
+        })
     }
 }
 
-// TODO: The limit applies to each decompression separately. A nested SVGZ image in a `data:` URL
-// gets its own limit while its parent's decompressed data is still alive, so the total can grow
-// with the nesting depth. A budget shared by the whole document would bound it.
-const SVGZ_DECOMPRESSION_LIMIT: u64 = 1024 * 1024 * 1024;
+/// The most nodes of the XML of a drawing: elements, texts and comments.
+const MOST_XML_NODES: u32 = 2_000_000;
 
-/// Decompresses an SVGZ file.
+/// Reads a drawing that is in no other. It has all that it asks for, or it is an error: an image inside that had no
+/// work left would be missing.
+fn with_own_work<T>(opt: &Options, read: impl FnOnce(&Options) -> Result<T, Error>) -> Result<T, Error> {
+    let opt = Options { work: Work::new(), ..opt.clone() };
+    let drawing = read(&opt)?;
+    if opt.work.is_spent() { Err(Error::ElementsLimitReached) } else { Ok(drawing) }
+}
+
+/// Decompresses an SVGZ file, with as much text as a drawing may have.
 pub fn decompress_svgz(data: &[u8]) -> Result<Vec<u8>, Error> {
-    decompress_svgz_with_limit(data, SVGZ_DECOMPRESSION_LIMIT)
+    decompress_svgz_with_limit(data, Work::new().bytes_left())
 }
 
 fn decompress_svgz_with_limit(data: &[u8], limit: u64) -> Result<Vec<u8>, Error> {

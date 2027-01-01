@@ -132,18 +132,16 @@ pub fn fill_path_impl(
         ..LineEdge::default()
     }));
 
+    // The clip goes before the shift, which would take the bits of a far row and leave a near one.
+    if !path_contained_in_clip {
+        start_y = start_y.max(clip_rect.y() as i32);
+        stop_y = stop_y.min(clip_rect.bottom() as i32);
+    }
+    if start_y >= stop_y {
+        return;
+    }
     start_y <<= shift_edges_up;
     stop_y <<= shift_edges_up;
-
-    let top = shifted_clip.shifted().y() as i32;
-    if !path_contained_in_clip && start_y < top {
-        start_y = top;
-    }
-
-    let bottom = shifted_clip.shifted().bottom() as i32;
-    if !path_contained_in_clip && stop_y > bottom {
-        stop_y = bottom;
-    }
 
     let start_y = match u32::try_from(start_y) {
         Ok(v) => v,
@@ -170,17 +168,24 @@ fn walk_edges(
 ) {
     let mut curr_y = start_y;
     let winding_mask = if fill_rule == FillRule::EvenOdd { 1 } else { -1 };
+    let mut active = Vec::new();
+    let mut row_edges = 0;
 
     loop {
         let mut w = 0i32;
         let mut left = 0u32;
         let mut prev_x = edges[0].x;
+        let mut steps_left = LEAST_STEPS + STEPS_PER_EDGE * row_edges;
+        row_edges = 0;
 
         let mut curr_idx = edges[0].next.unwrap() as usize;
         while edges[curr_idx].first_y <= curr_y as i32 {
             debug_assert!(edges[curr_idx].last_y >= curr_y as i32);
 
-            let x = fdot16::round_to_i32(edges[curr_idx].x) as u32; // TODO: check
+            // The steps of a curve can leave the clip by a rounding.
+            row_edges += 1;
+            let x = fdot16::round_to_i32(edges[curr_idx].x).max(0) as u32;
+            let x = x.min(right_clip);
 
             if (w & winding_mask) == 0 {
                 // we're starting interval
@@ -191,7 +196,7 @@ fn walk_edges(
 
             if (w & winding_mask) == 0 {
                 // we finished an interval
-                if let Some(width) = LengthU32::new(x - left) {
+                if let Some(width) = x.checked_sub(left).and_then(LengthU32::new) {
                     blitter.blit_h(left, curr_y, width);
                 }
             }
@@ -211,7 +216,7 @@ fn walk_edges(
 
                             if new_x < prev_x {
                                 // ripple current edge backwards until it is x-sorted
-                                backward_insert_edge_based_on_x(curr_idx, edges);
+                                backward_insert_edge_based_on_x(curr_idx, &mut steps_left, edges);
                             } else {
                                 prev_x = new_x;
                             }
@@ -227,7 +232,7 @@ fn walk_edges(
 
                             if new_x < prev_x {
                                 // ripple current edge backwards until it is x-sorted
-                                backward_insert_edge_based_on_x(curr_idx, edges);
+                                backward_insert_edge_based_on_x(curr_idx, &mut steps_left, edges);
                             } else {
                                 prev_x = new_x;
                             }
@@ -243,7 +248,7 @@ fn walk_edges(
 
                 if new_x < prev_x {
                     // ripple current edge backwards until it is x-sorted
-                    backward_insert_edge_based_on_x(curr_idx, edges);
+                    backward_insert_edge_based_on_x(curr_idx, &mut steps_left, edges);
                 } else {
                     prev_x = new_x;
                 }
@@ -264,6 +269,10 @@ fn walk_edges(
             break;
         }
 
+        if steps_left == 0 {
+            sort_active_edges(curr_idx, &mut active, edges);
+        }
+
         // now current edge points to the first edge with a Yint larger than curr_y
         insert_new_edges(curr_idx, curr_y as i32, edges);
     }
@@ -277,11 +286,41 @@ fn remove_edge(curr_idx: usize, edges: &mut [Edge]) {
     edges[next as usize].prev = Some(prev);
 }
 
-fn backward_insert_edge_based_on_x(curr_idx: usize, edges: &mut [Edge]) {
+/// The edges that those of a row may go over to their places, with those of the row before. With more, the whole row is
+/// sorted at its end: thousands of edges that cross in a few rows would go over each other one by one.
+const LEAST_STEPS: usize = 1024;
+const STEPS_PER_EDGE: usize = 16;
+
+/// Puts in order by `x` the edges before `end_idx`. Those with the same `x` keep their order.
+fn sort_active_edges(end_idx: usize, active: &mut Vec<(FDot16, u32)>, edges: &mut [Edge]) {
+    active.clear();
+    let mut idx = edges[0].next.unwrap();
+    while idx as usize != end_idx {
+        active.push((edges[idx as usize].x, idx));
+        idx = edges[idx as usize].next.unwrap();
+    }
+    active.sort_by_key(|&(x, _)| x);
+
+    let mut prev = 0;
+    for &(_, idx) in active.iter() {
+        edges[prev as usize].next = Some(idx);
+        edges[idx as usize].prev = Some(prev);
+        prev = idx;
+    }
+    edges[prev as usize].next = Some(end_idx as u32);
+    edges[end_idx].prev = Some(prev);
+}
+
+/// Without steps left, the edge stays after its place.
+fn backward_insert_edge_based_on_x(curr_idx: usize, steps_left: &mut usize, edges: &mut [Edge]) {
     let x = edges[curr_idx].x;
     let mut prev_idx = edges[curr_idx].prev.unwrap() as usize;
     while prev_idx != 0 {
         if edges[prev_idx].x > x {
+            *steps_left = steps_left.saturating_sub(1);
+            if *steps_left == 0 {
+                return;
+            }
             prev_idx = edges[prev_idx].prev.unwrap() as usize;
         } else {
             break;

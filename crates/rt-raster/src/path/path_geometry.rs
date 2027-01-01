@@ -227,8 +227,8 @@ pub(crate) fn find_quad_max_curvature(src: &[Point; 3]) -> NormalizedF32 {
         return NormalizedF32::ONE;
     }
 
-    let t = numer / denom;
-    NormalizedF32::new(t).unwrap()
+    // The sums of enormous coordinates are not numbers, and neither is their quotient.
+    NormalizedF32::new(numer / denom).unwrap_or(NormalizedF32::ZERO)
 }
 
 pub(crate) fn eval_quad_at(src: &[Point; 3], t: NormalizedF32) -> Point {

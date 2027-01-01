@@ -120,6 +120,15 @@ const QUAD_RECURSIVE_LIMIT: usize = 3;
 // largest seen for normal quads: 11
 const RECURSIVE_LIMITS: [i32; 4] = [5 * 3, 26 * 3, 11 * 3, 11 * 3]; // 3x limits seen in practice
 
+// The parts that a side of a curve is tried in before they have a least length, twice as many as the curves that come
+// out of it. One that takes a million pixels needs some three hundred, and a cusp some more; without an end, a drawing
+// scaled to 1e30 would ask for millions.
+const FREE_PARTS: u32 = 1024;
+// How many times a curve is divided in two after those: a part is then one of 4096, and as good as a line.
+const LEAST_PART: i32 = 12;
+// The parts of a whole path, which may have a million dashes.
+const MOST_PARTS_OF_PATH: u32 = 1 << 20;
+
 type CapProc = fn(pivot: Point, normal: Point, stop: Point, other_path: Option<&PathBuilder>, path: &mut PathBuilder);
 
 type JoinProc = fn(
@@ -211,6 +220,8 @@ pub struct PathStroker {
     stroke_type: StrokeType,
 
     recursion_depth: i32, // track stack depth to abort if numerics run amok
+    parts: u32,           // those of this side of the curve
+    parts_of_path: u32,
     found_tangents: bool, // do less work until tangents meet (cubic)
     join_completed: bool, // previous join was not degenerate
 }
@@ -254,6 +265,8 @@ impl PathStroker {
             stroke_type: StrokeType::Outer,
 
             recursion_depth: 0,
+            parts: 0,
+            parts_of_path: 0,
             found_tangents: false,
             join_completed: false,
         }
@@ -358,6 +371,7 @@ impl PathStroker {
         self.stroke_type = StrokeType::Outer;
 
         self.recursion_depth = 0;
+        self.parts_of_path = 0;
         self.found_tangents = false;
         self.join_completed = false;
 
@@ -609,6 +623,11 @@ impl PathStroker {
 
         if !quad_points.quad[2].x.is_finite() || !quad_points.quad[2].x.is_finite() {
             return false; // just abort if projected quad isn't representable
+        }
+
+        if self.is_least_part() {
+            self.add_degenerate_line(quad_points);
+            return true;
         }
 
         self.recursion_depth += 1;
@@ -890,7 +909,17 @@ impl PathStroker {
     ) {
         self.stroke_type = stroke_type;
         self.found_tangents = false;
+        self.parts = 0;
         quad_points.init(start, end);
+    }
+
+    /// Counts a part of a curve, and says whether it is not to be divided. A line goes then to its end: a side that
+    /// is left half way would be filled as far as the other one.
+    fn is_least_part(&mut self) -> bool {
+        self.parts += 1;
+        self.parts_of_path += 1;
+        let is_short = self.parts > FREE_PARTS && self.recursion_depth >= LEAST_PART;
+        is_short || self.parts_of_path > MOST_PARTS_OF_PATH
     }
 
     fn quad_stroke(&mut self, quad: &[Point; 3], quad_points: &mut QuadConstruct) -> bool {
@@ -904,6 +933,11 @@ impl PathStroker {
         }
 
         if result_type == ResultType::Degenerate {
+            self.add_degenerate_line(quad_points);
+            return true;
+        }
+
+        if self.is_least_part() {
             self.add_degenerate_line(quad_points);
             return true;
         }

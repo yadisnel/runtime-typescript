@@ -31,6 +31,7 @@ pub(crate) fn fill_path(
     pixmap: &mut crate::skia::PixmapMut,
 ) -> Option<()> {
     let fill = path.fill()?;
+    ctx.budget.spend_path(path, None, transform, (pixmap.width(), pixmap.height()))?;
 
     // Horizontal and vertical lines cannot be filled. Skip.
     if path.data().bounds().width() == 0.0 || path.data().bounds().height() == 0.0 {
@@ -82,6 +83,7 @@ fn stroke_path(
     pixmap: &mut crate::skia::PixmapMut,
 ) -> Option<()> {
     let stroke = path.stroke()?;
+    ctx.budget.spend_path(path, Some(stroke), transform, (pixmap.width(), pixmap.height()))?;
     let pattern_pixmap;
     let mut paint = crate::skia::Paint::default();
     match stroke.paint() {
@@ -254,6 +256,7 @@ fn render_pattern_pixmap(
     let rect = pattern.rect();
     let img_size =
         crate::skia::IntSize::from_wh((rect.width() * sx).round() as u32, (rect.height() * sy).round() as u32)?;
+    ctx.budget.spend_layer(img_size.width(), img_size.height())?;
     let mut pixmap = crate::skia::Pixmap::new(img_size.width(), img_size.height())?;
 
     let sx = img_size.width() as f32 / rect.width();
@@ -262,6 +265,7 @@ fn render_pattern_pixmap(
     let ctx = Context {
         max_bbox: ctx.max_bbox,
         needed_bbox: crate::skia::IntRect::from_xywh(0, 0, pixmap.width(), pixmap.height())?,
+        budget: ctx.budget,
     };
     crate::svg::resvg::render::render_nodes(pattern.root(), &ctx, transform, &mut pixmap.as_mut());
 

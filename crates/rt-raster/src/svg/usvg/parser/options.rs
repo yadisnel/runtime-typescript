@@ -1,7 +1,7 @@
 // Copyright 2018 the Resvg Authors
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-use crate::svg::usvg::{ImageHrefResolver, ImageRendering, ShapeRendering, Size, TextRendering};
+use crate::svg::usvg::{ImageHrefResolver, ImageRendering, ShapeRendering, Size, TextRendering, Work};
 
 /// The default nesting limit when parsing.
 pub const DEFAULT_MAX_DEPTH: u32 = 1024;
@@ -78,9 +78,12 @@ pub struct Options {
     /// certain attributes.
     pub style_sheet: Option<String>,
 
-    /// The maximum nesting allowed while parsing. If this limit is exceeded,
-    /// the parser will return an error.
+    /// The maximum nesting allowed while parsing, with the masks, the patterns and the other elements that
+    /// each one refers to. If this limit is exceeded, the parser will return an error.
     pub max_depth: u32,
+
+    /// The work that is left for the drawings inside this one. A drawing that is in no other starts with its own.
+    pub work: Work,
 }
 
 impl Default for Options {
@@ -98,6 +101,7 @@ impl Default for Options {
             default_size: Size::from_wh(100.0, 100.0).unwrap(),
             style_sheet: None,
             max_depth: DEFAULT_MAX_DEPTH,
+            work: Work::new(),
         }
     }
 }

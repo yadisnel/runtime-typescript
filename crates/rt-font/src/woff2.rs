@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use crate::FontError;
-use crate::data::{Data, long, pad, put16, put32};
+use crate::data::{Data, Work, long, pad, put16, put32};
 use crate::sfnt::{Font, Tag, is_flavor};
 use crate::woff2_glyf::{self, Outlines};
 
@@ -20,8 +20,6 @@ const KNOWN: [&[u8; 4]; 63] = [
 ];
 /// The number of a table that has its name written.
 const NAMED: u8 = 63;
-/// The most bytes of the tables of a font: more is a file made to fill the memory.
-const MOST: usize = 256 << 20;
 const QUALITY: u8 = 11;
 /// 2 to this power is over the size of the fonts of the web.
 const WINDOW_BITS: u8 = 22;
@@ -43,7 +41,7 @@ fn parts(data: Data<'_>) -> Option<Font> {
     let (entries, at) = directory(data)?;
     let total = entries.iter().try_fold(0_usize, |total, entry| total.checked_add(entry.length))?;
     let wholes = entries.iter().try_fold(0_usize, |total, entry| total.checked_add(entry.whole))?;
-    if total.max(wholes) > MOST {
+    if total.max(wholes) > Work::MOST {
         return None;
     }
     let stream = rt_brotli::decompress(data.bytes(at, data.long(20)?)?, u64::try_from(total).ok()?).ok()?;

@@ -8,11 +8,13 @@ pub(crate) fn apply(
     ctx: &Context,
     transform: crate::skia::Transform,
     pixmap: &mut crate::skia::Pixmap,
-) {
+) -> Option<()> {
     if mask.root().children().is_empty() {
         pixmap.fill(crate::skia::Color::TRANSPARENT);
-        return;
+        return Some(());
     }
+
+    ctx.budget.spend_layer(pixmap.width(), pixmap.height())?;
 
     let mut mask_pixmap = crate::skia::Pixmap::new(pixmap.width(), pixmap.height()).unwrap();
 
@@ -33,7 +35,7 @@ pub(crate) fn apply(
     }
 
     if let Some(mask) = mask.mask() {
-        self::apply(mask, ctx, transform, pixmap);
+        self::apply(mask, ctx, transform, pixmap)?;
     }
 
     let mask_type = match mask.kind() {
@@ -49,6 +51,7 @@ pub(crate) fn apply(
 
     let mask = crate::skia::Mask::from_pixmap(mask_pixmap.as_ref(), mask_type);
     pixmap.apply_mask(&mask);
+    Some(())
 }
 
 fn into_linear_rgb(data: &mut [u8]) {

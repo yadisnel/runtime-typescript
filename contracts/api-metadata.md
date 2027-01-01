@@ -138,6 +138,11 @@ the list work as in CSS; any other one, and any other value, is an error with th
   `border-color`, `border-radius` and its corners, `background`, `background-color` and `background-image` with
   `linear-gradient` and `radial-gradient`.
 - Images: `object-fit` (`fill`, `contain`, `cover`). The files are PNG, JPEG, WebP, GIF or SVG.
+- An SVG may come from anybody, so what it asks for has an end, and one that goes over it is a `TypeError`. To read it, it
+  has the work of 1,000,000 elements: an element counts each time that it is used, 16 bytes of text count as another, and
+  a letter with a position of its own, as some thirty. There are at most 128 elements one inside another, with the masks
+  and patterns that each one uses. To paint it, it may go over each pixel of the picture 256 times and over 67,108,864
+  pixels more, and 1,140,850,688 at most. The SVG files inside another are drawn up to four levels.
 - Text: `color`, `font-family`, `font-size`, `font-weight`, `font-style`, `line-height`, `letter-spacing`, `text-align` (`start`,
   `end`, `left`, `center`, `right`), `text-transform`, `text-decoration` (`none`, `underline`, `line-through`),
   `white-space` (`normal`, `nowrap`, `pre`, `pre-wrap`), `text-overflow` (`clip`, `ellipsis`), `line-clamp` and

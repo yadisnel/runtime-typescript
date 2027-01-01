@@ -1,12 +1,12 @@
 //! How the numbers of a font change along its axes, without the ones of the glyphs that are not kept.
 //!
-//! A store has groups of rows, and each number that varies has the place of its row. The rows that nobody uses turn into
-//! zeros, so every place is the same as before.
+//! A store has groups of rows, and each number that varies has the place of its row. The rows that nobody uses turn
+//! into zeros, so every place is the same as before.
 
 use std::collections::BTreeSet;
 use std::ops::Range;
 
-use crate::data::Data;
+use crate::data::{Data, Work};
 use crate::layout::Rows;
 
 /// Where `HVAR` and `VVAR` say the store and the places of what varies in each glyph: the widths, the sides and, in
@@ -20,6 +20,7 @@ const LONG_ROWS: u16 = 0x8000;
 
 /// The rows of the store at `store` that `rows` does not have, as zeros.
 fn without_rows(table: Data<'_>, out: &mut [u8], store: usize, rows: &Rows) -> Option<()> {
+    let mut work = Work::new();
     for group in 0..table.u16(store + 6)? {
         let offset = table.long(store + 8 + 4 * usize::from(group))?;
         if offset == 0 {
@@ -31,6 +32,7 @@ fn without_rows(table: Data<'_>, out: &mut [u8], store: usize, rows: &Rows) -> O
         // The first numbers of a row have twice the bytes of the others.
         let size = (regions + words) * if is_long { 2 } else { 1 };
         let first = at + 6 + 2 * regions;
+        work.take((1 + size) * usize::from(count))?;
         for row in (0..count).filter(|row| !rows.contains(&(group, *row))) {
             let from = first + size * usize::from(row);
             out.get_mut(from..from + size)?.fill(0);
@@ -82,12 +84,14 @@ pub(crate) fn definitions(table: Data<'_>, rows: &Rows) -> Option<Vec<u8>> {
     if table.u32(0)? < 0x0001_0003 || table.long(STORE_OF_GLYPHS)? == 0 {
         return Some(out);
     }
-    let mut rows = rows.clone();
+    let (mut rows, mut work) = (rows.clone(), Work::new());
     let carets = table.index(CARETS)?;
     if carets != 0 {
         for place in 0..table.index(carets + 2)? {
             let ligature = carets + table.index(carets + 4 + 2 * place)?;
+            work.take(0)?;
             for place in 0..table.index(ligature)? {
+                work.take(0)?;
                 let caret = ligature + table.index(ligature + 2 + 2 * place)?;
                 if table.u16(caret)? == 3 {
                     let own = caret + table.index(caret + 4)?;

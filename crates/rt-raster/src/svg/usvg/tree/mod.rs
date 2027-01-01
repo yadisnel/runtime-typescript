@@ -1445,9 +1445,16 @@ impl Path {
         // According to the spec, dash should not be accounted during bbox calculation.
         stroke.dash = None;
 
-        // TODO: avoid for round and bevel caps
+        // The outline of a stroke this long or wide has hundreds of curves for each one of the path. Its box only says
+        // how large a layer is, which may be larger than what it has.
+        const LONGEST_EXACT: f32 = 10_000.0;
+        let bounds = path.bounds();
+        if bounds.width().max(bounds.height()).max(stroke.width) > LONGEST_EXACT {
+            let corner = stroke.miter_limit.max(std::f32::consts::SQRT_2);
+            let around = (stroke.width / 2.0 * corner).min(f32::MAX / 8.0);
+            return bounds.outset(around, around);
+        }
 
-        // Expensive, but there is not much we can do about it.
         if let Some(stroked_path) = path.stroke(&stroke, 1.0) {
             return stroked_path.compute_tight_bounds();
         }

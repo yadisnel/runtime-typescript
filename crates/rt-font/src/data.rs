@@ -1,5 +1,26 @@
 //! The numbers of a font, with their highest byte first. Nothing is read past the end of a table.
 
+/// How much of a table may still be read. The parts of a table are where its offsets say, and many offsets may lead to
+/// the same bytes: without an end, a small file asks for work that never finishes.
+pub(crate) struct Work(usize);
+
+impl Work {
+    /// 256 MiB, as the tables of a WOFF2: the largest fonts, with every character of Chinese, have some 30.
+    pub const MOST: usize = 256 << 20;
+    /// What a part costs besides its bytes.
+    const PART: usize = 16;
+
+    pub const fn new() -> Self {
+        Self(Self::MOST)
+    }
+
+    /// Counts a part of `length` bytes; nothing once there is no more.
+    pub fn take(&mut self, length: usize) -> Option<()> {
+        self.0 = self.0.checked_sub(length.checked_add(Self::PART)?)?;
+        Some(())
+    }
+}
+
 /// Bytes that are read by their place.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Data<'a>(pub &'a [u8]);

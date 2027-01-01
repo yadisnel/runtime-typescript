@@ -440,6 +440,7 @@ impl<'input> TagNameSpan<'input> {
 /// Limits:
 /// - Entities depth is 10.
 /// - Maximum number of entity references per entity reference is 255.
+/// - All the references of a document together give 16 MiB.
 ///
 /// Basically, if a text or an attribute has an entity reference and this reference
 /// has more than 10 nested references - this is an error.
@@ -470,9 +471,14 @@ struct LoopDetector {
     depth: u8,
     /// Number of references resolved by the root reference.
     references: u8,
+    /// Number of bytes that the references of the document have given.
+    given: usize,
 }
 
 impl LoopDetector {
+    /// A text that is referenced again and again takes the memory of each reference.
+    const MOST_GIVEN: usize = 16 << 20;
+
     #[inline]
     fn inc_depth(&mut self, stream: &Stream) -> Result<()> {
         if self.depth < 10 {
@@ -496,7 +502,13 @@ impl LoopDetector {
     }
 
     #[inline]
-    fn inc_references(&mut self, stream: &Stream) -> Result<()> {
+    fn inc_references(&mut self, stream: &Stream, length: usize, entities: usize) -> Result<()> {
+        // The entity is looked for among all of them.
+        self.given = self.given.saturating_add(length.max(entities));
+        if self.given > Self::MOST_GIVEN {
+            return Err(Error::EntityReferenceLoop(stream.gen_text_pos()));
+        }
+
         if self.depth == 0 {
             // Allow infinite amount of references at zero depth.
             Ok(())
@@ -806,7 +818,7 @@ fn process_element<'input>(
         }
     }
 
-    let namespaces = ctx.resolve_namespaces();
+    let namespaces = ctx.resolve_namespaces()?;
     ctx.namespace_start_idx = ctx.doc.namespaces.tree_order.len();
 
     let attributes = resolve_attributes(namespaces, ctx)?;
@@ -875,11 +887,15 @@ fn process_element<'input>(
 }
 
 impl Context<'_> {
-    fn resolve_namespaces(&mut self) -> ShortRange {
+    fn resolve_namespaces(&mut self) -> Result<ShortRange> {
         if let NodeKind::Element { ref namespaces, .. } = self.doc.nodes[self.parent_id.get_usize()].kind {
             let parent_ns = *namespaces;
             if self.namespace_start_idx == self.doc.namespaces.tree_order.len() {
-                return parent_ns;
+                return Ok(parent_ns);
+            }
+            // Each element that declares a namespace has a list with those of its parent.
+            if self.doc.namespaces.tree_order.len() + parent_ns.to_urange().len() > MOST_LISTED_NAMESPACES {
+                return Err(Error::NamespacesLimitReached);
             }
 
             // An inherited binding is shadowed only by the element's own
@@ -895,9 +911,14 @@ impl Context<'_> {
             }
         }
 
-        (self.namespace_start_idx..self.doc.namespaces.tree_order.len()).into()
+        Ok((self.namespace_start_idx..self.doc.namespaces.tree_order.len()).into())
     }
 }
+
+/// The most attributes of an element: SVG defines fewer than 300.
+const MOST_ATTRIBUTES: usize = 4096;
+/// The most namespaces in the lists of all the elements.
+const MOST_LISTED_NAMESPACES: usize = 1 << 24;
 
 fn resolve_attributes(namespaces: ShortRange, ctx: &mut Context) -> Result<ShortRange> {
     if ctx.current_attributes.is_empty() {
@@ -905,9 +926,9 @@ fn resolve_attributes(namespaces: ShortRange, ctx: &mut Context) -> Result<Short
     }
 
     // Duplicate-attribute checks are O(n²) in the current element's
-    // attributes. Cap one element at u16::MAX so a huge attribute list
+    // attributes. Cap one element so a huge attribute list
     // cannot turn into a parse DoS. The document-wide list still uses u32.
-    if ctx.current_attributes.len() > u16::MAX as usize
+    if ctx.current_attributes.len() > MOST_ATTRIBUTES
         || ctx.doc.attributes.len() + ctx.current_attributes.len() >= u32::MAX as usize
     {
         return Err(Error::AttributesLimitReached);
@@ -992,7 +1013,7 @@ fn process_text<'input>(text: &'input str, range: Range<usize>, ctx: &mut Contex
                     ctx.append_text(Cow::Owned(text_buffer.finish()), range.clone())?;
                 }
 
-                ctx.loop_detector.inc_references(&stream)?;
+                ctx.loop_detector.inc_references(&stream, fragment.range().len(), ctx.entities.len())?;
                 ctx.loop_detector.inc_depth(&stream)?;
 
                 let text = if fragment.range().start == 0 { fragment.as_str() } else { ctx.doc.text };
@@ -1130,7 +1151,7 @@ fn _normalize_attribute(text: StrSpan, buffer: &mut TextBuffer, ctx: &mut Contex
             }
             Some(Reference::Entity(name)) => match ctx.entities.iter().find(|e| e.name == name) {
                 Some(entity) => {
-                    ctx.loop_detector.inc_references(&stream)?;
+                    ctx.loop_detector.inc_references(&stream, entity.value.range().len(), ctx.entities.len())?;
                     ctx.loop_detector.inc_depth(&stream)?;
                     _normalize_attribute(entity.value, buffer, ctx)?;
                     ctx.loop_detector.dec_depth();

@@ -3,14 +3,15 @@
 use std::collections::BTreeSet;
 
 use crate::closure::Rule;
-use crate::data::Data;
+use crate::data::{Data, Work};
 
 pub(crate) fn layers(table: Data<'_>) -> Option<Vec<Rule>> {
-    let mut rules = Vec::new();
+    let (mut rules, mut work) = (Vec::new(), Work::new());
     let (bases, layers) = (table.long(4)?, table.long(8)?);
     for place in 0..table.index(2)? {
         let at = bases + 6 * place;
         let (first, count) = (table.index(at + 2)?, table.index(at + 4)?);
+        work.take(4 * count)?;
         let gives = (first..first + count).map(|layer| table.u16(layers + 4 * layer)).collect::<Option<_>>()?;
         rules.push(Rule { needs: vec![table.u16(at)?], gives });
     }
@@ -22,7 +23,7 @@ pub(crate) fn layers(table: Data<'_>) -> Option<Vec<Rule>> {
         for place in 0..table.long(list)? {
             let at = list + 4 + 6 * place;
             let mut paints = Paints { table, seen: BTreeSet::new(), gives: Vec::new() };
-            paints.visit(list + table.long(at + 2)?)?;
+            paints.visit(list + table.long(at + 2)?, &mut work)?;
             rules.push(Rule { needs: vec![table.u16(at)?], gives: paints.gives });
         }
     }
@@ -37,9 +38,10 @@ struct Paints<'a> {
 }
 
 impl Paints<'_> {
-    fn visit(&mut self, first: usize) -> Option<()> {
+    fn visit(&mut self, first: usize, work: &mut Work) -> Option<()> {
         let mut waiting = vec![first];
         while let Some(at) = waiting.pop() {
+            work.take(0)?;
             if !self.seen.insert(at) {
                 continue;
             }

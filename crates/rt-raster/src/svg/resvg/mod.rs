@@ -12,6 +12,7 @@
 #![allow(clippy::upper_case_acronyms)]
 #![allow(clippy::wrong_self_convention)]
 
+mod budget;
 mod clip;
 mod filter;
 mod geom;
@@ -26,12 +27,31 @@ mod render;
 /// Can be used to position SVG inside the `pixmap`.
 ///
 /// The produced content is in the sRGB color space.
-pub fn render(tree: &crate::svg::usvg::Tree, transform: crate::skia::Transform, pixmap: &mut crate::skia::PixmapMut) {
+///
+/// Returns `None` when the tree asks for more pixels than a drawing may paint: `pixmap` has then a part of it.
+pub fn render(
+    tree: &crate::svg::usvg::Tree,
+    transform: crate::skia::Transform,
+    pixmap: &mut crate::skia::PixmapMut,
+) -> Option<()> {
+    let budget = budget::Budget::new(pixmap.width(), pixmap.height());
+    render_within(tree, transform, pixmap, &budget);
+    (!budget.is_spent()).then_some(())
+}
+
+/// Renders a tree, which may be inside another, with the `budget` that is left.
+fn render_within(
+    tree: &crate::svg::usvg::Tree,
+    transform: crate::skia::Transform,
+    pixmap: &mut crate::skia::PixmapMut,
+    budget: &budget::Budget,
+) {
     let max_bbox = max_filter_bbox(pixmap.width(), pixmap.height());
 
     let ctx = render::Context {
         max_bbox,
         needed_bbox: crate::skia::IntRect::from_xywh(0, 0, pixmap.width(), pixmap.height()).unwrap(),
+        budget,
     };
     render::render_nodes(tree.root(), &ctx, transform, pixmap);
 }
@@ -43,7 +63,7 @@ pub fn render(tree: &crate::svg::usvg::Tree, transform: crate::skia::Transform, 
 ///
 /// The expected pixmap size can be retrieved from `rt_raster::svg::usvg::Node::abs_layer_bounding_box()`.
 ///
-/// Returns `None` when `node` has a zero size.
+/// Returns `None` when `node` has a zero size, or asks for more pixels than a drawing may paint.
 ///
 /// The produced content is in the sRGB color space.
 pub fn render_node(
@@ -57,13 +77,15 @@ pub fn render_node(
 
     transform = transform.pre_translate(-bbox.x(), -bbox.y());
 
+    let budget = budget::Budget::new(pixmap.width(), pixmap.height());
     let ctx = render::Context {
         max_bbox,
         needed_bbox: crate::skia::IntRect::from_xywh(0, 0, pixmap.width(), pixmap.height()).unwrap(),
+        budget: &budget,
     };
     render::render_node(node, &ctx, transform, pixmap);
 
-    Some(())
+    (!budget.is_spent()).then_some(())
 }
 
 pub(crate) trait OptionLog {

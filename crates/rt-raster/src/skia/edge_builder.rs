@@ -6,7 +6,7 @@
 
 use crate::path::PathVerb;
 
-use crate::skia::{Path, Point};
+use crate::skia::{Path, Point, Rect};
 
 use crate::skia::edge::{CubicEdge, Edge, LineEdge, QuadraticEdge};
 use crate::skia::edge_clipper::EdgeClipperIter;
@@ -96,21 +96,25 @@ impl BasicEdgeBuilder {
                                 return false;
                             }
 
-                            self.push_line(&[p0, p1])
+                            self.push_line(&[p0, p1].map(|p| inside(&clip, p)))
                         }
                         PathEdge::QuadTo(p0, p1, p2) => {
                             if !p0.is_finite() || !p1.is_finite() || !p2.is_finite() {
                                 return false;
                             }
 
-                            self.push_quad(&[p0, p1, p2])
+                            self.push_quad(&monotonic(&[p0, p1, p2].map(|p| inside(&clip, p))))
                         }
                         PathEdge::CubicTo(p0, p1, p2, p3) => {
                             if !p0.is_finite() || !p1.is_finite() || !p2.is_finite() || !p3.is_finite() {
                                 return false;
                             }
 
-                            self.push_cubic(&[p0, p1, p2, p3])
+                            // The middle points of a curve that only goes up are up to a third beyond its ends.
+                            let (across, down) = (clip.width() / 2.0, clip.height() / 2.0);
+                            let around = clip.outset(across, down).unwrap_or(clip);
+                            let (p1, p2) = (inside(&around, p1), inside(&around, p2));
+                            self.push_cubic(&[inside(&clip, p0), p1, p2, inside(&clip, p3)])
                         }
                     }
                 }
@@ -177,6 +181,18 @@ impl BasicEdgeBuilder {
             self.edges.push(Edge::Cubic(edge));
         }
     }
+}
+
+/// The point of the clip that is nearest to `point`: the cut of a curve with enormous coordinates is not exact.
+fn inside(clip: &Rect, point: Point) -> Point {
+    Point::from_xy(point.x.max(clip.left()).min(clip.right()), point.y.max(clip.top()).min(clip.bottom()))
+}
+
+/// The curve with its middle point between the heights of its ends, as its edge needs it.
+fn monotonic(points: &[Point; 3]) -> [Point; 3] {
+    let [first, middle, last] = *points;
+    let y = middle.y.max(first.y.min(last.y)).min(first.y.max(last.y));
+    [first, Point::from_xy(middle.x, y), last]
 }
 
 fn combine_vertical(edge: &LineEdge, last: &mut LineEdge) -> Combine {

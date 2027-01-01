@@ -6,12 +6,20 @@ use std::collections::{HashMap, HashSet};
 use crate::svg::roxmltree::Error;
 use crate::svg::simplecss::Declaration;
 use crate::svg::svgtypes::FontShorthand;
+use crate::svg::usvg::parser::work::Work;
 
-use super::{AId, Attribute, Document, EId, NodeData, NodeId, NodeKind, ShortRange, SvgNode};
+use super::references::follow;
+use super::{AId, Attribute, Document, EId, NodeData, NodeId, NodeKind, ShortRange};
 
 const SVG_NS: &str = "http://www.w3.org/2000/svg";
 const XLINK_NS: &str = "http://www.w3.org/1999/xlink";
 const XML_NAMESPACE_NS: &str = "http://www.w3.org/XML/1998/namespace";
+/// How many bytes of the style sheets each element is compared with for the price of another element.
+const STYLES: usize = 512;
+/// How many elements a selector looks at, from an element outwards, for the same price.
+const OUTWARDS: usize = 8;
+/// The longest list of words, as that of `class`, that a selector looks into.
+const LONGEST_LIST: usize = 4096;
 
 impl<'input> Document<'input> {
     /// Parses a [`Document`] from a [`rt_raster::svg::roxmltree::Document`].
@@ -19,8 +27,9 @@ impl<'input> Document<'input> {
         xml: &crate::svg::roxmltree::Document<'input>,
         injected_stylesheet: Option<&'input str>,
         max_depth: u32,
+        work: &Work,
     ) -> Result<Document<'input>, Error> {
-        parse(xml, injected_stylesheet, max_depth)
+        parse(xml, injected_stylesheet, max_depth, work)
     }
 
     pub(crate) fn append(&mut self, parent_id: NodeId, kind: NodeKind) -> NodeId {
@@ -52,9 +61,18 @@ fn parse<'input>(
     xml: &crate::svg::roxmltree::Document<'input>,
     injected_stylesheet: Option<&'input str>,
     max_depth: u32,
+    work: &Work,
 ) -> Result<Document<'input>, Error> {
-    let mut doc =
-        Document { nodes: Vec::new(), attrs: Vec::new(), links: HashMap::new(), circular_references: HashSet::new() };
+    let style_texts = style_texts(xml);
+    let style_length = style_texts.iter().map(String::len).sum::<usize>() + injected_stylesheet.map_or(0, str::len);
+    let mut doc = Document {
+        nodes: Vec::new(),
+        attrs: Vec::new(),
+        links: HashMap::new(),
+        circular_references: HashSet::new(),
+        work: work.clone(),
+        style_length,
+    };
 
     // build a map of id -> node for resolve_href
     let mut id_map = HashMap::new();
@@ -67,7 +85,6 @@ fn parse<'input>(
     // Add a root node.
     doc.nodes.push(NodeData { parent: None, next_sibling: None, children: None, kind: NodeKind::Root });
 
-    let style_texts = style_texts(xml);
     let style_sheet = resolve_css(&style_texts, injected_stylesheet);
 
     parse_xml_node_children(
@@ -98,7 +115,13 @@ fn parse<'input>(
     }
     doc.links = links;
 
-    doc.circular_references = find_circular_references(&doc);
+    let (circular_references, cost) = follow(&doc);
+    doc.circular_references = circular_references;
+    doc.work.spend(cost.work)?;
+    // The root is not inside another element.
+    if cost.depth > max_depth.saturating_add(1) {
+        return Err(Error::NodesLimitReached);
+    }
 
     Ok(doc)
 }
@@ -199,6 +222,10 @@ pub(crate) fn parse_svg_element<'input>(
     ignore_ids: bool,
     doc: &mut Document<'input>,
 ) -> Result<NodeId, Error> {
+    let length: usize = xml_node.attributes().map(|attr| attr.value().len()).sum();
+    let outwards = doc.get(parent_id).ancestors().count() / OUTWARDS + 1;
+    doc.work.spend(1 + Work::of_bytes(length) + (doc.style_length / STYLES * outwards) as u64)?;
+
     let attrs_start_idx = doc.attrs.len();
     let mut href_idx: Option<usize> = None;
 
@@ -323,10 +350,6 @@ pub(crate) fn parse_svg_element<'input>(
                 &mut insert_attribute,
             ),
         }
-    }
-
-    if doc.nodes.len() > 1_000_000 {
-        return Err(Error::NodesLimitReached);
     }
 
     let node_id = doc.append(
@@ -596,7 +619,10 @@ impl crate::svg::simplecss::Element for XmlNode<'_, '_> {
 
     fn attribute_matches(&self, local_name: &str, operator: crate::svg::simplecss::AttributeOperator) -> bool {
         match self.0.attribute(local_name) {
-            Some(value) => operator.matches(value),
+            Some(value) => {
+                let is_list = matches!(operator, crate::svg::simplecss::AttributeOperator::Contains(_));
+                !(is_list && value.len() > LONGEST_LIST) && operator.matches(value)
+            }
             None => false,
         }
     }
@@ -606,233 +632,6 @@ impl crate::svg::simplecss::Element for XmlNode<'_, '_> {
             crate::svg::simplecss::PseudoClass::FirstChild => self.prev_sibling_element().is_none(),
             // TODO: lang
             _ => false, // Since we are querying a static SVG we can ignore other pseudo-classes.
-        }
-    }
-}
-
-fn find_circular_references(doc: &Document) -> HashSet<(NodeId, AId)> {
-    let mut search = CycleSearch::default();
-    for node in doc.descendants().filter(|n| is_resource(*n)) {
-        search.visit(node);
-    }
-
-    search.circular_references
-}
-
-#[derive(PartialEq)]
-enum Visit {
-    InProgress,
-    Done,
-}
-
-#[derive(Default)]
-struct CycleSearch {
-    visits: HashMap<NodeId, Visit>,
-    templates: HashMap<NodeId, NodeId>,
-    chain: Vec<NodeId>,
-    circular_references: HashSet<(NodeId, AId)>,
-}
-
-impl CycleSearch {
-    fn visit(&mut self, node: SvgNode) {
-        let node = self.with_content(node);
-        if self.visits.contains_key(&node.id) {
-            return;
-        }
-
-        self.visits.insert(node.id, Visit::InProgress);
-        let mut stack = vec![(node.id, references(node).into_iter())];
-        while let Some((node_id, references_left)) = stack.last_mut() {
-            match references_left.next() {
-                Some((user, aid, target)) => {
-                    let content = self.with_content(target);
-                    match self.visits.get(&content.id) {
-                        Some(Visit::InProgress) => {
-                            crate::svg::log::warn!(
-                                "Circular reference to '{}' via '{}' ignored.",
-                                target.element_id(),
-                                aid
-                            );
-                            self.circular_references.insert((user.id, aid));
-                        }
-                        Some(Visit::Done) => {}
-                        None => {
-                            self.visits.insert(content.id, Visit::InProgress);
-                            stack.push((content.id, references(content).into_iter()));
-                        }
-                    }
-                }
-                None => {
-                    self.visits.insert(*node_id, Visit::Done);
-                    stack.pop();
-                }
-            }
-        }
-    }
-
-    /// Returns the first element in the `xlink:href` chain of a pattern or filter that has
-    /// children, since its children are used instead. Elements sharing a template are resolved to
-    /// the same element, so its content is only walked once, and results are cached along the
-    /// chain.
-    fn with_content<'a, 'input: 'a>(&mut self, node: SvgNode<'a, 'input>) -> SvgNode<'a, 'input> {
-        if !matches!(node.tag_name(), Some(EId::Pattern | EId::Filter)) {
-            return node;
-        }
-
-        let mut current = node;
-        let content = loop {
-            if let Some(id) = self.templates.get(&current.id) {
-                break node.document().get(*id);
-            }
-
-            if current.has_children() {
-                break current;
-            }
-
-            // Resolves to `node` until the chain is done, which also ends an `xlink:href` cycle.
-            self.templates.insert(current.id, node.id);
-            self.chain.push(current.id);
-            match current.try_attribute::<SvgNode>(AId::Href) {
-                Some(link) if link.tag_name() == node.tag_name() => current = link,
-                _ => break node,
-            }
-        };
-
-        for id in self.chain.drain(..) {
-            self.templates.insert(id, content.id);
-        }
-
-        content
-    }
-}
-
-type Reference<'a, 'input> = (SvgNode<'a, 'input>, AId, SvgNode<'a, 'input>);
-
-/// Returns the references that are followed when rendering `node`,
-/// as `(element that uses the reference, attribute, referenced element)`.
-fn references<'a, 'input: 'a>(node: SvgNode<'a, 'input>) -> Vec<Reference<'a, 'input>> {
-    let mut references = Vec::new();
-    match node.tag_name() {
-        // Masks, filters, paint servers and markers are ignored inside clip paths.
-        Some(EId::ClipPath) => {
-            push_link(node, AId::ClipPath, EId::ClipPath, &mut references);
-            for_each_content_descendant(node, &mut |child| {
-                push_link(child, AId::ClipPath, EId::ClipPath, &mut references)
-            });
-        }
-        Some(EId::Mask) => {
-            push_link(node, AId::Mask, EId::Mask, &mut references);
-            for_each_content_descendant(node, &mut |child| push_references(child, &mut references));
-        }
-        Some(EId::Pattern) => {
-            for_each_content_descendant(node, &mut |child| push_references(child, &mut references));
-        }
-        Some(EId::Filter) => {
-            for child in node.descendants() {
-                if child.tag_name() == Some(EId::FeImage) {
-                    if let Some(link) = child.try_attribute::<SvgNode>(AId::Href) {
-                        if link
-                            .tag_name()
-                            .is_some_and(|tag| tag.is_graphic() || matches!(tag, EId::G | EId::Switch | EId::Svg))
-                        {
-                            references.push((child, AId::Href, link));
-                        }
-                    }
-                }
-            }
-        }
-        Some(EId::Marker) => {
-            for_each_content_descendant(node, &mut |child| push_references(child, &mut references));
-        }
-        // An element referenced by `feImage`.
-        _ => {
-            push_references(node, &mut references);
-            for_each_content_descendant(node, &mut |child| push_references(child, &mut references));
-        }
-    }
-
-    references
-}
-
-/// Calls `f` for each displayed descendant of `node`, skipping nested resources and other
-/// definitions. Those are only rendered where they are referenced, and resources are visited on
-/// their own.
-fn for_each_content_descendant<'a, 'input: 'a>(node: SvgNode<'a, 'input>, f: &mut impl FnMut(SvgNode<'a, 'input>)) {
-    for child in node.children() {
-        // A `use` stores a copy of the `symbol` it references as its child.
-        let is_definition = is_resource(child)
-            || child.tag_name() == Some(EId::Defs)
-            || (child.tag_name() == Some(EId::Symbol) && node.tag_name() != Some(EId::Use));
-        let is_hidden = child.attribute(AId::Display) == Some("none");
-        if !is_definition && !is_hidden {
-            f(child);
-            for_each_content_descendant(child, f);
-        }
-    }
-}
-
-fn is_resource(node: SvgNode) -> bool {
-    matches!(node.tag_name(), Some(EId::ClipPath | EId::Mask | EId::Pattern | EId::Filter | EId::Marker))
-}
-
-fn push_references<'a, 'input: 'a>(node: SvgNode<'a, 'input>, references: &mut Vec<Reference<'a, 'input>>) {
-    if !node.is_element() {
-        return;
-    }
-
-    push_link(node, AId::ClipPath, EId::ClipPath, references);
-    push_link(node, AId::Mask, EId::Mask, references);
-
-    if let Some(filters) = node.try_attribute::<Vec<crate::svg::svgtypes::FilterValue>>(AId::Filter) {
-        for filter in filters {
-            if let crate::svg::svgtypes::FilterValue::Url(id) = filter {
-                if let Some(link) = node.document().element_by_id(id) {
-                    if link.tag_name() == Some(EId::Filter) {
-                        references.push((node, AId::Filter, link));
-                    }
-                }
-            }
-        }
-    }
-
-    // Paint and markers are inherited, so they have to be resolved like during conversion.
-    for aid in [AId::Fill, AId::Stroke] {
-        if let Some(value) = node.find_attribute::<&str>(aid) {
-            if let Ok(crate::svg::svgtypes::Paint::FuncIRI(id, _)) = crate::svg::svgtypes::Paint::from_str(value) {
-                if let Some(link) = node.document().element_by_id(id) {
-                    if link.tag_name() == Some(EId::Pattern) {
-                        references.push((node, aid, link));
-                    }
-                }
-            }
-        }
-    }
-
-    let is_shape = matches!(
-        node.tag_name(),
-        Some(EId::Rect | EId::Circle | EId::Ellipse | EId::Line | EId::Polyline | EId::Polygon | EId::Path)
-    );
-    // Markers are never drawn inside a clip path.
-    if is_shape && !node.ancestors().any(|n| n.tag_name() == Some(EId::ClipPath)) {
-        for aid in [AId::MarkerStart, AId::MarkerMid, AId::MarkerEnd] {
-            if let Some(link) = node.find_attribute::<SvgNode>(aid) {
-                if link.tag_name() == Some(EId::Marker) {
-                    references.push((node, aid, link));
-                }
-            }
-        }
-    }
-}
-
-fn push_link<'a, 'input: 'a>(
-    node: SvgNode<'a, 'input>,
-    aid: AId,
-    tag_name: EId,
-    references: &mut Vec<Reference<'a, 'input>>,
-) {
-    if let Some(link) = node.try_attribute::<SvgNode>(aid) {
-        if link.tag_name() == Some(tag_name) {
-            references.push((node, aid, link));
         }
     }
 }

@@ -564,7 +564,8 @@ impl<'a, 'input> Attribute<'a, 'input> {
 
     /// Returns attribute's value's range in bytes in the original document, excluding the surrounding quotes.
     ///
-    /// If the attribute's value is an empty string then the `start` and `end` of this `Range` are equal, and indicate the closing quote.
+    /// If the attribute's value is an empty string then the `start` and `end` of this `Range` are equal, and indicate
+    /// the closing quote.
     ///
     /// ```text
     /// <e n:attr='value'/>
@@ -659,6 +660,9 @@ struct Namespaces<'input> {
 }
 
 impl<'input> Namespaces<'input> {
+    /// The most namespaces of a document. Each prefix is looked for among all of them.
+    const MOST: usize = 4096;
+
     fn push_ns(&mut self, name: Option<&'input str>, uri: StringStorage<'input>) -> Result<(), Error> {
         debug_assert_ne!(name, Some(""));
 
@@ -669,7 +673,7 @@ impl<'input> Namespaces<'input> {
         }) {
             Ok(sorted_idx) => self.sorted_order[sorted_idx],
             Err(sorted_idx) => {
-                if self.values.len() > u16::MAX as usize {
+                if self.values.len() > Self::MOST {
                     return Err(Error::NamespacesLimitReached);
                 }
                 let idx = NamespaceIdx(self.values.len() as u16);

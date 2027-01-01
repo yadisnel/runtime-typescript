@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use crate::FontError;
-use crate::data::{Data, long, pad, put16, put32};
+use crate::data::{Data, Work, long, pad, put16, put32};
 
 /// The name of a table.
 pub(crate) type Tag = [u8; 4];
@@ -54,11 +54,13 @@ impl Font {
     fn of_sfnt(bytes: &[u8]) -> Result<Self, FontError> {
         let data = Data(bytes);
         let read = || {
-            let mut tables = BTreeMap::new();
+            let (mut tables, mut work) = (BTreeMap::new(), Work::new());
             for place in 0..data.index(4)? {
                 let at = HEADER + place * RECORD;
                 let tag = *data.bytes(at, 4)?.first_chunk()?;
-                tables.insert(tag, data.bytes(data.long(at + 8)?, data.long(at + 12)?)?.to_vec());
+                let length = data.long(at + 12)?;
+                work.take(length)?;
+                tables.insert(tag, data.bytes(data.long(at + 8)?, length)?.to_vec());
             }
             Some(Self { flavor: data.u32(0)?, tables })
         };

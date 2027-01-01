@@ -6,7 +6,7 @@ use std::sync::Arc;
 use crate::svg::svgtypes::{FontFamily, Length, LengthUnit, parse_font_families};
 
 use super::svgtree::{AId, EId, FromValue, SvgNode};
-use super::{OptionLog, converter, shapes, style};
+use super::{OptionLog, converter, shapes, style, work::Work};
 use crate::svg::usvg::*;
 
 impl<'a, 'input: 'a> FromValue<'a, 'input> for TextAnchor {
@@ -124,6 +124,17 @@ pub(crate) fn convert(text_node: SvgNode, state: &converter::State, cache: &mut 
     parent.children.push(Node::Text(Box::new(text)));
 }
 
+/// The lists of a font. Each text inside the element that has them gets its own copy.
+const FONT_LISTS: [AId; 3] = [AId::FontFamily, AId::FontFeatureSettings, AId::FontVariationSettings];
+/// How many bytes of memory each one of those lists takes.
+const PER_LIST_BYTE: usize = 16;
+
+/// What a span with the font of `node` costs.
+fn span_cost(node: SvgNode) -> u64 {
+    let lists: usize = FONT_LISTS.iter().filter_map(|aid| node.find_attribute::<&str>(*aid)).map(str::len).sum();
+    Work::of_bytes(size_of::<TextSpan>() + lists * PER_LIST_BYTE)
+}
+
 struct IterState {
     chars_count: usize,
     chunk_bytes_count: usize,
@@ -213,6 +224,10 @@ fn collect_text_chunks_impl(
             }
         };
 
+        let cost = span_cost(parent);
+        if state.opt.work.spend(cost).is_err() {
+            return;
+        }
         let font = convert_font(parent, state);
 
         let raw_paint_order: crate::svg::svgtypes::PaintOrder =
@@ -273,6 +288,7 @@ fn collect_text_chunks_impl(
             length_adjust: parent.find_attribute(AId::LengthAdjust).unwrap_or_default(),
         };
 
+        let cost = cost + Work::of_bytes(size_of_val(span.baseline_shift.as_slice()));
         let mut is_new_span = true;
         for c in child.text().chars() {
             let char_len = c.len_utf8();
@@ -288,6 +304,10 @@ fn collect_text_chunks_impl(
                 || iter_state.chunks.is_empty();
 
             iter_state.split_chunk = false;
+
+            if (is_new_chunk || is_new_span) && state.opt.work.spend(cost).is_err() {
+                return;
+            }
 
             if is_new_chunk {
                 iter_state.chunk_bytes_count = 0;
@@ -378,6 +398,7 @@ fn resolve_text_flow_href(
     state: &converter::State,
 ) -> Option<(NonEmptyString, Arc<crate::path::Path>, Option<f32>)> {
     let linked_node = node.attribute::<SvgNode>(AId::Href)?;
+    state.opt.work.spend(1 + Work::of_bytes(linked_node.attribute_bytes())).ok()?;
     let path = super::shapes::convert(linked_node, state)?;
 
     // The reference path's transform needs to be applied

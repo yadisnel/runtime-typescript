@@ -192,13 +192,12 @@ impl Blitter for SuperBlitter<'_> {
         let iy = (y >> SHIFT) as i32;
         debug_assert!(iy >= self.base.curr_iy);
 
-        // hack, until I figure out why my cubics (I think) go beyond the bounds
-        match x.checked_sub(self.base.super_left) {
-            Some(n) => x = n,
-            None => {
-                width = LengthU32::new(x + width.get()).unwrap();
-                x = 0;
-            }
+        // The steps of a curve can go beyond the bounds of its path: only the part inside them is counted.
+        let end = (x + width.get()).saturating_sub(self.base.super_left).min(self.base.width.get() << SHIFT);
+        x = x.saturating_sub(self.base.super_left);
+        match end.checked_sub(x).and_then(LengthU32::new) {
+            Some(inside) => width = inside,
+            None => return,
         }
 
         debug_assert!(y as i32 >= self.base.curr_y);

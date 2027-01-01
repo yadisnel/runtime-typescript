@@ -724,7 +724,8 @@ fn segment_to(
 
 fn t_span_big_enough(t_span: u32) -> u32 {
     debug_assert!(t_span <= MAX_T_VALUE);
-    t_span >> 10
+    // No curve is measured in more than 4096 parts, enough for one that takes millions of pixels.
+    t_span >> 18
 }
 
 fn quad_too_curvy(p0: Point, p1: Point, p2: Point, tolerance: f32) -> bool {

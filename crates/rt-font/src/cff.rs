@@ -1,9 +1,9 @@
 //! The outlines of PostScript: the tables `CFF ` and `CFF2`.
 //!
-//! The table points to its parts from its start, so each part stays where it was. The programs that are not kept go away,
-//! the rest move up inside their part, and the bytes that are left are zeros, which take nothing once packed.
+//! The table points to its parts from its start, so each part stays where it was. The programs that are not kept go
+//! away, the rest move up inside their part, and the bytes that are left are zeros, which take nothing once packed.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::charstring::{Calls, Subroutines};
 use crate::data::Data;
@@ -14,6 +14,8 @@ const PRIVATE: u16 = 18;
 const SUBROUTINES: u16 = 19;
 const FONTS: u16 = 12 << 8 | 0x24;
 const FONT_OF_GLYPH: u16 = 12 << 8 | 0x25;
+/// The most fonts of a table: a byte says the one of each glyph.
+const MOST_FONTS: usize = 256;
 /// What ends a glyph, and a subroutine.
 const END: u8 = 14;
 const RETURN: u8 = 11;
@@ -162,7 +164,7 @@ impl Lists {
         let programs = Index::at(table, *operands(top, PROGRAMS)?.first()?, is_second)?;
         let local = match operands(top, FONTS) {
             Some(at) => {
-                let fonts = Index::at(table, *at.first()?, is_second)?;
+                let fonts = Index::at(table, *at.first()?, is_second).filter(|fonts| fonts.count <= MOST_FONTS)?;
                 let own = |font| subroutines(table, fonts.get(table, font)?, is_second);
                 (0..fonts.count).map(own).collect::<Option<_>>()?
             }
@@ -178,9 +180,13 @@ impl Lists {
         match table.u8(at)? {
             0 => table.u8(at + 1 + usize::from(glyph)).map(usize::from),
             3 => {
-                let ranges = 0..table.index(at + 1)?;
-                let last = ranges.rev().find(|range| table.u16(at + 3 + 3 * range).is_some_and(|first| first <= glyph));
-                table.u8(at + 3 + 3 * last? + 2).map(usize::from)
+                // The ranges are in order, and the one of the glyph is the last that starts at it or before.
+                let (mut low, mut high) = (0, table.index(at + 1)?);
+                while low < high {
+                    let middle = low + (high - low) / 2;
+                    if table.u16(at + 3 + 3 * middle)? <= glyph { low = middle + 1 } else { high = middle }
+                }
+                table.u8(at + 3 + 3 * low.checked_sub(1)? + 2).map(usize::from)
             }
             _ => None,
         }
@@ -223,7 +229,9 @@ pub(crate) fn cut(table: Data<'_>, kept: &BTreeSet<u16>) -> Option<Vec<u8>> {
     lists.programs.cut(table, &mut out, end, |glyph| is_in(kept, glyph))?;
     let back: &[u8] = if is_second { &[] } else { &[RETURN] };
     lists.global.cut(table, &mut out, back, |number| calls.global.contains(&number))?;
-    for local in &lists.local {
+    // Several fonts may have the same list.
+    let local: BTreeMap<usize, &Index> = lists.local.iter().map(|local| (local.start, local)).collect();
+    for local in local.values() {
         local.cut(table, &mut out, back, |number| calls.local.contains(&(local.start, number)))?;
     }
     Some(out)
