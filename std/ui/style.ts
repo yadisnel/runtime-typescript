@@ -3,7 +3,8 @@
 /**
  * The properties of a `style`, with their names in JavaScript. A number that needs a unit is in pixels. They are written in
  * this order, in which one that sets several others comes before them.
- * A value with `url(`, `;`, `{`, `}` or `<` is left out: an image goes in a class, or in a `style` that is a string.
+ * A value with `;`, `{`, `}` or `<`, with a function that asks for a file, such as `url(`, or with an escape before a `(` is left
+ * out: an image goes in a class, or in a `style` that is a string.
  */
 export interface StyleProperties {
   readonly columns?: string | number | undefined;

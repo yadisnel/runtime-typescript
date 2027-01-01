@@ -13,7 +13,8 @@ const MEDIA = /^data:(?:image|audio|video|font)\//i;
 const REFUSED = "about:blank";
 /** No name of an attribute has one of these. */
 const NO_NAME = /[\s"'<>/=\u0000-\u001f\u007f]/;
-const NO_STYLE = /[;{}<\u0000-\u001f]|url\s*\(/i;
+/** What could end a declaration, and the functions that ask for a file. */
+const NO_STYLE = /[;{}<\u0000-\u001f]|(?:url|src|image|image-set)\s*\(/i;
 const CAPITAL = /[A-Z]/g;
 
 export function escapedText(text: string): string {
@@ -87,6 +88,12 @@ const NO_UNIT = new Set([
   "zoom",
 ]);
 
+/** Whether a value has nothing that is refused. A name of a function may be written with escapes, as `u\72l(`. */
+function isStyle(value: string): boolean {
+  const escape = value.indexOf("\\");
+  return !NO_STYLE.test(value) && (escape < 0 || !value.includes("(", escape));
+}
+
 /** The text of a declaration of a style, or none when its value could end it. A number has pixels as its unit. */
 export function declaration(name: string, given: string | number): string {
   const written = name.startsWith("--")
@@ -95,7 +102,7 @@ export function declaration(name: string, given: string | number): string {
   const hasUnit =
     typeof given === "number" && given !== 0 && !written.startsWith("--") && !NO_UNIT.has(written);
   const value = hasUnit ? `${given}px` : String(given);
-  if (value === "" || NO_STYLE.test(value) || NO_STYLE.test(written) || written.includes(":")) {
+  if (value === "" || !isStyle(value) || NO_STYLE.test(written) || written.includes(":")) {
     return "";
   }
   return `${written}:${value};`;

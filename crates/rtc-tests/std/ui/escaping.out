@@ -35,6 +35,13 @@ script:alert(1) 2x"><form action="about:blank"></form><svg><animate to="about:bl
 <i>a</i>
 <i>a</i>
 <i style="color:&quot;x&quot;;background-color:&quot;x&quot;;">a</i>
+<i style="color:linear-gradient(red, blue);background-color:linear-gradient(red, blue);">a</i>
+<i style="color:&quot;\201C&quot;;background-color:&quot;\201C&quot;;">a</i>
+<i>a</i>
+<i>a</i>
+<i>a</i>
+<i>a</i>
+<i>a</i>
 <script><\/script><\!--<script>;</script>
 <script><\/script><b>;</script>
 <script><\!--;</script>

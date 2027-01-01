@@ -342,5 +342,5 @@ that name, and `JSX.TargetEvent<T>` is that of the rest. `JSX.FormSubmitEvent` i
 `true` writes an attribute without a value, and `false`, `null` and `undefined` write none. In `aria-*`, `data-*`,
 `contentEditable`, `draggable` and `spellcheck` both are written, as the texts `true` and `false`. A name with a hyphen that no element has, such as `data-id`, takes a value of any type that an attribute takes. The properties of a
 `style` object are written in the order of their type, where one that sets several others comes before them. One whose
-value has `;`, `{`, `}`, `<`, a control character or `url(` is left out, because it could add a rule or ask another site
-for a file. An image of the background goes in a class, or in a `style` that is a string.
+value has `;`, `{`, `}`, `<`, a control character, `url(`, `src(`, `image(`, `image-set(` or an escape before a `(` is left
+out, because it could add a rule or ask another site for a file. An image of the background goes in a class, or in a `style` that is a string.

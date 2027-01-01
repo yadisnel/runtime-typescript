@@ -34,6 +34,13 @@ const STYLES = [
   "}</style><script>",
   "a\nb",
   "\"x\"",
+  "linear-gradient(red, blue)",
+  "\"\\201C\"",
+  "image-set(\"//x\" 1x)",
+  "-webkit-image-set(\"//x\" 1x)",
+  "src(\"//x\")",
+  "u\\72l(//x)",
+  "\\55 RL(//x)",
 ];
 
 const SCRIPTS: [string, string][] = [
