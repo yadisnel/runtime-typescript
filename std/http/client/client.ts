@@ -126,13 +126,17 @@ async function readWithin(body: ReadableStream<unknown>, { end, signal }: Limits
   return Bytes.concat(parts);
 }
 
+function isHttp({ protocol }: URL): boolean {
+  return protocol === "http:" || protocol === "https:";
+}
+
 /** The request after a redirect to `location` (Fetch, section 4.4), or `null` when the answer is no redirect. */
 function redirected(request: Outgoing, status: i32, location: string | null): Outgoing | null {
   if (location === null || !WITH_LOCATION.includes(status)) {
     return null;
   }
   const url = new URL(location, request.url);
-  if (url.protocol !== "http:" && url.protocol !== "https:") {
+  if (!isHttp(url)) {
     throw wrong("ERR_HTTP_REDIRECT", `the server redirects to ${url.protocol}`);
   }
   const { method } = request;
@@ -316,6 +320,9 @@ export class HttpClient {
     limits: Limits,
   ): Promise<Outgoing> {
     const url = new URL(to, this.#options.baseUrl);
+    if (!isHttp(url)) {
+      throw new TypeError(`An HTTP client does not take the scheme ${url.protocol}`);
+    }
     const { query } = init;
     if (query !== undefined) {
       for (const [name, value] of query.entries()) {

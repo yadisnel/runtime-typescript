@@ -104,6 +104,7 @@ async function redirects(): Promise<void> {
   await failure("too many", client.get("/to/302?/to/302"));
   await show("none", local({ followRedirects: 0 }).get("/to/302?/a"));
   await failure("another scheme", client.get("/to/302?ftp://a/"));
+  await failure("a scheme", client.get("ftp://127.0.0.1/"));
   await show("a length", client.post("/to/303?/a", { body: "x", headers: { "content-length": "1" } }));
 }
 
