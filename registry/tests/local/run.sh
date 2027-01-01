@@ -65,7 +65,8 @@ docker build --quiet --build-context "toolchain=$toolchain" --tag "$builder" "$r
 printf 'FROM debian:trixie-slim\nRUN apt-get update && apt-get install --yes --no-install-recommends socat\n' |
   docker build --quiet --tag "$tunnel" - >/dev/null
 # The code of the registry that runs at compile time needs a Linux that can confine it.
-cp -R "$registry" "$work/registry"
+mkdir "$work/registry"
+tar --create --directory "$registry" --exclude ./.rt --file - . | tar -xf - -C "$work/registry"
 docker run --rm --user "$(id -u):$(id -g)" --env HOME=/tmp --volume "$work:/build" "$builder" \
   rt build -C /build/registry --out /build/dist
 cp -R "$registry/migrations" "$work/dist/migrations"
