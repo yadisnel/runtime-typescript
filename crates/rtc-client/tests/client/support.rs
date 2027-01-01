@@ -8,6 +8,7 @@ use rtc_resolve::entries::{Entries, Entry, EntryKind};
 use rtc_resolve::graph::build;
 use rtc_resolve::provider::MemoryProvider;
 use rtc_resolve::rules::{Context, Root};
+use rtc_types::ir::Program;
 use rtc_types::{Checked, File, Linked, check_linked};
 
 const ENVIRONMENT: &str = include_str!("../../../rt-project/templates/new/rt-env.d.ts");
@@ -79,7 +80,11 @@ pub fn client_served(
     is_release: bool,
     served: &dyn Fn(&str, &[u8]) -> String,
 ) -> Client {
-    let checked = checked(files);
+    written(&checked(files).program, wanted, is_release, served)
+}
+
+/// The JavaScript of the exports `wanted` of the first file of `program`.
+pub fn written(program: &Program, wanted: &[&str], is_release: bool, served: &dyn Fn(&str, &[u8]) -> String) -> Client {
     let wanted: Vec<Wanted> =
         wanted.iter().map(|name| Wanted { file: 0, export: (*name).to_owned(), props: None }).collect();
     let settings = Settings {
@@ -92,7 +97,7 @@ pub fn client_served(
         first: &[],
         served,
     };
-    write(&checked.program, &wanted, &settings)
+    write(program, &wanted, &settings)
 }
 
 /// The text of the module `name`.

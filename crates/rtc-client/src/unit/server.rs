@@ -11,8 +11,11 @@ use rtc_types::ir::{Program, SymbolId};
 use crate::emit::{self, Problem};
 use crate::stubs::{SERVER_IN_CLIENT, Stub, is_server_only};
 use crate::tree;
-use crate::unit::{Item, Key, Loader, OTHER, SERVER_FUNCTIONS, Source, Unit};
+use crate::unit::{Item, Key, Loader, OTHER, SERVER_FUNCTIONS, Source, UNNAMED, Unit};
 use crate::wire::{self, Missing, Way};
+
+/// How the names of the modules of `std/` start in a program.
+const LIBRARY: &str = "rt:";
 
 /// Whether `file` of `program` runs only on the server.
 pub(super) fn is_of_server(program: &Program, file: usize) -> bool {
@@ -116,7 +119,26 @@ impl Loader<'_> {
         self.refused(file, span, format!("{what} runs only on the server, and an island imports it."));
     }
 
-    fn name_of(&self, file: usize) -> &str {
+    /// Reports the server function `name` that `unit` makes at `span`, in a module of the browser.
+    pub fn refuse_function(&mut self, unit: &Unit, name: &str, span: Span) {
+        let Key::Program(file) = &unit.key else { return };
+        let what = if name == UNNAMED { "The default export".to_owned() } else { format!("`{name}`") };
+        let message =
+            format!("{what} is a server function, which an island cannot have: export it from a `.server.ts` file.");
+        self.problems.push(Problem { file: *file, span, code: emit::NOT_IN_BROWSER, message });
+    }
+
+    /// Whether `file` is a module of `std/`.
+    pub fn is_of_library(&self, file: usize) -> bool {
+        self.name_of(file).starts_with(LIBRARY)
+    }
+
+    /// The name that `file` declares at `span`, as an import does.
+    pub fn name_at(&self, file: Option<usize>, span: Span) -> Option<&str> {
+        self.symbols.get(&(file?, span)).map(|symbol| self.program.symbols[*symbol].name.as_str())
+    }
+
+    pub fn name_of(&self, file: usize) -> &str {
         self.program.module(file).map_or("", |module| module.name.as_str())
     }
 

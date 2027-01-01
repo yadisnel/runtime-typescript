@@ -11,6 +11,8 @@ use crate::names::{self, binding};
 use crate::unit::{Item, Key, Loader, Source, Unit, loads};
 use crate::{Wanted, members, tree};
 
+mod blame;
+
 /// A module of the browser: one of the program, those that import each other in a circle, or the runtime.
 #[derive(Debug, Default)]
 pub(crate) struct Chunk {
@@ -66,6 +68,8 @@ pub(crate) struct Linker<'p, 'r> {
     globals: HashMap<String, u32>,
     global_names: HashMap<u32, String>,
     pending: Vec<u32>,
+    /// The statements that need what the browser does not have, each with its unit.
+    broken: HashSet<(usize, usize)>,
 }
 
 impl<'p, 'r> Linker<'p, 'r> {
@@ -81,6 +85,7 @@ impl<'p, 'r> Linker<'p, 'r> {
             globals: HashMap::new(),
             global_names: HashMap::new(),
             pending: Vec::new(),
+            broken: HashSet::new(),
         }
     }
 
@@ -99,6 +104,7 @@ impl<'p, 'r> Linker<'p, 'r> {
         while let Some(needed) = self.pending.pop() {
             self.need(needed);
         }
+        self.blame(&found);
         Linked { found: found.clone(), ..self.chunks(&found, wanted, &kept) }
     }
 
@@ -273,6 +279,7 @@ impl<'p, 'r> Linker<'p, 'r> {
                     self.same.insert(used, number);
                 } else {
                     self.loader.not_there(&self.units[unit], used, &source);
+                    self.broken.insert((unit, item));
                 }
             }
             self.pending.push(used);
@@ -317,19 +324,34 @@ impl<'p, 'r> Linker<'p, 'r> {
         for (name, span) in members::read(&self.units[unit].items[item].stmt, number) {
             if self.export(&key, &name).is_none() {
                 self.loader.only_on_server(&self.units[unit], &name, span);
+                self.broken.insert((unit, item));
             }
         }
     }
 
     /// The declarations of the program that the variable `number` needs, with those that its modules run.
     pub fn reach(&self, number: Option<u32>) -> Vec<(usize, Span)> {
+        let place = |(unit, item): (usize, usize)| match self.units[unit].key {
+            Key::Program(file) => Some((file, self.units[unit].items[item].place)),
+            Key::Runtime(_) => None,
+        };
+        self.closure(number.into_iter().collect(), Vec::new()).into_iter().filter_map(place).collect()
+    }
+
+    /// The statements that the variables `pending` need, and those that run with the units `entered`.
+    fn closure(&self, mut pending: Vec<u32>, mut entered: Vec<usize>) -> HashSet<(usize, usize)> {
         let mut units = HashSet::new();
         let mut items = HashSet::new();
-        let mut pending: Vec<u32> = number.into_iter().collect();
-        while let Some(next) = pending.pop() {
-            let Some((unit, item)) = self.owners.get(&self.target(next)).copied() else { continue };
-            let mut found = vec![(unit, item)];
-            let mut entered = vec![unit];
+        loop {
+            let mut found = Vec::new();
+            if let Some(next) = pending.pop() {
+                let Some((unit, item)) = self.owners.get(&self.target(next)).copied() else { continue };
+                found.push((unit, item));
+                found.extend(self.members_of(unit, item).into_iter().map(|member| (unit, member)));
+                entered.push(unit);
+            } else if entered.is_empty() {
+                return items;
+            }
             while let Some(unit) = entered.pop() {
                 if units.insert(unit) {
                     let all = self.units[unit].items.iter().enumerate();
@@ -337,7 +359,6 @@ impl<'p, 'r> Linker<'p, 'r> {
                     entered.extend(self.run_by(unit));
                 }
             }
-            found.extend(self.members_of(unit, item).into_iter().map(|member| (unit, member)));
             for (unit, item) in found {
                 if items.insert((unit, item)) {
                     let item = &self.units[unit].items[item];
@@ -346,11 +367,6 @@ impl<'p, 'r> Linker<'p, 'r> {
                 }
             }
         }
-        let place = |(unit, item): (usize, usize)| match self.units[unit].key {
-            Key::Program(file) => Some((file, self.units[unit].items[item].place)),
-            Key::Runtime(_) => None,
-        };
-        items.into_iter().filter_map(place).collect()
     }
 
     /// What the browser gets of the program.

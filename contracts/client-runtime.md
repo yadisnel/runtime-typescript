@@ -167,3 +167,7 @@ In the browser it is `const like = <function>("<url>", writer, reader)`, where `
 The browser never gets another part of a `*.server.ts`, whatever way leads to it: a name, a member of `import * as`, a
 re-export of another module, `import "./x.server.ts"`, `import("./x.server.ts")` or an island declared there. Each one is
 `module::server-in-client`, and an `import type` is right.
+
+What a module of `std/` has only for the server is `ui::not-in-browser` at the import of the program that leads to it. There
+is one error for each import, and none inside `std/`. A `query`, an `action`, a `formAction` or a `stream` in a module that
+the browser runs has its error at the call, which asks for a `*.server.ts`. What only that function uses has none.

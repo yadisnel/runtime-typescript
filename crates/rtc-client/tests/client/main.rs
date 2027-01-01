@@ -1,5 +1,6 @@
 //! What `rtc-client` writes for the programs.
 
+mod blame;
 mod calls;
 mod effects;
 mod emit;

@@ -36,6 +36,19 @@ function Button(): JSX.Element {
 
 export const Like = island(Button, { name: \"like\" });
 ";
+/// The server function is beside the island that calls it.
+const BESIDE: &str = "import { action } from \"rt:http\";
+import { island, type JSX, useAction } from \"rt:ui\";
+
+const like = action((_ctx, post: number) => post + 1);
+
+function Button(): JSX.Element {
+  const [send] = useAction(like);
+  return <button type=\"button\" onClick={() => send(1)}>Like</button>;
+}
+
+export const Like = island(Button, { name: \"like\" });
+";
 const PAGE: &str = "import type { JSX } from \"rt:ui\";
 
 import { Like } from \"../like.tsx\";
@@ -111,6 +124,18 @@ fn an_island_calls_a_server_function_in_every_program() {
     assert!(ran.err.contains("tests/page.test.ts:5:"), "{}", ran.err);
     let told = opened(&project, RIGHT);
     assert!(told.contains("publishDiagnostics") && !told.contains("server-in-client"), "{told}");
+}
+
+#[test]
+fn a_server_function_beside_its_island_is_one_error_in_the_program() {
+    let project = with_island(BESIDE);
+    project.write("tests/page.test.ts", TEST.replace("status: string", "status: number").as_bytes());
+    let said = "`like` is a server function, which an island cannot have: export it from a `.server.ts` file.";
+    for command in ["check", "check src"] {
+        let ran = project.rt(command);
+        assert_eq!((ran.code, ran.err.matches("error[").count()), (1, 1), "{command}: {}", ran.err);
+        assert!(ran.err.contains("src/like.tsx:4:14") && ran.err.contains(said), "{command}: {}", ran.err);
+    }
 }
 
 #[test]
