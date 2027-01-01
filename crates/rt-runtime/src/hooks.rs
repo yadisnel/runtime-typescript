@@ -98,8 +98,10 @@ pub(crate) fn core_started(core: CoreId) {
     }
 }
 
-/// Runs the stop hooks of `core`; called on the core after `main` returned.
+/// Runs the stop hooks of `core`; called on the core after `main` returned. A task that ends from then on runs no
+/// `on_task_end` hook: the program is over, and the thread of the core drops what it kept, in no order that a hook knows.
 pub(crate) fn core_stopped(core: CoreId) {
+    TASK_END.take();
     let stop = HOOKS.lock().unwrap_or_else(PoisonError::into_inner).stop.clone();
     for hook in stop {
         hook(core);
@@ -111,8 +113,9 @@ struct TaskEnd;
 
 impl Drop for TaskEnd {
     fn drop(&mut self) {
-        let hooks = TASK_END.with(|hooks| hooks.borrow().clone());
-        for hook in hooks {
+        // A thread that ends drops its own values, and some of them start tasks that say goodbye.
+        let hooks = TASK_END.try_with(|hooks| hooks.borrow().clone());
+        for hook in hooks.unwrap_or_default() {
             hook();
         }
     }

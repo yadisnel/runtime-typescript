@@ -1,12 +1,14 @@
 //! Per-core hooks: `on_core_start` runs on each core before `main`, `on_core_stop` after it returns,
 //! `on_task_end` after each task started with `spawn` ends, and `on_idle` while the core has no ready task, again
-//! without sleeping in between as long as one hook says it has more idle work. One engine per process: the program runs
+//! without sleeping in between as long as one hook says it has more idle work. A task that a core starts while its thread
+//! drops what it kept, after `on_core_stop`, runs no hook. One engine per process: the program runs
 //! the case in a child with `RT_HOOKS_CASE` set (`harness = false`), and the child prints the events it saw.
 
 #![cfg(target_os = "linux")]
 
 rt_runtime::use_engine_allocator!();
 
+use std::cell::Cell;
 use std::process::Command;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Mutex, PoisonError};
@@ -32,6 +34,19 @@ static TASKS_DONE: [AtomicU32; 2] = [AtomicU32::new(0), AtomicU32::new(0)];
 type IdleCalls = (Option<Instant>, u32);
 
 static IDLE_CALLS: [Mutex<IdleCalls>; 2] = [Mutex::new((None, 0)), Mutex::new((None, 0))];
+
+/// Starts a task when the thread of its core ends, as a connection that says goodbye does.
+struct Farewell;
+
+impl Drop for Farewell {
+    fn drop(&mut self) {
+        spawn(async {});
+    }
+}
+
+thread_local! {
+    static FAREWELL: Cell<Option<Farewell>> = const { Cell::new(None) };
+}
 
 fn record(event: String) {
     EVENTS.lock().unwrap_or_else(PoisonError::into_inner).push(event);
@@ -63,6 +78,7 @@ fn idle() -> bool {
 
 async fn core_main(core: CoreId) -> i32 {
     record(format!("main {}", core.0));
+    FAREWELL.set(Some(Farewell));
     let index = core.0 as usize;
     for _ in 0..TASKS_PER_CORE {
         spawn(async move {
