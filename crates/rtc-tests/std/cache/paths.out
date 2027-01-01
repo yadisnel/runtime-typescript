@@ -5,14 +5,16 @@
 /blog <1 v4>, /blog/a/b <1 v4>, /blog/a <1 v5>, /blog/b <1 v5>
 /es <1 v5>, /es/doc <1 v5>, /es/docs/x/y <1 v6>
 /files <1 v6>, /files/a/b <1 v7>
-/any/path <1 v8>, /another <1 v8>
+/helper <1 v7>, / <1 v7>, /help <1 v8>, /help/a/b <1 v8>
+/ <1 v8>
+/any/path <1 v9>, /another <1 v9>
 early 1, later 2 2, then 2, 2 runs
 <b>part v1</b>, <b>part v2</b>, <b>part v2</b>
-/none <1 v8>, /blog <1 v9>
-/none <1 v10>, /blog <1 v10>
+/none <1 v9>, /blog <1 v10>
 /none <1 v11>, /blog <1 v11>
 /none <1 v12>, /blog <1 v12>
-9 told
+/none <1 v13>, /blog <1 v13>
+12 told
 TypeError ERR_INVALID_PATH: `blog` is no path: it starts with one `/`
 TypeError ERR_INVALID_PATH: `//a.example/blog` is no path: it starts with one `/`
 TypeError ERR_INVALID_PATH: `` is no path: it starts with one `/`

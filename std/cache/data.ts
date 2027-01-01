@@ -3,12 +3,12 @@ import { asCore, shared } from "../core/as_core.ts";
 import type { Sendable } from "../core/sendable.ts";
 import { error as report } from "../lang/console.ts";
 import { i64 } from "../num/convert.ts";
-import { monotonicNanos } from "../time/clock.ts";
+import { monotonicNanos, nanosAfter } from "../time/clock.ts";
 import { drafts, type Tagged } from "../web/drafts.ts";
 import { noRequest } from "../web/no_request.ts";
 import { isDrafting } from "./draft.ts";
 import { countRead, refreshes } from "./figures.ts";
-import { type CacheLife, type Life, lifeOf, NEVER, shorter } from "./life.ts";
+import { type CacheLife, type Life, lifeOf, shorter } from "./life.ts";
 import { detached, programSetting, valueKey, valueSize } from "./native.ts";
 import { isBefore, ofPath, step } from "./paths.ts";
 import { type Kept, Room } from "./room.ts";
@@ -186,9 +186,12 @@ class Results<R> {
       this.#forget(key, before);
     }
     const { revalidate, expire } = result.life;
-    const last = expire === NEVER ? NEVER : since + expire;
     const bytes = valueSize([result.value]) + valueSize([key]);
-    const times: [i64, i64, i64] = [begun, since + revalidate, last];
+    const times: [i64, i64, i64] = [
+      begun,
+      nanosAfter(since, revalidate),
+      nanosAfter(since, expire),
+    ];
     const entry = new Entry(result, bytes, times, (dropped) => this.#forget(key, dropped));
     if (room.add(entry)) {
       this.#entries.set(key, entry);

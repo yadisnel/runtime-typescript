@@ -3,7 +3,7 @@
 import { mapCores } from "../core/smp.ts";
 import { TaskLocal } from "../core/task_local.ts";
 import { error as report } from "../lang/console.ts";
-import { monotonicNanos } from "../time/clock.ts";
+import { monotonicNanos, nanosAfter } from "../time/clock.ts";
 import { pieces, type Tagged } from "../web/drafts.ts";
 import { invalidations } from "./figures.ts";
 import { type CacheLife, type Life, lifeOf, NEVER, shorter } from "./life.ts";
@@ -136,7 +136,7 @@ export function change(tag: string, window: i64): void {
     return;
   }
   const now = monotonicNanos();
-  const last = window === NEVER ? NEVER : now + window;
+  const last = nanosAfter(now, window);
   remember(tag, last);
   const same = [...byTag.get(tag) ?? []];
   for (const one of same) {

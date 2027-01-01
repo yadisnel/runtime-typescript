@@ -66,6 +66,11 @@ export async function run(): Promise<string> {
   lines.push(await versions(["/es", "/es/doc", "/es/docs/x/y"]));
   await revalidatePath("/files/[...path]");
   lines.push(await versions(["/files", "/files/a/b"]));
+  await revalidatePath("/help/[[...path]]");
+  lines.push(await versions(["/helper", "/", "/help", "/help/a/b"]));
+  await revalidatePath("/[slug]");
+  await revalidatePath("/[...path]");
+  lines.push(await versions(["/"]));
   await revalidatePath("/", "layout");
   lines.push(await versions(["/any/path", "/another"]));
 

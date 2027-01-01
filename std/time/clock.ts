@@ -37,6 +37,14 @@ export function monotonicNanos(): i64 {
   return source === null ? timeMonotonic() : source.monotonic();
 }
 
+/** The last time of a clock, which is that of what never ends. */
+const LAST: i64 = 9_223_372_036_854_775_807;
+
+/** The time of the clock `wait` nanoseconds after `time`, or the last one when it is past it. */
+export function nanosAfter(time: i64, wait: i64): i64 {
+  return wait < LAST - time ? time + wait : LAST;
+}
+
 /**
  * The clocks of the machine: the time of now, and one that never goes back.
  * @example

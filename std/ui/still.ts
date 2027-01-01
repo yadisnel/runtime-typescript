@@ -5,7 +5,7 @@
 import { TaskLocal } from "../core/task_local.ts";
 import { elementAt, retyped } from "../lang/native.ts";
 import { i64 } from "../num/convert.ts";
-import { monotonicNanos } from "../time/clock.ts";
+import { monotonicNanos, nanosAfter } from "../time/clock.ts";
 import type { Ctx } from "../web/context.ts";
 import { drafts, pieces } from "../web/drafts.ts";
 import { Response as Answer } from "../web/response.ts";
@@ -188,15 +188,15 @@ async function renewed(ctx: Ctx, copy: Copy, recipe: Recipe): Promise<void> {
     copy.read(page.headers, period);
     pieces.watch?.(copy);
     copy.begun = begun;
-    copy.last = copy.expire === NEVER ? NEVER : since + copy.expire;
-    copy.next = copy.revalidate === NEVER ? NEVER : since + copy.revalidate;
+    copy.last = nanosAfter(since, copy.expire);
+    copy.next = nanosAfter(since, copy.revalidate);
     if (isOld) {
       // Something changed meanwhile, and the page may have what was there before.
       copy.next = since;
     }
   } catch (error) {
     // A page that cannot be made is not tried at each request.
-    copy.next = since + (copy.revalidate === NEVER ? SECOND : copy.revalidate);
+    copy.next = nanosAfter(since, copy.revalidate === NEVER ? SECOND : copy.revalidate);
     throw error;
   } finally {
     copy.isRenewing = false;

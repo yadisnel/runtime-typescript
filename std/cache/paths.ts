@@ -11,6 +11,8 @@ const MOST = 10_000;
 const MOST_ROUTES = 1_000;
 const PARAMETER = /^\[[^\].]+\]$/;
 const REST = /^\[\.\.\.[^\]]+\]$/;
+/** One that the route of its folder has too. */
+const OPTIONAL_REST = /^\[\[\.\.\.[^\]]+\]\]$/;
 
 /** The step of each change, by what it is for: a path, or one and those under it. */
 const pages = new Map<string, i64>();
@@ -48,11 +50,16 @@ export function pathOf(path: string): string {
 /** Whether the path with `parts` is one of the route `route`, or is under it when `isTree`. */
 function isOf(parts: readonly string[], route: readonly string[], isTree: boolean): boolean {
   for (const [at, wanted] of route.entries()) {
-    if (REST.test(wanted)) {
-      return parts.length > at;
+    if (OPTIONAL_REST.test(wanted)) {
+      return true;
     }
     const part = parts[at];
-    if (part === undefined || (part !== wanted && !PARAMETER.test(wanted))) {
+    // `/` has an empty part, which is the value of no parameter.
+    const hasValue = part !== undefined && part !== "";
+    if (REST.test(wanted)) {
+      return hasValue;
+    }
+    if (part !== wanted && !(hasValue && PARAMETER.test(wanted))) {
       return false;
     }
   }
@@ -63,7 +70,7 @@ function isOf(parts: readonly string[], route: readonly string[], isTree: boolea
 export function changePath(path: string, kind: PathKind): void {
   const at = step();
   const parts = path.split("/");
-  if (parts.some((part) => PARAMETER.test(part) || REST.test(part))) {
+  if (parts.some((part) => [PARAMETER, REST, OPTIONAL_REST].some((kind) => kind.test(part)))) {
     routes.set(`${kind} ${path}`, { parts, kind, at });
   } else {
     (kind === "page" ? pages : layouts).set(path, at);
