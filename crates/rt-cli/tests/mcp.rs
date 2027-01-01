@@ -1,5 +1,6 @@
 //! `rt mcp` as an agent starts it.
 
+mod own_rt;
 mod support;
 
 use std::fs;
@@ -70,7 +71,7 @@ fn copy(from: &Path, to: &Path) {
 fn a_session_mends_a_file_of_the_whole_example() {
     let project = Project::new(&[("toolchain/bin/keep", "")]);
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    fs::copy(env!("CARGO_BIN_EXE_rt"), project.0.join("toolchain/bin/rt")).expect("the program");
+    own_rt::put(&project.0.join("toolchain/bin/rt"));
     symlink(root.join("std"), project.0.join("toolchain/std")).expect("the library");
     copy(&root.join("examples/fullstack"), &project.0.join("app"));
     let broken = project.0.join("app/src/server/people.ts");

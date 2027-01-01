@@ -2,6 +2,7 @@
 //! a confined process gives.
 #![cfg(target_os = "linux")]
 
+mod own_rt;
 mod support;
 
 use std::fs;
@@ -22,7 +23,7 @@ export const GET = (): Response => new Response(`${total()}`);
 fn project() -> Project {
     let project = Project::app(&[("src/routes/index.ts", ROUTE), ("src/people.server.ts", SERVER)]);
     project.write("toolchain/bin/keep", b"");
-    fs::copy(env!("CARGO_BIN_EXE_rt"), project.0.join("toolchain/bin/rt")).expect("the program");
+    own_rt::put(&project.0.join("toolchain/bin/rt"));
     let library = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../std");
     symlink(library, project.0.join("toolchain/std")).expect("the library");
     project

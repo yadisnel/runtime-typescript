@@ -12,6 +12,7 @@ use rt_lsp::message::{object, read, write};
 use rt_lsp::overlay;
 use rtc_diag::source_map::LineIndex;
 
+use crate::own_rt;
 use crate::support::Project;
 
 /// The edits of each text, by its path, and the paths of a move.
@@ -34,9 +35,7 @@ fn project() -> Project {
 fn installed(project: Project) -> Project {
     fs::create_dir_all(project.0.join("toolchain/bin")).expect("the folder");
     let program = project.0.join("toolchain/bin/rt");
-    if fs::hard_link(env!("CARGO_BIN_EXE_rt"), &program).is_err() {
-        fs::copy(env!("CARGO_BIN_EXE_rt"), &program).expect("rt");
-    }
+    own_rt::put(&program);
     let library = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../std").canonicalize().expect("the library");
     symlink(library, project.0.join("toolchain/std")).expect("the library");
     project

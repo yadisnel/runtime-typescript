@@ -1,5 +1,6 @@
 //! `rt doc --openapi` as a program, against the official schema of the documents of `OpenAPI` 3.1.
 
+mod own_rt;
 #[path = "openapi/schema.rs"]
 mod schema;
 mod support;
@@ -58,7 +59,7 @@ fn root() -> PathBuf {
 fn project(files: &[(&str, &str)]) -> Project {
     let project = Project::app(files);
     project.write("toolchain/bin/keep", b"");
-    fs::copy(env!("CARGO_BIN_EXE_rt"), project.0.join("toolchain/bin/rt")).expect("the program");
+    own_rt::put(&project.0.join("toolchain/bin/rt"));
     symlink(root().join("std"), project.0.join("toolchain/std")).expect("the library");
     project
 }

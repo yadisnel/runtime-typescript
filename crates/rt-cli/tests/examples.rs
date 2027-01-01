@@ -1,5 +1,6 @@
 //! Every project of `examples/` is accepted as it is, with no `strict::` diagnostic nor any other.
 
+mod own_rt;
 mod support;
 
 use std::fs;
@@ -11,7 +12,7 @@ use support::{Project, Ran};
 #[test]
 fn every_example_is_accepted_and_has_no_warning() {
     let project = Project::app(&[("toolchain/bin/keep", "")]);
-    fs::copy(env!("CARGO_BIN_EXE_rt"), project.0.join("toolchain/bin/rt")).expect("the program");
+    own_rt::put(&project.0.join("toolchain/bin/rt"));
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize().expect("the repository");
     symlink(root.join("std"), project.0.join("toolchain/std")).expect("the library");
     let entries = fs::read_dir(root.join("examples")).expect("the examples").map(|entry| entry.expect("an entry"));

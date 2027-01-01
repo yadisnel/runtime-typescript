@@ -1,6 +1,7 @@
 //! The life of an experimental module: off, on with its warning, stabilizing, stable under its new name and on its way
 //! out.
 
+mod own_rt;
 mod support;
 
 use std::fs;
@@ -24,7 +25,7 @@ fn project(status: &str) -> Project {
         ("toolchain/std/rtx/thing/README.md", &readme(status)),
         ("toolchain/std/thing/mod.ts", "export const one: number = 1;\n"),
     ]);
-    fs::copy(env!("CARGO_BIN_EXE_rt"), project.0.join("toolchain/bin/rt")).expect("the program");
+    own_rt::put(&project.0.join("toolchain/bin/rt"));
     turn(&project, true);
     project
 }

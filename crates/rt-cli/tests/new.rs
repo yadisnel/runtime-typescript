@@ -2,6 +2,7 @@
 
 #[path = "new/migrate.rs"]
 mod migrate;
+mod own_rt;
 #[path = "new/skills.rs"]
 mod skills;
 mod support;
@@ -44,7 +45,7 @@ const FILES: [&str; 23] = [
 fn installed(files: &[(&str, &str)]) -> Project {
     let project = Project::new(files);
     fs::create_dir_all(project.0.join("toolchain/bin")).expect("the folder");
-    fs::copy(env!("CARGO_BIN_EXE_rt"), project.0.join("toolchain/bin/rt")).expect("the program");
+    own_rt::put(&project.0.join("toolchain/bin/rt"));
     let library = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../std");
     symlink(library, project.0.join("toolchain/std")).expect("the library");
     project

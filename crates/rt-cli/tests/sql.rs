@@ -1,5 +1,6 @@
 //! `rt sql` in a project of SQLite, and what the records give to `rt check`.
 
+mod own_rt;
 mod support;
 
 use std::fs;
@@ -28,7 +29,7 @@ fn copy(from: &Path, to: &Path) {
 fn install(project: &Project) {
     let bin = project.0.join("toolchain/bin");
     fs::create_dir_all(&bin).expect("a folder");
-    fs::copy(env!("CARGO_BIN_EXE_rt"), bin.join("rt")).expect("rt");
+    own_rt::put(&bin.join("rt"));
     copy(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../std"), &project.0.join("toolchain/std"));
 }
 

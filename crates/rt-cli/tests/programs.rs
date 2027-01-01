@@ -1,6 +1,7 @@
 //! Every program of the system tests and every example compiles, up to the code of Cranelift. The system tests build them
 //! only on Linux, and this finds on any machine the ones that the compiler refuses.
 
+mod own_rt;
 mod support;
 
 use std::collections::VecDeque;
@@ -80,7 +81,7 @@ fn refusal(project: &Project, program: &str) -> Option<String> {
 #[test]
 fn every_program_of_the_system_tests_and_every_example_compiles() {
     let project = Project::app(&[("toolchain/bin/keep", ""), ("src/main.ts", "export const one = 1;\n")]);
-    fs::copy(env!("CARGO_BIN_EXE_rt"), project.0.join("toolchain/bin/rt")).expect("the program");
+    own_rt::put(&project.0.join("toolchain/bin/rt"));
     symlink(root().join("std"), project.0.join("toolchain/std")).expect("the library");
     assert_eq!(project.rt("check --quiet"), Ran::new(0, "", ""), "the toolchain of the test");
     let programs = programs();

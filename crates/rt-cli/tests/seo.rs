@@ -1,8 +1,8 @@
 //! `rt check --seo`: the pages of a site with the same canonical URL.
 
+mod own_rt;
 mod support;
 
-use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::Path;
 
@@ -36,7 +36,7 @@ fn site(settings: &str, routes: &[(&str, String)]) -> Project {
     for (path, text) in routes {
         project.write(&format!("src/routes/{path}"), text.as_bytes());
     }
-    fs::copy(env!("CARGO_BIN_EXE_rt"), project.0.join("toolchain/bin/rt")).expect("the program");
+    own_rt::put(&project.0.join("toolchain/bin/rt"));
     let library = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../std");
     symlink(library, project.0.join("toolchain/std")).expect("the library");
     project

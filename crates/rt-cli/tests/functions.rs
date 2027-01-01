@@ -1,5 +1,6 @@
 //! A project with server functions, checked and lowered with `rt:http` as it is in `std/`.
 
+mod own_rt;
 mod program;
 mod support;
 mod toolchain;
@@ -70,7 +71,7 @@ fn check(files: &[(&str, &str)]) -> Analysis {
 fn on_disk(files: &[(&str, &str)]) -> Project {
     let project = Project::app(files);
     project.write("toolchain/bin/keep", b"");
-    fs::copy(env!("CARGO_BIN_EXE_rt"), project.0.join("toolchain/bin/rt")).expect("the program");
+    own_rt::put(&project.0.join("toolchain/bin/rt"));
     symlink(root().join("std"), project.0.join("toolchain/std")).expect("the library");
     project
 }

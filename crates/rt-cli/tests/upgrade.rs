@@ -1,6 +1,7 @@
 //! `rt upgrade` as a person runs it. The keys that sign the releases are in the program, so the upgrades that
 //! end well are in the tests of `rt-pkg`, which bring their own.
 
+mod own_rt;
 mod support;
 
 use std::fs;
@@ -17,9 +18,7 @@ fn installed(versions: &[&str]) -> Project {
     for version in versions {
         let program = home.0.join(version).join("bin/rt");
         fs::create_dir_all(program.parent().expect("a folder")).expect("the folder");
-        if fs::hard_link(env!("CARGO_BIN_EXE_rt"), &program).is_err() {
-            fs::copy(env!("CARGO_BIN_EXE_rt"), &program).expect("the program");
-        }
+        own_rt::put(&program);
     }
     symlink(format!("../{}/bin/rt", versions[0]), home.0.join("bin/rt")).expect("the link");
     home
@@ -27,7 +26,7 @@ fn installed(versions: &[&str]) -> Project {
 
 /// Runs the version in use, with the releases at `place`.
 fn rt(home: &Project, place: &str, line: &str) -> Ran {
-    // The program of the version, because a hard link has more than one name.
+    // The program of the version, which finds the others beside it.
     let used = home.0.join("bin").join(fs::read_link(home.0.join("bin/rt")).expect("the link"));
     let mut command = Command::new(used.canonicalize().expect("the program"));
     command.args(line.split_whitespace()).env("RT_RELEASES", place);
