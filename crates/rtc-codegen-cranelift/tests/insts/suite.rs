@@ -340,8 +340,11 @@ fn passes(path: &Path, build: &str) -> bool {
         return true;
     }
     if aborted.is_none() && output.status.success() {
-        println!("test {name} ... ok ({})", String::from_utf8_lossy(&output.stdout).trim());
-        return true;
+        let calls = String::from_utf8_lossy(&output.stdout);
+        let is_compared = calls.trim_end().ends_with(" calls");
+        let end = if is_compared { "ok" } else { "FAILED: it ends the process and has no `@exits`" };
+        println!("test {name} ... {end} ({})", calls.trim());
+        return is_compared;
     }
     println!("test {name} ... FAILED: {}\n{errors}", output.status);
     false

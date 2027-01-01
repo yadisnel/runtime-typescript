@@ -1,6 +1,7 @@
 // @std: ui/page, web/context, test/runner
 // @arg: a.test.ts
 // @arg: 0
+// @exits: 0
 // A page whose metadata come in time leaves no timer in the test that opens it.
 // @filename: main.ts
 import { Ctx } from "rt:http";
