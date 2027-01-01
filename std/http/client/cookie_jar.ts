@@ -172,6 +172,23 @@ function cookieOf(url: URL, line: string, now: number): Cookie | undefined {
   return (isSecure && !isPrivate(url)) || !keepsItsName(cookie) ? undefined : cookie;
 }
 
+/** Whether `cookie` would be sent with the secure one `kept`, or in its place. Nobody knows who wrote it over HTTP. */
+function hides(cookie: Cookie, kept: Cookie): boolean {
+  return kept.secure &&
+    kept.name === cookie.name &&
+    (isUnder(kept.domain, cookie.domain) || isUnder(cookie.domain, kept.domain)) &&
+    isInPath(cookie.path, kept.path);
+}
+
+/** The cookies without the one that leaves when they are more than `most`: the oldest, and a secure one the last. */
+function fitting(cookies: Cookie[], all: Cookie[], most: number): Cookie[] {
+  if (cookies.length <= most) {
+    return all;
+  }
+  const extra = cookies.find((one) => !one.secure) ?? cookies[0];
+  return all.filter((one) => one !== extra);
+}
+
 function isAlive(cookie: Cookie, now: number): boolean {
   return cookie.expires === undefined || cookie.expires > now;
 }
@@ -214,16 +231,21 @@ export class CookieJar {
   /** Keeps the cookie of a `Set-Cookie` that came from `url`. One that a browser would not keep is passed over. */
   set(url: string | URL, setCookie: string): void {
     const now = Date.now();
-    const cookie = cookieOf(new URL(url), setCookie, now);
+    const from = new URL(url);
+    const cookie = cookieOf(from, setCookie, now);
     if (cookie === undefined) {
       return;
     }
-    const at = this.#cookies.findIndex((one) => isSame(one, cookie));
-    const kept = at < 0 ? [...this.#cookies, cookie] : this.#cookies.with(at, cookie);
+    const before = this.#cookies.filter((one) => isAlive(one, now));
+    if (!isPrivate(from) && before.some((one) => hides(cookie, one))) {
+      return;
+    }
+    const at = before.findIndex((one) => isSame(one, cookie));
+    const kept = at < 0 ? [...before, cookie] : before.with(at, cookie);
     const alive = kept.filter((one) => isAlive(one, now));
     const ofHost = alive.filter((one) => one.domain === cookie.domain);
-    const extra = ofHost.length > MOST_OF_A_HOST ? ofHost[0] : undefined;
-    this.#cookies = alive.filter((one) => one !== extra).slice(-MOST);
+    const fits = fitting(ofHost, alive, MOST_OF_A_HOST);
+    this.#cookies = fitting(fits, fits, MOST);
   }
 
   clear(): void {
@@ -238,7 +260,7 @@ export class CookieJar {
 
   static fromJSON(data: CookieJarData): CookieJar {
     const jar = new CookieJar();
-    jar.#cookies = [...data.cookies];
+    jar.#cookies = data.cookies.slice(-MOST);
     return jar;
   }
 }

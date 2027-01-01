@@ -149,7 +149,7 @@ The cookies that a request to `url` sends: the ones of the longest path first, a
 set(url: string | URL, setCookie: string): void;
 ```
 
-RFC 6265 storage rules, including domain and path matching and `Max-Age`. A cookie that the rules refuse is passed over without an error. The jar refuses also a `Domain` without a dot, such as `com`, a `Secure` cookie that came over plain HTTP from another machine, and a name with the prefix `__Host-` or `__Secure-` that does not keep its promise. It keeps 50 cookies of a domain and 3,000 in all, and the oldest one leaves first.
+RFC 6265 storage rules, including domain and path matching and `Max-Age`. A cookie that the rules refuse is passed over without an error. The jar refuses also a `Domain` without a dot, such as `com`, a `Secure` cookie that came over plain HTTP from another machine, and a name with the prefix `__Host-` or `__Secure-` that does not keep its promise. A cookie that came over plain HTTP from another machine does not take the place of a `Secure` one with its name, nor goes beside it in a path of it. The jar has no list of public suffixes: it takes a cookie for `co.uk`, so use one jar for each group of hosts that trust each other. It keeps 50 cookies of a domain and 3,000 in all. The oldest one leaves first, and a `Secure` one only when there is no other.
 
 ### `CookieJar.prototype.clear`
 

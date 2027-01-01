@@ -47,5 +47,15 @@ https://badexample.com/:
 cleared: 
 restored: root=5; all=2; secret=4
 deleted: all=2; secret=4
+over HTTP id=2: id=1
+over HTTP id=2; Path=/a: id=1
+over HTTP id=2; Domain=example.com: id=1
+over HTTP id=2; Path=/: id=1
+over HTTP ID=2: id=1; ID=2
+over HTTP id=; Max-Age=0: id=1
+of a shorter path: id=1; id=2
+of the domain above: id=1; id=2
+over HTTPS: id=4; id=2
 of a host: 50 c2
+the secure one stays: 50 kept c11
 too long: 
