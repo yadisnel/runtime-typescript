@@ -116,15 +116,5 @@ pub(crate) fn is_error(model: &Model<'_>, class: ClassId) -> bool {
 /// method, and every class of the tree has the pointer then, so that a field keeps its offset in the subclasses. Errors
 /// always have it, since the runtime makes them too.
 pub(super) fn needs_vtable(model: &Model<'_>, class: ClassId) -> bool {
-    if model.ancestry(class).last().is_some_and(|root| is_error(model, *root)) {
-        return true;
-    }
-    let root = |c: ClassId| model.ancestry(c).last().copied();
-    let tree = (0..model.classes.len()).filter(|c| root(*c) == root(class));
-    tree.filter_map(|c| model.classes[c].as_ref()).any(|info| {
-        info.methods
-            .iter()
-            .filter(|m| !m.is_static && !m.name.starts_with('#'))
-            .any(|m| info.base.is_some_and(|base| model.method(base, &m.name, m.kind, false).is_some()))
-    })
+    model.ancestry(class).last().is_some_and(|root| is_error(model, *root)) || model.has_overridden(class)
 }

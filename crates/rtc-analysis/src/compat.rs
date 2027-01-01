@@ -4,7 +4,9 @@
 //! hold and the class of the private ones: it may admit too much and never too little.
 
 use std::collections::BTreeSet;
+use std::sync::{Mutex, PoisonError};
 
+use rtc_types::fast_hash::Map;
 use rtc_types::intern::{
     Access, Interner, NUMBER_INDEX_KEY, Parameter, Property, STRING_INDEX_KEY, Signature, Type, TypeId, well_known,
 };
@@ -305,16 +307,54 @@ impl Admits {
     /// Whether an object with `properties` may be of the type.
     #[must_use]
     pub fn object(&self, types: &Interner, properties: &[Property]) -> bool {
+        self.object_by(properties, &|has, wanted| may_fit(types, has, wanted))
+    }
+
+    /// The same, with what `fits` knows of `types`.
+    #[must_use]
+    pub fn known_object(&self, types: &Interner, properties: &[Property], fits: &Fits) -> bool {
+        self.object_by(properties, &|has, wanted| fits.may_fit(types, has, wanted))
+    }
+
+    fn object_by(&self, properties: &[Property], may_fit: &impl Fn(&Property, &Property) -> bool) -> bool {
         match self {
             Admits::Anything => true,
-            Admits::Objects(objects) => objects.iter().any(|wanted| has_all(types, properties, wanted)),
+            Admits::Objects(objects) => objects.iter().any(|wanted| has_all(properties, wanted, may_fit)),
         }
+    }
+}
+
+/// How many parts the pairs of [`Fits`] are in, so that the threads seldom wait for each other.
+const PARTS: usize = 16;
+
+/// Whether a value of each type compared so far may be one of another, for the types of one interner: many objects have
+/// properties of the same types.
+#[derive(Debug, Default)]
+pub struct Fits([Mutex<Map<(TypeId, TypeId), bool>>; PARTS]);
+
+impl Fits {
+    fn may_fit(&self, types: &Interner, has: &Property, wanted: &Property) -> bool {
+        if has.optional && wanted.optional {
+            return true;
+        }
+        let pair = (has.ty, wanted.ty);
+        let part = &self.0[(pair.0.index() ^ pair.1.index()) as usize % PARTS];
+        let known = part.lock().unwrap_or_else(PoisonError::into_inner).get(&pair).copied();
+        known.unwrap_or_else(|| {
+            let fits = may_fit(types, has, wanted);
+            part.lock().unwrap_or_else(PoisonError::into_inner).insert(pair, fits);
+            fits
+        })
     }
 }
 
 /// Whether an object with the properties `has` has the required ones of `wanted`, with a value of a kind each takes. An
 /// index signature asks for no property: it says what each one is, or each one with a number for a name.
-fn has_all(types: &Interner, has: &[Property], Wanted { indexed, named }: &Wanted) -> bool {
+fn has_all(
+    has: &[Property],
+    Wanted { indexed, named }: &Wanted,
+    may_fit: &impl Fn(&Property, &Property) -> bool,
+) -> bool {
     let held = |w: &Property| has.iter().find(|p| p.name == w.name);
     let is_there = |w: &Property| match held(w) {
         Some(p) => may_be_same(p.access, w.access),
@@ -324,8 +364,8 @@ fn has_all(types: &Interner, has: &[Property], Wanted { indexed, named }: &Wante
     let is_indexed = |p: &Property, w: &Property| w.name == STRING_INDEX_KEY || p.name.parse::<f64>().is_ok();
     // Most objects lack some name, and what a property holds takes longer to compare.
     named.iter().all(is_there)
-        && indexed.iter().all(|w| has.iter().all(|p| !is_indexed(p, w) || may_fit(types, p, w)))
-        && named.iter().all(|w| held(w).is_none_or(|p| may_fit(types, p, w)))
+        && indexed.iter().all(|w| has.iter().all(|p| !is_indexed(p, w) || may_fit(p, w)))
+        && named.iter().all(|w| held(w).is_none_or(|p| may_fit(p, w)))
 }
 
 /// Whether a member of access `has` may be the one of access `wanted`. A private one is the same only when the same

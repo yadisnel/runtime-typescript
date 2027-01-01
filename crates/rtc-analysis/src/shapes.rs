@@ -17,7 +17,7 @@ use rtc_swc::ast::{Expr, Lit, ObjectLit, Pat, Prop, PropOrSpread, RestPat};
 use rtc_swc::common::{BytePos, Span};
 use rtc_types::intern::{Interner, Place, Property, Type, TypeId, is_signature_key, well_known};
 
-use crate::compat::{Kinds, admits, is_read_as_made, kinds_in};
+use crate::compat::{Fits, Kinds, admits, is_read_as_made, kinds_in};
 use crate::inherited::{self, rest_properties};
 use crate::key_order::in_written_order;
 use crate::layout::{Absence, Field, FieldSpec, Layout};
@@ -367,7 +367,7 @@ impl Shapes {
         let instance = apply(types, model.program.classes[class].instance, env);
         let properties = types.declared_properties(instance);
         let mut levels: Vec<Vec<FieldSpec>> = Vec::new();
-        let classes: Vec<ClassId> = model.ancestry(class).into_iter().rev().collect();
+        let classes: Vec<ClassId> = model.ancestry(class).iter().copied().rev().collect();
         for &ancestor in &classes {
             let mut level: Vec<FieldSpec> = Vec::new();
             if model.classes[ancestor].as_ref().is_some_and(|info| info.is_local) {
@@ -503,9 +503,15 @@ impl Shapes {
     /// The shapes that a value of one of the types `receivers` may have.
     #[must_use]
     pub fn admitted(&self, types: &Interner, receivers: &[TypeId]) -> Vec<ShapeId> {
+        self.admitted_by(types, receivers, &Fits::default())
+    }
+
+    /// The same, with what `fits` knows of `types`.
+    #[must_use]
+    pub fn admitted_by(&self, types: &Interner, receivers: &[TypeId], fits: &Fits) -> Vec<ShapeId> {
         let admitted: Vec<_> = receivers.iter().map(|receiver| admits(types, *receiver)).collect();
-        let shapes = self.shapes.iter().enumerate();
-        shapes.filter(|(_, s)| admitted.iter().any(|a| a.object(types, &s.properties))).map(|(id, _)| id).collect()
+        let is_admitted = |shape: &Shape| admitted.iter().any(|a| a.known_object(types, &shape.properties, fits));
+        self.shapes.iter().enumerate().filter(|(_, shape)| is_admitted(shape)).map(|(id, _)| id).collect()
     }
 
     /// How `name` is reached in a value of type `receiver`.

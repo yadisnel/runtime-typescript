@@ -2,12 +2,12 @@
 //! modules the entries import run their initialization; a function is reached when it is named or when the code that
 //! writes it as a value runs; a method, when its class has instances and something uses a member it may be.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet};
 
 use rtc_types::intern::{ABSTRACT_CONSTRUCT_KEY, CONSTRUCT_KEY, Property, Type, TypeId, well_known};
 use rtc_types::ir::SymbolId;
 
-use crate::compat::{Admits, admits};
+use crate::compat::admits;
 use crate::model::{ClassId, FunctionId, FunctionKind, MethodInfo, Model, Node};
 use crate::uses::{MemberUse, MemberUseKind, NameUse, Uses};
 use crate::validated::told_names;
@@ -89,10 +89,8 @@ pub fn reach_resolved(
         found: Reach::default(),
         pending: Vec::new(),
         members: BTreeMap::new(),
-        admitted: HashMap::new(),
         readers: [PROPERTY_OF].into_iter().chain(VALIDATORS).filter_map(|name| exported(model, name)).collect(),
         told: BTreeSet::new(),
-        fits: HashMap::new(),
         local_text_of: exported(model, LOCAL_TEXT_OF),
     };
     walk.start(exports);
@@ -112,13 +110,10 @@ struct Walk<'m, 'p> {
     pending: Vec<&'m Uses<'p>>,
     /// The members used so far, by name: the type of each receiver and whether from `super`.
     members: BTreeMap<String, BTreeSet<(Option<TypeId>, bool)>>,
-    admitted: HashMap<TypeId, Admits>,
     /// The functions that read the properties of a value of any type.
     readers: Vec<SymbolId>,
     /// The names of the properties that the type guards called so far tell of.
     told: BTreeSet<&'m str>,
-    /// Whether each type asked about admits the instances of each class.
-    fits: HashMap<(TypeId, ClassId), bool>,
     /// The function that calls `toLocaleString`, which brings the data of the locales to the executable.
     local_text_of: Option<SymbolId>,
 }
@@ -186,14 +181,12 @@ impl Walk<'_, '_> {
         // The runtime makes objects of the error classes too.
         let program = self.model.program;
         let has_instances = has_instances || program.declares_errors(program.classes[class].file);
-        for ancestor in self.model.ancestry(class) {
-            self.found.classes.insert(ancestor);
-        }
+        self.found.classes.extend(self.model.ancestry(class));
         if !has_instances || !self.found.instantiated.insert(class) {
             return;
         }
         for ancestor in self.model.ancestry(class) {
-            if let Some(info) = &self.model.classes[ancestor] {
+            if let Some(info) = &self.model.classes[*ancestor] {
                 self.function(info.constructor);
             }
         }
@@ -258,7 +251,7 @@ impl Walk<'_, '_> {
         let mut reached = Vec::new();
         let members = self.members.clone();
         for class in self.found.instantiated.clone() {
-            let infos = self.model.ancestry(class).into_iter().filter_map(|c| self.model.classes[c].as_ref());
+            let infos = self.model.ancestry(class).iter().filter_map(|c| self.model.classes[*c].as_ref());
             let infos: Vec<_> = infos.collect();
             let methods = infos.iter().flat_map(|info| &info.methods).filter(|m| !m.is_static);
             for name in methods.map(|m| m.name.as_str()).collect::<BTreeSet<_>>() {
@@ -310,7 +303,7 @@ impl Walk<'_, '_> {
     fn instance_methods(&self, class: ClassId, name: &str, on_super: bool) -> Vec<FunctionId> {
         let mut out = Vec::new();
         for ancestor in self.model.ancestry(class) {
-            let Some(info) = &self.model.classes[ancestor] else { continue };
+            let Some(info) = &self.model.classes[*ancestor] else { continue };
             let found = info.methods.iter().filter(|m| m.name == name && !m.is_static);
             let before = out.len();
             out.extend(found.filter_map(|m| m.function));
@@ -322,12 +315,8 @@ impl Walk<'_, '_> {
         out
     }
 
-    fn admits_instance(&mut self, receiver: Option<TypeId>, class: ClassId) -> bool {
-        let Some(receiver) = receiver else { return true };
-        let types = &self.model.program.types;
-        let admitted = self.admitted.entry(receiver).or_insert_with(|| admits(types, receiver));
-        let fits = || admitted.object(types, self.model.properties_of(class));
-        *self.fits.entry((receiver, class)).or_insert_with(fits)
+    fn admits_instance(&self, receiver: Option<TypeId>, class: ClassId) -> bool {
+        receiver.is_none_or(|receiver| self.model.admits_instance(receiver, class))
     }
 
     /// Whether a value of type `receiver` may be `class` itself, or one that extends it.

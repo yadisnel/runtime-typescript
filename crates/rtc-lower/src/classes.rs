@@ -106,7 +106,7 @@ impl<'a> ModuleCx<'a> {
     /// The class that gives `class` the static member `member`.
     pub fn static_owner(&self, class: ClassId, member: Member<'_>) -> Option<ClassId> {
         let ancestry = self.shared.model.ancestry(class);
-        ancestry.into_iter().find(|c| self.own_member(*c, member, true).is_some())
+        ancestry.iter().copied().find(|c| self.own_member(*c, member, true).is_some())
     }
 
     /// Declares a function of `class` when another module has it.

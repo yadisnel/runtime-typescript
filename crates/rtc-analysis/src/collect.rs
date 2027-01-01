@@ -74,7 +74,7 @@ pub(crate) fn collect(program: &Program) -> Model<'_> {
         owners: HashMap::new(),
         assigned: HashSet::new(),
         updated: HashSet::new(),
-        known: Known::of(program.classes.len()),
+        known: Known::of(program.classes.len(), program.types.count()),
     };
     let mut collector = Collector {
         model,

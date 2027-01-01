@@ -66,7 +66,7 @@ impl ModuleCx<'_> {
     /// The class that declares the static field `name` of `class`, itself or an ancestor.
     fn field_owner(&self, class: ClassId, name: &str) -> Option<ClassId> {
         let declares = |c: &ClassId| self.declared_statics(*c).iter().any(|(n, ..)| n.as_deref() == Some(name));
-        self.shared.model.ancestry(class).into_iter().find(declares)
+        self.shared.model.ancestry(class).iter().copied().find(declares)
     }
 
     fn static_type(&mut self, class: ClassId, name: &str, span: Span) -> Lower<Type> {
@@ -81,7 +81,7 @@ impl ModuleCx<'_> {
     fn overwritten(&self, class: ClassId) -> Vec<String> {
         let own = self.declared_statics(class);
         let mut out: Vec<String> = Vec::new();
-        for ancestor in self.shared.model.ancestry(class).into_iter().skip(1) {
+        for ancestor in self.shared.model.ancestry(class).iter().copied().skip(1) {
             for name in self.declared_statics(ancestor).into_iter().filter_map(|(name, ..)| name) {
                 let known = own.iter().any(|(n, ..)| n.as_ref() == Some(&name)) || out.contains(&name);
                 if !known && self.shared.written_statics.contains(&name) {
@@ -165,7 +165,7 @@ impl ModuleCx<'_> {
         };
         let inherits = |c: &ClassId| *c != class && model.ancestry(*c).contains(&class);
         let wanted = |c: &ClassId| {
-            (used(*c, None) || given(*c)) && model.ancestry(*c).into_iter().any(|above| used(above, Some(member.name)))
+            (used(*c, None) || given(*c)) && model.ancestry(*c).iter().any(|above| used(*above, Some(member.name)))
         };
         (0..model.classes.len()).filter(inherits).filter(wanted).collect()
     }

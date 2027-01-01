@@ -2,6 +2,7 @@
 //! known, by the type or by the flow, or when every class the receiver may be has the same implementation.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::rc::Rc;
 
 use rtc_swc::ast::Expr;
 use rtc_types::intern::{Property, Type, TypeId};
@@ -81,7 +82,8 @@ pub struct Targets {
 /// The targets of the calls `reach` found.
 #[must_use]
 pub fn devirtualize(model: &Model<'_>, reach: &Reach) -> Targets {
-    let mut resolver = Resolver { model, reach, literals: Vec::new(), admitted: HashMap::new() };
+    let mut resolver =
+        Resolver { model, reach, literals: Vec::new(), admitted: HashMap::new(), having: HashMap::new() };
     let mut sources: Vec<(usize, &Uses<'_>)> =
         reach.functions.iter().map(|id| (model.functions[*id].node.file, &model.uses[*id])).collect();
     let bindings = model.binding_uses.iter().filter(|(symbol, _)| reach.bindings.contains(symbol));
@@ -108,12 +110,17 @@ pub fn devirtualize(model: &Model<'_>, reach: &Reach) -> Targets {
     targets
 }
 
+/// A class with the function of its member of some name.
+type Member = (ClassId, FunctionId);
+
 struct Resolver<'m, 'p> {
     model: &'m Model<'p>,
     reach: &'m Reach,
     /// The properties of the object literals that are made.
     literals: Vec<Vec<Property>>,
     admitted: HashMap<TypeId, Admits>,
+    /// The classes with instances that have a member of each name and kind asked about, with that member.
+    having: HashMap<(String, FunctionKind), Rc<[Member]>>,
 }
 
 impl Resolver<'_, '_> {
@@ -303,22 +310,20 @@ impl Resolver<'_, '_> {
         name: &str,
         kind: FunctionKind,
     ) -> Vec<(ClassId, FunctionId)> {
-        let mut out = Vec::new();
-        for class in &self.reach.instantiated {
-            let method = self.model.method(*class, name, kind, false);
-            let Some(function) = method.and_then(|m| m.function) else { continue };
-            let fits = if let Some(own) = own {
-                self.model.ancestry(*class).contains(&own)
-            } else {
-                let types = &self.model.program.types;
-                let instance = self.model.properties_of(*class);
-                ty.is_none_or(|ty| self.admitted.entry(ty).or_insert_with(|| admits(types, ty)).object(types, instance))
-            };
-            if fits {
-                out.push((*class, function));
-            }
-        }
-        out
+        let mut having = self.having(name, kind).to_vec();
+        having.retain(|(class, _)| match own {
+            Some(own) => self.model.ancestry(*class).contains(&own),
+            None => ty.is_none_or(|ty| self.model.admits_instance(ty, *class)),
+        });
+        having
+    }
+
+    /// The classes with instances that have the member `name` of kind `kind`, each with its own.
+    fn having(&mut self, name: &str, kind: FunctionKind) -> Rc<[Member]> {
+        let (model, reach) = (self.model, self.reach);
+        let of = |class: &ClassId| Some((*class, model.method(*class, name, kind, false)?.function?));
+        let find = || reach.instantiated.iter().filter_map(of).collect();
+        Rc::clone(self.having.entry((name.to_owned(), kind)).or_insert_with(find))
     }
 
     /// Whether an object literal, or a field of a class, of type `ty` may hold a function under `name`.
@@ -331,10 +336,11 @@ impl Resolver<'_, '_> {
         if self.literals.iter().any(|literal| has(literal) && admitted(literal)) {
             return true;
         }
+        let model = self.model;
         self.reach.instantiated.iter().any(|class| {
-            let instance = self.model.properties_of(*class);
-            let is_method = self.model.method(*class, name, FunctionKind::Method, false).is_some();
-            !is_method && has(instance) && admitted(instance)
+            has(model.properties_of(*class))
+                && model.method(*class, name, FunctionKind::Method, false).is_none()
+                && ty.is_none_or(|ty| model.admits_instance(ty, *class))
         })
     }
 
@@ -359,7 +365,7 @@ impl Resolver<'_, '_> {
 
     /// The slot of `name` in the vtables of the classes of `found`, when an ancestor of all of them declares it.
     fn slot(&self, name: &str, found: &[(ClassId, FunctionId)]) -> Option<usize> {
-        let mut common = self.model.ancestry(found.first()?.0);
+        let mut common = self.model.ancestry(found.first()?.0).to_vec();
         for (class, _) in found {
             let ancestry = self.model.ancestry(*class);
             common.retain(|c| ancestry.contains(c));
@@ -387,8 +393,8 @@ impl Target {
 #[must_use]
 pub fn vtable(model: &Model<'_>, class: ClassId) -> Vec<(String, FunctionKind)> {
     let mut slots: Vec<(String, FunctionKind)> = Vec::new();
-    for ancestor in model.ancestry(class).into_iter().rev() {
-        let methods = model.classes[ancestor].iter().flat_map(|c| &c.methods);
+    for ancestor in model.ancestry(class).iter().rev() {
+        let methods = model.classes[*ancestor].iter().flat_map(|c| &c.methods);
         for method in methods.filter(|m| !m.is_static && !m.name.starts_with('#')) {
             let slot = (method.name.clone(), method.kind);
             if !slots.contains(&slot) {

@@ -73,7 +73,7 @@ impl<'m, 'p> Walk<'m, 'p> {
     fn new(model: &'m Model<'p>, class: ClassId) -> Self {
         // An optional field is read as one without a value from the start.
         let (mut fields, mut optional) = (BTreeMap::new(), BTreeSet::new());
-        for ancestor in model.ancestry(class).into_iter().rev() {
+        for ancestor in model.ancestry(class).iter().copied().rev() {
             for (name, is_optional) in own_field_names(model, ancestor) {
                 if is_optional {
                     optional.insert(name.clone());

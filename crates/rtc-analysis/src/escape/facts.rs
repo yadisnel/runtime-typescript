@@ -121,7 +121,7 @@ impl Facts {
             facts.fields_copied(model, uses);
         }
         for class in &reach.instantiated {
-            let infos = model.ancestry(*class).into_iter().filter_map(|class| model.classes[class].as_ref());
+            let infos = model.ancestry(*class).iter().filter_map(|class| model.classes[*class].as_ref());
             for method in infos.flat_map(|info| &info.methods).filter(|m| !m.is_static) {
                 facts.members.entry(method.name.clone()).or_default().insert(*class);
             }
@@ -228,7 +228,7 @@ impl Facts {
         let copied: BTreeSet<Option<TypeId>> = spreads.chain(assigned).chain(rests).collect();
         for ty in copied {
             let classes: BTreeSet<ClassId> =
-                self.instances(model, ty).flat_map(|class| model.ancestry(class)).collect();
+                self.instances(model, ty).flat_map(|class| model.ancestry(class)).copied().collect();
             let fields = self.fields.iter().filter(|(_, owners)| !owners.is_disjoint(&classes));
             let names: Vec<String> = fields.map(|(name, _)| name.clone()).collect();
             self.stored.extend(names);
@@ -339,12 +339,9 @@ impl Facts {
     /// Whether the member `name` of a value of type `ty` is a method of classes without instances: nothing calls it.
     #[must_use]
     pub fn has_no_receiver(&self, model: &Model<'_>, ty: Option<TypeId>, name: &str) -> bool {
-        let types = &model.program.types;
-        let Some(ty) = ty.filter(|ty| self.is_instance(types, *ty)) else { return false };
-        let admitted = admits(types, ty);
+        let Some(ty) = ty.filter(|ty| self.is_instance(&model.program.types, *ty)) else { return false };
         let is_of = |class: ClassId| {
-            admitted.object(types, model.properties_of(class))
-                && model.method(class, name, FunctionKind::Method, false).is_some()
+            model.admits_instance(ty, class) && model.method(class, name, FunctionKind::Method, false).is_some()
         };
         self.instances(model, Some(ty)).next().is_none()
             && (0..model.classes.len()).any(|class| model.classes[class].is_some() && is_of(class))
@@ -352,12 +349,9 @@ impl Facts {
 
     /// The classes whose instances a value of type `ty` may be.
     fn instances<'a>(&'a self, model: &'a Model<'_>, ty: Option<TypeId>) -> impl Iterator<Item = ClassId> + 'a {
-        let types = &model.program.types;
-        let admitted = ty.map(|ty| admits(types, ty));
-        let is_callable = ty.is_some_and(|ty| is_function(types, ty));
+        let is_callable = ty.is_some_and(|ty| is_function(&model.program.types, ty));
         let instances = self.instantiated.iter().filter(move |_| !is_callable);
-        let fits =
-            move |class: &ClassId| admitted.as_ref().is_none_or(|a| a.object(types, model.properties_of(*class)));
+        let fits = move |class: &ClassId| ty.is_none_or(|ty| model.admits_instance(ty, *class));
         instances.copied().filter(fits)
     }
 
@@ -365,7 +359,7 @@ impl Facts {
     #[must_use]
     pub fn getters(&self, model: &Model<'_>) -> Vec<FunctionId> {
         let ancestors = self.instantiated.iter().flat_map(|class| model.ancestry(*class));
-        let methods = ancestors.filter_map(|class| model.classes[class].as_ref()).flat_map(|info| &info.methods);
+        let methods = ancestors.filter_map(|class| model.classes[*class].as_ref()).flat_map(|info| &info.methods);
         let getters = methods.filter(|method| method.kind == FunctionKind::Getter && !method.is_static);
         getters.filter_map(|method| method.function).collect::<BTreeSet<_>>().into_iter().collect()
     }
@@ -417,10 +411,7 @@ impl Facts {
     ) -> Vec<FunctionId> {
         // Few classes have the method, and what a type admits takes longer to know.
         let Some(classes) = self.members.get(name) else { return Vec::new() };
-        let types = &model.program.types;
-        let admitted = receiver.map(|ty| admits(types, ty));
-        let is_admitted =
-            |class: &ClassId| admitted.as_ref().is_none_or(|a| a.object(types, model.properties_of(*class)));
+        let is_admitted = |class: &ClassId| receiver.is_none_or(|ty| model.admits_instance(ty, *class));
         let method = |class| model.method(class, name, kind, false).and_then(|m| m.function);
         let methods = classes.iter().filter(|class| method(**class).is_some() && is_admitted(class));
         methods.filter_map(|class| method(*class)).collect::<BTreeSet<_>>().into_iter().collect()
@@ -439,7 +430,7 @@ impl Facts {
             return Vec::new();
         }
         let classes = self.instances(model, ty).flat_map(|c| model.ancestry(c));
-        let infos = classes.filter_map(|c| model.classes[c].as_ref());
+        let infos = classes.filter_map(|c| model.classes[*c].as_ref());
         infos.flat_map(|info| &info.methods).filter(|m| !m.is_static).filter_map(|m| m.function).collect()
     }
 }

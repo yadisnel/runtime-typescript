@@ -13,6 +13,7 @@ use rtc_swc::common::{BytePos, Span};
 use rtc_types::intern::{Property, Type, TypeId};
 use rtc_types::ir::{Program, SymbolId, SymbolKind};
 
+use crate::compat::{Admits, Fits, admits};
 use crate::mono::THEN;
 use crate::uses::Uses;
 
@@ -211,15 +212,35 @@ pub struct Model<'p> {
 pub(crate) struct Known {
     /// The properties of the instances of each class.
     properties: Vec<OnceLock<Vec<Property>>>,
+    /// What is known of each type of the program, by its number, as that of a receiver.
+    receivers: Vec<OnceLock<Box<Receiver>>>,
+    /// What those types say of the types of the properties.
+    fits: Fits,
+    /// Each class and its ancestors.
+    ancestries: Vec<OnceLock<Vec<ClassId>>>,
+    /// The classes without a superclass that some class below them overrides a method of, or of another one below.
+    overridden: OnceLock<HashSet<ClassId>>,
     /// The functions and the classes that some symbol always holds.
     functions: OnceLock<HashSet<FunctionId>>,
     classes: OnceLock<HashSet<ClassId>>,
 }
 
+/// What a type of a receiver admits, and whether the instances of each class asked about are among it.
+#[derive(Debug)]
+struct Receiver {
+    admits: Admits,
+    classes: Vec<OnceLock<bool>>,
+}
+
 impl Known {
-    /// Nothing yet, for a program of `classes` classes.
-    pub fn of(classes: usize) -> Self {
-        Self { properties: (0..classes).map(|_| OnceLock::new()).collect(), ..Self::default() }
+    /// Nothing yet, for a program of `classes` classes and `types` types.
+    pub fn of(classes: usize, types: usize) -> Self {
+        Self {
+            receivers: (0..types).map(|_| OnceLock::new()).collect(),
+            properties: (0..classes).map(|_| OnceLock::new()).collect(),
+            ancestries: (0..classes).map(|_| OnceLock::new()).collect(),
+            ..Self::default()
+        }
     }
 }
 
@@ -235,6 +256,33 @@ impl<'p> Model<'p> {
     pub fn properties_of(&self, class: ClassId) -> &[Property] {
         let find = || self.program.types.declared_properties(self.program.classes[class].instance);
         self.known.properties[class].get_or_init(find)
+    }
+
+    /// Whether a value of the type `ty` of the program may be an instance of `class`.
+    #[must_use]
+    pub fn admits_instance(&self, ty: TypeId, class: ClassId) -> bool {
+        let types = &self.program.types;
+        let receiver = self.known.receivers[ty.index() as usize].get_or_init(|| {
+            let classes = (0..self.program.classes.len()).map(|_| OnceLock::new()).collect();
+            Box::new(Receiver { admits: admits(types, ty), classes })
+        });
+        let find = || receiver.admits.known_object(types, self.properties_of(class), &self.known.fits);
+        *receiver.classes[class].get_or_init(find)
+    }
+
+    /// Whether some class of the inheritance tree of `class` overrides a method of another one.
+    pub(crate) fn has_overridden(&self, class: ClassId) -> bool {
+        let root = |class: ClassId| self.ancestry(class).last().copied();
+        let overrides = |info: &ClassInfo<'_>| {
+            let mut methods = info.methods.iter().filter(|m| !m.is_static && !m.name.starts_with('#'));
+            methods.any(|m| info.base.is_some_and(|base| self.method(base, &m.name, m.kind, false).is_some()))
+        };
+        let find = || {
+            let classes = self.classes.iter().enumerate();
+            classes.filter(|(_, info)| info.as_ref().is_some_and(overrides)).filter_map(|(id, _)| root(id)).collect()
+        };
+        let overridden = self.known.overridden.get_or_init(find);
+        root(class).is_some_and(|root| overridden.contains(&root))
     }
 
     /// Whether some symbol always holds `function`.
@@ -414,7 +462,11 @@ impl<'p> Model<'p> {
 
     /// The class `class` and its ancestors, the class first.
     #[must_use]
-    pub fn ancestry(&self, class: ClassId) -> Vec<ClassId> {
+    pub fn ancestry(&self, class: ClassId) -> &[ClassId] {
+        self.known.ancestries[class].get_or_init(|| self.find_ancestry(class))
+    }
+
+    fn find_ancestry(&self, class: ClassId) -> Vec<ClassId> {
         let mut out = vec![class];
         let mut current = class;
         while let Some(base) = self.program.classes[current].base {
@@ -432,8 +484,8 @@ impl<'p> Model<'p> {
     /// ancestor's.
     #[must_use]
     pub fn method(&self, class: ClassId, name: &str, kind: FunctionKind, is_static: bool) -> Option<&MethodInfo> {
-        self.ancestry(class).into_iter().find_map(|c| {
-            let info = self.classes[c].as_ref()?;
+        self.ancestry(class).iter().find_map(|c| {
+            let info = self.classes[*c].as_ref()?;
             info.methods.iter().find(|m| m.name == name && m.kind == kind && m.is_static == is_static)
         })
     }
@@ -463,7 +515,7 @@ impl<'p> Model<'p> {
             info.methods.iter().any(|m| m.name == THEN && !m.is_static)
                 || crate::shapes::field_names(self, info).iter().any(|name| name == THEN)
         };
-        self.program.thenables.is_some() && self.ancestry(class).into_iter().any(has_own)
+        self.program.thenables.is_some() && self.ancestry(class).iter().copied().any(has_own)
     }
 
     /// The names the member access `prop` on a value may read: one, or for a computed key the ones of its literal

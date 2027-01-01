@@ -14,7 +14,8 @@ pub struct TypeId(u32);
 
 impl TypeId {
     /// The number of the type in the interner that made it.
-    pub(crate) fn index(self) -> u32 {
+    #[must_use]
+    pub fn index(self) -> u32 {
         self.0
     }
 
@@ -627,6 +628,12 @@ impl Interner {
     pub(crate) fn all_mut(&mut self) -> impl Iterator<Item = &mut Type> {
         self.params = LayeredMap::default();
         self.types.iter_mut()
+    }
+
+    /// How many types there are: their numbers are those below it.
+    #[must_use]
+    pub fn count(&self) -> usize {
+        self.types.len()
     }
 
     /// The type of `id`.
