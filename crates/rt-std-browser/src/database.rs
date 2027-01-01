@@ -2,11 +2,12 @@
 //! the first test asks for a database and ends with `rt test`.
 
 use std::fs::{self, File};
+use std::io::ErrorKind;
 use std::net::{TcpStream, ToSocketAddrs as _};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
-use std::{env, iter, thread};
+use std::{env, thread};
 
 /// The key of `rt.toml` with the image.
 pub const KEY: &str = "test.database";
@@ -124,10 +125,8 @@ impl Container {
         let start = Instant::now();
         while start.elapsed() < LISTENING {
             self.runs()?;
-            let own = self.addresses()?.into_iter().map(|address| format!("{address}:{port}"));
-            let mut places =
-                iter::once(format!("{HERE}:{published}")).chain(own).chain([format!("{DESKTOP}:{published}")]);
-            if let Some(place) = places.find(|place| listens(place)) {
+            let own: Vec<String> = self.addresses()?.iter().map(|address| format!("{address}:{port}")).collect();
+            if let Some(place) = chosen(&format!("{HERE}:{published}"), &own, &format!("{DESKTOP}:{published}")) {
                 return Ok(place);
             }
             thread::sleep(PAUSE);
@@ -172,10 +171,26 @@ impl Container {
     }
 }
 
-/// Whether somebody takes connections at `place`, a host and a port.
-fn listens(place: &str) -> bool {
-    let mut all = place.to_socket_addrs().into_iter().flatten();
-    all.any(|address| TcpStream::connect_timeout(&address, TRY).is_ok())
+/// Where the server takes connections now: at the port of this machine, at one of the container, or at that of the
+/// machine of Docker Desktop. The last one takes them also while the server starts, and loses some when there are many: it
+/// is only for who cannot reach the container, which refuses them until then.
+fn chosen(here: &str, own: &[String], desktop: &str) -> Option<String> {
+    let mut is_near = false;
+    for place in [here].into_iter().chain(own.iter().map(String::as_str)) {
+        match answer(place) {
+            Some(Ok(())) => return Some(place.to_owned()),
+            // Whoever refuses at the published port may be another machine than that of Docker.
+            Some(Err(ErrorKind::ConnectionRefused)) => is_near |= place != here,
+            _ => {}
+        }
+    }
+    (!is_near && answer(desktop) == Some(Ok(()))).then(|| desktop.to_owned())
+}
+
+/// What a connection to `place`, a host and a port, gives: none when the host has no address.
+fn answer(place: &str) -> Option<Result<(), ErrorKind>> {
+    let address = place.to_socket_addrs().ok()?.next()?;
+    Some(TcpStream::connect_timeout(&address, TRY).map(drop).map_err(|error| error.kind()))
 }
 
 impl Drop for Container {
@@ -197,7 +212,7 @@ mod tests {
     use std::path::{Path, PathBuf};
     use std::{env, fs, process};
 
-    use super::{Command, Container, Kind};
+    use super::{Command, Container, Kind, chosen};
 
     /// A folder with a program that does what `code` says, in place of `docker`. It notes its arguments in `calls`.
     fn docker(name: &str, code: &str) -> (PathBuf, PathBuf) {
@@ -256,6 +271,21 @@ mod tests {
         assert_eq!(container.place(port), Ok(format!("127.0.0.1:{port}")));
         drop(container);
         fs::remove_dir_all(folder).expect("removed");
+    }
+
+    #[test]
+    fn the_machine_of_docker_is_only_for_who_cannot_reach_the_container() {
+        let server = TcpListener::bind("127.0.0.1:0").expect("a port");
+        let desktop = server.local_addr().expect("its address").to_string();
+        let closed = || {
+            let free = TcpListener::bind("127.0.0.1:0").and_then(|free| free.local_addr());
+            free.expect("a port").to_string()
+        };
+        // The container is there, and its server starts: the other place takes connections for it all the same.
+        assert_eq!(chosen(&closed(), &[closed()], &desktop), None);
+        assert_eq!(chosen(&closed(), &[], &desktop), Some(desktop.clone()));
+        assert_eq!(chosen(&closed(), &["no.host.invalid:1".to_owned()], &desktop), Some(desktop.clone()));
+        assert_eq!(chosen(&closed(), std::slice::from_ref(&desktop), &closed()), Some(desktop));
     }
 
     #[test]
