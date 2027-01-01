@@ -120,8 +120,11 @@ fn exports<'a>(module: &'a Module<'a>) -> Vec<(&'a str, Span)> {
                 }
             }
             ModuleDecl::ExportNamed(export) => out.extend(export.specifiers.iter().filter_map(|specifier| {
-                let ExportSpecifier::Named(named) = specifier else { return None };
-                let name = named.exported.as_ref().unwrap_or(&named.orig);
+                let name = match specifier {
+                    ExportSpecifier::Named(named) => named.exported.as_ref().unwrap_or(&named.orig),
+                    ExportSpecifier::Namespace(all) => &all.name,
+                    ExportSpecifier::Default(_) => return None,
+                };
                 Some((export_name(name), name.span()))
             })),
             ModuleDecl::ExportDefaultExpr(export) => out.push(("default", export.expr.span())),

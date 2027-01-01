@@ -17,3 +17,7 @@ export { seven } from "./deep"; // finds lint::unused-export
 export const all = 1;
 export const seven = 7;
 export const eight = 8; // finds lint::unused-export
+// src/group.ts
+export * as group from "./nine"; // finds lint::unused-export
+// src/nine.ts
+export const nine = 9;
