@@ -6,6 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::css::parser::{Body, Item, Rule, Sheet};
 use crate::css::tokens::{Kind, Token, name_of};
+use crate::css::urls::address;
 
 /// A CSS module with its own names.
 #[derive(Debug, PartialEq, Eq)]
@@ -19,7 +20,7 @@ pub struct Scoped<'a> {
 /// The at-rules whose prelude has selectors.
 const OF_SELECTORS: [&str; 1] = ["scope"];
 /// The properties whose value may name an animation.
-const OF_ANIMATIONS: [&str; 3] = ["animation", "animation-name", "-webkit-animation"];
+const OF_ANIMATIONS: [&str; 4] = ["animation", "animation-name", "-webkit-animation", "-webkit-animation-name"];
 /// What keeps the names inside it as they are.
 const GLOBAL: &str = "global(";
 
@@ -41,10 +42,19 @@ fn find_animations(body: &Body<'_>, found: &mut BTreeSet<String>) {
     for item in body {
         let Item::Rule(rule) = item else { continue };
         if is_animation(rule) {
-            found.extend(rule.prelude.iter().filter(|token| token.kind == Kind::Ident).map(|name| name_of(&name.text)));
+            found.extend(rule.prelude.iter().filter_map(animation));
         } else if let Some(body) = &rule.body {
             find_animations(body, found);
         }
+    }
+}
+
+/// The name of an animation, which may be a text.
+fn animation(token: &Token<'_>) -> Option<String> {
+    if token.kind == Kind::Ident {
+        Some(name_of(&token.text))
+    } else {
+        address(token).filter(|_| token.kind == Kind::Text)
     }
 }
 
@@ -56,7 +66,10 @@ struct Renaming<'s> {
 
 impl Renaming<'_> {
     fn renamed<'a>(&self, name: &Token<'a>) -> Token<'a> {
-        Token { text: Cow::Owned(format!("{}_{}", name.text, self.suffix)), ..*name }
+        // A text ends in its quote.
+        let end = name.text.len() - usize::from(name.kind == Kind::Text);
+        let (own, quote) = name.text.split_at(end);
+        Token { text: Cow::Owned(format!("{own}_{}{quote}", self.suffix)), ..*name }
     }
 
     fn body<'a>(&mut self, body: Body<'a>) -> Body<'a> {
@@ -83,7 +96,7 @@ impl Renaming<'_> {
     }
 
     fn animations<'a>(&self, tokens: Vec<Token<'a>>) -> Vec<Token<'a>> {
-        let is_own = |token: &Token<'_>| token.kind == Kind::Ident && self.animations.contains(&name_of(&token.text));
+        let is_own = |token: &Token<'_>| animation(token).is_some_and(|name| self.animations.contains(&name));
         tokens.into_iter().map(|token| if is_own(&token) { self.renamed(&token) } else { token }).collect()
     }
 

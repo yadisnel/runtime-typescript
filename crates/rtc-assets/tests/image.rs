@@ -160,6 +160,13 @@ fn an_svg_goes_without_what_a_browser_does_not_read() {
 }
 
 #[test]
+fn the_entities_of_an_svg_may_end_with_spaces() {
+    let source = "<!DOCTYPE svg [ <!ENTITY red \"#f00\"> ] ><svg width=\"9\" height=\"9\"><path fill=\"&red;\"/></svg>";
+    assert_eq!(svg(source.as_bytes()).expect("an SVG").text, source);
+    assert!(svg(b"<!DOCTYPE svg [ <!ENTITY red \"#f00\"><svg width=\"9\" height=\"9\"/>").is_err());
+}
+
+#[test]
 fn the_spaces_of_the_html_in_an_svg_stay() {
     let source = "<svg width=\"9\" height=\"9\"> <foreignObject><p>Hello <b>you</b> there</p></foreignObject> </svg>";
     let whole = "<svg width=\"9\" height=\"9\"><foreignObject><p>Hello <b>you</b> there</p></foreignObject></svg>";

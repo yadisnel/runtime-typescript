@@ -244,6 +244,18 @@ fn a_module_has_its_own_classes_and_animations() {
 }
 
 #[test]
+fn the_old_property_and_a_name_between_quotes_follow_their_animation() {
+    let source = ".a { animation: spin 1s; -webkit-animation-name: spin; animation-name: \"in out\", \"other\"; content: \"in out\" }\
+                  @keyframes spin { from { b: c } } @keyframes \"in out\" { from { b: c } }";
+    let made = scoped(parse(source).expect("a right sheet"), "7f");
+    assert_eq!(
+        print(&made.sheet),
+        ".a_7f{animation:spin_7f 1s;-webkit-animation-name:spin_7f;animation-name:\"in out_7f\",\"other\";\
+         content:\"in out\"}@keyframes spin_7f{from{b:c}}@keyframes \"in out_7f\"{from{b:c}}"
+    );
+}
+
+#[test]
 fn some_tokens_have_their_shortest_text_too() {
     assert_eq!(printed(&tokens("1px  solid #FF0000")), "1px solid #f00");
 }

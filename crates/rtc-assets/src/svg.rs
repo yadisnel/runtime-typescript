@@ -102,7 +102,11 @@ fn part(source: &str) -> Result<(Part<'_>, &str), SvgError> {
     }
     if source.starts_with("<!") {
         let has_entities = source.find('[').is_some_and(|at| source.find('>').is_none_or(|end| at < end));
-        let (whole, rest) = until(2, if has_entities { "]>" } else { ">" })?;
+        // Between its `]` and its `>` there may be spaces.
+        let close = |at: usize| source[at + 1..].trim_ascii_start().starts_with('>');
+        let list = source.match_indices(']').map(|(at, _)| at).find(|at| close(*at));
+        let start = if has_entities { list.ok_or(SvgError::Truncated)? } else { 2 };
+        let (whole, rest) = until(start, ">")?;
         return Ok((if has_entities { Part::Whole(whole) } else { Part::Nothing }, rest));
     }
     if let Some(name) = source.strip_prefix("</") {
