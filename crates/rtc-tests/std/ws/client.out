@@ -3,6 +3,7 @@ text héllo
 bytes 00ff
 bytes 
 text end
+after the end: ERR_WS_CLOSED
 protocol ""
 a code: ERR_WS_ARGUMENT
 then two

@@ -35,6 +35,12 @@ export class ClientSocket {
   readonly protocol: string;
   readonly #id: i64;
   #isOver = false;
+  /** Whether the connection ended without a word. */
+  #isLost = false;
+  /** What came before the end that the program asked for, and nobody has read. */
+  readonly #left: (string | Bytes)[] = [];
+  /** The reading of what goes in `#left`, which keeps its order. */
+  #reading: Promise<void> | undefined;
 
   static {
     made = (id, protocol) => new ClientSocket(id, protocol);
@@ -47,6 +53,9 @@ export class ClientSocket {
 
   /** Sends a message, and waits until the system takes it. */
   async send(data: string | Bytes | Uint8Array): Promise<void> {
+    if (this.#isOver) {
+      throw new NetError("write ERR_WS_CLOSED: the WebSocket is closed", "ERR_WS_CLOSED", "write");
+    }
     const call = clientCall(SEND_MESSAGE).number(this.#id);
     if (typeof data === "string") {
       call.flag(true).text(data);
@@ -63,6 +72,8 @@ export class ClientSocket {
     }
     const given = code === undefined ? NONE : whole(code);
     (await answered(clientCall(CLOSE_SOCKET).number(this.#id).number(given).text(reason))).end();
+    this.#reading ??= this.#readRest();
+    await this.#reading;
   }
 
   async [Symbol.asyncDispose](): Promise<void> {
@@ -71,40 +82,57 @@ export class ClientSocket {
 
   /** The messages until the end. A connection that ends without a word throws a `NetError`. */
   async *[Symbol.asyncIterator](): AsyncGenerator<string | Bytes, void, unknown> {
+    while (true) {
+      await this.#reading;
+      const left = this.#left.shift();
+      if (left === undefined && this.#isOver) {
+        break;
+      }
+      const message = left ?? await this.#next();
+      if (message !== undefined) {
+        yield message;
+      }
+    }
+    if (this.#isLost) {
+      throw new NetError(
+        "read ECONNRESET: the WebSocket ended without a word",
+        "ECONNRESET",
+        "read",
+      );
+    }
+  }
+
+  /** Keeps the messages that wait after the end, so that nothing else is kept of the WebSocket. */
+  async #readRest(): Promise<void> {
     while (!this.#isOver) {
-      const call = await answered(clientCall(NEXT_MESSAGE).number(this.#id));
-      const kind = call.numberAt(0);
-      if (kind === TEXT) {
-        const text = call.textAt(0);
-        call.end();
-        yield text;
-      } else if (kind === BYTES) {
-        const length = call.numberAt(1);
-        const data = length === 0
-          ? Bytes.empty()
-          : bytesOver({ bytes: call.bytesAt(0), start: 0, length });
-        call.end();
-        yield data;
-      } else {
-        const code = call.numberAt(1);
-        call.end();
-        this.#leave();
-        if (code === LOST) {
-          throw new NetError(
-            "read ECONNRESET: the WebSocket ended without a word",
-            "ECONNRESET",
-            "read",
-          );
-        }
+      const message = await this.#next();
+      if (message !== undefined) {
+        this.#left.push(message);
       }
     }
   }
 
-  #leave(): void {
-    if (!this.#isOver) {
+  /** The next message; nothing at the end, which lets the WebSocket go. */
+  async #next(): Promise<string | Bytes | undefined> {
+    const call = await answered(clientCall(NEXT_MESSAGE).number(this.#id));
+    const kind = call.numberAt(0);
+    let message: string | Bytes | undefined;
+    if (kind === TEXT) {
+      message = call.textAt(0);
+    } else if (kind === BYTES) {
+      const length = call.numberAt(1);
+      message = length === 0
+        ? Bytes.empty()
+        : bytesOver({ bytes: call.bytesAt(0), start: 0, length });
+    } else {
+      this.#isLost = call.numberAt(1) === LOST;
+    }
+    call.end();
+    if (message === undefined && !this.#isOver) {
       this.#isOver = true;
       doneNow(clientCall(LEAVE_SOCKET).number(this.#id));
     }
+    return message;
   }
 }
 

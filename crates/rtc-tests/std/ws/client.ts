@@ -31,6 +31,7 @@ export async function run(): Promise<string> {
   await socket.send(new Uint8Array(0));
   await socket.send("end");
   await read(socket);
+  await failure("after the end", () => socket.send("a"));
   await socket.close();
   const other = await ws.connect(`${SERVER}/socket`);
   lines.push(`protocol "${other.protocol}"`);
