@@ -12,7 +12,7 @@ const TOGETHER: usize = 40;
 pub(super) fn requests_behind_files(server: &Server) {
     let whole = film();
     let file = "GET /film HTTP/1.1\r\nHost: a\r\nRange: bytes=0-9\r\n\r\n";
-    let last = "POST /last HTTP/1.1\r\nHost: a\r\nContent-Length: 2\r\n\r\nhiGET /end HTTP/1.1\r\nHost: a\r\n\r\n";
+    let last = "POST /behind HTTP/1.1\r\nHost: a\r\nContent-Length: 2\r\n\r\nhiGET /after HTTP/1.1\r\nHost: a\r\n\r\n";
     for closes in [false, true] {
         let mut connection = connect(server);
         send(&mut connection, format!("{}{last}", file.repeat(TOGETHER)).as_bytes());
@@ -22,8 +22,8 @@ pub(super) fn requests_behind_files(server: &Server) {
         for _ in 0..TOGETHER {
             assert_eq!(answer_bytes(&mut connection).2, whole[..10]);
         }
-        assert_eq!(answer(&mut connection).2, "POST http://a/last \"hi\" true");
-        assert_eq!(answer(&mut connection).2, "GET http://a/end \"\" true");
+        assert_eq!(answer(&mut connection).2, "POST http://a/behind \"hi\" true");
+        assert_eq!(answer(&mut connection).2, "GET http://a/after \"\" true");
     }
 }
 
