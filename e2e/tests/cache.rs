@@ -272,7 +272,7 @@ fn what_changes_in_a_process_changes_in_the_others() {
         other.wait_for("a", "by a path");
 
         fs::write(source, "by a script").expect("the file of the program");
-        let project = Path::new(source).parent().expect("the folder of the program");
+        let project = Path::new(source).with_file_name("cached");
         let mut script = Toolchain::install(Path::new(env!("CARGO_TARGET_TMPDIR"))).rt();
         done(script.args(["run", "scripts/refresh.ts"]).current_dir(project).envs(variables));
         one.wait_for("a", "by a script");
