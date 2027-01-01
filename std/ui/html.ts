@@ -145,7 +145,7 @@ export class Page {
   /** Tells the request that `content` goes in the page when it is ready. */
   waits(content: Promise<unknown> | null): void {
     if (content !== null) {
-      this.ctx?.served$.part(content);
+      this.ctx?.served$.onPart?.(content);
     }
   }
 

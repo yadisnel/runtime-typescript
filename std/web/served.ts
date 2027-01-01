@@ -70,20 +70,6 @@ function abort(signal: Signal, left: i64): void {
   }
 }
 
-/** Waits for all of `works`, which may leave more of them. */
-async function ended(works: readonly Promise<void>[]): Promise<void> {
-  for (let waited = 0; waited < works.length;) {
-    const some = works.slice(waited);
-    waited = works.length;
-    await Promise.all(some);
-  }
-}
-
-/** Waits for `work`. Whoever made it has its error. */
-async function settled(work: Promise<unknown>): Promise<void> {
-  await Promise.allSettled([work]);
-}
-
 /** One of the requests of the server, or 0 for one that the program has made, about which nobody has anything to say. */
 export class Served {
   readonly #id: number;
@@ -91,10 +77,13 @@ export class Served {
   readonly body: ReceivedBody;
   /** What goes on by itself. None of them fails. */
   readonly #works: Promise<void>[] = [];
-  /** The parts of its page that may end after nobody reads it. Only a test waits for them. */
-  readonly #parts: Promise<void>[] = [];
   /** Who is told of the errors that come after the answer has begun, besides the log. */
   onFailure: ((error: unknown) => void) | undefined;
+  /**
+   * Is told of each part of its page that waits. Only a test sets it: what it keeps may end after the request, so in a
+   * program it would take the whole page out of the memory of the request.
+   */
+  onPart: ((content: Promise<unknown>) => void) | undefined = undefined;
   /** Ends the body of its answer in a test, while nobody has read it whole. */
   cut: (() => Promise<void>) | undefined = undefined;
   /** The status of its answer; 0 until it has one. */
@@ -183,24 +172,12 @@ export class Served {
 
   /** Waits for what goes on after its answer. */
   async rest(): Promise<void> {
-    await ended(this.#works);
-  }
-
-  /** Remembers a part of its page that waits, for the test that made the request. */
-  part(content: Promise<unknown>): void {
-    if (this.#id === NONE) {
-      this.#parts.push(settled(content));
+    // What goes on may leave more of it.
+    for (let waited = 0; waited < this.#works.length;) {
+      const works = this.#works.slice(waited);
+      waited = this.#works.length;
+      await Promise.all(works);
     }
-  }
-
-  /** Whether its page had parts that waited. */
-  hasParts(): boolean {
-    return this.#parts.length > 0;
-  }
-
-  /** Waits for the parts of its page, whether somebody reads them or not. */
-  async page(): Promise<void> {
-    await ended(this.#parts);
   }
 
   /** Says that the client of a test has left. */

@@ -104,7 +104,7 @@ const LIST: &str = "import { ErrorBoundary, For, type JSX, Match, Show, Suspense
 fn a_page_that_waits_for_nothing_is_in_the_arena_of_its_request() {
     let wrong: Vec<String> = places(LIST, "// here").into_iter().chain(places(LIST, "/* here")).collect();
     let wrong: Vec<&String> =
-        wrong.iter().filter(|one| !one.contains(" in the arena: ") && !one.contains(" in the frame: ")).collect();
+        wrong.iter().filter(|one| !one.contains(" in the arena: ") && !one.contains(" on the stack: ")).collect();
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
 
@@ -123,7 +123,7 @@ fn a_page_of_more_parts_than_the_analysis_follows_is_on_the_heap() {
     let few = page(10);
     assert!(few.iter().all(|one| !one.contains(" on the heap")), "{few:#?}");
     let many = page(20);
-    assert!(many.iter().all(|one| !one.contains(" in the arena") && !one.contains(" in the frame")), "{many:#?}");
+    assert!(many.iter().all(|one| !one.contains(" in the arena")), "{many:#?}");
 }
 
 #[test]

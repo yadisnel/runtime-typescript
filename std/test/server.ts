@@ -11,6 +11,7 @@ import { answerOf } from "./answers.ts";
 import { serverError } from "./errors.ts";
 import { onClose } from "./mocks.ts";
 import { testTime, testWait } from "./native.ts";
+import { Parts } from "./parts.ts";
 import { isInTest } from "./report.ts";
 
 /** Where the routes are when nobody says another folder. */
@@ -79,6 +80,8 @@ export async function endsBefore(end: number, work: Promise<unknown>): Promise<b
 /** A request that the application has. */
 interface Asked {
   readonly served: Served;
+  /** The parts of its page. */
+  readonly parts: Parts;
   readonly answer: Promise<Response>;
 }
 
@@ -188,8 +191,10 @@ export class TestServer {
       request.headers.set("host", url.host);
     }
     const served = new Served(0);
+    const parts = new Parts();
+    served.onPart = (content): void => parts.add(content);
     const answer = answerOf(this.#application, request, served);
-    this.#requests.push({ served, answer });
+    this.#requests.push({ served, parts, answer });
     return await answer;
   }
 
@@ -208,8 +213,8 @@ export class TestServer {
     this.#opening.end = end;
     // The client of a request may have gone before its answer, as a browser that opens another page.
     await this.#endsOrLeaves(this.#requests, end, answered);
-    const pages = this.#requests.filter(({ served }) => served.hasParts());
-    await this.#endsOrLeaves(pages, end, ({ served }) => served.page());
+    const pages = this.#requests.filter(({ parts }) => parts.hasSome());
+    await this.#endsOrLeaves(pages, end, ({ parts }) => parts.allEnded());
     await endsBefore(
       testTime() + PARTING,
       Promise.all(this.#requests.map(({ served }) => cut(served))),
