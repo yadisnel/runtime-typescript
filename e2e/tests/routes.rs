@@ -28,7 +28,7 @@ fn paths(client: &mut Client) {
         ("/books/one", 404, ""),
         ("/books/01", 404, ""),
         ("/none", 404, ""),
-        ("/books/", 404, ""),
+        ("/books/", 200, EARTHSEA),
     ] {
         let answer = client.get(path);
         assert_eq!(answer.status, status, "{path}");
