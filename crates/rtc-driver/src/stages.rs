@@ -290,8 +290,14 @@ impl Driver<'_> {
 
     fn key(&self, stage: &str, module: &[u8]) -> Key {
         let CodegenOptions { target, cpu, mode, workers: _ } = self.options;
-        let options =
-            [("backend", self.backend.name()), ("target", target.name()), ("cpu", cpu), ("mode", mode.name())];
+        let processor = self.backend.processor(self.options);
+        let options = [
+            ("backend", self.backend.name()),
+            ("target", target.name()),
+            ("cpu", cpu),
+            ("processor", &processor),
+            ("mode", mode.name()),
+        ];
         Inputs { toolchain: self.toolchain, abi: ABI_VERSION, module, options: &options, ..Inputs::default() }
             .key(stage)
     }

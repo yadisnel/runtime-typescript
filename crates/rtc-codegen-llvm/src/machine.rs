@@ -45,6 +45,12 @@ impl Cpu {
         Ok(Self { triple, name, features })
     }
 
+    /// The name and the features of this machine when the build is for it. Without LLVM the build ends with its error.
+    pub fn own(options: &CodegenOptions) -> String {
+        let host = || Llvm::load().map(|llvm| format!("{:?}", llvm.host())).unwrap_or_default();
+        if options.cpu == NATIVE { host() } else { String::new() }
+    }
+
     /// The name and the features, as the attributes of a function have them.
     pub fn attributes(&self) -> (&str, &str) {
         (&self.name, &self.features)

@@ -142,6 +142,12 @@ pub trait Backend {
     /// `"cranelift"` or `"llvm"`, recorded in the cache key.
     fn name(&self) -> &'static str;
 
+    /// What this machine has, for a build whose code is for the machine that compiles, and nothing for any other: a cache
+    /// that goes to another machine gives it no instruction that it does not have.
+    fn processor(&self, _options: &CodegenOptions) -> String {
+        String::new()
+    }
+
     /// What the output depends on besides the program and the options, when the back end compiles the program as one: it
     /// goes into the key of the cache. `None` when each module has its object.
     fn whole(&self) -> Option<Vec<u8>> {

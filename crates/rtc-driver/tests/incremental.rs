@@ -6,11 +6,12 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use rtc_cache::{Kind, Store};
-use rtc_codegen_common::backend::{Backend as _, BuildMode, CodegenOptions, Target};
+use rtc_codegen_common::backend::{Backend, BuildMode, CodegenError, CodegenOptions, ObjectFile, Target};
+use rtc_codegen_common::type_tables::TypeFragment;
 use rtc_codegen_cranelift::Cranelift;
 use rtc_driver::{BuildError, Built, Driver, Shared, Stage};
-use rtc_ir::Program;
 use rtc_ir::parser::parse;
+use rtc_ir::{Module, Program};
 use rtc_types::{File, check};
 
 // A function that calls itself is never inlined, so its code is only in its module.
@@ -21,12 +22,43 @@ const NAMES: &str = "export function name(n: number): string {\n  if (n > 9) { r
 const MAIN: &str = "import { total } from \"./total\";\nimport { name } from \"./names\";\n\
     export function run(): string { return name(2) + total(3); }\n";
 
+/// Cranelift in a machine whose processor has this name.
+struct Machine(&'static str);
+
+impl Backend for Machine {
+    fn compile_module(&self, module: &Module, options: &CodegenOptions) -> Result<ObjectFile, CodegenError> {
+        Cranelift.compile_module(module, options)
+    }
+
+    fn compile_program_object(
+        &self,
+        types: &[&TypeFragment],
+        program: &Program,
+        options: &CodegenOptions,
+    ) -> Result<ObjectFile, CodegenError> {
+        Cranelift.compile_program_object(types, program, options)
+    }
+
+    fn compile_program(&self, program: &Program, options: &CodegenOptions) -> Result<Vec<ObjectFile>, CodegenError> {
+        Cranelift.compile_program(program, options)
+    }
+
+    fn name(&self) -> &'static str {
+        Cranelift.name()
+    }
+
+    fn processor(&self, _options: &CodegenOptions) -> String {
+        self.0.to_owned()
+    }
+}
+
 /// A project with its cache in a folder that is removed at the end.
 struct Project {
     folder: PathBuf,
     files: Vec<(&'static str, String)>,
     options: CodegenOptions,
     toolchain: &'static str,
+    processor: &'static str,
 }
 
 impl Project {
@@ -43,6 +75,7 @@ impl Project {
                 ..CodegenOptions::new(Target::Arm64, BuildMode::Development)
             },
             toolchain: "0.1.0",
+            processor: "",
         }
     }
 
@@ -72,7 +105,7 @@ impl Project {
         assert!(checked.diagnostics.is_empty(), "{:?}", checked.diagnostics);
         let main = files.iter().position(|file| file.name == "main.ts").expect("a main.ts");
         let driver = Driver {
-            backend: &Cranelift,
+            backend: &Machine(self.processor),
             store,
             shared,
             options: &self.options,
@@ -228,6 +261,8 @@ fn another_option_or_another_toolchain_compiles_everything() {
     assert_eq!(project.compiled().len(), 4);
     project.toolchain = "0.2.0";
     assert_eq!(project.compiled().len(), 4);
+    project.processor = "another";
+    assert_eq!(project.compiled().len(), 4, "a cache that comes from another machine");
 }
 
 #[test]

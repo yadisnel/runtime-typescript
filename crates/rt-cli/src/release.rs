@@ -1,9 +1,9 @@
 //! What only a release build has (`contracts/api-llvm.md`): the options of LLVM, the profile of the program and the
 //! runtime as bitcode.
 
-use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::{fs, io};
 
 use rt_project::project::toolchain;
 use rtc_codegen_common::backend::{Backend, BuildMode};
@@ -55,21 +55,34 @@ pub fn asked(invocation: &Invocation, settings: Settings) -> Result<Settings, Ou
 fn profile(path: &Path, cache: &Path) -> Result<Profile, String> {
     let failed = |path: &Path| {
         let name = path.display().to_string();
-        move |error: std::io::Error| format!("cannot read or write the profile `{name}`: {error}")
+        move |error: io::Error| format!("cannot read or write the profile `{name}`: {error}")
     };
     let content = fs::read(path).map_err(failed(path))?;
     if !content.starts_with(&RAW_PROFILE) {
         return Ok(Profile::Use { path: path.to_path_buf(), content });
     }
     fs::create_dir_all(cache).map_err(failed(cache))?;
-    let indexed = cache.join("pgo.profdata");
+    let made = cache.join(format!("pgo-{}.profdata", std::process::id()));
     let tool = profdata().ok_or_else(|| format!("this toolchain has no `{PROFDATA}`, which reads a `.profraw`"))?;
-    let ran = Command::new(&tool).args(["merge", "-o"]).args([&indexed, path]).output().map_err(failed(&tool))?;
+    let ran = Command::new(&tool).args(["merge", "-o"]).args([&made, path]).output().map_err(failed(&tool))?;
     if !ran.status.success() {
         return Err(format!("`{}` is not a whole profile: {}", path.display(), String::from_utf8_lossy(&ran.stderr)));
     }
-    let content = fs::read(&indexed).map_err(failed(&indexed))?;
+    let indexed = cache.join("pgo.profdata");
+    let content = settled(&made, &indexed).map_err(failed(&indexed))?;
     Ok(Profile::Use { path: indexed, content })
+}
+
+/// Puts the file `made` at `place`, and gives its bytes. A file that is there with the same bytes stays as it is: its time
+/// tells the next build that nothing has changed.
+fn settled(made: &Path, place: &Path) -> io::Result<Vec<u8>> {
+    let content = fs::read(made)?;
+    if fs::read(place).is_ok_and(|before| before == content) {
+        fs::remove_file(made)?;
+    } else {
+        fs::rename(made, place)?;
+    }
+    Ok(content)
 }
 
 /// `llvm-profdata`: that of the toolchain or, in an `rt` built for development, that of `rustc`.
@@ -106,4 +119,29 @@ pub fn backend(settings: &Settings) -> Result<Box<dyn Backend + Sync>, Failure> 
         .map_err(Failure::Found)?;
     let runtime = Runtime { bitcode, needed: needed(&others).map_err(Failure::Other)? };
     Ok(Box::new(LlvmBackend { runtime: Some(runtime), ..settings.llvm.clone() }))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::{Duration, SystemTime};
+
+    use super::{fs, settled};
+
+    #[test]
+    fn the_same_profile_keeps_its_time() {
+        let folder = std::env::temp_dir().join(format!("rt-settled-{}", std::process::id()));
+        fs::create_dir_all(&folder).expect("a folder");
+        let (made, place) = (folder.join("made"), folder.join("place"));
+        let time = || fs::metadata(&place).and_then(|about| about.modified()).expect("a time");
+        let before = SystemTime::UNIX_EPOCH + Duration::from_secs(1000);
+        for (content, is_same) in [("one", false), ("one", true), ("two", false)] {
+            fs::write(&made, content).expect("written");
+            assert_eq!(settled(&made, &place).expect("settled"), content.as_bytes());
+            assert_eq!(fs::read(&place).expect("the profile"), content.as_bytes());
+            assert!(!made.exists(), "only one file stays");
+            assert_eq!(time() == before, is_same, "{content}");
+            fs::File::options().write(true).open(&place).and_then(|file| file.set_modified(before)).expect("its time");
+        }
+        fs::remove_dir_all(&folder).expect("removed");
+    }
 }

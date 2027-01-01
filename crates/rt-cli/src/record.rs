@@ -10,7 +10,8 @@ use rt_project::disk::Disk;
 use rt_project::project::{Project, ProjectError, toolchain};
 use rt_project::trace::Trace;
 use rtc_cache::{Found, Inputs, Key, Kind, Store};
-use rtc_codegen_common::backend::Backend as _;
+use rtc_codegen_common::backend::{Backend as _, BuildMode};
+use rtc_codegen_cranelift::Cranelift;
 use rtc_link::dist::Dist;
 
 use crate::build::{Settings, file_name};
@@ -134,11 +135,16 @@ impl Records {
         let out = settings.out.display().to_string();
         let debug = format!("{:?}", settings.debug);
         let llvm = format!("{:?}", settings.llvm.whole().map(|key| rt_blake3::hash(&key)));
+        let processor = match settings.code.mode {
+            BuildMode::Release => settings.llvm.processor(&settings.code),
+            _ => Cranelift.processor(&settings.code),
+        };
         let date = format!("{:?}", std::env::var_os("SOURCE_DATE_EPOCH"));
         let options = [
             ("target", settings.target.name),
             ("libc", settings.libc.name()),
             ("cpu", &settings.code.cpu),
+            ("processor", &processor),
             ("mode", settings.code.mode.name()),
             ("llvm", &llvm),
             ("debug", &debug),

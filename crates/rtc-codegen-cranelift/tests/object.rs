@@ -20,8 +20,8 @@ const FRAME_X64: [u8; 4] = [0x55, 0x48, 0x89, 0xE5];
 const FRAME_ARM64: [u8; 8] = [0xFD, 0x7B, 0xBF, 0xA9, 0xFD, 0x03, 0x00, 0x91];
 /// `int3`.
 const TRAP_X64: u8 = 0xCC;
-/// The high half of `brk`.
-const TRAP_ARM64: [u8; 2] = [0x3E, 0xD4];
+/// `movz x8, #130`, the number of `tkill`, with which the thread sends itself the signal of a breakpoint.
+const TRAP_ARM64: [u8; 4] = 0xD280_1048_u32.to_le_bytes();
 
 const MODULE: &str = r#"module "m.ts"
 file "m.ts"
@@ -137,7 +137,7 @@ fn debugger_stops_only_outside_release() {
         let [x64, arm64] = TARGETS.map(|target| object(target, mode));
         assert_eq!(code(&x64, "stops").contains(&TRAP_X64), stops, "{mode:?}");
         let (words, _) = code(&arm64, "stops").as_chunks::<4>();
-        assert_eq!(words.iter().any(|word| word[2..] == TRAP_ARM64), stops, "{mode:?}");
+        assert_eq!(words.contains(&TRAP_ARM64), stops, "{mode:?}");
         for object in [x64, arm64] {
             let asks = object.symbols.iter().any(|symbol| symbol.name == "rt_debugger_attached");
             assert_eq!(asks, stops, "it asks for the debugger first: {mode:?}");
@@ -300,6 +300,11 @@ fn the_level_of_the_machine_is_an_option() {
     let (host, other) =
         if cfg!(target_arch = "x86_64") { (Target::X64, Target::Arm64) } else { (Target::Arm64, Target::X64) };
     with(host, "native").expect("the level of this machine");
+    let processor = |cpu: &str| {
+        Cranelift.processor(&CodegenOptions { cpu: cpu.to_owned(), ..CodegenOptions::new(host, BuildMode::Release) })
+    };
+    assert_eq!(processor("baseline"), "", "its code is for any machine");
+    assert!(!processor("native").is_empty(), "its code is only for machines like this one");
     for (target, cpu) in [(other, "native"), (Target::X64, "x86-64-v9"), (Target::Arm64, "x86-64-v3")] {
         let error = with(target, cpu).expect_err("a level the target does not have");
         assert_eq!(error.place, "build.cpu");

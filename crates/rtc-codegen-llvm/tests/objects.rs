@@ -234,3 +234,37 @@ fn a_profile_changes_the_code_and_an_instrumented_program_writes_one() {
     );
     assert!(used != compile(Profile::None), "the profile changes nothing");
 }
+
+#[test]
+fn a_function_counts_its_runs_in_one_place() {
+    /// Where the number of counters of a function is in its record of `__llvm_prf_data`, and how long a record is.
+    const COUNTERS: usize = 48;
+    const RECORD: usize = 64;
+    for lto in [Lto::Full, Lto::Thin] {
+        let backend = LlvmBackend { lto, profile: Profile::Generate, ..LlvmBackend::default() };
+        let objects = compile_with(&backend, &program(), Target::X64, 1);
+        let section = |name: &str| -> Vec<u8> {
+            let sections = objects.iter().flat_map(|object| Object::read(&object.bytes).sections);
+            sections.filter(|section| section.name == name).flat_map(|section| section.data).collect()
+        };
+        let data = section("__llvm_prf_data");
+        let counters: u32 = data
+            .as_chunks::<RECORD>()
+            .0
+            .iter()
+            .map(|record| u32::from_le_bytes(record[COUNTERS..COUNTERS + 4].try_into().expect("a number")))
+            .sum();
+        assert!(counters >= 3, "{lto:?}: {counters}");
+        assert_eq!(section("__llvm_prf_cnts").len(), counters as usize * 8, "{lto:?}: all of them have a record");
+    }
+}
+
+#[test]
+fn a_build_for_this_machine_says_which_one_it_is() {
+    let of = |cpu: &str| {
+        let options = CodegenOptions { cpu: cpu.to_owned(), ..CodegenOptions::new(Target::X64, BuildMode::Release) };
+        LlvmBackend::default().processor(&options)
+    };
+    assert_eq!([of("baseline"), of("x86-64-v3")], ["", ""]);
+    assert!(!of("native").is_empty());
+}

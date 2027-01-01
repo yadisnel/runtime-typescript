@@ -58,8 +58,10 @@ fn missing(module: &Module<'_>) -> Vec<String> {
     symbols.map(|symbol| symbol.name).collect()
 }
 
-/// The object of each module, in their order.
-pub(crate) fn emit(tools: Tools<'_>, modules: &[Input]) -> Result<Vec<Vec<u8>>, CodegenError> {
+/// The object of each module, in their order. They take functions of one another when `shares`: a copy of a function that
+/// counts its runs would count them apart, where nobody reads them.
+pub(crate) fn emit(tools: Tools<'_>, modules: &[Input], shares: bool) -> Result<Vec<Vec<u8>>, CodegenError> {
+    let steps = if shares { STEPS } else { 0 };
     let offers = in_parallel(modules, tools.workers, |input| offer(tools, input));
     let offers = offers.into_iter().collect::<Result<Vec<_>, _>>()?;
     let owners: HashMap<&str, usize> =
@@ -69,7 +71,7 @@ pub(crate) fn emit(tools: Tools<'_>, modules: &[Input]) -> Result<Vec<Vec<u8>>, 
         let context = Context::new(tools.llvm);
         let module = context.read_bitcode(&input.name, &input.content).map_err(at(&input.name))?;
         let mut taken = HashSet::from([*own]);
-        for _ in 0..STEPS {
+        for _ in 0..steps {
             let mut wanted: Vec<usize> =
                 missing(&module).iter().filter_map(|name| owners.get(&**name)).copied().collect();
             wanted.sort_unstable();

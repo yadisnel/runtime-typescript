@@ -51,6 +51,11 @@ pub(crate) fn isa(options: &CodegenOptions) -> Result<OwnedTargetIsa, CodegenErr
 /// The architecture that compiles.
 const HOST: Target = if cfg!(target_arch = "x86_64") { Target::X64 } else { Target::Arm64 };
 
+/// The features of this machine when the build is for it.
+pub(crate) fn processor(options: &CodegenOptions) -> String {
+    if options.cpu == NATIVE { format!("{:?}", features()) } else { String::new() }
+}
+
 /// Enables the features of this machine that Cranelift uses.
 fn native(builder: &mut Builder) -> settings::SetResult<()> {
     for (feature, present) in features() {

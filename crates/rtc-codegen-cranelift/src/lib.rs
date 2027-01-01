@@ -57,4 +57,8 @@ impl Backend for Cranelift {
     fn name(&self) -> &'static str {
         "cranelift"
     }
+
+    fn processor(&self, options: &CodegenOptions) -> String {
+        isa::processor(options)
+    }
 }

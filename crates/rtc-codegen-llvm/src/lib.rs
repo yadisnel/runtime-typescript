@@ -169,7 +169,7 @@ impl Backend for LlvmBackend {
         self.read_profile(llvm);
         let prepared = link::prepare(tools, &texts, self)?;
         let units = if self.lto == Lto::Thin {
-            thin::emit(tools, &prepared)?
+            thin::emit(tools, &prepared, !self.profile.is_generated())?
         } else {
             let runtime = self.runtime.as_ref().map(|runtime| &*runtime.bitcode);
             link::whole(tools, (&prepared, runtime), &self.roots(program))?.emit(tools)?
@@ -196,6 +196,10 @@ impl Backend for LlvmBackend {
 
     fn name(&self) -> &'static str {
         "llvm"
+    }
+
+    fn processor(&self, options: &CodegenOptions) -> String {
+        Cpu::own(options)
     }
 
     fn whole(&self) -> Option<Vec<u8>> {

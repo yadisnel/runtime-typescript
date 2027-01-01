@@ -23,7 +23,7 @@ Compiles every module in parallel, on `options.workers` threads, and adds the pr
 ### `Backend::compile_program_object`
 
 ```rust
-fn compile_program_object(&self, types: &[&TypeFragment], initializers: &[String], options: &CodegenOptions) -> Result<ObjectFile, CodegenError>;
+fn compile_program_object(&self, types: &[&TypeFragment], program: &Program, options: &CodegenOptions) -> Result<ObjectFile, CodegenError>;
 ```
 
 Compiles the program object alone. The driver calls it with the fragments of objects that come from the cache, so
@@ -36,3 +36,21 @@ fn name(&self) -> &'static str;
 ```
 
 `"cranelift"` or `"llvm"`, recorded in the cache key.
+
+### `Backend::processor`
+
+```rust
+fn processor(&self, options: &CodegenOptions) -> String;
+```
+
+The features of the machine that compiles when `build.cpu` is `native`, and nothing for any other level. The cache key has it,
+so a cache that goes to a machine with another processor gives it no code that it cannot run.
+
+### `Backend::whole`
+
+```rust
+fn whole(&self) -> Option<Vec<u8>>;
+```
+
+What the output depends on besides the program and the options when the back end compiles the program as one; the cache key has
+it. `None` when each module has its object.
