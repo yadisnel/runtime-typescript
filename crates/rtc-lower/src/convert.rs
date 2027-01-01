@@ -105,7 +105,8 @@ impl FunctionCx<'_, '_> {
             return self.fail(span, "a tuple as an array");
         }
         if let Some(array) = self.cx.narrower_array_in(&source, target) {
-            return self.shown_array(value, &array, span);
+            let list = self.shown_array(value, &array, span)?;
+            return self.convert(list, target, span);
         }
         self.fail(span, format!("a conversion from {source} to {target}"))
     }
@@ -190,11 +191,12 @@ impl FunctionCx<'_, '_> {
     /// `value`, of a union type, as a `target`.
     fn convert_member(&mut self, value: Value, target: &Type, span: Span) -> Lower<Value> {
         let source = self.ty(value);
-        let (shared, others): (Vec<Type>, Vec<Type>) = self
-            .cx
-            .members(&source)
-            .into_iter()
-            .partition(|m| self.cx.fits(m, target) || self.cx.is_match_as_texts(m, target));
+        let is_any = self.cx.takes_any_number(&source);
+        let takes = |m: &Type| {
+            let is_wider = !is_any && self.cx.narrower_array_in(m, target).is_some();
+            is_wider || self.cx.fits(m, target) || self.cx.is_match_as_texts(m, target)
+        };
+        let (shared, others): (Vec<Type>, Vec<Type>) = self.cx.members(&source).into_iter().partition(takes);
         // TypeScript takes a tuple for an array, and here they are two kinds of object.
         let takes_array = self.cx.members(target).iter().any(|m| matches!(m, Type::Array(_)));
         if takes_array && others.iter().any(|m| self.cx.is_tuple(m)) {
@@ -215,7 +217,6 @@ impl FunctionCx<'_, '_> {
         if let Some(promise) = self.cx.promise_in(target).filter(|_| others.contains(&Type::Ptr)) {
             return self.told_promise(value, (&promise, target), span);
         }
-        let is_any = self.cx.takes_any_number(&source);
         match shared.as_slice() {
             [Type::F64] if is_any && self.cx.members(target).contains(&Type::F64) => {
                 let number = self.number_held(value);

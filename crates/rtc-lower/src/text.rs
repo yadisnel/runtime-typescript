@@ -435,7 +435,8 @@ impl FunctionCx<'_, '_> {
         let ty = self.ty(value);
         let is_list = |ty: &Type| matches!(ty, Type::Array(_));
         // An empty list of no type is one of any type, which this cannot tell from one that is gone into.
-        if ty == Type::array(Type::Undefined) && self.cx.members(&element).iter().any(is_list) {
+        let members = self.cx.members(&element);
+        if ty == Type::array(Type::Undefined) && !members.contains(&ty) && members.iter().any(is_list) {
             return self.fail(span, "an empty list without a type among lists");
         }
         if !self.cx.members(&ty).iter().any(|member| self.cx.fits(member, &element)) {

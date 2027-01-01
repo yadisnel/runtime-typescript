@@ -1269,7 +1269,7 @@ impl Checker {
                 self.check_function_cycle(index, &binding.id, body);
                 let ty = self.settled(&crate::late_returns::Inferred::Function(index), ty, true);
                 let empty = declared.is_none() && self.begins_empty(&binding.id, declarator.init.as_deref());
-                let ty = if empty { self.follow_elements(index) } else { ty };
+                let ty = if empty { self.follow_elements(index, declarator.init.as_deref()) } else { ty };
                 if declared.is_none() && self.is_seen_outside(var, &binding.id) {
                     self.report_untyped(declarator, &binding.id);
                 } else if var.kind == VarDeclKind::Let && declared.is_none() {

@@ -18,6 +18,7 @@ export function run(): string {
     `${held.flat().length} ${held.flat(2).length} ${held.flat(0).length}`,
     [1, 2].flatMap((value) => [value as unknown, [value]]).length,
     JSON.stringify([1, 2].flatMap((value): unknown => [value, [value]])),
+    [1, [null, [undefined]]].flat(1).length,
     `${same(bound, [whole])} ${sizes.flat().length}`,
   ].join("\n");
 }

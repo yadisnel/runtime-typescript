@@ -4,7 +4,7 @@
 //! after the last assignment of a `let` follows it from what it held there.
 
 use rtc_swc::ast::{AssignTarget, Expr, ExprOrSpread, Ident, MemberExpr, MemberProp, OptChainBase, SimpleAssignTarget};
-use rtc_swc::common::BytePos;
+use rtc_swc::common::{BytePos, Span};
 
 use crate::binder::{BodyRuns, Checker, ReturnContext, SymbolKind};
 use crate::codes;
@@ -23,6 +23,8 @@ pub struct Followed {
     seen: Vec<TypeId>,
     /// The reads where its elements were not known yet, each with its file.
     open_reads: Vec<(usize, Ident)>,
+    /// The `[]` that the variable was given, each with its file.
+    empties: Vec<(usize, Expr)>,
 }
 
 /// The methods that add elements to an array.
@@ -45,10 +47,20 @@ impl Checker {
         empty && !self.declared.exported_names.contains(&(self.file, name.span.lo))
     }
 
-    /// Follows the elements of symbol `index` from here on; its declared type.
-    pub(crate) fn follow_elements(&mut self, index: usize) -> TypeId {
+    /// Follows the elements of symbol `index`, which begins as the `[]` of `init`, from here on; its declared type.
+    pub(crate) fn follow_elements(&mut self, index: usize, init: Option<&Expr>) -> TypeId {
         self.declared.evolving.insert(index, Followed::default());
+        self.note_empty(index, init);
         self.open_array()
+    }
+
+    /// Notes that symbol `index` is given `value`, when that is a `[]`.
+    fn note_empty(&mut self, index: usize, value: Option<&Expr>) {
+        let value = value.map(crate::flow::unparenthesized);
+        let empty = value.filter(|value| matches!(value, Expr::Array(array) if array.elems.is_empty()));
+        if let (Some(followed), Some(empty)) = (self.declared.evolving.get_mut(&index), empty) {
+            followed.empties.push((self.file, empty.clone()));
+        }
     }
 
     /// Marks the array `member` reads as one it grows or measures (`r.push`, `r.length`, `r[i] =`): that read needs
@@ -226,7 +238,7 @@ impl Checker {
     /// TS2563 at the first statement of the function or the module being checked.
     fn report_too_large(&mut self) {
         let start = self.returns.last().map_or(self.declared.module_start, |function| function.start);
-        let at = rtc_swc::common::Span { lo: start, hi: start + BytePos(1) };
+        let at = Span { lo: start, hi: start + BytePos(1) };
         let message = "The containing function or module body is too large for control flow analysis.";
         self.report_official(2563, at, message.to_owned());
     }
@@ -274,14 +286,16 @@ impl Checker {
         }
     }
 
-    /// Whether `target` is a variable whose elements are followed.
-    pub(crate) fn follows(&self, target: &AssignTarget) -> bool {
-        let AssignTarget::Simple(SimpleAssignTarget::Ident(name)) = target else { return false };
-        self.lookup(&name.id.sym).is_some_and(|index| self.declared.evolving.contains_key(&index))
+    /// The symbol of `target` when it is a variable whose elements are followed.
+    pub(crate) fn follows(&self, target: &AssignTarget) -> Option<usize> {
+        let AssignTarget::Simple(SimpleAssignTarget::Ident(name)) = target else { return None };
+        self.lookup(&name.id.sym).filter(|index| self.declared.evolving.contains_key(index))
     }
 
-    /// The type of `value`, assigned to a followed variable: any array fits, with the elements that it writes.
-    pub(crate) fn assign_followed(&mut self, value: &Expr, open: TypeId, at: rtc_swc::common::Span) -> TypeId {
+    /// The type of `value`, assigned at `at` to the followed variable `index`: any array fits, with the elements that it
+    /// writes.
+    pub(crate) fn assign_followed(&mut self, index: usize, value: &Expr, (open, at): (TypeId, Span)) -> TypeId {
+        self.note_empty(index, Some(value));
         let ty = self.check_expr(value, None);
         if !self.assignable(ty, open) {
             self.report_not_fitting(ty, open, at, false);
@@ -309,13 +323,18 @@ impl Checker {
     /// place in memory has. The reads that added to it before it was known have that type too: as an array of `any`, the
     /// promise in `r.push(promise)` went to the array as one of another value, which the array refused.
     pub(crate) fn settle_elements(&mut self) {
-        for (index, Followed { ever, mut assigned, seen, open_reads, .. }) in
+        for (index, Followed { ever, mut assigned, seen, open_reads, empties, .. }) in
             std::mem::take(&mut self.declared.evolving)
         {
             if !ever.is_empty() {
                 let element = self.types.union(&ever);
                 self.ir.has_narrow_lists |= seen.iter().any(|seen| *seen != element);
-                assigned.push(self.types.intern(Type::Array { element, readonly: false }));
+                let grown = self.types.intern(Type::Array { element, readonly: false });
+                // The variable also has lists that do not take what is put in this one.
+                for (file, empty) in empties.iter().filter(|_| !assigned.is_empty()) {
+                    self.ir.expression(*file, empty, grown);
+                }
+                assigned.push(grown);
             }
             if let [whole] = assigned[..] {
                 for (file, ident) in open_reads {

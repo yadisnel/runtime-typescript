@@ -2337,8 +2337,8 @@ impl Checker {
         let optional = self.writes_optional_property(&assign.left);
         let value = if assign.op == AssignOp::Assign && optional {
             self.assign_optional(&assign.right, target, assign.left.span())
-        } else if assign.op == AssignOp::Assign && self.follows(&assign.left) {
-            self.assign_followed(&assign.right, target, assign.left.span())
+        } else if let Some(index) = self.follows(&assign.left).filter(|_| assign.op == AssignOp::Assign) {
+            self.assign_followed(index, &assign.right, (target, assign.left.span()))
         } else if assign.op == AssignOp::Assign {
             self.check_against(&assign.right, target, assign.left.span(), false)
         } else {

@@ -103,6 +103,18 @@ function samples(): string {
   return `${first} ${second} ${sample.join()}`;
 }
 
+function assigned(): string {
+  let held = [];
+  held[0] = 1;
+  const first = held.join();
+  held = [];
+  held[0] = "a";
+  const second = held.join();
+  held = [true, 2];
+  return `${first} ${second} ${held.join()}`;
+}
+
 export async function run(): Promise<string> {
-  return [outer()().join(), inside(), mixed(), constant(), narrower(), again(), atOnce(), await steps(), samples()].join("\n");
+  const read = [outer()().join(), inside(), mixed(), constant(), narrower(), again(), atOnce()];
+  return [...read, await steps(), samples(), assigned()].join("\n");
 }
