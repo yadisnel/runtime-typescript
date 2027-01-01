@@ -53,16 +53,27 @@ pub struct Mdx {
     pub code: String,
     /// The lines of the code that begin with something of the text, and its line there.
     marks: Vec<(usize, usize)>,
+    /// How many lines the text has.
+    lines: usize,
 }
 
 impl Mdx {
+    /// A module of `text` without code yet.
+    fn of(text: &str) -> Self {
+        let text = text.replace("\r\n", "\n");
+        let whole = text.strip_suffix(['\n', '\r']).unwrap_or(&text);
+        Self { code: String::new(), marks: Vec::new(), lines: whole.split(['\n', '\r']).count() }
+    }
+
     /// The line of the text that a line of the code comes from, both from 1.
     #[must_use]
     pub fn source_line(&self, line: usize) -> usize {
         let next = self.marks.partition_point(|(at, _)| *at <= line);
         let Some((at, source)) = next.checked_sub(1).map(|mark| self.marks[mark]) else { return 1 };
         let found = source + line - at;
-        self.marks.get(next).map_or(found, |(_, limit)| found.min(*limit).max(source))
+        // The code after the last mark that the text does not have is of its last line.
+        let limit = self.marks.get(next).map_or(self.lines, |(_, limit)| *limit);
+        found.min(limit).max(source)
     }
 }
 
@@ -85,7 +96,7 @@ pub fn module(text: &str, options: Options, components: Option<Components<'_>>) 
         return Err(Problem::new(message, *line));
     }
     balance(&events)?;
-    let mut made = Mdx { code: String::new(), marks: Vec::new() };
+    let mut made = Mdx::of(text);
     let mut has_layout = false;
     for event in &events {
         if let Event::Module { text, line } = event {
@@ -116,7 +127,7 @@ pub fn module(text: &str, options: Options, components: Option<Components<'_>>) 
 /// ```
 #[must_use]
 pub fn markdown(text: &str, options: Options, components: Option<Components<'_>>) -> Mdx {
-    let mut made = Mdx { code: String::new(), marks: Vec::new() };
+    let mut made = Mdx::of(text);
     if options.tags == Tags::Html {
         made.add(&format!("import {{ unsafeHTML as {RAW} }} from \"rt:ui\";"), &[]);
     }

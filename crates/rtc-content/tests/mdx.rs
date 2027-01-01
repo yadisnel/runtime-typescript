@@ -75,6 +75,9 @@ fn the_imports_and_the_exports_go_first() {
     assert!(made.code.starts_with(start), "{}", made.code);
     let line = made.code.lines().position(|line| line.starts_with("<A b")).expect("the element") + 1;
     assert_eq!((made.source_line(1), made.source_line(4), made.source_line(line)), (1, 7, 11));
+    // The end of the component is of the last line.
+    let last = made.code.lines().count();
+    assert_eq!((made.source_line(last - 1), made.source_line(last)), (11, 11));
     // They are text where a paragraph has begun, and with spaces before them.
     assert_eq!(body("text\nexport const a = 1"), "<p>{\"text\"}{\"\\n\"}{\"export const a = 1\"}</p>");
     assert_eq!(body("  import a from 'a'"), "<p>{\"import a from 'a'\"}</p>");
