@@ -15,7 +15,7 @@
 
 | Module | What it is for |
 | --- | --- |
-| `rt:http` | [Servers](../contracts/api-rt-http-server.md), [clients](../contracts/api-rt-http-client.md), [server functions](../contracts/api-server-functions.md) and [scheduled jobs](../contracts/api-jobs.md) |
+| `rt:http` | [Servers](../contracts/api-rt-http-server.md), [their settings](../contracts/api-rt-http-settings.md), [clients](../contracts/api-rt-http-client.md), [server functions](../contracts/api-server-functions.md) and [scheduled jobs](../contracts/api-jobs.md) |
 | `rt:ui` | [Pages](../contracts/api-rt-ui.md), [islands](../contracts/api-islands.md), [forms](../contracts/api-forms.md), [links and routes](../contracts/api-router.md), [metadata](../contracts/api-metadata.md) and [assets](../contracts/api-assets.md) |
 | `rt:ws`, `rt:sse` | [WebSockets](../contracts/api-rt-ws.md) and [events of the server](../contracts/api-rt-sse.md) |
 | `rt:auth` | [Sessions, passwords, tokens, OAuth and passkeys](../contracts/api-rt-auth.md) |

@@ -34,6 +34,7 @@ const CONTRACTS: [(&str, &[&str]); 50] = [
     ("api-rt-net.md", &["net"]),
     ("api-rt-http-server.md", &["http"]),
     ("api-rt-http-cookies.md", &["http"]),
+    ("api-rt-http-settings.md", &["http"]),
     ("api-rt-http-client.md", &["http"]),
     ("api-rt-sse.md", &["sse"]),
     ("api-rt-ws.md", &["ws"]),
