@@ -9,5 +9,6 @@ message "d" [1] server
 error 0
 error 2
 error 2
+error 2
 the only one
 2 SyntaxError

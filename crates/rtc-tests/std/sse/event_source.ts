@@ -41,6 +41,7 @@ export async function run(): Promise<string> {
   lines.push(Object.prototype.toString.call(source));
   await noted(source);
   await noted(new EventSource(`${SERVER}/json`));
+  await noted(new EventSource("ftp://127.0.0.1/"));
   const closed = new EventSource(`${SERVER}/events`);
   closed.onmessage = () => {
     lines.push("the only one");

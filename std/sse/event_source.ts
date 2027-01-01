@@ -124,6 +124,9 @@ export class EventSource extends EventTarget {
 
   /** Reads the events of a connection until its end; `false` when its answer is no stream of events. */
   async #connect(): Promise<boolean> {
+    if (this.#url.protocol !== "http:" && this.#url.protocol !== "https:") {
+      return false;
+    }
     const headers = headersOf(this.#headers, this.#lastId);
     try {
       const { body, events, url } = await connected(this.#url, headers, this.#over.signal);
