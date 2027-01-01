@@ -26,6 +26,16 @@ impl Window {
         self.at
     }
 
+    /// The memory of the window, and where the next byte goes.
+    pub(crate) fn parts(&mut self) -> (&mut [u8], usize) {
+        (&mut self.bytes, self.at)
+    }
+
+    /// Takes what was written in its memory up to `at`.
+    pub(crate) fn advance(&mut self, at: usize) {
+        self.at = at;
+    }
+
     /// Gives to `out` the bytes that it does not have.
     pub(crate) fn give(&mut self, out: &mut Vec<u8>) {
         out.extend_from_slice(&self.bytes[self.given..self.at]);

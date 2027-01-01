@@ -16,7 +16,9 @@
 #![cfg_attr(coverage, feature(coverage_attribute))]
 #![forbid(unsafe_code)]
 
+mod bits;
 mod deflate;
+mod fast;
 pub mod gzip;
 mod gzip_header;
 mod huffman;

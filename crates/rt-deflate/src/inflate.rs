@@ -9,6 +9,8 @@
 use std::fmt;
 use std::sync::{Arc, LazyLock};
 
+use crate::bits::Bits;
+use crate::fast;
 use crate::huffman::{Decoder, TableError};
 use crate::window::Window;
 
@@ -92,60 +94,6 @@ enum State {
     Stored(usize),
     Codes,
     Done,
-}
-
-/// Bit reader over a `feed`'s input plus the bits left over from the previous one.
-struct Bits<'a> {
-    input: &'a [u8],
-    pos: usize,
-    buf: u64,
-    cnt: u32,
-}
-
-impl Bits<'_> {
-    /// Ensures `n` bits (≤ 57) if the input allows it.
-    #[inline]
-    fn need(&mut self, n: u32) -> bool {
-        while self.cnt < n {
-            let Some(&b) = self.input.get(self.pos) else {
-                return false;
-            };
-            self.buf |= u64::from(b) << self.cnt;
-            self.cnt += 8;
-            self.pos += 1;
-        }
-        true
-    }
-
-    /// Loads every byte that fits (to decode with as many bits as possible).
-    #[inline]
-    fn fill(&mut self) {
-        while self.cnt <= 56 {
-            let Some(&b) = self.input.get(self.pos) else {
-                return;
-            };
-            self.buf |= u64::from(b) << self.cnt;
-            self.cnt += 8;
-            self.pos += 1;
-        }
-    }
-
-    #[inline]
-    fn take(&mut self, n: u32) -> u32 {
-        let [b0, b1, b2, b3, ..] = (self.buf & ((1u64 << n) - 1)).to_le_bytes();
-        let v = u32::from_le_bytes([b0, b1, b2, b3]);
-        self.buf >>= n;
-        self.cnt -= n;
-        v
-    }
-
-    fn mark(&self) -> (usize, u64, u32) {
-        (self.pos, self.buf, self.cnt)
-    }
-
-    fn reset(&mut self, m: (usize, u64, u32)) {
-        (self.pos, self.buf, self.cnt) = m;
-    }
 }
 
 /// Streaming decompressor.
@@ -478,6 +426,14 @@ impl Inflater {
         dist: &Decoder,
     ) -> Result<bool, InflateError> {
         loop {
+            let most = usize::try_from(self.limit - self.total_out).unwrap_or(usize::MAX);
+            let before = self.window.len();
+            let result = fast::units(bits, &mut self.window, most, [lit, dist]);
+            self.total_out += (self.window.len() - before) as u64;
+            if result? {
+                return Ok(true);
+            }
+            // One unit near the end of the input, of the window or of the limit.
             let m = bits.mark();
             bits.fill();
             let Some((sym, len)) =
