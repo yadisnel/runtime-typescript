@@ -2,16 +2,25 @@
 //! the first test asks for a database and ends with `rt test`.
 
 use std::fs::{self, File};
+use std::net::{TcpStream, ToSocketAddrs as _};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
-use std::{env, thread};
+use std::{env, iter, thread};
 
 /// The key of `rt.toml` with the image.
 pub const KEY: &str = "test.database";
 /// How long a container has to start, with its image to download.
 const PATIENCE: Duration = Duration::from_secs(600);
 const PAUSE: Duration = Duration::from_millis(100);
+/// How long the server has to listen in one of the places where it may be, and what each try may take.
+const LISTENING: Duration = Duration::from_secs(60);
+const TRY: Duration = Duration::from_secs(1);
+/// This machine, and the name that Docker Desktop gives the real one in its containers.
+const HERE: &str = "127.0.0.1";
+const DESKTOP: &str = "host.docker.internal";
+/// What gives the addresses of a container in its networks, one in each line.
+const ADDRESSES: &str = "{{range .NetworkSettings.Networks}}{{println .IPAddress}}{{end}}";
 
 /// A kind of server.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -108,24 +117,65 @@ impl Container {
         &self.address
     }
 
-    /// The port of this machine that is that of the container, as `127.0.0.1:49153`.
+    /// Where the port of the container is, as `127.0.0.1:49153`. Docker publishes it in the machine where it runs, which is
+    /// another one when `rt` runs in a container: there it is at the address of the container, or at that of the machine.
     fn place(&mut self, port: u16) -> Result<String, String> {
+        let published = self.published(port)?;
+        let start = Instant::now();
+        while start.elapsed() < LISTENING {
+            self.runs()?;
+            let own = self.addresses()?.into_iter().map(|address| format!("{address}:{port}"));
+            let mut places =
+                iter::once(format!("{HERE}:{published}")).chain(own).chain([format!("{DESKTOP}:{published}")]);
+            if let Some(place) = places.find(|place| listens(place)) {
+                return Ok(place);
+            }
+            thread::sleep(PAUSE);
+        }
+        Ok(format!("{HERE}:{published}"))
+    }
+
+    /// The port that Docker gives to that of the container.
+    fn published(&mut self, port: u16) -> Result<String, String> {
         let start = Instant::now();
         while start.elapsed() < PATIENCE {
-            if self.child.try_wait().is_ok_and(|status| status.is_some()) {
-                let log = fs::read_to_string(&self.log).unwrap_or_default();
-                return Err(format!("the container of the database ended\n{log}").trim_end().to_owned());
-            }
-            let asked = Command::new(&self.docker).args(["port", &self.name, &format!("{port}/tcp")]).output();
-            let told = asked.map_err(|error| format!("cannot run `{}`: {error}", self.docker.display()))?;
-            let told = String::from_utf8_lossy(&told.stdout).into_owned();
-            if let Some(place) = told.lines().find(|line| line.starts_with("127.0.0.1:")) {
-                return Ok(place.to_owned());
+            self.runs()?;
+            let told = self.ask(&["port", &self.name, &format!("{port}/tcp")])?;
+            if let Some(port) = told.lines().find_map(|line| line.strip_prefix(HERE)?.strip_prefix(':')) {
+                return Ok(port.to_owned());
             }
             thread::sleep(PAUSE);
         }
         Err(format!("the container of the database did not start in {} s", PATIENCE.as_secs()))
     }
+
+    /// The addresses of the container in its networks.
+    fn addresses(&self) -> Result<Vec<String>, String> {
+        let told = self.ask(&["inspect", "--format", ADDRESSES, &self.name])?;
+        Ok(told.split_whitespace().map(str::to_owned).collect())
+    }
+
+    /// What `docker` answers.
+    fn ask(&self, arguments: &[&str]) -> Result<String, String> {
+        let asked = Command::new(&self.docker).args(arguments).output();
+        let told = asked.map_err(|error| format!("cannot run `{}`: {error}", self.docker.display()))?;
+        Ok(String::from_utf8_lossy(&told.stdout).into_owned())
+    }
+
+    /// Whether the container has not ended; what it wrote when it has.
+    fn runs(&mut self) -> Result<(), String> {
+        if self.child.try_wait().is_ok_and(|status| status.is_some()) {
+            let log = fs::read_to_string(&self.log).unwrap_or_default();
+            return Err(format!("the container of the database ended\n{log}").trim_end().to_owned());
+        }
+        Ok(())
+    }
+}
+
+/// Whether somebody takes connections at `place`, a host and a port.
+fn listens(place: &str) -> bool {
+    let mut all = place.to_socket_addrs().into_iter().flatten();
+    all.any(|address| TcpStream::connect_timeout(&address, TRY).is_ok())
 }
 
 impl Drop for Container {
@@ -142,11 +192,12 @@ impl Drop for Container {
 
 #[cfg(test)]
 mod tests {
+    use std::net::TcpListener;
     use std::os::unix::fs::PermissionsExt as _;
     use std::path::{Path, PathBuf};
     use std::{env, fs, process};
 
-    use super::{Container, Kind};
+    use super::{Command, Container, Kind};
 
     /// A folder with a program that does what `code` says, in place of `docker`. It notes its arguments in `calls`.
     fn docker(name: &str, code: &str) -> (PathBuf, PathBuf) {
@@ -176,15 +227,34 @@ mod tests {
 
     #[test]
     fn a_container_has_an_address_and_ends_with_its_value() {
-        let code = "case $1 in run) exec sleep 60;; port) echo 0.0.0.0:1; echo 127.0.0.1:4321;; esac";
-        let (folder, path) = docker("runs", code);
+        let server = TcpListener::bind("127.0.0.1:0").expect("a port");
+        let port = server.local_addr().expect("its address").port();
+        let code = format!("case $1 in run) exec sleep 60;; port) echo 0.0.0.0:1; echo 127.0.0.1:{port};; esac");
+        let (folder, path) = docker("runs", &code);
         let container = Container::start(&path, "mariadb:12", "secret").expect("a container");
-        assert_eq!(container.address(), "mysql://root:secret@127.0.0.1:4321/mysql");
+        assert_eq!(container.address(), format!("mysql://root:secret@127.0.0.1:{port}/mysql"));
         drop(container);
         let calls = fs::read_to_string(folder.join("calls")).expect("the calls");
         let run = "run --rm --name rt-test-secret --publish 127.0.0.1::3306 --env MARIADB_ROOT_PASSWORD mariadb:12";
         assert!(calls.lines().any(|line| line == run), "{calls}");
         assert!(calls.ends_with("rm --force --volumes rt-test-secret\n"), "{calls}");
+        fs::remove_dir_all(folder).expect("removed");
+    }
+
+    #[test]
+    fn a_container_beside_that_of_rt_is_at_its_own_address() {
+        // The port that Docker publishes is in another machine: nobody listens at it here.
+        let closed = TcpListener::bind("127.0.0.1:0").and_then(|free| free.local_addr()).expect("a port").port();
+        let server = TcpListener::bind("127.0.0.1:0").expect("a port");
+        let port = server.local_addr().expect("its address").port();
+        let code =
+            format!("case $1 in run) exec sleep 60;; port) echo 127.0.0.1:{closed};; inspect) echo 127.0.0.1;; esac");
+        let (folder, path) = docker("beside", &code);
+        let child = Command::new(&path).arg("run").spawn().expect("a program");
+        let log = folder.join("log");
+        let mut container = Container { child, docker: path, name: "beside".to_owned(), log, address: String::new() };
+        assert_eq!(container.place(port), Ok(format!("127.0.0.1:{port}")));
+        drop(container);
         fs::remove_dir_all(folder).expect("removed");
     }
 
