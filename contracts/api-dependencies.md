@@ -68,7 +68,7 @@ pagos = { git = "https://…/pagos", tag = "v1.4.0" }
 miniaturas = { crate = "0.5" }
 ```
 
-Section 11.3: registry versions with semver requirements, local paths, git sources pinned by tag, revision or branch, and crates. A table has one of `path`, `git` or `workspace = true`, or `version` with the `registry` that has the package; `version` next to `path` or `git` is a requirement that the package found there meets. The value of `crate` is the version as cargo reads it: `1.4.0` takes from 1.4.0 up to 2.0.0, and commas separate the comparisons. A name is `[a-z][a-z0-9-]*`, with `@scope/` before it when the package belongs to a scope; that of a crate may also have `_`.
+Registry versions with semver requirements, local paths, git sources pinned by tag, revision or branch, and crates. A table has one of `path`, `git` or `workspace = true`, or `version` with the `registry` that has the package; `version` next to `path` or `git` is a requirement that the package found there meets. The value of `crate` is the version as cargo reads it: `1.4.0` takes from 1.4.0 up to 2.0.0, and commas separate the comparisons. A name is `[a-z][a-z0-9-]*`, with `@scope/` before it when the package belongs to a scope; that of a crate may also have `_`.
 
 A requirement has comparisons separated by spaces, which hold all at once, and `||` between two of them takes what either side takes:
 

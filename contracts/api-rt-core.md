@@ -53,7 +53,7 @@ Runs `f` on every core and gathers the results in core order.
 function local<T>(init: () => T): () => T;
 ```
 
-A value per core, created lazily on first access on each core (section 12.3).
+A value per core, created lazily on first access on each core.
 
 ### `channel`
 
@@ -61,7 +61,7 @@ A value per core, created lazily on first access on each core (section 12.3).
 function channel<T extends Sendable>(name: string, options?: { backend?: "local" | ChannelBackend<T>; capacity?: i32 }): BroadcastChannel<T>;
 ```
 
-Broadcast to every core of the process (`local`) or of every process sharing the backend (Redis pub/sub or NATS subject `rt.<name>`), each message copied to each core (section 9.4).
+Broadcast to every core of the process (`local`) or of every process sharing the backend (Redis pub/sub or NATS subject `rt.<name>`), each message copied to each core.
 
 With a backend, a message reaches each core that has opened the channel with it, through a subscription of that core, and goes as MessagePack. What is published while a connection is lost does not come: the core reports the loss in the log and connects again, after 1 s at first and 30 s at most. Opening a channel with a backend and another with the same name without one is `ERR_CHANNEL_TYPE`.
 

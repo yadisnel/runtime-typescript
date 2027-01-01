@@ -10,7 +10,7 @@ import logo from "../assets/logo.png";
 //   sources: { type: string; width: i32; url: string }[] }
 ```
 
-Images give their URL, size and an optional blur placeholder (section 10.1); a missing file is `module::not-found` at compile time; unused assets are not included.
+Images give their URL, size and an optional blur placeholder; a missing file is `module::not-found` at compile time; unused assets are not included.
 
 `sources` has the smaller files, in AVIF and then in WebP, for each width that the `Image` components of the project ask
 for. An `Image` whose `src` comes from a value that a component receives asks for its widths of every image.

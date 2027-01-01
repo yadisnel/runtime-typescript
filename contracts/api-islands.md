@@ -8,7 +8,7 @@ Exports of `rt:ui` for islands and the route exports for static pages.
 function island<P extends Serializable>(component: Component<P>, options?: { load?: "load" | "visible" | "idle" | "interaction" | "never"; name?: string }): Component<P>;
 ```
 
-Marks a component as interactive: the server renders its HTML inside `<rt-island>` with its serialized props; the client loads its JavaScript by `load` strategy (`load` default, `visible` with IntersectionObserver, `idle` with `requestIdleCallback`, `interaction` on first pointer or focus) and hydrates by claiming the existing nodes (section 8.4).
+Marks a component as interactive: the server renders its HTML inside `<rt-island>` with its serialized props; the client loads its JavaScript by `load` strategy (`load` default, `visible` with IntersectionObserver, `idle` with `requestIdleCallback`, `interaction` on first pointer or focus) and hydrates by claiming the existing nodes.
 
 ### `ActionState`
 

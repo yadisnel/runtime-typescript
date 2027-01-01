@@ -8,7 +8,7 @@ The attribute, imports, type mapping and declarations.
 #[rt::export] / #[rt::export(blocking)] / #[rt::export(nocapture)]
 ```
 
-A Rust attribute macro (crate `rt-export`) that generates the TypeScript declarations and the C-ABI shim of a function, struct or enum; `blocking` runs calls on the blocking pool and returns a promise (section 11.2); `nocapture` tells escape analysis the function keeps no reference to its arguments.
+A Rust attribute macro (crate `rt-export`) that generates the TypeScript declarations and the C-ABI shim of a function, struct or enum; `blocking` runs calls on the blocking pool and returns a promise; `nocapture` tells escape analysis the function keeps no reference to its arguments.
 
 ### `crate:<name>`
 

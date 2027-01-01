@@ -129,7 +129,7 @@ A component calls it before its first `await`; later, it throws `ERR_UI_CONTEXT`
 function Suspense(props: { fallback: JSX.Element; children: JSX.Element }): JSX.Element;
 ```
 
-Server: emits the fallback with a marker and streams the content when its data resolves (section 8.3); client: shows the fallback while resources load.
+Server: emits the fallback with a marker and streams the content when its data resolves; client: shows the fallback while resources load.
 
 ### `ErrorBoundary`
 

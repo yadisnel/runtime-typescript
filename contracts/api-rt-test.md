@@ -161,7 +161,7 @@ implementation throws.
 function testServer(options?: { routes?: string; env?: HashMap<string, string>; database?: "memory" | "docker" }): Promise<TestServer>;
 ```
 
-Opens the application of the project in the process of the test, without a socket (section 13.2): the route files of
+Opens the application of the project in the process of the test, without a socket: the route files of
 `src/routes/`, or the default export of `src/main.ts`. One server is open at a time; what is wrong with its use is an
 `Error` with the code `ERR_TEST_SERVER`.
 
@@ -234,7 +234,7 @@ rt test [paths…] [--filter <re>] [--tags <t>] [--seed <n>] [--release] [-u] [-
 ```
 
 Runs the files of `tests/` and the `*.test.ts` of `src/`, or those of the paths. They are compiled to one executable, as
-production code is (section 13.2), and each file runs in a process of its own, `--cores` at once. It prints a line for each
+production code is, and each file runs in a process of its own, `--cores` at once. It prints a line for each
 file, what failed with its stack and what the test wrote, and the seed; it exits with 1 on failure, and also when no test
 runs. `--filter` is a regular expression on the name of the test with those of its groups, and `--tags` a list joined by
 commas. `--seed` repeats the order of the tests and the numbers of `Math.random` of another run. A process that ends in a test,

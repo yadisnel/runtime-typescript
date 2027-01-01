@@ -339,7 +339,7 @@ Returns the previous value.
 update(k: K, f: (v: V | undefined) => V): V;
 ```
 
-The pattern of section 12.3 (`update(route, (n = 0) => n + 1)`).
+For counters and the like (`update(route, (n = 0) => n + 1)`).
 
 ### `HashMap.prototype.getOrInsert`
 

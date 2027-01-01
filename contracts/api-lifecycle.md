@@ -8,8 +8,7 @@ Hooks of `rt:http`, command-line flags of executables built by rt, and environme
 function onStart(f: (core: CoreId) => void | Promise<void>): void;
 ```
 
-Runs `f` on every core after configuration, migrations (core 0) and core initialization, and before the process is ready
-(section 7.3, step 5). The hooks of a core run one after another, in the order of the calls. The first one that throws ends
+Runs `f` on every core after configuration, migrations (core 0) and core initialization, and before the process is ready. The hooks of a core run one after another, in the order of the calls. The first one that throws ends
 the process with 1, and its stack goes to the log. A hook that is added when the step has passed does not run.
 
 The sockets listen while the hooks run. A process that starts on its own answers 503 to every request until it is ready,
@@ -25,7 +24,7 @@ while a hook runs ends the process without waiting for it, after the hooks of `o
 function onStop(f: (core: CoreId) => void | Promise<void>): void;
 ```
 
-Runs `f` on every core after draining (section 7.5, step 4); then database pools close. The hook that was added last runs
+Runs `f` on every core after draining; then database pools close. The hook that was added last runs
 first. One that throws does not stop the others: its stack goes to the log, and the process ends with 1. All of them have
 the time of `shutdown.drain`, counted from the end of the last request, and what does not end in it counts as an error.
 

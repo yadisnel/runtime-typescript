@@ -110,7 +110,7 @@ Leaves a topic. The end of the WebSocket leaves all of them.
 function publish(topic: string, data: string | Bytes): Promise<void>;
 ```
 
-Copies the message to every core once and to each local subscriber (section 9.4). It is settled when every core has it, and the messages of one core keep their order.
+Copies the message to every core once and to each local subscriber. It is settled when every core has it, and the messages of one core keep their order.
 
 ### `ws.share`
 

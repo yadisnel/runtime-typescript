@@ -8,7 +8,7 @@ Exports of `rt:config`.
 function defineConfig<T>(spec: ConfigSpec<T>): ConfigDef<T>;
 ```
 
-In `src/config.ts` (section 7.2): `T` is an object with a field for each setting, or for an object of settings. A field has
+In `src/config.ts`: `T` is an object with a field for each setting, or for an object of settings. A field has
 `env` (its variable, by default the path of the field in upper snake case after `APP_`: `database.poolSize` is
 `APP_DATABASE_POOL_SIZE`), `default`, `secret` (`***` in the log, in errors and in `/_rt/config`) and `description`. The type of
 each field validates its value.

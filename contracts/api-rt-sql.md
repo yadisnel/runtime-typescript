@@ -8,7 +8,7 @@ Exports of `rt:sql`.
 function sql<Row = void>(strings: TemplateStringsArray, ...values: SqlValue[]): SqlQuery<Row>;
 ```
 
-A parameterized query on the default database of the project (`[database]` of `rt.toml`): every interpolation is a bound parameter, never text; awaiting it returns `Row[]`, each row decoded and validated against `Row` by column name (section 6.3). Building SQL text any other way does not compile (`sql::concatenation`).
+A parameterized query on the default database of the project (`[database]` of `rt.toml`): every interpolation is a bound parameter, never text; awaiting it returns `Row[]`, each row decoded and validated against `Row` by column name. Building SQL text any other way does not compile (`sql::concatenation`).
 
 The rule covers `sql`, `sql.fragment`, the `sql` of a database and of a transaction, and each function of the program that
 takes the texts of a template and returns an `SqlQuery` or an `SqlFragment`. They are written before a template literal: a
