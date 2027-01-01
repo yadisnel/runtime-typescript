@@ -4,19 +4,27 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::ops::Range;
 
-use rtc_swc::ast::{CallExpr, Callee, Expr, Lit, Prop, PropName, PropOrSpread};
+use rtc_swc::ast::{ArrowFunctionBody, CallExpr, Callee, Expr, Lit, Prop, PropName, PropOrSpread, Stmt};
 
 use super::handler::{Dialect, Handler, Kind, Left, Source, convert};
 use super::modules::{Facts, Use, declared};
 use super::paths::{folder, joined, route};
 use crate::edits::{Edits, range, text_of};
 use crate::place::{Imports, specifier};
+use crate::react::values::method;
 use crate::report::Report;
 use crate::source::{Read, names};
 
 const HTTP: &str = "rt:http";
 /// `Response` in what is written here, until the import of the one of Express is gone.
 pub const RESPONSE: &str = "Response$rt";
+const AT_START: Left = "it runs code when it listens: put it in `src/main.ts`, which runs at the start";
+const ADDRESS: Left = "its address goes in `[server] hostname` of `rt.toml`";
+const BODIES: Left = "`[limits] body` of `rt.toml` is the size of a body, and the other options are not in rt";
+const SIGNED: Left = "rt does not sign the cookies of a request";
+const MOUNTED: Left = "`req.path` and `req.url` start after the path of its router, and `ctx.url` has the whole one";
+/// What `req.path` and `req.url` are in a converted function.
+const PATH: &str = "ctx.url.pathname";
 
 /// A file of `src/routes/`.
 #[derive(Default)]
@@ -34,14 +42,43 @@ pub struct Steps {
     pub steps: Vec<String>,
 }
 
+/// What a route or a step needs of a function.
+#[derive(Clone)]
+struct Wanted {
+    kind: Kind,
+    params: Option<String>,
+    /// Whether its router is under a path, which Express takes out of the one of the request.
+    is_mounted: bool,
+}
+
+impl Wanted {
+    fn new(kind: Kind, prefix: &str) -> Self {
+        Self { kind, params: None, is_mounted: !prefix.trim_matches('/').is_empty() }
+    }
+}
+
 /// A function that is converted.
 #[derive(Clone)]
 struct Converted {
     file: usize,
     name: String,
     is_async: bool,
-    kind: Kind,
-    params: Option<String>,
+    wanted: Wanted,
+    /// Whether it reads the path of the request.
+    reads_path: bool,
+}
+
+impl Converted {
+    /// The same function for another place.
+    fn placed(self, wanted: &Wanted) -> Result<Self, Left> {
+        if self.wanted.kind != wanted.kind || self.wanted.params != wanted.params {
+            Err("its function answers routes with other parameters")
+        } else if wanted.is_mounted && self.reads_path {
+            Err(MOUNTED)
+        } else {
+            Ok(self)
+        }
+    }
 }
 
 /// What a statement becomes.
@@ -101,14 +138,39 @@ fn name_of(method: &str, path: &str) -> String {
     format!("{}{}", method.to_ascii_lowercase(), if rest.is_empty() { "Root" } else { &rest })
 }
 
+/// Whether a program does nothing when it listens but to say so in the console.
+fn only_says(expr: &Expr) -> bool {
+    let is_said = |expr: &Expr| {
+        method(expr).is_some_and(|(object, _, _)| matches!(object, Expr::Ident(name) if &*name.sym == "console"))
+    };
+    let all = |stmts: &[Stmt]| stmts.iter().all(|stmt| matches!(stmt, Stmt::Expr(own) if is_said(&own.expr)));
+    match expr {
+        Expr::Arrow(own) => match own.body.as_ref() {
+            ArrowFunctionBody::FunctionBody(body) => all(&body.stmts),
+            ArrowFunctionBody::Expr(value) => is_said(value),
+        },
+        Expr::Fn(own) => own.function.body.as_ref().is_some_and(|body| all(&body.stmts)),
+        _ => false,
+    }
+}
+
+/// Whether the options of a parser of bodies are those that rt does not need.
+fn is_usual(args: &[&Expr]) -> bool {
+    let is_extended = |prop: &PropOrSpread| {
+        matches!(prop, PropOrSpread::Prop(prop) if matches!(prop.as_ref(), Prop::KeyValue(pair)
+            if matches!(&pair.key, PropName::Ident(name) if &*name.sym == "extended")))
+    };
+    args.iter().all(|arg| matches!(arg, Expr::Object(options) if options.props.iter().all(is_extended)))
+}
+
 /// A step that a package gives: what it is in rt, or nothing when rt needs none.
 fn packaged(package: &str, args: &[&Expr], text: &str) -> Result<Option<String>, Left> {
     match (package, args) {
-        (
-            "express.json" | "express.urlencoded" | "body-parser.json" | "body-parser.urlencoded" | "cookie-parser",
-            _,
-        )
-        | ("helmet", []) => Ok(None),
+        ("express.json" | "express.urlencoded" | "body-parser.json" | "body-parser.urlencoded", own) => {
+            if is_usual(own) { Ok(None) } else { Err(BODIES) }
+        }
+        ("helmet" | "cookie-parser", []) => Ok(None),
+        ("cookie-parser", _) => Err(SIGNED),
         ("cors", []) => Ok(Some("cors()".to_owned())),
         ("cors", [Expr::Object(options)]) => {
             let is_same = |prop: &PropOrSpread| {
@@ -233,7 +295,14 @@ impl<'a> Plan<'a> {
 
     /// `listen(port)`.
     fn listens(&mut self, file: usize, own: &Use<'_>) -> Result<(), Left> {
-        let port = own.args.first().ok_or("the port is not written in it")?;
+        let (port, others) = own.args.split_first().ok_or("the port is not written in it")?;
+        if let Some(other) = others.iter().find(|other| !only_says(other)) {
+            let is_function = match other {
+                Expr::Ident(name) => self.facts[file].functions.contains_key(&*name.sym),
+                _ => Source::of(other).is_some(),
+            };
+            return Err(if is_function { AT_START } else { ADDRESS });
+        }
         let whole = match port {
             Expr::Ident(name) => {
                 let name = name.sym.to_string();
@@ -309,7 +378,8 @@ impl<'a> Plan<'a> {
         if is_shared {
             return Err("its folder has the routes of other routers");
         }
-        let converted = self.function(file, expr, (Kind::Step, None), &|| name_of("before", prefix), own)?;
+        let converted =
+            self.function(file, expr, Wanted::new(Kind::Step, prefix), &|| name_of("before", prefix), own)?;
         let from = specifier(&place, &self.facts[converted.file].place);
         let steps = self.steps.entry(place.clone()).or_default();
         steps.imports.entry(HTTP.to_owned()).or_default().insert("middleware".to_owned());
@@ -321,7 +391,8 @@ impl<'a> Plan<'a> {
 
     /// What answers the errors of the program, around everything else.
     fn errors(&mut self, file: usize, (own, expr): (&Use<'_>, &Expr), place: &str) -> Result<(), Left> {
-        let Converted { name, .. } = self.function(file, expr, (Kind::Errors, None), &|| "onError".to_owned(), own)?;
+        let wanted = Wanted::new(Kind::Errors, "");
+        let Converted { name, .. } = self.function(file, expr, wanted, &|| "onError".to_owned(), own)?;
         let from = specifier(place, &self.facts[file].place);
         let steps = self.steps.entry(place.to_owned()).or_default();
         steps.imports.entry(HTTP.to_owned()).or_default().insert("middleware".to_owned());
@@ -348,10 +419,11 @@ impl<'a> Plan<'a> {
         self.name_params(&place.file)?;
         let mut made = Vec::new();
         for step in steps {
-            made.push(self.function(file, step, (Kind::Step, None), &|| name_of("before", &whole), own)?);
+            let wanted = Wanted::new(Kind::Step, prefix);
+            made.push(self.function(file, step, wanted, &|| name_of("before", &whole), own)?);
         }
-        let kind = (Kind::Handler, place.params.clone());
-        let handler = self.function(file, handler, kind, &|| name_of(method, &whole), own)?;
+        let wanted = Wanted { params: place.params.clone(), ..Wanted::new(Kind::Handler, prefix) };
+        let handler = self.function(file, handler, wanted, &|| name_of(method, &whole), own)?;
         let to = self.routes.entry(place.file.clone()).or_default();
         to.params.clone_from(&place.params);
         let mut call = format!("{}(ctx)", handler.name);
@@ -392,21 +464,22 @@ impl<'a> Plan<'a> {
         &mut self,
         file: usize,
         expr: &Expr,
-        (kind, params): (Kind, Option<String>),
+        wanted: Wanted,
         name: &dyn Fn() -> String,
         own: &Use<'_>,
     ) -> Result<Converted, Left> {
         if let Expr::Ident(name) = expr {
-            return self.named(declared(self.facts, file, &name.sym), kind, params);
+            return self.named(declared(self.facts, file, &name.sym), wanted);
         }
         let source = Source::of(expr).ok_or("it is not a function of the project")?;
         // A router with two paths has one function.
-        let key = (file, format!("{}:{}", range(expr).start, params.as_deref().unwrap_or_default()));
+        let key = (file, format!("{}:{}", range(expr).start, wanted.params.as_deref().unwrap_or_default()));
         if let Some(done) = self.functions.get(&key) {
-            return done.clone();
+            return done.clone()?.placed(&wanted);
         }
+        let kind = wanted.kind;
         let done = convert(self.modules[file].text, &source, kind, &Dialect::default()).and_then(|handler| {
-            is_possible(&handler, kind)?;
+            is_possible(&handler, &wanted)?;
             let base = name();
             let others = (2..).map(|count| format!("{base}{count}"));
             let is_free = |name: &String| {
@@ -415,10 +488,11 @@ impl<'a> Plan<'a> {
             let name = std::iter::once(base.clone()).chain(others).find(is_free).unwrap_or(base);
             let text = match kind {
                 Kind::Errors => caught(&name, &handler, &source.error().ok_or("its error is not an `Error`")?),
-                _ => written(&name, &handler, kind, params.as_deref()),
+                _ => written(&name, &handler, kind, wanted.params.as_deref()),
             };
             self.statement(file, &own.at).functions.push(text);
-            Ok(Converted { file, name, is_async: handler.is_async, kind, params: params.clone() })
+            let reads_path = handler.body.contains(PATH);
+            Ok(Converted { file, name, is_async: handler.is_async, wanted, reads_path })
         });
         if let Ok(converted) = &done {
             self.names.insert((file, converted.name.clone()));
@@ -429,22 +503,23 @@ impl<'a> Plan<'a> {
     }
 
     /// The function `name` of a module, converted once for every route that has it.
-    fn named(&mut self, key: (usize, String), kind: Kind, params: Option<String>) -> Result<Converted, Left> {
+    fn named(&mut self, key: (usize, String), wanted: Wanted) -> Result<Converted, Left> {
         if let Some(done) = self.functions.get(&key) {
-            let done = done.clone()?;
-            let is_same = done.kind == kind && done.params == params;
-            return if is_same { Ok(done) } else { Err("its function answers routes with other parameters") };
+            return done.clone()?.placed(&wanted);
         }
+        let kind = wanted.kind;
         let (file, name) = key.clone();
         let named = self.facts[file].functions.get(&name).ok_or("it is not a function of the project")?.clone();
         let done = if self.is_called(&key) {
             Err("other code calls its function too")
         } else {
             convert(self.modules[file].text, &named.source, kind, &Dialect::default()).and_then(|handler| {
-                is_possible(&handler, kind)?;
-                self.edits[file].replace(named.at.clone(), written(&name, &handler, kind, params.as_deref()));
+                is_possible(&handler, &wanted)?;
+                let text = written(&name, &handler, kind, wanted.params.as_deref());
+                self.edits[file].replace(named.at.clone(), text);
                 self.with_ctx.insert(file);
-                Ok(Converted { file, name, is_async: handler.is_async, kind, params })
+                let reads_path = handler.body.contains(PATH);
+                Ok(Converted { file, name, is_async: handler.is_async, wanted, reads_path })
             })
         };
         self.functions.insert(key, done.clone());
@@ -463,10 +538,13 @@ impl<'a> Plan<'a> {
     }
 }
 
-/// A step has no parameters of a route in its type.
-fn is_possible(handler: &Handler, kind: Kind) -> Result<(), Left> {
-    if kind == Kind::Step && handler.body.contains("ctx.params") {
+/// A step has no parameters of a route in its type, and the path of `ctx` is the whole one.
+fn is_possible(handler: &Handler, wanted: &Wanted) -> Result<(), Left> {
+    if wanted.kind == Kind::Step && handler.body.contains("ctx.params") {
         return Err("a middleware of rt does not know the parameters of the routes");
+    }
+    if wanted.is_mounted && handler.body.contains(PATH) {
+        return Err(MOUNTED);
     }
     Ok(())
 }

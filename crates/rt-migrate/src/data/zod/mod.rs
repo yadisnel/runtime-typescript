@@ -61,7 +61,7 @@ impl<'r, 'm> Zod<'r, 'm> {
         let read = |key: &Key| {
             let mut found = Found::default();
             let value = reader.facts[key.file].consts[&key.name].value;
-            reader.schema(key.file, value, &mut found).map(|schema| (schema, found))
+            reader.whole(key.file, value, &mut found).map(|schema| (schema, found))
         };
         let schemas = keys.iter().map(|key| (key.clone(), read(key))).collect();
         let mut items = Items::new();

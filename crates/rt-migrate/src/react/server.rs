@@ -10,6 +10,7 @@ use rtc_swc::ast::{
 use rtc_syntax::walk::Visit;
 
 use super::names::Names;
+use super::values::{is_identifier, quoted};
 use crate::edits::{Edits, range, text_of};
 use crate::place::Imports;
 
@@ -445,7 +446,8 @@ impl<'t> Code<'t> {
         let input = match func.params.first() {
             None => String::new(),
             Some(_) if self.form.is_some() => {
-                let fields: Vec<String> = self.fields.iter().map(|field| format!("{field}: string")).collect();
+                let named = |field: &String| if is_identifier(field) { field.clone() } else { quoted(field) };
+                let fields: Vec<String> = self.fields.iter().map(|field| format!("{}: string", named(field))).collect();
                 format!(", input: {{ {} }}", fields.join("; "))
             }
             Some(param) => {

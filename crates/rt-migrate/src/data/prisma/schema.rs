@@ -346,6 +346,17 @@ fn places(table: &Table, fields: &str) -> Result<Vec<usize>, Left> {
     list(fields).ok_or(SYNTAX)?.iter().map(place).collect::<Option<_>>().ok_or(SYNTAX)
 }
 
+/// The name that `map` gives to a key or an index. Its other arguments are `others`, where the one without a name is
+/// empty: one that rt does not have in SQL leaves the schema.
+fn key_name(own: &Attribute<'_>, others: &[&str]) -> Result<Option<String>, Left> {
+    let is_known =
+        |(name, _): &(Option<&str>, &str)| *name == Some("map") || others.contains(&name.unwrap_or_default());
+    if !own.given.iter().all(is_known) {
+        return Err(TYPE);
+    }
+    Ok(own.argument("map").and_then(unquoted).map(str::to_owned))
+}
+
 /// The name of a constraint: that of `map`, or the one of Prisma.
 fn constraint(own: &Attribute<'_>, table: &Table, columns: &[usize], end: &str) -> String {
     let written = own.argument("map").and_then(unquoted).map(str::to_owned);
@@ -375,10 +386,14 @@ impl Reading<'_> {
         for own in &whole {
             match own.name {
                 "map" => {}
-                "id" => out.table.primary = places(&out.table, own.first("fields").ok_or(SYNTAX)?)?,
+                "id" => {
+                    out.table.primary_name = key_name(own, &["", "fields", "name"])?;
+                    out.table.primary = places(&out.table, own.first("fields").ok_or(SYNTAX)?)?;
+                }
                 "unique" | "index" => {
                     let columns = places(&out.table, own.first("fields").ok_or(SYNTAX)?)?;
                     let is_unique = own.name == "unique";
+                    key_name(own, if is_unique { &["", "fields", "name"] } else { &["", "fields"] })?;
                     let name = constraint(own, &out.table, &columns, if is_unique { "key" } else { "idx" });
                     let named = Named { name, columns };
                     if is_unique { out.table.uniques.push(named) } else { out.table.indexes.push(named) }
@@ -387,9 +402,9 @@ impl Reading<'_> {
             }
         }
         // MySQL has one name for the key of every table.
-        if self.dialect != Dialect::Mysql {
-            out.table.primary_name = Some(format!("{}_pkey", out.table.name));
-        }
+        let usual = || format!("{}_pkey", out.table.name);
+        let written = out.table.primary_name.take();
+        out.table.primary_name = (self.dialect != Dialect::Mysql).then(|| written.unwrap_or_else(usual));
         Ok(out)
     }
 
@@ -408,10 +423,12 @@ impl Reading<'_> {
         for own in &field.attributes {
             match own.name {
                 "map" => {}
-                "id" => out.table.primary.push(at),
+                "id" => {
+                    out.table.primary_name = key_name(own, &[])?;
+                    out.table.primary.push(at);
+                }
                 "unique" => {
-                    let written = own.argument("map").and_then(unquoted).map(str::to_owned);
-                    let name = written.unwrap_or_else(|| format!("{}_{name}_key", out.table.name));
+                    let name = key_name(own, &[])?.unwrap_or_else(|| format!("{}_{name}_key", out.table.name));
                     out.table.uniques.push(Named { name, columns: vec![at] });
                 }
                 "updatedAt" => drop(out.given.insert(field.name.to_owned(), Given::Updated)),
@@ -420,7 +437,8 @@ impl Reading<'_> {
                     ("autoincrement()", Dialect::Mysql) => sql += " auto_increment",
                     ("autoincrement()", Dialect::Sqlite) => sql += " primary key autoincrement",
                     ("now()", _) => {
-                        out.given.insert(field.name.to_owned(), Given::Now);
+                        // One that is new in each change is new in the first one too.
+                        out.given.entry(field.name.to_owned()).or_insert(Given::Now);
                         default = Some("current_timestamp".to_owned());
                     }
                     ("uuid()" | "uuid(4)", _) => drop(out.given.insert(field.name.to_owned(), Given::Uuid)),

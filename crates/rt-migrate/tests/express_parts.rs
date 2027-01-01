@@ -200,6 +200,10 @@ fn a_step_that_no_middleware_is_stays() {
             "it uses the request or the response in a way that `Ctx` does not have",
         ),
         ("app.use(\"/a?\", (q, s, n) => n());".to_owned(), "no folder has its path"),
+        (
+            "app.use(\"/a\", (q, s, n) => { f(q.path); n(); });".to_owned(),
+            "`req.path` and `req.url` start after the path of its router, and `ctx.url` has the whole one",
+        ),
     ];
     for (code, why) in cases {
         assert_eq!(reasons(&code), [why], "{code}");
@@ -220,6 +224,58 @@ fn a_package_is_what_rt_has_in_its_place() {
     assert!(report.contains("`cors` of rt has other options"));
     assert_eq!(text(&made, "src/middleware.ts"), "import { cors } from \"rt:http\";\n\nexport default cors();\n");
     assert_eq!(text(&made, "src/main.ts"), "import \"./app.ts\";\n");
+}
+
+#[test]
+fn a_package_with_options_that_rt_has_elsewhere_is_left() {
+    let made = project(&[(
+        "index.ts",
+        "import express from \"express\";\nimport cookieParser from \"cookie-parser\";\nconst app = express();\n\
+         app.use(express.urlencoded({ extended: true }));\napp.use(cookieParser());\n\
+         app.use(express.json({ limit: \"10mb\" }));\napp.use(cookieParser(\"secret\"));\n",
+    )]);
+    let report = made.report.markdown();
+    assert_eq!(made.report.counts(), (2, 2), "{report}");
+    assert!(report.contains("`[limits] body` of `rt.toml` is the size of a body, and the other options are not in rt"));
+    assert!(report.contains("rt does not sign the cookies of a request"), "{report}");
+    assert!(text(&made, "src/app.ts").contains("app.use(express.json({ limit: \"10mb\" }));"));
+}
+
+#[test]
+fn a_router_under_a_path_has_the_whole_one_in_rt() {
+    let why = "`req.path` and `req.url` start after the path of its router";
+    let of = |mounted: &str| {
+        let made = app(&format!(
+            "const own = express.Router();\nown.get(\"/a\", (req, res) => res.send(`<p>${{req.path}}</p>`));\n{mounted}"
+        ));
+        made.report.markdown()
+    };
+    assert!(!of("app.use(own);").contains(why), "{}", of("app.use(own);"));
+    assert!(of("app.use(\"/b\", own);").contains(why), "{}", of("app.use(\"/b\", own);"));
+    // The function that the first route converts is not that of the second one.
+    let made = app(
+        "const own = express.Router();\nfunction f(req, res) { res.send(`<p>${req.path}</p>`); }\napp.get(\"/a\", \
+         f);\nown.get(\"/c\", f);\napp.use(\"/b\", own);",
+    );
+    assert!(made.report.markdown().contains(why), "{}", made.report.markdown());
+    assert!(text(&made, "src/routes/a/index.ts").contains("f(ctx)"));
+}
+
+#[test]
+fn what_a_program_does_when_it_listens_is_not_lost() {
+    for own in ["() => console.log(\"ready\")", "() => {\n  console.log(\"a\");\n  console.info(\"b\");\n}", "() => {}"]
+    {
+        let made = app(&format!("const PORT = 3000;\napp.listen(PORT, {own});"));
+        assert_eq!((made.port, made.report.counts()), (Some(3000), (1, 0)), "{}", made.report.markdown());
+    }
+    let code = "const PORT = 3000;\napp.listen(PORT, () => {\n  connect();\n});";
+    assert_eq!(reasons(code), ["it runs code when it listens: put it in `src/main.ts`, which runs at the start"]);
+    let made = app(code);
+    assert_eq!(made.port, None);
+    assert!(text(&made, "src/app.ts").contains(code), "{}", text(&made, "src/app.ts"));
+    let why = "its address goes in `[server] hostname` of `rt.toml`";
+    assert_eq!(reasons("app.listen(80, \"127.0.0.1\");"), [why]);
+    assert_eq!(reasons("app.listen(80, \"::\", () => {});"), [why]);
 }
 
 #[test]

@@ -316,6 +316,35 @@ fn a_schema_that_sql_does_not_have_is_left_whole() {
 }
 
 #[test]
+fn a_moment_that_changes_has_its_first_value_too() {
+    let schema = SCHEMA.replace("updatedAt DateTime @updatedAt", "updatedAt DateTime @updatedAt @default(now())");
+    let code = format!(
+        "{IMPORTS}export const f = async () => await prisma.book.update({{ where: {{ id: \"a\" }}, data: {{ title: \
+         \"b\" }} }});\n"
+    );
+    let made = project(&[("prisma/schema.prisma", &schema), ("src/db.ts", CLIENT), ("src/a.ts", &code)]);
+    let code = text(&made, "src/a.ts");
+    assert!(code.contains("set \"title\" = ${\"b\"}, \"updatedAt\" = (${new Date()}"), "{code}");
+}
+
+#[test]
+fn an_index_is_the_one_that_the_schema_says_or_none() {
+    let with = |own: &str| {
+        let schema = SCHEMA.replace("  @@index([title])\n", &format!("  {own}\n"));
+        project(&[("prisma/schema.prisma", &schema), ("src/db.ts", CLIENT)])
+    };
+    let named = with("@@index([title], map: \"by_title\")");
+    assert!(text(&named, "migrations/0001_schema.sql").contains("create index \"by_title\" on \"books\" (\"title\");"));
+    let hash = with("@@index([title], type: Hash)");
+    assert!(!hash.files.iter().any(|file| file.path.starts_with("migrations/")));
+    let schema =
+        SCHEMA.replace("model Note {\n  id   Int  @id\n", "model Note {\n  id   Int  @id(map: \"note_key\")\n");
+    let made = project(&[("prisma/schema.prisma", &schema), ("src/db.ts", CLIENT)]);
+    let sql = text(&made, "migrations/0001_schema.sql");
+    assert!(sql.contains("constraint \"note_key\" primary key (\"id\")"), "{sql}");
+}
+
+#[test]
 fn a_file_of_sqlite_is_in_the_folder_of_the_project() {
     let schema = "datasource db {\n  provider = \"sqlite\"\n  url = \"file:./dev.db\"\n}\n\nmodel Tag {\n  id Int @id \
                   @default(autoincrement())\n  name String\n}\n";

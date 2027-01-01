@@ -103,6 +103,13 @@ fn an_object_is_an_interface() {
         "export interface Book {\n// What it is called.\ntitle: string;\n\"sub-title\"?: string | undefined;\n\
          note?: string | null | undefined;\ntags: string[];\n}\n"
     );
+    let code = "export const BookSchema = z.object({\n  title: z.string(), // What it is called.\n  // How long it \
+                is.\n  pages: z.number(), /* No cover. */\n});";
+    assert_eq!(
+        made(code).0,
+        "export interface Book {\n// What it is called.\ntitle: string;\n// How long it is.\n/* No cover. */\npages: \
+         number;\n}\n"
+    );
     let kinds = "const A = z.object({ kind: z.literal(\"a\"), n: z.number() });\nconst B = z.object({ kind: \
                  z.enum([\"b\", \"c\"]) });\nexport const Own = z.discriminatedUnion(\"kind\", [A, B]);";
     assert!(made(kinds).0.ends_with("export type Own = A | B;\n"), "{}", made(kinds).0);
@@ -247,6 +254,12 @@ fn what_rt_does_not_validate_alike_is_left() {
     left("z.string().min(1).trim()", "rt takes out the white space");
     left("z.union([z.object({ a: z.string() }), z.object({ b: z.string() })])", "no field tells the objects");
     left("z.object({ a: z.object({ b: z.number().default(1) }) })", "a default inside another schema");
+    let of_field = "only a field of an object may be missing or have a default";
+    for own in ["z.string().optional()", "z.number().default(1)", "z.array(z.string().optional())"] {
+        left(own, of_field);
+    }
+    left("z.string().optional().array()", of_field);
+    left("z.tuple([z.string(), z.number().optional()])", of_field);
 }
 
 #[test]
@@ -273,6 +286,7 @@ fn a_schema_that_is_left_keeps_all_that_goes_with_it() {
         ("export const f = A.parse(1, { error: String });", "`validate` of rt has no options"),
         ("export function f() {\n  return z.toJSONSchema(A);\n}", "it uses something of Zod"),
         ("export type F = z.ZodType<string>;", "it uses something of Zod"),
+        ("export const f = z.string().optional().parse(1);", "only a field of an object may be missing"),
     ] {
         let (text, report) = made(&format!("{schema}{code}"));
         assert!(report.contains(why), "{code}\n{report}\n{text}");

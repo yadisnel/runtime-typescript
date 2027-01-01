@@ -44,6 +44,19 @@ struct Asked {
     report: PathBuf,
 }
 
+/// The folder of the new project beside the old one, as the command names it.
+fn beside(given: &str, from: &Path) -> Result<String, String> {
+    let own: PathBuf = Path::new(given).components().collect();
+    if own.file_name().is_some() {
+        return Ok(format!("{}-rt", own.display()));
+    }
+    // `.` and `..` do not say the name of the folder.
+    let real = from.canonicalize().map_err(|error| format!("cannot read `{given}`: {error}"))?;
+    let name = real.file_name().ok_or("`--out` says the folder of the new project")?;
+    let above = if own == Path::new(".") { PathBuf::from("..") } else { own.join("..") };
+    Ok(format!("{}-rt", above.join(name).display()))
+}
+
 fn asked(invocation: &Invocation) -> Result<Asked, String> {
     let given = invocation.arguments.first().ok_or("`rt migrate` needs the folder of a project")?;
     let from = invocation.folder().join(given);
@@ -54,7 +67,7 @@ fn asked(invocation: &Invocation) -> Result<Asked, String> {
     let framework = invocation.value("--from").ok_or_else(|| format!("`--from` says the framework: {known}"))?;
     let found = FRAMEWORKS.iter().find(|(name, _)| *name == framework);
     let (_, convert) = *found.ok_or_else(|| format!("`--from` is one of {known}, not `{framework}`"))?;
-    let out = invocation.value("--out").map_or_else(|| format!("{}-rt", given.trim_end_matches('/')), str::to_owned);
+    let out = invocation.value("--out").map_or_else(|| beside(given, &from), |out| Ok(out.to_owned()))?;
     let to = invocation.folder().join(&out);
     if to.exists() && fs::read_dir(&to).is_ok_and(|mut entries| entries.next().is_some()) {
         return Err(format!("the folder `{out}` is not empty"));

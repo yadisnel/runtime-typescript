@@ -188,7 +188,7 @@ impl Uses<'_, '_, '_> {
             return None;
         }
         let mut found = Found::default();
-        match self.reader.schema(self.file, object, &mut found) {
+        match self.reader.whole(self.file, object, &mut found) {
             Ok(schema) => Some(Target::Written(Box::new((schema, found)))),
             Err(why) => {
                 self.left(None, why);

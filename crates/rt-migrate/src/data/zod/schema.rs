@@ -22,6 +22,7 @@ const PATTERN: Left = "a pattern of rt has the flag `u`, and this regular expres
 const APART: Left = "no field tells the objects of the union apart, and Zod takes the first one that fits";
 const TRIMMED: Left = "rt takes out the white space before the other checks";
 const INNER: Left = "a default inside another schema is not in a type";
+const OF_FIELD: Left = "only a field of an object may be missing or have a default";
 const UNKNOWN: Left = "it is not a schema that is written there";
 const ELSEWHERE: Left = "a schema that it takes fields from has one that this file does not import";
 
@@ -226,6 +227,14 @@ fn plain(name: &str) -> &str {
     name.trim_matches(['"', '\''])
 }
 
+/// The text between two fields, or after the last one, in what is in the line of the field before and the rest.
+fn of_line(between: &str) -> (&str, &str) {
+    let own = between.trim_start_matches([',', ' ', '\t']);
+    let comment = own.strip_prefix("/*").and_then(|inside| inside.find("*/"));
+    let start = comment.map_or(0, |length| length + "/**/".len());
+    own.split_at(own[start..].find('\n').map_or(own.len(), |line| start + line))
+}
+
 /// The comments of the text between two fields.
 fn comments(between: &str) -> String {
     let own = between.trim_start_matches([',', ' ']).trim();
@@ -308,6 +317,18 @@ impl Reader<'_, '_> {
             },
             own => self.starts(file, own, steps),
         }
+    }
+
+    /// The schema of a whole value, which is always there.
+    pub fn whole(&self, file: usize, expr: &Expr, found: &mut Found) -> Result<Schema, Left> {
+        let own = self.schema(file, expr, found)?;
+        if own.is_optional || own.default.is_some() { Err(OF_FIELD) } else { Ok(own) }
+    }
+
+    /// The schema of each value of a list, which may have a default only in its type.
+    fn element(&self, file: usize, expr: &Expr, found: &mut Found) -> Result<Schema, Left> {
+        let own = self.schema(file, expr, found)?;
+        if own.is_optional { Err(OF_FIELD) } else { Ok(own) }
     }
 
     /// The schema that `expr` makes.
@@ -418,8 +439,14 @@ impl Reader<'_, '_> {
             ("iso.datetime", _) => return format(Schema::new(Base::Text), "datetime", given, found),
             ("literal" | "enum", [Expr::Array(list), ..]) => self.literals(file, list)?,
             ("literal", [value, ..]) => Base::Literals(vec![literal(text, value).ok_or(NOT_WRITTEN)?]),
-            ("array", [own, ..]) => Base::List(Box::new(self.schema(file, own, found)?)),
-            ("tuple", [Expr::Array(list), ..]) => Base::Tuple(self.all(file, list, found)?),
+            ("array", [own, ..]) => Base::List(Box::new(self.element(file, own, found)?)),
+            ("tuple", [Expr::Array(list), ..]) => {
+                let all = self.all(file, list, found)?;
+                if all.iter().any(|own| own.is_optional) {
+                    return Err(OF_FIELD);
+                }
+                Base::Tuple(all)
+            }
             ("optional", [own]) => return Ok(Schema { is_optional: true, ..self.schema(file, own, found)? }),
             ("nullable", [own]) => return Ok(Schema { is_nullable: true, ..self.schema(file, own, found)? }),
             ("union", [Expr::Array(list), ..]) | ("discriminatedUnion", [_, Expr::Array(list), ..]) => {
@@ -483,7 +510,15 @@ impl Reader<'_, '_> {
         for prop in &own.props {
             let PropOrSpread::Prop(prop) = prop else { return Err(NOT_WRITTEN) };
             let at = range(prop.as_ref());
-            let comments = comments(text.get(end..at.start).unwrap_or_default());
+            let between = text.get(end..at.start).unwrap_or_default();
+            let (before, rest) = of_line(between);
+            let comments = match fields.last_mut().filter(|_| !rest.is_empty()) {
+                Some(last) => {
+                    last.comments.push_str(&comments(before));
+                    comments(rest)
+                }
+                None => comments(between),
+            };
             end = at.end;
             let (name, schema) = match prop.as_ref() {
                 Prop::KeyValue(own) => {
@@ -494,6 +529,9 @@ impl Reader<'_, '_> {
                 _ => return Err(NOT_WRITTEN),
             };
             fields.push(Field { name, comments, schema });
+        }
+        if let Some(last) = fields.last_mut() {
+            last.comments.push_str(&comments(text.get(end..range(own).end - 1).unwrap_or_default()));
         }
         Ok(fields)
     }
@@ -519,6 +557,7 @@ impl Reader<'_, '_> {
             ("default" | "prefault", _) => return Err(NOT_WRITTEN),
             // Nothing of the value depends on these.
             ("describe" | "meta" | "readonly" | "strip", _) => {}
+            ("array", []) if schema.is_optional => return Err(OF_FIELD),
             ("array", []) => schema = Schema::new(Base::List(Box::new(schema))),
             ("or", [other]) => {
                 let other = self.schema(file, other, found)?;

@@ -19,6 +19,11 @@ const PAGE: Left = "a page of rt does not redirect: do it in its `loader`";
 const COOKIE: Left = "a cookie of rt is its text: read it with `ctx.cookies.get(name)`";
 const AGE: Left = "a cookie of rt has `expires` in the place of `maxAge`";
 
+const PROFILE: Left = "a profile of the program has another form in rt";
+/// The words that say how long a result is kept, in Next.js and in rt, and what of a path becomes old.
+const PROFILES: [&str; 6] = ["seconds", "minutes", "hours", "days", "weeks", "max"];
+const PARTS: [&str; 2] = ["page", "layout"];
+
 /// The names of a browser that a component uses most, which rt does not have.
 const OF_BROWSER: [&str; 10] = [
     "alert",
@@ -97,8 +102,14 @@ pub fn method(expr: &Expr) -> Option<(&Expr, String, Vec<&Expr>)> {
     Some((object, name, arguments(call)?))
 }
 
+/// Whether a name may be that of a property without quotes.
+pub fn is_identifier(name: &str) -> bool {
+    let is_start = |c: char| c.is_alphabetic() || "_$".contains(c);
+    name.starts_with(is_start) && name.chars().all(|c| is_start(c) || c.is_numeric())
+}
+
 /// A text of the program between quotes.
-fn quoted(text: &str) -> String {
+pub fn quoted(text: &str) -> String {
     format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\""))
 }
 
@@ -376,7 +387,8 @@ impl Code<'_> {
             if let ("get", [Expr::Lit(Lit::Str(field))]) = (name.as_str(), given.as_slice()) {
                 let field = field.value.to_string_lossy().into_owned();
                 self.fields.insert(field.clone());
-                return Some(format!("input.{field}"));
+                let own = if is_identifier(&field) { format!(".{field}") } else { format!("[{}]", quoted(&field)) };
+                return Some(format!("input{own}"));
             }
             self.stop(WHOLE);
             return None;
@@ -410,10 +422,20 @@ impl Code<'_> {
         let (name, call) = self.called(expr)?;
         let given = arguments(call)?;
         match (name.as_str(), given.as_slice()) {
-            ("next/cache.revalidateTag" | "next/cache.revalidatePath", [value, ..]) if self.waits => {
+            ("next/cache.revalidateTag" | "next/cache.revalidatePath", [value, how @ ..]) if self.waits => {
                 let own = name.rsplit_once('.').map_or(name.as_str(), |(_, own)| own);
+                let known: &[&str] = if own == "revalidateTag" { &PROFILES } else { &PARTS };
+                let is_known = |how: &&Expr| {
+                    let Expr::Lit(Lit::Str(text)) = how else { return false };
+                    text.value.as_str().is_some_and(|own| known.contains(&own))
+                };
+                if !how.iter().all(is_known) {
+                    self.stop(PROFILE);
+                    return None;
+                }
                 self.import(CACHE, own);
-                Some(format!("await {own}({})", self.rendered(value)))
+                let given: Vec<String> = [*value].iter().chain(how).map(|own| self.rendered(own)).collect();
+                Some(format!("await {own}({})", given.join(", ")))
             }
             (REDIRECT, [to]) if self.kind == Kind::Action => {
                 self.import(HTTP, "redirect");

@@ -52,6 +52,18 @@ fn what_does_not_compile_has_a_habit() {
 }
 
 #[test]
+fn the_folder_of_the_command_has_its_new_project_beside_it() {
+    let project = sample();
+    let ran = project.rt_in("shop", "migrate . --from express");
+    assert_eq!(ran.code, 0, "{}", ran.err);
+    assert!(ran.err.contains("into `../shop-rt`") && ran.err.contains("  cd ../shop-rt\n"), "{}", ran.err);
+    assert!(project.0.join("shop-rt/rt.toml").is_file());
+    assert!(!project.0.join("shop/.-rt").exists());
+    let ran = project.rt_in("shop/src", "migrate .. --from express --quiet");
+    assert!(ran.code != 0 && ran.err.contains("the folder `../../shop-rt` is not empty"), "{}", ran.err);
+}
+
+#[test]
 fn a_project_of_next_has_its_routes_and_its_styles() {
     let project = installed(&[("notes/app/globals.css", "body { margin: 0 }\n"), ("notes/.next/a.ts", "export {};\n")]);
     copy(&samples().join("next/notes"), &project.0.join("notes"));

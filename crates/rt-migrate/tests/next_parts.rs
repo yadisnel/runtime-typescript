@@ -218,6 +218,11 @@ fn an_action_gets_the_context_and_one_input() {
     let (text, _) = of("export const save = async (data: FormData) => redirect(data.get(\"to\") as string);");
     let action = "export const save = action(async (_: Ctx, input: { to: string }) => redirect(input.to));\n";
     assert!(text.ends_with(action), "{text}");
+    let fields =
+        "export async function save(data: FormData) {\n  await f(data.get(\"first-name\"), data.get(\"a\"));\n}";
+    let (text, _) = of(fields);
+    assert!(text.contains("input: { a: string; \"first-name\": string }"), "{text}");
+    assert!(text.contains("f(input[\"first-name\"], input.a)"), "{text}");
     let (text, _) = of("export default async function () {\n  return 1;\n}");
     assert!(text.ends_with("export default action(async (_: Ctx) => {\n  return 1;\n});\n"), "{text}");
     let (_, report) = of("export async function save(a: string, b: string) {}");
@@ -226,6 +231,33 @@ fn an_action_gets_the_context_and_one_input() {
     assert!(report.contains("in a way that `ctx` does not have"), "{report}");
     let (_, report) = of("export async function* save() {\n  yield 1;\n}");
     assert!(report.contains("a generator is not"), "{report}");
+}
+
+#[test]
+fn what_becomes_old_is_what_the_program_says() {
+    let of = |call: &str| {
+        let text = format!(
+            "\"use server\";\nimport {{ revalidatePath, revalidateTag }} from \"next/cache\";\n\nexport async function \
+             save() {{\n  {call};\n}}\n"
+        );
+        let made = project(&[("lib/actions.ts", &text)]);
+        (self::text(&made, "src/lib/actions.server.ts").to_owned(), made.report.markdown())
+    };
+    for call in [
+        "revalidatePath(\"/blog\")",
+        "revalidatePath(\"/blog\", \"layout\")",
+        "revalidatePath(\"/blog/[slug]\", \"page\")",
+        "revalidateTag(\"notes\")",
+        "revalidateTag(\"notes\", \"max\")",
+    ] {
+        let (text, report) = of(call);
+        assert!(text.contains(&format!("  await {call};\n")), "{text}\n{report}");
+    }
+    for call in ["revalidateTag(\"notes\", \"ours\")", "revalidateTag(\"notes\", { expire: 0 })"] {
+        let (text, report) = of(call);
+        assert!(report.contains("a profile of the program has another form in rt"), "{report}");
+        assert!(text.contains(&format!("  {call};\n")), "{text}");
+    }
 }
 
 #[test]
