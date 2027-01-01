@@ -14,7 +14,7 @@ use rt_abi::math_entry::rt_math_random;
 use rt_abi::microtasks;
 use rt_abi::string_object::bytes;
 use rt_abi::test_entry::counts;
-use rt_abi::timers::{self, Host, Idle, rt_timer_clear, rt_timer_is_live, rt_timer_new, rt_timer_wait};
+use rt_abi::timers::{self, Host, Idle, rt_timer_apart, rt_timer_clear, rt_timer_is_live, rt_timer_new, rt_timer_wait};
 use rt_gc::{Heap, RootHandle, TypeInfo};
 
 use crate::common::Core;
@@ -186,6 +186,18 @@ fn the_timers_that_a_test_leaves_are_known() {
     assert_eq!(timers_left(), 1);
     assert_eq!((rt_timer_is_live(before), rt_timer_is_live(left)), (1, 0));
     assert_eq!(timers_left(), 0);
+}
+
+#[test]
+fn a_timer_that_nobody_can_clear_is_not_left() {
+    let _core = start_timers();
+    let before = rt_timer_new();
+    rt_timer_apart(before);
+    assert_eq!(timers_left(), 0, "from now on");
+    let id = rt_timer_new();
+    rt_timer_apart(id);
+    rt_timer_apart(-5);
+    assert_eq!((timers_left(), rt_timer_is_live(id)), (0, 1));
 }
 
 #[test]

@@ -1,5 +1,6 @@
 // `AbortController` and `AbortSignal` of the DOM standard (`contracts/api-events-abort.md`).
 
+import { apart } from "../lang/apart.ts";
 import { DOMException } from "./dom_exception.ts";
 import { EventTarget } from "./events.ts";
 import type {
@@ -204,8 +205,9 @@ export class AbortSignal extends EventTarget {
   }
 }
 
+/** Aborts `signal` after a time. No program can clear its timer, so a test does not leave it. */
 function wait(signal: AbortSignal, milliseconds: number): void {
-  setTimeout(
+  const id = setTimeout(
     () => {
       if (milliseconds > MAX_DELAY) {
         wait(signal, milliseconds - MAX_DELAY);
@@ -215,6 +217,7 @@ function wait(signal: AbortSignal, milliseconds: number): void {
     },
     Math.min(milliseconds, MAX_DELAY),
   );
+  apart(id);
 }
 
 /**

@@ -20,6 +20,15 @@ Settles `promise`, a pending promise of the heap without a value, when `delay` m
 core end in the order of their times, and those of one time in the order they were set; the microtasks run after each
 one. When the timer `id` is cleared, before the call or after it, the promise stays pending.
 
+### `rt_timer_apart`
+
+```rust
+extern "C" fn rt_timer_apart(id: i64);
+```
+
+Takes the timer `id` out of what `rt_test_timers` gives, which does not clear it either. It is for the timers that the
+program has no way to clear, as that of `AbortSignal.timeout`. Any other number does nothing.
+
 ### `rt_timer_is_live`
 
 ```rust

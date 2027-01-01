@@ -673,6 +673,7 @@ const ENTRIES: &[Entry] = &[
     of_numbers("rt_console_write", &[Type::Str, Type::I8], Type::Void),
     of_numbers("rt_console_time", &[], Type::F64),
     of_numbers("rt_timer_new", &[], Type::I64),
+    of_numbers("rt_timer_apart", &[Type::I64], Type::Void),
     of_numbers("rt_timer_is_live", &[Type::I64], Type::I8),
     of_numbers("rt_timer_clear", &[Type::I64], Type::Void),
     of_numbers("rt_timer_wait", &[Type::Ptr, Type::I64, Type::I64], Type::Void),

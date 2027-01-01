@@ -90,7 +90,7 @@ extern "C-unwind" fn rt_test_timers(region: u8) -> *mut u8;
 ```
 
 An array with the stack of each timer that was made since the last call and that nothing has cleared, in order, and clears
-them. The core notes the stacks from the first call on.
+them. Those of `rt_timer_apart` are not among them. The core notes the stacks from the first call on.
 
 ## The questions
 

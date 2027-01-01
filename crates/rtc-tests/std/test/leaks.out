@@ -1,14 +1,18 @@
 
-rt-test {"kind":"start","name":"leaves a timer","timeout":15000}
+rt-test {"kind":"start","name":"does not leave one","timeout":15000}
 
-rt-test {"kind":"end","name":"leaves a timer","again":false,"ms":0,"problems":[{"text":"the test left a timer that has not ended","stack":"at startTimeout (rt:lang/globals.ts:255:14)\n    at <anonymous> (main.ts:14:5)\n    at async run (main.ts:30:3)"}]}
+rt-test {"kind":"end","name":"does not leave one","again":false,"ms":0,"problems":[]}
+
+rt-test {"kind":"start","name":"has a signal with a time","timeout":15000}
+
+rt-test {"kind":"end","name":"has a signal with a time","again":false,"ms":0,"problems":[]}
 
 rt-test {"kind":"start","name":"is stopped","timeout":15000}
 
 rt-test {"kind":"end","name":"is stopped","again":false,"ms":0,"problems":[]}
 
-rt-test {"kind":"start","name":"does not leave one","timeout":15000}
+rt-test {"kind":"start","name":"leaves a timer","timeout":15000}
 
-rt-test {"kind":"end","name":"does not leave one","again":false,"ms":0,"problems":[]}
+rt-test {"kind":"end","name":"leaves a timer","again":false,"ms":0,"problems":[{"text":"the test left a timer that has not ended","stack":"at startTimeout (rt:lang/globals.ts:255:14)\n    at <anonymous> (main.ts:15:5)\n    at async run (main.ts:35:3)"}]}
 
 rt-test {"kind":"done","cover":""}

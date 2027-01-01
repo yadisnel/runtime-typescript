@@ -253,7 +253,7 @@ fn linked_contexts() -> [EntryPoint; 4] {
     linked!(rt_task_context, rt_task_context_set, rt_value_key, rt_value_size)
 }
 
-fn linked_dates() -> [EntryPoint; 11] {
+fn linked_dates() -> [EntryPoint; 12] {
     linked!(
         rt_clone_list,
         rt_console_time,
@@ -262,6 +262,7 @@ fn linked_dates() -> [EntryPoint; 11] {
         rt_date_offset,
         rt_date_parse,
         rt_date_zone_name,
+        rt_timer_apart,
         rt_timer_clear,
         rt_timer_is_live,
         rt_timer_new,

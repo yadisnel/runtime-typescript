@@ -1,3 +1,4 @@
+import { apart } from "../lang/apart.ts";
 import { monotonicNanos } from "../time/clock.ts";
 import { Duration } from "../time/duration.ts";
 import { addOrNull, mulOrNull, nearest } from "../time/native.ts";
@@ -21,8 +22,11 @@ export function timeIn(nanos: i64): i64 {
   return addOrNull<i64>(monotonicNanos(), nanos) ?? NEVER;
 }
 
-/** Runs `f` when the clock is at `time`. What it gives takes it away, and frees the timer at once. */
-export function runAt(time: i64, f: () => void): () => void {
+/**
+ * Runs `f` when the clock is at `time`. What it gives takes it away, and frees the timer at once. One that is apart is
+ * none of those that a test leaves: the program has no way to take it away.
+ */
+export function runAt(time: i64, f: () => void, isApart: boolean = false): () => void {
   let id = 0;
   const wait = (): void => {
     // To the next millisecond, so that it never ends before its time.
@@ -37,6 +41,9 @@ export function runAt(time: i64, f: () => void): () => void {
       },
       Math.min(Math.max(left, 0), MAX_DELAY),
     );
+    if (isApart) {
+      apart(id);
+    }
   };
   wait();
   return () => clearTimeout(id);

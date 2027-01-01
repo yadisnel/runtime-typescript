@@ -289,6 +289,12 @@ pub unsafe extern "C" fn rt_timer_wait(promise: *mut u8, id: i64, delay: i64) {
     }
 }
 
+/// Keeps the timer `id` out of those that a test left: nobody can clear it.
+#[unsafe(no_mangle)]
+pub extern "C" fn rt_timer_apart(id: i64) {
+    TIMERS.with_borrow_mut(|timers| timers.traces.as_mut().and_then(|traces| traces.remove(&id)));
+}
+
 /// Whether nothing has cleared the timer `id`.
 #[unsafe(no_mangle)]
 pub extern "C" fn rt_timer_is_live(id: i64) -> u8 {
@@ -315,6 +321,6 @@ pub extern "C" fn rt_timer_clear(id: i64) {
 }
 
 /// The functions of this module.
-pub(crate) fn timer_entry_points() -> [EntryPoint; 4] {
-    named![rt_timer_clear, rt_timer_is_live, rt_timer_new, rt_timer_wait]
+pub(crate) fn timer_entry_points() -> [EntryPoint; 5] {
+    named![rt_timer_apart, rt_timer_clear, rt_timer_is_live, rt_timer_new, rt_timer_wait]
 }

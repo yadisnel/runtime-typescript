@@ -4,7 +4,7 @@ import { json, type JsonValue } from "../json/mod.ts";
 import { type Logger, logger } from "../log/mod.ts";
 import { Duration } from "../time/duration.ts";
 import { Timestamp } from "../time/timestamp.ts";
-import { pause } from "../timer/pause.ts";
+import { pause, pauseApart } from "../timer/pause.ts";
 import { withTimeout } from "../timer/sleep.ts";
 import type { Cron } from "./cron.ts";
 import type { Leader } from "./leader.ts";
@@ -115,7 +115,7 @@ export class Job {
       } else {
         const wait = now.until(Timestamp.fromEpochSeconds(next));
         const most = Duration.seconds(LATE);
-        await pause(wait.compare(most) < 0 ? wait : most, this.#closing.signal);
+        await pauseApart(wait.compare(most) < 0 ? wait : most, this.#closing.signal);
       }
     }
   }

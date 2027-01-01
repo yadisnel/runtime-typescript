@@ -289,6 +289,8 @@ export declare function consoleTime(): number;
 export declare function timerNew(): number;
 /** A promise that is settled in `delay` milliseconds, unless the timer `id` is cleared before. */
 export declare function timerWait(id: number, delay: number): Promise<void>;
+/** Keeps the timer out of those that `rt test` says that a test left. */
+export declare function timerApart(id: number): void;
 /** Whether nothing has cleared the timer. */
 export declare function timerIsLive(id: number): boolean;
 export declare function timerClear(id: number): void;
