@@ -311,7 +311,7 @@ impl Known<'_, '_> {
     /// Whether `id` makes something on the heap because its callers ask for `levels`.
     fn makes_longer(&self, id: FunctionId, levels: &BTreeMap<Place, Life>, demands: &Demands) -> bool {
         let context = Context { levels: levels.clone(), inside: true, outside: false };
-        let lives = self.lives(id, &context, demands);
+        let lives = self.lives(id, &context, &self.demanded(id, demands));
         let nodes = &self.settled[id];
         self.flows[id].sites.iter().any(|site| site.kind.life(lives[nodes.find(site.var)]).0 == Level::Core)
     }
@@ -369,10 +369,11 @@ impl Known<'_, '_> {
         own.or_else(|| self.built[maker].labels.get(&label)).copied()
     }
 
-    /// How long the values of `id` live when its callers ask `context`: what they see outlives the function.
-    fn lives(&self, id: FunctionId, context: &Context, demands: &Demands) -> Vec<Life> {
+    /// How long the values of `id` live when its callers ask `context` and the functions that it calls and makes ask
+    /// `demanded`: what the callers see outlives the function.
+    fn lives(&self, id: FunctionId, context: &Context, demanded: &[(Var, Life)]) -> Vec<Life> {
         let nodes = &self.settled[id];
-        let mut asked = self.demanded(id, demands);
+        let mut asked = demanded.to_vec();
         for (label, var) in &self.built[id].labels {
             for (place, var) in places(nodes, *label, *var) {
                 // A parameter is a variable of the function; only what it holds is the caller's.
@@ -480,8 +481,10 @@ impl Down<'_, '_> {
     /// Code nothing is known of may call the functions that `id` gives to its callers.
     fn any_caller_of_given(&mut self, id: FunctionId) {
         let built = self.known.built;
-        for given in built[id].given.difference(&self.served.clone()) {
-            self.any_caller(*given);
+        for given in &built[id].given {
+            if !self.served.contains(given) {
+                self.any_caller(*given);
+            }
         }
     }
 
@@ -511,8 +514,9 @@ impl Down<'_, '_> {
             let id = self.order.functions[place];
             let context = self.contexts[&id].clone();
             let nodes = &self.known.settled[id];
-            let lives = self.known.lives(id, &context, &self.demands);
-            self.demand(id, &lives);
+            let demanded = self.known.demanded(id, &self.demands);
+            let lives = self.known.lives(id, &context, &demanded);
+            self.demand(id, &lives, demanded);
             // What a task nothing waits for runs after its first suspension is outside the request.
             let task = self.known.built[id].labels.get(&Label::Task).map(|v| lives[nodes.find(*v)].all.0);
             let detached =
@@ -546,10 +550,10 @@ impl Down<'_, '_> {
         invoked.function
     }
 
-    /// Finds what `id` asks of its callers and its makers, when its values live what `known` says.
-    fn demand(&mut self, id: FunctionId, known: &[Life]) {
+    /// Finds what `id` asks of its callers and its makers, when its values live what `known` says and the functions that
+    /// it calls and makes ask `raised`.
+    fn demand(&mut self, id: FunctionId, known: &[Life], mut raised: Vec<(Var, Life)>) {
         let (built, nodes, flow) = (&self.known.built[id], &self.known.settled[id], &self.known.flows[id]);
-        let mut raised = self.known.demanded(id, &self.demands);
         let cells = flow.captured.iter().map(|symbol| flow.variables[symbol]);
         // The state of a function that waits holds every value of the function, its arguments included.
         let kept = flow.sites.iter().map(|site| site.var).chain(cells).chain(flow.frame);
@@ -671,7 +675,7 @@ impl Decided<'_, '_> {
         let mut escape = Escape::default();
         let Known { model, built, settled, flows, doubled } = self.known;
         let (flow, built, nodes, function) = (&flows[id], &built[id], &settled[id], doubled.source(id));
-        let lives = self.known.lives(id, context, self.demands);
+        let lives = self.known.lives(id, context, &self.known.demanded(id, self.demands));
         for site in &flow.sites {
             let (region, reason) = placed(site, site.kind.life(lives[nodes.find(site.var)]), context, built);
             escape.allocations.insert((site.node, site.kind), Allocation { function, region, reason });
