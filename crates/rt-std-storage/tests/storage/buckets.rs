@@ -1,8 +1,15 @@
 //! The operations of the buckets, with a server and with a folder.
 
+use std::io::{Read as _, Write as _};
+use std::net::TcpListener;
+use std::pin::pin;
+use std::sync::mpsc;
+use std::task::{Context, Poll, Waker};
+
 use rt_abi::calls::{Answer, Asked, Buffer, Ended};
 use rt_crypto::sha256;
-use rt_std_storage::calls::{Operation, now};
+use rt_std_net::link::patiently;
+use rt_std_storage::calls::{Operation, now, serve};
 use rt_std_storage::multipart::PART;
 
 use crate::calls::served;
@@ -231,4 +238,40 @@ fn what_is_wrong_has_no_bucket() {
     assert_eq!(code(waited(Operation::Head, &[99], &["a"])), "ERR_STORAGE_CLOSED");
     assert_eq!(code(now(call(Operation::Head, &[1], &["a"], b""))), "ERR_STORAGE_CLOSED");
     assert_eq!(code(waited(Operation::Leave, &[1], &[])), "ERR_STORAGE_CLOSED");
+}
+
+#[test]
+fn an_object_that_the_program_leaves_during_a_read_is_closed() {
+    let listener = TcpListener::bind("127.0.0.1:0").expect("a listener");
+    let port = listener.local_addr().expect("an address").port();
+    let (go_on, told) = mpsc::channel::<()>();
+    let server = std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().expect("a client");
+        let _ = stream.read(&mut [0; 4096]).expect("a request");
+        stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 9\r\n\r\nabc").expect("a start");
+        told.recv().expect("the read waits");
+        stream.write_all(b"def").expect("more bytes");
+        // It ends when the client closes, though the object has more bytes.
+        stream.read(&mut [0; 16]).expect("the end")
+    });
+    let texts = ["photos", "", &format!("http://127.0.0.1:{port}"), "key", "secret", ""];
+    let bucket = now(call(Operation::OpenRemote, &[-1], &texts, b"")).expect("a bucket").numbers[0];
+    let object = waited(Operation::Get, &[bucket, -1, -1], &["a"]).expect("an object").numbers[2];
+    let Buffer::Outside(first) = &waited(Operation::Read, &[object], &[]).expect("some bytes").bytes[0] else {
+        panic!("bytes out of the heap")
+    };
+    assert_eq!(first, b"abc");
+    let mut read = pin!(patiently(serve(call(Operation::Read, &[object], &[], b""))));
+    let mut context = Context::from_waker(Waker::noop());
+    assert!(read.as_mut().poll(&mut context).is_pending());
+    now(call(Operation::Leave, &[object], &[], b"")).expect("the end");
+    go_on.send(()).expect("a server");
+    let ended = loop {
+        if let Poll::Ready(ended) = read.as_mut().poll(&mut context) {
+            break ended;
+        }
+    };
+    assert!(matches!(&ended.expect("the bytes on their way").bytes[0], Buffer::Outside(bytes) if bytes == b"def"));
+    assert_eq!(code(waited(Operation::Read, &[object], &[])), "ERR_STORAGE_CLOSED");
+    assert_eq!(server.join().expect("no panic"), 0);
 }

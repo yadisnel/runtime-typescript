@@ -140,7 +140,7 @@ fn asked(target: &Target, request: Request, to: Option<&Rc<client::upload::Uploa
         port,
         path,
         headers: asked_with(request.headers, asker, to.is_some()),
-        body: to.map_or(Content::Whole(request.body), |to| Content::Parts(Rc::clone(to))),
+        body: to.map_or(Content::Whole(request.body.into()), |to| Content::Parts(Rc::clone(to))),
         redirected_from: None,
     }
 }

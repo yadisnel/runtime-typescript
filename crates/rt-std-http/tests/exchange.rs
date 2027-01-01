@@ -45,7 +45,7 @@ fn request(method: &str, port: u16, body: &str) -> Request {
         port,
         path: "/a?b=c".to_owned(),
         headers: vec![("X-One".to_owned(), "1".to_owned())],
-        body: Content::Whole(body.as_bytes().to_vec()),
+        body: Content::Whole(body.as_bytes().to_vec().into()),
         redirected_from: None,
     }
 }
@@ -157,6 +157,28 @@ fn a_body_in_parts_goes_in_chunks_or_with_its_length() {
         format!("{chunked}0\r\n\r\n"),
     ];
     assert_eq!(bodies, expected);
+}
+
+#[test]
+fn a_long_body_goes_whole_with_its_length() {
+    let server = scripted(vec![vec![OK, OK]]);
+    let client = Client::new(options());
+    // It is not a whole number of the pieces that the client writes.
+    let long = "abcdefg".repeat(100_000);
+    let mut sized = request("POST", server.port, &long);
+    sized.headers.push(("content-length".to_owned(), long.len().to_string()));
+    for request in [&request("POST", server.port, &long), &sized] {
+        assert_eq!(ask(&client, request).expect("an answer").1, "ok");
+    }
+    for seen in server.seen() {
+        let (head, body) = seen.split_once("\r\n\r\n").expect("a head");
+        assert_eq!(head.to_ascii_lowercase().matches("content-length: 700000").count(), 1, "{head}");
+        assert!(body == long, "the body has {} bytes", body.len());
+    }
+    assert_eq!(client.stats(), stats(1, 1, 2, 1));
+    sized.headers.pop();
+    sized.headers.push(("Content-Length".to_owned(), "3".to_owned()));
+    assert_eq!(ask(&client, &sized).expect_err("another length").code, "ERR_HTTP_PROTOCOL");
 }
 
 #[test]

@@ -45,7 +45,10 @@ fn read_request(stream: &mut TcpStream) -> Option<String> {
     loop {
         let text = String::from_utf8_lossy(&read).into_owned();
         if let Some((head, body)) = text.split_once("\r\n\r\n") {
-            let length = head.lines().find_map(|line| line.strip_prefix("Content-Length: "));
+            let length = head.lines().find_map(|line| {
+                let (name, length) = line.split_once(": ")?;
+                name.eq_ignore_ascii_case("content-length").then_some(length)
+            });
             let is_chunked = head.contains("\r\nTransfer-Encoding: chunked");
             let is_whole = !is_chunked || body.ends_with("0\r\n\r\n");
             if is_whole && body.len() >= length.map_or(0, |length| length.parse().expect("a length")) {

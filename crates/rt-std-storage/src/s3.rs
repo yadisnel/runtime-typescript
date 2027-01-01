@@ -2,6 +2,7 @@
 
 use core::net::{Ipv4Addr, Ipv6Addr};
 use std::fmt;
+use std::sync::Arc;
 
 use rt_crypto::sha256;
 use rt_json_core::{Object, Value, to_string};
@@ -195,7 +196,7 @@ impl Bucket {
             path: self.root.clone() + &encode(key, true),
             query: query.iter().map(|(name, value)| ((*name).to_owned(), (*value).to_owned())).collect(),
             headers: Vec::new(),
-            body: Vec::new(),
+            body: Arc::default(),
         }
     }
 
@@ -209,7 +210,7 @@ impl Bucket {
     /// # Errors
     ///
     /// [`Error::Key`] and [`Error::Header`], as every request with a key and options.
-    pub fn put(&self, key: &str, body: Vec<u8>, options: &PutOptions, now: i64) -> Result<Request, Error> {
+    pub fn put(&self, key: &str, body: Arc<Vec<u8>>, options: &PutOptions, now: i64) -> Result<Request, Error> {
         let request = Request { headers: options.headers()?, body, ..self.object("PUT", key, &[])? };
         Ok(self.signer.authorize(request, now))
     }
@@ -265,7 +266,7 @@ impl Bucket {
             }
         }
         body.push_str("<Quiet>true</Quiet></Delete>");
-        let mut request = Request { body: body.into_bytes(), ..self.request("POST", "", &[("delete", "")]) };
+        let mut request = Request { body: Arc::new(body.into_bytes()), ..self.request("POST", "", &[("delete", "")]) };
         // S3 takes no such request without a digest of its body.
         request.headers.push(("x-amz-checksum-sha256".into(), base64_text(&sha256(&request.body))));
         Ok(self.signer.authorize(request, now))
@@ -309,7 +310,14 @@ impl Bucket {
     /// # Errors
     ///
     /// [`Error::Key`].
-    pub fn upload_part(&self, key: &str, upload: &str, number: u32, body: Vec<u8>, now: i64) -> Result<Request, Error> {
+    pub fn upload_part(
+        &self,
+        key: &str,
+        upload: &str,
+        number: u32,
+        body: Arc<Vec<u8>>,
+        now: i64,
+    ) -> Result<Request, Error> {
         let query = [("partNumber", number.to_string()), ("uploadId", upload.to_owned())];
         let request = self.object("PUT", key, &query.each_ref().map(|(name, value)| (*name, value.as_str())))?;
         Ok(self.signer.authorize(Request { body, ..request }, now))
@@ -335,7 +343,7 @@ impl Bucket {
             "<CompleteMultipartUpload xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\">{parts}</CompleteMultipartUpload>"
         );
         let request = self.object("POST", key, &[("uploadId", upload)])?;
-        Ok(self.signer.authorize(Request { body: body.into_bytes(), ..request }, now))
+        Ok(self.signer.authorize(Request { body: Arc::new(body.into_bytes()), ..request }, now))
     }
 
     /// Throws away an upload and its parts, which cost money until then.

@@ -63,7 +63,7 @@ Streams; multipart upload above 16 MiB, with four parts on their way at the same
 An upload that fails is aborted, so its parts are not kept in the bucket. When the length of the body is not known, the
 parts double their length every 1,000 parts, because an upload has 10,000 parts at most. R2 asks for parts of the same
 length, so a stream of more than 16 GB needs `size` there. A stream
-whose bytes are not `size` is an `ERR_STORAGE_OPTIONS`.
+whose bytes are not `size` is an `ERR_STORAGE_OPTIONS`, and so is a `size` below zero.
 
 ### `Bucket.prototype.get`
 
@@ -73,7 +73,8 @@ get(key: string, options?: { range?: [i64, i64] }): Promise<StoredObject | null>
 
 `StoredObject` is an `ObjectInfo` with `body`, a stream of the bytes. Whoever does not read them all cancels the stream, which
 leaves its connection. `range` has the first and the last byte, and `size` is still that of the whole object. A range that
-begins after the end is an `ERR_STORAGE_OPTIONS`. It is `null` when there is no object.
+begins after the end, or that has a number below zero, is an `ERR_STORAGE_OPTIONS`. A server that sends nothing for 60 seconds
+is an `ERR_STORAGE_NETWORK`. It is `null` when there is no object.
 
 ### `Bucket.prototype.head`
 
@@ -116,7 +117,8 @@ caching and no metadata, since S3 does not send them.
 copy(from: string, to: string): Promise<void>;
 ```
 
-The copy keeps the type, the caching and the metadata. An object that is not there is an `ERR_STORAGE_NOT_FOUND`.
+The copy keeps the type, the caching and the metadata. An object that is not there is an `ERR_STORAGE_NOT_FOUND`. S3 copies
+objects of up to 5 GB in this way, and the copy may take 10 minutes.
 
 ### `Bucket.prototype.presignGet`
 
@@ -124,7 +126,8 @@ The copy keeps the type, the caching and the metadata. An object that is not the
 presignGet(key: string, expires: Duration): Promise<string>;
 ```
 
-A signed URL for direct downloads. It is a promise because the keys may come from the endpoint of a container.
+A signed URL for direct downloads. It is a promise because the keys may come from the endpoint of a container. Keys of that
+endpoint, and any others with a session token, end at an hour of their own, and the URLs that they signed end with them.
 
 ### `Bucket.prototype.presignPut`
 
@@ -190,6 +193,8 @@ a JPEG stays one and the others become a PNG. Each answer has `Vary: Accept` and
 An image is made once and its file stays in `cacheDir`, `.rt/cache/images` when nobody gives another one. Its name comes from
 `src`, the tag of the image, the width and the format, and all the cores use the same files. Each core takes the tag of an
 image as it was for 60 seconds. After them it asks for it, and when the image has changed or is gone its files are deleted.
+The tag of an image of another server comes from its `ETag`, its `Last-Modified` and its `Content-Length`. With none of them a
+change of the image is not seen, and its files stay until somebody deletes `cacheDir`.
 
 An element of `allowRemote` is a host, as `images.example.com`, or an address that ends in a slash and is how those of the
 images start. They go with the policy `strictPolicy()`, so only over HTTPS, to public addresses and with no redirect to

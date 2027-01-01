@@ -22,8 +22,20 @@ pub(super) struct Body {
     upload: Option<Rc<Upload>>,
 }
 
-/// The bytes of a request, without those of a body that goes in parts, whose length may be known.
-fn encode(request: &Request, proxy: Option<&Proxy>) -> Result<(Vec<u8>, Option<usize>), NetError> {
+/// A body with more bytes goes in pieces of so many, because each write takes a copy of its own.
+const PIECE: usize = 256 << 10;
+
+/// What goes of a request.
+struct Encoded<'a> {
+    /// Its start, and its body when it is short.
+    start: Vec<u8>,
+    /// The body that the program has whole and goes after.
+    rest: &'a [u8],
+    /// The length of a body that goes in parts, when it is known.
+    length: Option<usize>,
+}
+
+fn encode<'a>(request: &'a Request, proxy: Option<&Proxy>) -> Result<Encoded<'a>, NetError> {
     let authority = request.authority();
     let target = if proxy.is_some() { format!("http://{authority}{}", request.path) } else { request.path.clone() };
     let mut out = http1::Request::new(&request.method, &target).header("Host", &authority);
@@ -32,24 +44,42 @@ fn encode(request: &Request, proxy: Option<&Proxy>) -> Result<(Vec<u8>, Option<u
     }
     out.headers.extend(request.headers.iter().cloned());
     match &request.body {
-        Content::Whole(body) => {
-            out.body.clone_from(body);
-            out.encode().map(|bytes| (bytes, None))
+        Content::Whole(body) if body.len() > PIECE => {
+            if !out.headers.iter().any(|(name, _)| name.eq_ignore_ascii_case("content-length")) {
+                out = out.header("Content-Length", &body.len().to_string());
+            }
+            let (start, length) = out.encode_streamed().map_err(broken)?;
+            if length != Some(body.len()) {
+                return Err(broken("the length of the request is not that of its body"));
+            }
+            Ok(Encoded { start, rest: body, length: None })
         }
-        Content::Parts(_) => out.encode_streamed(),
+        Content::Whole(body) => {
+            let start = out.body(body.to_vec()).encode().map_err(broken)?;
+            Ok(Encoded { start, rest: &[], length: None })
+        }
+        Content::Parts(_) => {
+            let (start, length) = out.encode_streamed().map_err(broken)?;
+            Ok(Encoded { start, rest: &[], length })
+        }
     }
-    .map_err(broken)
 }
 
 /// Sends a request and reads the head of its answer.
 pub(super) async fn send(lease: Lease, request: &Request, proxy: Option<&Proxy>) -> Result<(Head, Kind), Failure> {
-    let (bytes, length) = encode(request, proxy)?;
+    let Encoded { start, rest, length } = encode(request, proxy)?;
     // The whole body may be as large as the program wants, as it takes it by parts.
     let limits = Limits { max_body: usize::MAX, ..Limits::default() };
     let mut reader = ResponseReader::for_method(&request.method, limits);
     let link = lease.link()?.clone();
     // A server may answer and close before it reads the whole request, so its answer goes before this error.
-    let written = link.write(bytes).await;
+    let mut written = link.write(start).await;
+    for piece in rest.chunks(PIECE) {
+        if written.is_err() {
+            break;
+        }
+        written = link.write(piece.to_vec()).await;
+    }
     let upload = match &request.body {
         Content::Whole(_) => None,
         Content::Parts(upload) => Some(Rc::clone(upload)),

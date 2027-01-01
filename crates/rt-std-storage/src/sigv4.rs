@@ -1,6 +1,7 @@
 //! The signature of AWS, version 4, as S3 reads it: in a header, in an address or in a form.
 
 use std::fmt;
+use std::sync::Arc;
 
 use rt_crypto::{HashAlgorithm, sha256};
 use rt_std_encoding::hex;
@@ -43,8 +44,8 @@ pub struct Request {
     pub query: Vec<(String, String)>,
     /// The headers, with their names in small letters and without `host`.
     pub headers: Vec<(String, String)>,
-    /// The body.
-    pub body: Vec<u8>,
+    /// The body, which others may keep.
+    pub body: Arc<Vec<u8>>,
 }
 
 /// Encodes every byte but those of `A-Z a-z 0-9 - . _ ~`, and the slashes of a path.

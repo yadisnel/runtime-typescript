@@ -18,6 +18,8 @@ another method: 405 The method POST is not one of GET, HEAD
 a large file: 413 The image has more than 5000 bytes
 as it was for a while: webp 8x4 image/webp | Accept | public, max-age=31536000, immutable
 as it is: webp 2x1 image/webp | Accept | public, max-age=31536000, immutable
+after a start: webp 3x2 image/webp | Accept | public, max-age=31536000, immutable
+files: 3
 when it is gone: 404 Not Found
 files: 2
 https://images.example/a.png: webp 4x2 image/webp | Accept | public, max-age=31536000, immutable

@@ -120,3 +120,23 @@ fn a_form_has_the_limits_that_were_signed() {
     assert_eq!(folder.admits_form("e30", signature, 1000).unwrap_err().code, "ERR_STORAGE_SIGNATURE");
     assert!(folder.put("a", PutOptions { content_type: Some("ñ".to_owned()), ..PutOptions::default() }).is_err());
 }
+
+#[test]
+fn many_uploads_of_a_key_at_once_leave_one_file() {
+    let root = root("at-once");
+    let uploads: Vec<_> = (0..8)
+        .map(|at| {
+            let root = root.clone();
+            std::thread::spawn(move || {
+                let bucket = open(&root);
+                for _ in 0..50 {
+                    put(bucket, &["a", "", ""], &[&[at]]).expect("an object");
+                }
+            })
+        })
+        .collect();
+    for upload in uploads {
+        upload.join().expect("no panic");
+    }
+    assert_eq!(files(&root), 1);
+}

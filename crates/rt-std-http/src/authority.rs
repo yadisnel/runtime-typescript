@@ -82,7 +82,7 @@ fn request(method: &str, url: &str, content_type: Option<&str>, body: Vec<u8>) -
         port: url.port()?,
         path: url.part(Part::Pathname) + &url.part(Part::Search),
         headers,
-        body: Content::Whole(body),
+        body: Content::Whole(body.into()),
         redirected_from: None,
     })
 }

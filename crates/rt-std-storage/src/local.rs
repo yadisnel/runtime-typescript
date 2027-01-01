@@ -152,8 +152,17 @@ impl Folder {
         Ok(text.and_then(|text| Record::read(&text)))
     }
 
+    /// Lets nobody else change the records of the folder, in this process or in another one, while what it gives is open.
+    /// Two uploads of a key would otherwise take away the same file of before, and leave that of the first of them.
+    fn alone(&self) -> io::Result<File> {
+        let file = OpenOptions::new().write(true).create(true).truncate(false).open(self.root.join("lock"))?;
+        file.lock()?;
+        Ok(file)
+    }
+
     /// Puts the record of an object in its place, and takes away the file of the object that was there.
     fn place(&self, record: &Record) -> Result<(), StorageError> {
+        let _alone = self.alone()?;
         let before = self.record(&record.info.key)?;
         fs::create_dir_all(self.root.join("objects"))?;
         let draft = self.data(&(random_name()? + ".record"));
@@ -233,6 +242,8 @@ impl Folder {
     /// The one of the keys or of the system.
     pub fn delete(&self, keys: &[String]) -> Result<(), StorageError> {
         keys.iter().try_for_each(|key| check_key(key))?;
+        // Without the folder there is nothing to delete.
+        let Some(_alone) = unless_absent(self.alone())? else { return Ok(()) };
         for key in keys {
             if let Some(record) = self.record(key)? {
                 unless_absent(fs::remove_file(self.record_path(key)))?;

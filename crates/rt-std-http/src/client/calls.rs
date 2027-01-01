@@ -284,7 +284,7 @@ async fn send(mut given: Arguments) -> Given {
             let upload = OPEN.with_borrow(|open| open.uploads.get(id.into()).map(Side::upload));
             Content::Parts(upload.ok_or_else(gone)?)
         }
-        None => Content::Whole(given.data()),
+        None => Content::Whole(given.data().into()),
     };
     let redirected_from = Some(from).filter(|from| !from.is_empty());
     let request = Request { method, is_tls, host, port, path, headers, body, redirected_from };

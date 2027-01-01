@@ -3,7 +3,7 @@ import { Bytes } from "rt:bytes";
 import { HashMap } from "rt:collections";
 import { path, readDir, tempDir } from "rt:fs";
 import { HttpError } from "rt:http";
-import { image, imageRoute, storage } from "rt:storage";
+import { image, imageRoute, type ImageRouteOptions, storage } from "rt:storage";
 import { replaceClock } from "rt:time/clock";
 import { mockFetch } from "rt:test";
 import { Ctx } from "rt:web/context";
@@ -30,13 +30,14 @@ export async function run(): Promise<string> {
   await bucket.put("drawing", drawing);
   await bucket.put("photo", await image.transform(drawing, { format: "jpeg" }));
   await bucket.put("text", "no image");
-  const route = imageRoute({
+  const options: ImageRouteOptions = {
     source: bucket,
     widths: [4, 100],
     cacheDir,
     maxBytes: 5000,
     allowRemote: ["images.example", "https://other.example/photos/"],
-  });
+  };
+  let route = imageRoute(options);
 
   async function ask(name: string, query: string, accept: string, method = "GET"): Promise<void> {
     const request = new Request(`https://a.example/_rt/img?${query}`, { method, headers: { accept } });
@@ -81,6 +82,11 @@ export async function run(): Promise<string> {
   await ask("as it was for a while", "src=drawing&w=100", "image/webp");
   clock.nanos += 60_000_000_000;
   await ask("as it is", "src=drawing&w=100", "image/webp");
+  // A program that starts again knows no tag of before.
+  await bucket.put("drawing", await image.transform(drawing, { width: 3 }));
+  route = imageRoute(options);
+  await ask("after a start", "src=drawing&w=100", "image/webp");
+  lines.push(`files: ${await countOf(cacheDir)}`);
   await bucket.delete("drawing");
   clock.nanos += 60_000_000_000;
   await ask("when it is gone", "src=drawing&w=100", "image/webp");

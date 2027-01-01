@@ -1,5 +1,7 @@
 //! Uploads with a server that fails.
 
+use std::sync::Arc;
+
 use rt_std_storage::answer::Refusal;
 use rt_std_storage::multipart::{Action, PART, State, Upload};
 
@@ -31,7 +33,7 @@ fn a_small_object_goes_whole() {
         upload.write(&vec![1; length]);
         assert!(upload.take_actions().is_empty() && upload.wants_more() == (length < PART));
         upload.end();
-        assert_eq!(upload.take_actions(), [Action::Put { body: vec![1; length], wait: 0 }]);
+        assert_eq!(upload.take_actions(), [Action::Put { body: vec![1; length].into(), wait: 0 }]);
         upload.end();
         upload.write(b"late");
         assert!(upload.take_actions().is_empty());
@@ -111,6 +113,21 @@ fn a_part_that_fails_goes_again_after_a_wait() {
     let mut upload = started(None);
     upload.uploaded(1, Err(refusal(403)));
     assert_eq!(upload.take_actions(), [Action::Abort { upload: "id".into() }], "a refusal does not go again");
+}
+
+#[test]
+fn a_part_has_its_bytes_once_in_memory() {
+    let mut upload = started(None);
+    let sent = |upload: &mut Upload| match upload.take_actions().remove(0) {
+        Action::Part { body, .. } => body,
+        other => panic!("{other:?}"),
+    };
+    let first = sent(&mut upload);
+    upload.uploaded(1, Err(refusal(503)));
+    let again = sent(&mut upload);
+    assert!(Arc::ptr_eq(&first, &again));
+    upload.uploaded(1, Ok("tag".into()));
+    assert_eq!(Arc::strong_count(&first), 2, "the upload keeps no part that arrived");
 }
 
 #[test]

@@ -12,6 +12,7 @@ pub mod socket;
 pub mod upload;
 
 use std::rc::Rc;
+use std::sync::Arc;
 use std::time::Duration;
 
 use rt_std_net::link::{Check, Limit, Link};
@@ -66,8 +67,8 @@ impl Default for Options {
 /// The body of a request.
 #[derive(Clone, Debug)]
 pub enum Content {
-    /// All of it, empty for none.
-    Whole(Vec<u8>),
+    /// All of it, empty for none. Whoever may send it again keeps it too.
+    Whole(Arc<Vec<u8>>),
     /// What the program gives a part at a time, which goes once.
     Parts(Rc<Upload>),
 }

@@ -77,6 +77,9 @@ export async function run(): Promise<string> {
   await failure("no key", () => bucket.put("", "x"));
   await failure("a key out of the folder", () => bucket.get("../x"));
   await failure("a range after the end", () => bucket.get("four", { range: [9, 10] }));
+  await failure("a range below zero", () => bucket.get("four", { range: [-2, 2] }));
+  await failure("a size below zero", () => bucket.presignPut("four", Duration.minutes(1), { size: -1 }));
+  await failure("a limit below zero", () => bucket.presignPost("four", Duration.minutes(1), { maxSize: -1 }));
   await failure("a header of two lines", () => bucket.put("x", "x", { contentType: "a\nb" }));
   await failure("a stream that is short", () => bucket.put("x", ReadableStream.from(pieces("a")), { size: 2 }));
   await failure("a stream that is long", () => bucket.put("x", ReadableStream.from(pieces("abc")), { size: 2 }));

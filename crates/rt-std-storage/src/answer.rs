@@ -158,7 +158,12 @@ impl Listing {
             ..Info::default()
         };
         let next = root.value("NextContinuationToken");
-        let has_more = root.value("IsTruncated") == "true" && !next.is_empty();
+        let has_more = root.value("IsTruncated") == "true";
+        if has_more && next.is_empty() {
+            // Whoever reads the list would take these keys for all of them.
+            let message = "a page of a list that does not say where the next one starts".to_owned();
+            return Err(Refusal { status: 200, code: String::new(), message });
+        }
         Ok(Self {
             objects: root.all("Contents").map(object).collect(),
             prefixes: root.all("CommonPrefixes").map(|element| key(element.value("Prefix"))).collect(),

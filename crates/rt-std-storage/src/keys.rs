@@ -2,6 +2,7 @@
 
 use std::cell::RefCell;
 use std::net::IpAddr;
+use std::sync::Arc;
 use std::time::Duration;
 
 use rt_json_core::parse;
@@ -188,7 +189,7 @@ impl Keys {
             port: url.port,
             path: path.to_owned(),
             headers,
-            body: Content::Whole(Vec::new()),
+            body: Content::Whole(Arc::default()),
             redirected_from: None,
         };
         let lost = |error: rt_std_net::NetError| missing(format!("nobody gives the keys: {}", error.message));

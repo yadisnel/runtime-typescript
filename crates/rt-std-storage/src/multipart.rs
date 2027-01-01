@@ -1,6 +1,7 @@
 //! Uploads of any length: a small one goes whole, and a large one in parts with several on their way at the same time.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use crate::answer::Refusal;
 
@@ -23,7 +24,7 @@ pub enum Action {
     /// Upload the whole object after a wait in milliseconds, and call [`Upload::finished`].
     Put {
         /// The object.
-        body: Vec<u8>,
+        body: Arc<Vec<u8>>,
         /// The wait.
         wait: u32,
     },
@@ -38,8 +39,8 @@ pub enum Action {
         upload: String,
         /// The number of the part, from 1.
         number: u32,
-        /// Its bytes.
-        body: Vec<u8>,
+        /// Its bytes, which the upload keeps too, in case that they have to go again.
+        body: Arc<Vec<u8>>,
         /// The wait.
         wait: u32,
     },
@@ -83,7 +84,7 @@ enum Step {
 /// A part on its way.
 #[derive(Debug)]
 struct Sent {
-    body: Vec<u8>,
+    body: Arc<Vec<u8>>,
     attempts: u32,
 }
 
@@ -94,6 +95,8 @@ pub struct Upload {
     state: State,
     /// The bytes that are in no part.
     buffer: Vec<u8>,
+    /// The object that goes whole.
+    whole: Arc<Vec<u8>>,
     has_all: bool,
     /// Whether the length of the object is known, and that of its parts then.
     is_known: bool,
@@ -123,6 +126,7 @@ impl Upload {
             step: Step::Start,
             state: State::Open,
             buffer: Vec::new(),
+            whole: Arc::default(),
             has_all: false,
             is_known: size.is_some(),
             part: usize::try_from(least).unwrap_or(usize::MAX).max(PART),
@@ -183,14 +187,17 @@ impl Upload {
     fn go_on(&mut self) {
         match self.step {
             Step::Start if self.buffer.len() > PART => self.enter(Step::Creating),
-            Step::Start if self.has_all => self.enter(Step::Ending),
+            Step::Start if self.has_all => {
+                self.whole = Arc::new(std::mem::take(&mut self.buffer));
+                self.enter(Step::Ending);
+            }
             Step::Parts => {
                 while self.sent.len() < IN_FLIGHT && self.has_part() {
                     let length = self.next_length().min(self.buffer.len());
                     let rest = self.buffer.split_off(length);
                     let body = std::mem::replace(&mut self.buffer, rest);
                     self.last += 1;
-                    self.sent.insert(self.last, Sent { body, attempts: 0 });
+                    self.sent.insert(self.last, Sent { body: Arc::new(body), attempts: 0 });
                     self.send_part(self.last);
                 }
                 if self.has_all && self.sent.is_empty() && self.buffer.is_empty() {
@@ -218,7 +225,7 @@ impl Upload {
         let action = if self.step == Step::Creating {
             Action::Create { wait }
         } else if self.id.is_empty() {
-            Action::Put { body: self.buffer.clone(), wait }
+            Action::Put { body: Arc::clone(&self.whole), wait }
         } else {
             let parts = self.tags.iter().map(|(number, tag)| (*number, tag.clone())).collect();
             Action::Complete { upload: self.id.clone(), parts, wait }
@@ -230,7 +237,7 @@ impl Upload {
         let upload = self.id.clone();
         if let Some(sent) = self.sent.get_mut(&number) {
             sent.attempts += 1;
-            self.actions.push(Action::Part { upload, number, body: sent.body.clone(), wait: wait(sent.attempts) });
+            self.actions.push(Action::Part { upload, number, body: Arc::clone(&sent.body), wait: wait(sent.attempts) });
         }
     }
 
@@ -270,7 +277,7 @@ impl Upload {
     pub fn finished(&mut self, answer: Result<String, Refusal>) {
         match answer {
             Ok(tag) if self.state == State::Open && self.step == Step::Ending => {
-                self.buffer = Vec::new();
+                self.whole = Arc::default();
                 self.state = State::Done(tag);
             }
             Ok(_) => {}
@@ -291,6 +298,7 @@ impl Upload {
             self.actions.push(Action::Abort { upload: self.id.clone() });
         }
         self.buffer = Vec::new();
+        self.whole = Arc::default();
         self.sent.clear();
         self.state = State::Failed(reason);
     }

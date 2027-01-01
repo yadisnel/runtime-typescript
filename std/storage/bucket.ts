@@ -21,6 +21,7 @@ import {
   PUT,
   storageCall,
 } from "./calls.ts";
+import { StorageError } from "./errors.ts";
 import { infoOf, type ObjectInfo, type StoredObject, streamOf, timeOf } from "./object.ts";
 import { observed } from "./observed.ts";
 import { type ObjectBody, sent, sizeOf } from "./upload.ts";
@@ -57,16 +58,18 @@ export interface Admission {
   size: i64;
 }
 
-/** A number that is not one below zero, which would be as one that nobody gave. */
-function given(value: i64 | undefined): i64 {
-  if (value === undefined) {
-    return NONE;
+/** The number of an option that counts bytes, which has the name `name`. */
+function given(value: i64 | undefined, name: string): i64 {
+  if (value !== undefined && value < 0) {
+    throw new StorageError(`${name} is ${value}, and it is 0 at least`, "ERR_STORAGE_OPTIONS");
   }
-  return value < 0 ? 0 : value;
+  return value ?? NONE;
 }
 
+/** The seconds of a time. One below zero is as none, which is no time for an address. */
 function secondsOf(expires: Duration): i64 {
-  return given(floorDiv(expires.totalNanos, NANOS_PER_SECOND));
+  const seconds = floorDiv(expires.totalNanos, NANOS_PER_SECOND);
+  return seconds < 0 ? 0 : seconds;
 }
 
 async function textOf(call: Call): Promise<string> {
@@ -136,8 +139,9 @@ export class Bucket {
 
   async put(key: string, body: ObjectBody, options: PutOptions = {}): Promise<{ etag: string }> {
     const size = sizeOf(body) ?? options.size;
+    const count = given(size, "size");
     const call = this.#call(PUT)
-      .number(given(size))
+      .number(count)
       .text(key)
       .text(options.contentType ?? "")
       .text(options.cacheControl ?? "");
@@ -152,8 +156,9 @@ export class Bucket {
 
   /** The object with its bytes, or those from the first to the last of `range`; `null` when there is none. */
   async get(key: string, options: { range?: [i64, i64] } = {}): Promise<StoredObject | null> {
-    const { range } = options;
-    const call = this.#call(GET).number(given(range?.[0])).number(given(range?.[1])).text(key);
+    const first = given(options.range?.[0], "the start of range");
+    const last = given(options.range?.[1], "the end of range");
+    const call = this.#call(GET).number(first).number(last).text(key);
     await observed(this.#name, "get", () => answered(call));
     const isThere = call.textAt(0) !== "";
     const object = isThere ? { ...infoOf(call), body: streamOf(call.numberAt(2)) } : null;
@@ -211,7 +216,8 @@ export class Bucket {
     expires: Duration,
     options: { contentType?: string; size?: i64 } = {},
   ): Promise<string> {
-    const call = this.#call(PRESIGN_PUT).number(secondsOf(expires)).number(given(options.size));
+    const size = given(options.size, "size");
+    const call = this.#call(PRESIGN_PUT).number(secondsOf(expires)).number(size);
     return await textOf(call.text(key).text(options.contentType ?? ""));
   }
 
@@ -220,9 +226,10 @@ export class Bucket {
     expires: Duration,
     conditions: { maxSize?: i64; contentTypePrefix?: string } = {},
   ): Promise<PresignedForm> {
+    const maxSize = given(conditions.maxSize, "maxSize");
     const call = this.#call(PRESIGN_POST)
       .number(secondsOf(expires))
-      .number(given(conditions.maxSize))
+      .number(maxSize)
       .text(key)
       .text(conditions.contentTypePrefix ?? "");
     const [url = "", ...rest] = (await answered(call)).texts();

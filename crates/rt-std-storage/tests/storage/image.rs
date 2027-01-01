@@ -93,6 +93,11 @@ fn what_is_no_image_or_is_too_large_is_refused() {
         assert_eq!(transform(wrong, &usual, MOST_PIXELS), Err(Error::Input));
     }
     assert_eq!(probe(b"\0\0\0\x18ftypavif"), None);
+    // An AVIF may be first an image of its family.
+    assert_eq!(Format::of(b"\0\0\0\x18ftypmif1\0\0\0\0mif1avif"), Some(Format::Avif));
+    for other in [&b"\0\0\0\x14ftypmif1\0\0\0\0heicavif"[..], b"\0\0\0\x10ftypmif1avif", b"\0\0\0\x18skipavif"] {
+        assert_eq!(Format::of(other), None);
+    }
     for error in [Error::Input, Error::TooLarge, Error::Options] {
         assert!(!error.to_string().is_empty());
     }

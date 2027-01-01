@@ -24,7 +24,7 @@ fn request(method: &'static str, path: &str, query: &[(&str, &str)], headers: &[
         path: path.into(),
         query: own(query),
         headers: own(headers),
-        body: body.into(),
+        body: body.as_bytes().to_vec().into(),
     }
 }
 

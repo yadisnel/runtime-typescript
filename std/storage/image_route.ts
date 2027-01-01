@@ -3,6 +3,7 @@
 import type { Bytes } from "../bytes/bytes.ts";
 import { shared } from "../core/as_core.ts";
 import { sha256 } from "../crypto/hash.ts";
+import { readDir } from "../fs/dir.ts";
 import { FsError } from "../fs/errors.ts";
 import { mkdir, remove, writeFile } from "../fs/file.ts";
 import { Duration } from "../time/duration.ts";
@@ -103,17 +104,17 @@ class Images {
     }
     const { source: bucket, allowRemote = [], maxBytes = MAX_SOURCE } = this.#options;
     const source = sourceOf(src, bucket, allowRemote, maxBytes);
-    const folder = `${this.#options.cacheDir ?? CACHE}/${hashOf(src)}`;
-    const tag = await this.#tagOf(src, source, folder);
+    const place = `${this.#options.cacheDir ?? CACHE}/${hashOf(src)}`;
+    const tag = hashOf(await this.#tagOf(src, source, place));
     const accept = ctx.req.headers.get("accept") ?? "";
     const format = (this.#options.formats ?? FORMATS).find((one) => takes(accept, one));
-    const path = `${folder}/${hashOf(tag)}-${width}`;
+    const path = `${place}/${tag}/${width}`;
     return await cached(ctx, path, format === undefined ? USUAL : [format]) ??
-      await this.#made(ctx, path, { source, src, folder, width, format });
+      await this.#made(ctx, path, { source, place, tag, width, format });
   }
 
-  /** The tag of an image, which its place says again when a while went by. */
-  async #tagOf(src: string, source: ImageSource, folder: string): Promise<string> {
+  /** The tag of an image, which its source says again when a while went by. The files of one that is gone go too. */
+  async #tagOf(src: string, source: ImageSource, place: string): Promise<string> {
     const known = this.#known.get(src);
     const now = Instant.now();
     if (known !== undefined && now.since(known.asked).totalNanos < FRESH.totalNanos) {
@@ -121,10 +122,8 @@ class Images {
     }
     const tag = await source.tag();
     this.#known.delete(src);
-    if (tag !== known?.tag && known !== undefined || tag === null) {
-      await remove(folder, { recursive: true, force: true });
-    }
     if (tag === null) {
+      await remove(place, { recursive: true, force: true });
       throw missing();
     }
     const [oldest] = this.#known.keys();
@@ -150,8 +149,10 @@ class Images {
 
 interface Wanted {
   source: ImageSource;
-  src: string;
-  folder: string;
+  /** The folder of the image, which has one for each of its tags. */
+  place: string;
+  /** The name of the folder of its tag. */
+  tag: string;
   width: i32;
   /** Nothing for the one of the image, or the nearest one that every browser reads. */
   format: Format | undefined;
@@ -195,8 +196,26 @@ async function cached(ctx: Ctx, path: string, formats: readonly Format[]): Promi
   return undefined;
 }
 
+/** Leaves an image in the folder of its tag, and takes away those of the tags of before, which nobody asks for. */
+async function keep(place: string, tag: string, path: string, file: Bytes): Promise<void> {
+  try {
+    await mkdir(`${place}/${tag}`, { recursive: true });
+    await writeFile(path, file, { atomic: true });
+    for await (const one of readDir(place)) {
+      if (one.name !== tag) {
+        await remove(one.path, { recursive: true, force: true });
+      }
+    }
+  } catch (error) {
+    // Another core knows a newer tag, or that the image is gone, and took the folder away. The file is good all the same.
+    if (!(error instanceof FsError && error.code === "ENOENT")) {
+      throw error;
+    }
+  }
+}
+
 /** Makes an image no wider than its source, and leaves it in the folder. */
-async function make(path: string, { source, folder, width, format }: Wanted): Promise<Made> {
+async function make(path: string, { source, place, tag, width, format }: Wanted): Promise<Made> {
   const input = await source.read();
   if (input === null) {
     throw missing();
@@ -211,8 +230,7 @@ async function make(path: string, { source, folder, width, format }: Wanted): Pr
     width: width < found.width ? width : found.width,
     format: chosen,
   });
-  await mkdir(folder, { recursive: true });
-  await writeFile(`${path}.${chosen}`, file, { atomic: true });
+  await keep(place, tag, `${path}.${chosen}`, file);
   return { file, format: chosen };
 }
 

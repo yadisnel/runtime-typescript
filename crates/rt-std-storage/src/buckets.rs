@@ -1,17 +1,18 @@
 //! The operations of the buckets, those of a server and those of a folder.
 
 use std::cell::RefCell;
+use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use rt_abi::calls::{Answer, Arguments, Asked, Table};
 use rt_std_http::client::Body;
 
-use crate::answer::{Info, Listing, Refusal};
+use crate::answer::{Info, Listing};
 use crate::calls::Operation;
 use crate::error::StorageError;
 use crate::local::{Admission, Folder, Reading, Writing};
 use crate::pool::away;
-use crate::remote::Remote;
+use crate::remote::{Remote, next_of};
 use crate::s3::{Conditions, Form, Place, PutOptions};
 use crate::sending::Sending;
 use crate::sigv4::Credentials;
@@ -43,6 +44,8 @@ struct Open {
     buckets: Table<Bucket>,
     uploads: Table<Upload>,
     objects: Table<Object>,
+    /// The objects with a read that has not ended, and whether the program left them meanwhile.
+    reads: BTreeMap<i64, bool>,
 }
 
 thread_local! {
@@ -86,7 +89,13 @@ pub(crate) fn now(operation: Operation, asked: Asked) -> Given {
             Ok(Answer::default())
         }
         Operation::Leave => {
-            let object = OPEN.with_borrow_mut(|open| open.objects.take(given.number()));
+            let id = given.number();
+            let object = OPEN.with_borrow_mut(|open| {
+                if let Some(is_left) = open.reads.get_mut(&id) {
+                    *is_left = true;
+                }
+                open.objects.take(id)
+            });
             drop(object);
             Ok(Answer::default())
         }
@@ -208,12 +217,34 @@ async fn get(bucket: Bucket, mut given: Arguments) -> Given {
     Ok(answer)
 }
 
-/// Gives an object back when a read ends, or lets it go when the read is cancelled.
+/// A read that has not ended.
+struct Read(i64);
+
+impl Read {
+    fn of(id: i64) -> Self {
+        OPEN.with_borrow_mut(|open| open.reads.insert(id, false));
+        Self(id)
+    }
+
+    /// Whether the program wants no more of the object.
+    fn is_left(&self) -> bool {
+        OPEN.with_borrow(|open| open.reads.get(&self.0).copied().unwrap_or(true))
+    }
+}
+
+impl Drop for Read {
+    fn drop(&mut self) {
+        OPEN.with_borrow_mut(|open| open.reads.remove(&self.0));
+    }
+}
+
+/// Gives an object back when a read ends, or lets it go when the read is cancelled or the program left the object.
 async fn read(id: i64) -> Given {
     let object = OPEN.with_borrow_mut(|open| open.objects.take(id)).ok_or_else(StorageError::closed)?;
+    let running = Read::of(id);
     let (bytes, object) = match object {
         Object::Remote(mut body) => {
-            let bytes = body.next().await.map_err(|error| Refusal::lost(&error))?;
+            let bytes = next_of(&mut body).await?;
             (bytes, Object::Remote(body))
         }
         Object::Local(mut reading) => {
@@ -222,7 +253,7 @@ async fn read(id: i64) -> Given {
             (bytes, Object::Local(reading))
         }
     };
-    if !bytes.is_empty() {
+    if !bytes.is_empty() && !running.is_left() {
         OPEN.with_borrow_mut(|open| open.objects.put_back(id, object));
     }
     Ok(Answer::of_bytes(bytes))

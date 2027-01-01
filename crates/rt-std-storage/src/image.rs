@@ -6,8 +6,8 @@ use rt_image::{CHANNELS, Image, avif, gif, jpeg, png, resized, webp};
 pub const MOST_PIXELS: usize = 100_000_000;
 /// The quality of a file when nothing says another one.
 pub const USUAL_QUALITY: u8 = 80;
-/// The boxes of an AVIF begin with their length.
-const AVIF_BOX: std::ops::Range<usize> = 4..12;
+/// The names of the kinds of an AVIF: an image and several of them.
+const AVIF: [&[u8]; 2] = [b"avif", b"avis"];
 
 /// The format of a file.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -40,7 +40,7 @@ impl Format {
         } else if file.starts_with(b"RIFF") && file.get(8..12) == Some(b"WEBP") {
             Some(Self::Webp)
         } else {
-            matches!(file.get(AVIF_BOX), Some(b"ftypavif" | b"ftypavis")).then_some(Self::Avif)
+            is_avif(file).then_some(Self::Avif)
         }
     }
 
@@ -55,6 +55,16 @@ impl Format {
             Self::Gif => "gif",
         }
     }
+}
+
+/// Whether the first box of `file` names AVIF, as its kind or as one of those that it can be read as.
+fn is_avif(file: &[u8]) -> bool {
+    let Some((length, rest)) = file.split_first_chunk::<4>() else { return false };
+    let length = usize::try_from(u32::from_be_bytes(*length)).unwrap_or(usize::MAX);
+    let Some(kinds) = rest.strip_prefix(b"ftyp") else { return false };
+    let kinds = &kinds[..kinds.len().min(length.saturating_sub(8))];
+    // The second place is a version.
+    kinds.as_chunks::<4>().0.iter().enumerate().any(|(at, kind)| at != 1 && AVIF.contains(&kind.as_slice()))
 }
 
 /// How an image takes the place of `width` by `height` when its sides have another proportion.

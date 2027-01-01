@@ -161,3 +161,10 @@ fn a_damaged_answer_is_an_error() {
         assert!(Listing::read(&page.as_bytes()[..end]).is_err());
     }
 }
+
+#[test]
+fn a_page_that_is_not_the_last_one_says_where_the_next_one_starts() {
+    let page = b"<ListBucketResult><IsTruncated>true</IsTruncated></ListBucketResult>";
+    let error = Listing::read(page).expect_err("a list that ends before its time");
+    assert_eq!(error, refusal(200, "", "a page of a list that does not say where the next one starts"));
+}

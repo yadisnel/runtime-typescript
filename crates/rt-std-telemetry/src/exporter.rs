@@ -288,7 +288,7 @@ fn deliver<T: Item>(shared: &Shared<T>, client: &Client, options: &Options<T::En
             .into_iter()
             .chain(options.headers.iter().cloned())
             .collect(),
-        body: Content::Whole(body),
+        body: Content::Whole(body.into()),
         redirected_from: None,
     };
     let mut wait = FIRST_WAIT;

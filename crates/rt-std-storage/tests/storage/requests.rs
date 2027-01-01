@@ -1,5 +1,7 @@
 //! Each request of a bucket.
 
+use std::sync::Arc;
+
 use rt_json_core::parse;
 use rt_std_encoding::{Base64, base64};
 use rt_std_storage::s3::{Bucket, Conditions, Error, Place, PutOptions};
@@ -104,7 +106,7 @@ fn an_object_goes_with_its_headers() {
         cache_control: Some("no-cache".into()),
         metadata: vec![("Owner".into(), "ana".into())],
     };
-    let put = bucket().put("a", b"abc".to_vec(), &options, NOW).expect("a request");
+    let put = bucket().put("a", b"abc".to_vec().into(), &options, NOW).expect("a request");
     assert_eq!((put.method, put.body.as_slice()), ("PUT", &b"abc"[..]));
     let digest = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
     for (name, value) in [
@@ -135,10 +137,10 @@ fn an_object_goes_with_its_headers() {
         meta("a", &long),
         twice,
     ] {
-        assert_eq!(bucket().put("a", vec![], &wrong, NOW).unwrap_err(), Error::Header, "{wrong:?}");
+        assert_eq!(bucket().put("a", Arc::default(), &wrong, NOW).unwrap_err(), Error::Header, "{wrong:?}");
         assert_eq!(bucket().create_upload("a", &wrong, NOW).unwrap_err(), Error::Header);
     }
-    assert!(bucket().put("a", vec![], &meta("b", &long[1..]), NOW).is_ok());
+    assert!(bucket().put("a", Arc::default(), &meta("b", &long[1..]), NOW).is_ok());
 }
 
 #[test]
@@ -148,7 +150,7 @@ fn a_key_is_the_one_that_the_server_sees() {
     for key in ["", ".", "..", "a/../b", "a/.", "./a", &long] {
         let options = PutOptions::default();
         let errors = [
-            bucket.put(key, vec![], &options, NOW).unwrap_err(),
+            bucket.put(key, Arc::default(), &options, NOW).unwrap_err(),
             bucket.get(key, None, NOW).unwrap_err(),
             bucket.head(key, NOW).unwrap_err(),
             bucket.delete(key, NOW).unwrap_err(),
@@ -156,7 +158,7 @@ fn a_key_is_the_one_that_the_server_sees() {
             bucket.copy(key, "a", NOW).unwrap_err(),
             bucket.copy("a", key, NOW).unwrap_err(),
             bucket.create_upload(key, &options, NOW).unwrap_err(),
-            bucket.upload_part(key, "u", 1, vec![], NOW).unwrap_err(),
+            bucket.upload_part(key, "u", 1, Arc::default(), NOW).unwrap_err(),
             bucket.complete_upload(key, "u", &[], NOW).unwrap_err(),
             bucket.abort_upload(key, "u", NOW).unwrap_err(),
             bucket.presign_get(key, 1, NOW).unwrap_err(),
@@ -190,9 +192,9 @@ fn many_keys_go_in_one_request() {
 #[test]
 fn the_parts_of_an_upload_have_their_number() {
     let bucket = bucket();
-    let part = bucket.upload_part("a", "id+1", 7, b"x".to_vec(), NOW).expect("a request");
+    let part = bucket.upload_part("a", "id+1", 7, b"x".to_vec().into(), NOW).expect("a request");
     assert!(line(&part).ends_with("/a?partNumber=7&uploadId=id%2B1") && line(&part).starts_with("PUT "));
-    assert_eq!(part.body, b"x");
+    assert_eq!(part.body.as_slice(), b"x");
     let parts = [(1, "\"e1\"".to_owned()), (2, "e<2".to_owned())];
     let end = bucket.complete_upload("a", "id", &parts, NOW).expect("a request");
     assert!(line(&end).ends_with("/a?uploadId=id") && line(&end).starts_with("POST "));

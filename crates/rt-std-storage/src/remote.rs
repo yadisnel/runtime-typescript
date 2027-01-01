@@ -7,7 +7,7 @@ use rt_std_http::client::policy::Policy;
 use rt_std_http::client::proxy::Proxies;
 use rt_std_http::client::{Body, Client, Content, Head, Options, Request as Sent};
 use rt_std_net::NetError;
-use rt_std_net::link::{has_core, sleep};
+use rt_std_net::link::{Limit, has_core, sleep};
 
 use crate::answer::{Info, Listing, Refusal, read_copied, read_deleted};
 use crate::error::StorageError;
@@ -20,6 +20,8 @@ use crate::web::{Url, now, read_all};
 
 /// How long a request may take, besides the time of its body.
 const TIMEOUT: Duration = Duration::from_secs(60);
+/// The same for the end of an upload in parts and for a copy: S3 takes minutes for a large object.
+const LONG_TIMEOUT: Duration = Duration::from_mins(10);
 /// The least bytes that a body has to go on with in each second.
 const SLOWEST: usize = 64 << 10;
 /// The longest document of an answer: a page of a list has 1,000 keys.
@@ -106,9 +108,10 @@ impl Remote {
 
     async fn send(&self, request: Request) -> Result<(Head, Body), NetError> {
         let url = Url::parse(&request.url()).unwrap_or_else(|| unreachable!("a bucket has a right address"));
-        let limit = TIMEOUT + Duration::from_secs((request.body.len() / SLOWEST) as u64);
+        let limit = if is_long(&request) { LONG_TIMEOUT } else { TIMEOUT };
+        let limit = limit + Duration::from_secs((request.body.len() / SLOWEST) as u64);
         // The body of an object goes on for as long as the program reads it.
-        let limit = (request.method != "GET" || !request.query.is_empty()).then_some(limit);
+        let is_object = request.method == "GET" && request.query.is_empty();
         let sent = Sent {
             method: request.method.to_owned(),
             is_tls: url.is_tls,
@@ -119,7 +122,8 @@ impl Remote {
             body: Content::Whole(request.body),
             redirected_from: None,
         };
-        self.client.send(&sent, limit).await
+        let whole = (!is_object).then_some(limit);
+        Limit::after(Some(limit)).on("request", Box::pin(self.client.send(&sent, whole))).await
     }
 
     /// Makes a request with the bucket, signs it and sends it once.
@@ -289,6 +293,22 @@ pub(crate) async fn pause(millis: u32) {
     if millis > 0 && has_core() {
         sleep(Duration::from_millis(millis.into())).await;
     }
+}
+
+/// The next bytes of an object, none at the end. A server that sends nothing for a while has gone.
+///
+/// # Errors
+///
+/// The one of the connection.
+pub(crate) async fn next_of(body: &mut Body) -> Result<Vec<u8>, StorageError> {
+    let read = Limit::after(Some(TIMEOUT)).on("read", body.next()).await;
+    read.map_err(|error| Refusal::lost(&error).into())
+}
+
+/// Whether the server works on the whole object before it answers.
+fn is_long(request: &Request) -> bool {
+    let is_copy = request.headers.iter().any(|(name, _)| name == "x-amz-copy-source");
+    is_copy || (request.method == "POST" && request.query.iter().any(|(name, _)| name == "uploadId"))
 }
 
 fn info(key: &str, head: &Head) -> Info {
