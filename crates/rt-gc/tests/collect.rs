@@ -243,6 +243,36 @@ fn memory_that_runs_out_is_an_error_after_a_collection() {
 }
 
 #[test]
+fn a_spare_object_collects_only_what_the_program_made_since_the_last_collection() {
+    let _core = Core::start(4 * CHUNK_SIZE, common::verified());
+    let kept: Vec<_> = (0..3).map(|_| Heap::root(Heap::alloc(kind::RAW, 1_000_000))).collect();
+    let _ = Heap::alloc(kind::RAW, 1_000_000);
+    let made = Heap::try_alloc_spare(kind::RAW, 1_000_000).map(Heap::root);
+    assert!(made.is_some(), "the garbage made room");
+    Heap::collect(CollectKind::Major);
+    let before = Heap::stats().major_collections;
+    for _ in 0..100 {
+        assert_eq!(Heap::try_alloc_spare(kind::RAW, 1_000_000), None);
+    }
+    assert_eq!(Heap::stats().major_collections, before, "nothing was made since the last one");
+    drop((kept, made));
+    assert!(Heap::try_alloc(kind::RAW, 1_000_000).is_ok(), "any other object looks for its room");
+}
+
+#[test]
+fn a_spare_object_takes_the_room_of_an_arena_that_ended() {
+    let _core = Core::start(4 * CHUNK_SIZE, common::verified());
+    {
+        let _arena = Arena::enter();
+        while Arena::try_alloc(kind::RAW, 10_000).is_ok() {}
+        assert_eq!(Heap::try_alloc_spare(kind::RAW, 64), None);
+    }
+    let before = Heap::stats().major_collections;
+    assert!(Heap::try_alloc_spare(kind::RAW, 64).is_some());
+    assert_eq!(Heap::stats().major_collections, before);
+}
+
+#[test]
 #[should_panic(expected = "ERR_OUT_OF_MEMORY")]
 fn alloc_panics_without_memory() {
     let _core = Core::start(CHUNK_SIZE, GcParams::default());

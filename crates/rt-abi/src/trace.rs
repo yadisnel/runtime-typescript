@@ -160,7 +160,7 @@ fn capture() -> *mut u8 {
     if addresses.is_empty() {
         return std::ptr::null_mut();
     }
-    let Ok(trace) = Heap::try_alloc(kind::RAW, size_of::<Trace>() + size_of_val(&*addresses)) else {
+    let Some(trace) = Heap::try_alloc_spare(kind::RAW, size_of::<Trace>() + size_of_val(&*addresses)) else {
         return std::ptr::null_mut();
     };
     // SAFETY: a new object with room for the start and the addresses.

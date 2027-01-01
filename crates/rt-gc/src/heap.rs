@@ -16,7 +16,7 @@ use crate::header::{Header, Region};
 use crate::memory::Memory;
 use crate::object::set_header;
 use crate::oom::OutOfMemory;
-use crate::params::{GcParams, SMALL_MAX};
+use crate::params::{CHUNK_SIZE, GcParams, SMALL_MAX};
 use crate::parked::ParkedStack;
 use crate::pool::Pool;
 use crate::roots::{RootHandle, RootSource};
@@ -51,7 +51,31 @@ pub(crate) fn with_cell<R>(f: impl FnOnce(&HeapCell) -> R) -> R {
     f(unsafe { cell.as_ref() }.expect("the current thread has no heap: Heap::init_core was not called"))
 }
 
+/// The bytes that the program allocates in the heap before a collection for a spare object is worth its time.
+const WORTH_COLLECTING: usize = CHUNK_SIZE;
+
+/// Whether the program can go on without an object.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Need {
+    Whole,
+    Spare,
+}
+
 impl HeapCell {
+    /// [`HeapCell::with_pressure`], which for a spare object collects only when it may find something: a loop that asks
+    /// for one in a full core would read the whole heap each time.
+    fn with_need<T>(&self, need: Need, mut take: impl FnMut() -> Option<T>) -> Option<T> {
+        if need == Need::Whole || self.allocated.get() >= WORTH_COLLECTING {
+            return self.with_pressure(take);
+        }
+        take().or_else(|| {
+            // What the last collection found dead and nobody has asked for yet.
+            self.collector.borrow_mut().space.sweep_all(&self.memory);
+            self.pool.borrow_mut().trim(&self.memory);
+            take()
+        })
+    }
+
     /// Runs `take`; when it finds no memory, collects everything, gives back what is empty and runs it again.
     pub(crate) fn with_pressure<T>(&self, mut take: impl FnMut() -> Option<T>) -> Option<T> {
         take().or_else(|| {
@@ -156,7 +180,14 @@ impl Heap {
     ///
     /// [`OutOfMemory`] when the core's limit leaves no room, also after a collection.
     pub fn try_alloc(type_id: u32, size: usize) -> Result<NonNull<u8>, OutOfMemory> {
-        with_cell(|cell| cell.alloc(type_id, size.max(size_of::<Header>()))).ok_or(OutOfMemory { size })
+        with_cell(|cell| cell.alloc(type_id, size.max(size_of::<Header>()), Need::Whole)).ok_or(OutOfMemory { size })
+    }
+
+    /// [`Heap::try_alloc`] for an object that the program can do without, such as the stack of an error: a core without
+    /// memory collects for it only when the program has allocated enough since the last collection.
+    #[must_use]
+    pub fn try_alloc_spare(type_id: u32, size: usize) -> Option<NonNull<u8>> {
+        with_cell(|cell| cell.alloc(type_id, size.max(size_of::<Header>()), Need::Spare))
     }
 
     /// [`Heap::try_alloc`] for callers that cannot go on without memory.
@@ -278,17 +309,17 @@ impl Drop for RootHandle {
 
 impl HeapCell {
     #[inline]
-    fn alloc(&self, type_id: u32, size: usize) -> Option<NonNull<u8>> {
+    fn alloc(&self, type_id: u32, size: usize, need: Need) -> Option<NonNull<u8>> {
         if self.allocated.get() >= self.threshold.get() {
             self.collect_next();
         }
         if size > SMALL_MAX {
-            return self.alloc_large(type_id, size);
+            return self.alloc_large(type_id, size, need);
         }
         let class = class_of(size);
         let object = match self.cells.take(class) {
             Some(object) => object,
-            None => self.refill(class)?,
+            None => self.refill(class, need)?,
         };
         // SAFETY: a new cell of the class.
         unsafe { clear(object, class_size(class)) };
@@ -303,13 +334,14 @@ impl HeapCell {
     }
 
     #[cold]
-    fn refill(&self, class: usize) -> Option<NonNull<u8>> {
-        self.with_pressure(|| self.collector.borrow_mut().space.refill(class, &self.cells, &self.memory))
+    fn refill(&self, class: usize, need: Need) -> Option<NonNull<u8>> {
+        self.with_need(need, || self.collector.borrow_mut().space.refill(class, &self.cells, &self.memory))
     }
 
     #[cold]
-    fn alloc_large(&self, type_id: u32, size: usize) -> Option<NonNull<u8>> {
-        let (object, cell) = self.with_pressure(|| self.collector.borrow_mut().space.take_large(size, &self.memory))?;
+    fn alloc_large(&self, type_id: u32, size: usize, need: Need) -> Option<NonNull<u8>> {
+        let (object, cell) =
+            self.with_need(need, || self.collector.borrow_mut().space.take_large(size, &self.memory))?;
         // SAFETY: a new cell of `cell` bytes, which nothing uses.
         unsafe { object.write_bytes(0, cell) };
         self.begin_object(object, cell, type_id, 0);

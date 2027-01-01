@@ -18,7 +18,7 @@ use rt_abi::object::{header, kind};
 use rt_abi::string_object::{Literal, bytes};
 use rt_abi::trace::{CONSTRUCTORS, DEFAULT_LIMIT, Trace};
 use rt_gc::generations::write_barrier;
-use rt_gc::{CollectKind, Heap, RootHandle};
+use rt_gc::{Arena, CollectKind, GcParams, Heap, RootHandle};
 
 fn fields(error: NonNull<u8>) -> &'static ErrorObject {
     // SAFETY: the tests read errors that they or a handle keep alive.
@@ -292,6 +292,27 @@ fn an_error_keeps_the_return_addresses_of_its_calls() {
     assert!(full[8..].windows(2).all(|w| w[0] == w[1]), "the same call of the recursion");
     Heap::collect(CollectKind::Major);
     assert_eq!(trace_of(error.object()), full, "the error keeps its trace");
+}
+
+/// A loop that throws goes on while the memory lasts: to look for room for each stack would take most of its time.
+#[test]
+fn the_errors_of_a_full_core_do_not_collect_one_by_one() {
+    let _core = Core::with(4 << 20, GcParams::default());
+    rt_abi::stack::use_thread_stack();
+    let error = Heap::root(an_error());
+    let _arena = Arena::enter();
+    while Arena::try_alloc(kind::RAW, 1 << 10).is_ok() {}
+    let kept: Vec<_> = std::iter::from_fn(|| Heap::try_alloc(kind::RAW, 64).ok()).map(Heap::root).collect();
+    let before = Heap::stats().major_collections;
+    for _ in 0..200 {
+        capture_below(0, error.object());
+    }
+    assert_eq!(Heap::stats().major_collections, before, "a full core has nothing to collect");
+    assert!(fields(error.object()).trace.is_null(), "an error without its stack is better than none");
+    drop(kept);
+    Heap::collect(CollectKind::Major);
+    capture_below(0, error.object());
+    assert!(trace_of(error.object()).len() > 5, "there is room again");
 }
 
 #[test]
