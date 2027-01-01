@@ -5,7 +5,7 @@ use std::process::ExitStatus;
 
 use rtc_diag::{Diagnostic, Report, Source};
 
-use super::{Wrong, debugger, framed, is_read, options, place, told, url};
+use super::{Session, Wrong, debugger, framed, is_read, options, place, told, url};
 use crate::args::{Invocation, parse};
 use crate::commands::{Output, exit};
 use crate::dev::process::Options;
@@ -80,6 +80,24 @@ fn what_the_program_reads_at_its_start_starts_it_again() {
     assert!(!not_read.iter().any(|path| is_read(Path::new("/app"), Path::new(path))));
     // The folder of the project may be in one with that name.
     assert!(!is_read(Path::new("/migrations/app"), Path::new("/migrations/app/src/main.ts")));
+}
+
+#[test]
+fn the_program_runs_in_its_project_and_not_in_a_package_that_it_needs() {
+    let root = std::env::temp_dir().join(format!("rt-needs-{}", std::process::id()));
+    let package = |name: &str, more: &str| {
+        let folder = root.join(name);
+        std::fs::create_dir_all(&folder).expect("the folder");
+        let text = format!("[package]\nname = \"{name}\"\nversion = \"1.0.0\"\n{more}");
+        std::fs::write(folder.join("rt.toml"), text).expect("the manifest");
+        folder.canonicalize().expect("the folder")
+    };
+    package("basket", "");
+    let shop = package("shop", "[dependencies]\nbasket = { path = \"../basket\" }\n");
+    let given = invocation(&format!("dev -C {}", shop.display()));
+    let found = Session::new(&given).map(|session| session.project);
+    std::fs::remove_dir_all(&root).expect("the folder is removed");
+    assert_eq!(found.ok(), Some(shop));
 }
 
 #[test]

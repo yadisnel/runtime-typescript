@@ -32,7 +32,7 @@ impl Dev {
         command.env("XDG_CACHE_HOME", project.0.join("user-cache"));
         let mut child = command.stdout(Stdio::null()).stderr(Stdio::piped()).spawn().expect("rt runs");
         let errors = BufReader::new(child.stderr.take().expect("its errors"));
-        let sockets = sockets.join(format!("rt-dev-{}", child.id()));
+        let sockets = sockets.join(format!("rt-dev-{}-0", child.id()));
         Self { child, errors, sockets }
     }
 

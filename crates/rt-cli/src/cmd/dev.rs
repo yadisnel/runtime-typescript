@@ -36,7 +36,7 @@ use crate::dev::pages::Pages;
 use crate::dev::process::{INSPECT_ADDRESS, Options, Processes, Start};
 use crate::record::Records;
 use crate::stills;
-use crate::watch::folders;
+use crate::watch::{folders, project_folder};
 use crate::worker;
 
 /// The folder of the executable, in the cache of the project: `dist` is of `rt build`.
@@ -193,12 +193,12 @@ struct Session<'a> {
 
 impl<'a> Session<'a> {
     fn new(invocation: &'a Invocation) -> Result<Self, Output> {
-        let folders = folders(invocation).map_err(|error| without_project(invocation, error))?;
+        let missing = |error| without_project(invocation, error);
+        let (folders, project) = (folders(invocation).map_err(missing)?, project_folder(invocation).map_err(missing)?);
         let folder = Folder::new(&std::env::temp_dir());
         let hub = folder.and_then(|folder| Ok((Hub::new(&folder.hub(), !invocation.has("--no-reload"))?, folder)));
         let failed = |error| Output::error(&format!("cannot make the sockets of `rt dev`: {error}"), exit::ENVIRONMENT);
         let (hub, folder) = hub.map_err(failed)?;
-        let project = folders.first().cloned().unwrap_or_default();
         let options = Options { project: Some(project.clone()), ..options(invocation)? };
         let processes = Processes::new(folder, options);
         let (changes, opens) = (Changes::new(folders), invocation.has("--open"));

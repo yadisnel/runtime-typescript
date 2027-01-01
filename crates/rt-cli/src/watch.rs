@@ -129,16 +129,22 @@ pub fn repeat(invocation: &Invocation, check: impl Fn() -> Output) -> Output {
     }
 }
 
+/// The folder of the project, also when its manifest is wrong.
+///
+/// # Errors
+///
+/// When there is no manifest.
+pub(crate) fn project_folder(invocation: &Invocation) -> Result<PathBuf, ProjectError> {
+    let manifest = Project::path(invocation.folder(), invocation.value("--manifest-path"))?;
+    Ok(manifest.parent().map(Path::to_path_buf).unwrap_or_default())
+}
+
 /// The folder of the project and the others that a check reads. With a wrong manifest, only the first: it is where the
 /// manifest is put right.
 pub(crate) fn folders(invocation: &Invocation) -> Result<Vec<PathBuf>, ProjectError> {
     match project(invocation) {
         Ok(project) => Ok(project.folders()),
-        Err(ProjectError::Wrong(..)) => Ok(Project::path(invocation.folder(), invocation.value("--manifest-path"))?
-            .parent()
-            .map(Path::to_path_buf)
-            .into_iter()
-            .collect()),
+        Err(ProjectError::Wrong(..)) => project_folder(invocation).map(|folder| vec![folder]),
         Err(missing) => Err(missing),
     }
 }
