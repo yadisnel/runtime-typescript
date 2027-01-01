@@ -179,12 +179,16 @@ fn the_pages_and_the_pieces_change_on_every_core_of_two_processes() {
     let mut processes = [Process::start(&program, &variables), Process::start(&program, &variables)];
     let mut clients = processes.each_ref().map(|process| opened(process.server.address));
 
-    // What the build made has no file to read.
-    for client in clients.iter_mut().flatten() {
-        assert!(shown(client, "/stock", "").body.contains("built"));
-        assert_eq!(shown(client, "/brief", "").body, "first");
-        let visits = [(); 2].map(|()| shown(client, "/cart", "").body);
-        assert!(visits[0].contains("built") && visits[0].contains("visit ") && visits[0] != visits[1], "{visits:?}");
+    // What the build made has no file to read. The first request of each core gets it, and has the page made again.
+    for own in &mut clients {
+        for (place, client) in own.iter_mut().enumerate() {
+            let is_right = |body: &str| body.contains("built") || place > 0 && body.contains("first");
+            let page = shown(client, "/stock", "");
+            assert!(is_right(&page.body), "{place}: {page:?}");
+            assert_eq!(shown(client, "/brief", "").body, "first");
+            let visits = [(); 2].map(|()| shown(client, "/cart", "").body);
+            assert!(is_right(&visits[0]) && visits[0].contains("visit ") && visits[0] != visits[1], "{visits:?}");
+        }
     }
     for (text, writer) in [("by the first", 0), ("by the second", 1)] {
         processes[writer].write(text);
