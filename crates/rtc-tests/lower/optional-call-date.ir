@@ -352,7 +352,7 @@ block0:
 }
 module "rt:lang/date.ts"
 file "rt:lang/date.ts"
-shape 0 "@object.2" { #time: f64 }
+shape 0 "@object.2d52bcf2d3c620d9" { #time: f64 }
 shape 1 "@error.Error" vtable 0 { name: str, message: str, cause: union<4>, code: union<5>, "@trace": ptr }
 shape 2 "@error.RangeError" extends 1 vtable 1 { name: str, message: str, cause: union<4>, code: union<5>, "@trace": ptr }
 union 0 = f64 | undefined
@@ -1908,7 +1908,7 @@ block0:
 }
 module "main.ts"
 file "main.ts"
-shape 0 "@object.2" { #time: f64 }
+shape 0 "@object.2d52bcf2d3c620d9" { #time: f64 }
 union 0 = f64 | undefined
 union 1 = f64 | ptr | str
 union 2 = f64 | ptr | str | undefined

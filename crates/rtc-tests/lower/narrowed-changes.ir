@@ -460,7 +460,7 @@ block0:
 }
 module "main.ts"
 file "main.ts"
-shape 0 "@object.1" { item: union<0> }
+shape 0 "@object.944a9b7b37998419" { item: union<0> }
 union 0 = str | undefined
 global 0 extern @held.ts#held: union<0>
 declare @"rt:lang/globals.ts#String<string | undefined>"(union<0>) -> str

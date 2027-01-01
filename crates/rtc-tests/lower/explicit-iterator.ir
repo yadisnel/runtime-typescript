@@ -302,12 +302,12 @@ block0:
 module "rt:lang/iterator.ts"
 file "rt:lang/iterator.ts"
 shape 0 "@iterable.f64" { object: ptr, list: ptr, length: closure<(ptr) -> i64>, element: closure<(ptr, i64) -> f64> }
-shape 1 "@object.3" vtable 0 {  }
-shape 2 "@object.2" extends 1 vtable 1 { place: f64, source: struct<0> }
-shape 3 "@object.1" {  }
-shape 4 "@object.4" { next: closure<(union<0>) -> ptr>, return?: closure<(union<0>) -> ptr>, throw?: closure<(union<0>) -> ptr> }
-shape 5 "@object.6" { value: undefined, done: i1 }
-shape 6 "@object.7" { value: f64, done: i1 }
+shape 1 "@object.e858ff5581b34de3" vtable 0 {  }
+shape 2 "@object.547ab49df24998b8" extends 1 vtable 1 { place: f64, source: struct<0> }
+shape 3 "@object.2c5a10a55dd6690a" {  }
+shape 4 "@object.f7593af861a2d5e8" { next: closure<(union<0>) -> ptr>, return?: closure<(union<0>) -> ptr>, throw?: closure<(union<0>) -> ptr> }
+shape 5 "@object.64b292600a85f8b3" { value: undefined, done: i1 }
+shape 6 "@object.f4d93a42f7f6cc59" { value: f64, done: i1 }
 union 0 = bigint | closure<(rawptr) -> void> | f64 | i1 | i64 | ptr | str | symbol | u64 | null | undefined
 union 1 = ptr | undefined
 union 2 = closure<(undefined) -> ptr> | undefined
@@ -631,13 +631,13 @@ block0:
 module "main.ts"
 file "main.ts"
 shape 0 "@iterable.f64" { object: ptr, list: ptr, length: closure<(ptr) -> i64>, element: closure<(ptr, i64) -> f64> }
-shape 1 "@object.3" vtable 0 {  }
-shape 2 "@object.4" { next: closure<(union<0>) -> ptr>, return?: closure<(union<0>) -> ptr>, throw?: closure<(union<0>) -> ptr> }
-shape 3 "@object.2" extends 1 vtable 1 { place: f64, source: struct<0> }
-shape 4 "@object.5" { done: i1, value: undefined }
-shape 5 "@object.6" { value: undefined, done: i1 }
-shape 6 "@object.7" { value: f64, done: i1 }
-shape 7 "@object.1" {  }
+shape 1 "@object.e858ff5581b34de3" vtable 0 {  }
+shape 2 "@object.f7593af861a2d5e8" { next: closure<(union<0>) -> ptr>, return?: closure<(union<0>) -> ptr>, throw?: closure<(union<0>) -> ptr> }
+shape 3 "@object.547ab49df24998b8" extends 1 vtable 1 { place: f64, source: struct<0> }
+shape 4 "@object.68176635b10041ad" { done: i1, value: undefined }
+shape 5 "@object.64b292600a85f8b3" { value: undefined, done: i1 }
+shape 6 "@object.f4d93a42f7f6cc59" { value: f64, done: i1 }
+shape 7 "@object.2c5a10a55dd6690a" {  }
 shape 8 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
 union 0 = bigint | closure<(rawptr) -> void> | f64 | i1 | i64 | ptr | str | symbol | u64 | null | undefined
 union 1 = closure<(union<0>) -> ptr> | undefined

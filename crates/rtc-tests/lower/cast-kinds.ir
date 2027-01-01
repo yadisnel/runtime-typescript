@@ -1,8 +1,8 @@
 module "main.ts"
 file "main.ts"
-shape 0 "@object.0" { name: str }
-shape 1 "@object.1" { name: str, size: f64 }
-shape 2 "@object.2" { ok: i1, value: f64 }
+shape 0 "@object.141153a7bd865156" { name: str }
+shape 1 "@object.e391c71d9420ab97" { name: str, size: f64 }
+shape 2 "@object.e4c1c30939fa9483" { ok: i1, value: f64 }
 union 0 = array<f64> | closure<() -> f64> | ptr
 union 1 = f64 | undefined
 union 2 = f64 | i1

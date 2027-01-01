@@ -232,19 +232,19 @@ block0:
 }
 module "rt:lang/collections.ts"
 file "rt:lang/collections.ts"
-shape 0 "@object.5" vtable 0 {  }
-shape 1 "@object.4" extends 0 vtable 1 {  }
-shape 2 "@object.3" extends 1 vtable 2 { list: array<str>, size: f64, hashes: array<f64>, slots: array<f64>, numbers: union<0>, added: f64, secret: f64 }
-shape 3 "@object.2" extends 2 vtable 3 { list: array<str>, size: f64, hashes: array<f64>, slots: array<f64>, numbers: union<0>, added: f64, secret: f64, held: array<array<str>> }
-shape 4 "@object.9" vtable 4 {  }
+shape 0 "@object.364ce3f56374da13" vtable 0 {  }
+shape 1 "@object.9e52edd3af128bbf" extends 0 vtable 1 {  }
+shape 2 "@object.1ad8597b761567dc" extends 1 vtable 2 { list: array<str>, size: f64, hashes: array<f64>, slots: array<f64>, numbers: union<0>, added: f64, secret: f64 }
+shape 3 "@object.e415c60250da8994" extends 2 vtable 3 { list: array<str>, size: f64, hashes: array<f64>, slots: array<f64>, numbers: union<0>, added: f64, secret: f64, held: array<array<str>> }
+shape 4 "@object.5f80b0a87132b88d" vtable 4 {  }
 shape 5 "@tuple.str.array<str>" { 0: str, 1: array<str> }
-shape 6 "@object.8" extends 4 vtable 5 { from: f64, keys: ptr }
-shape 7 "@object.12" { value: undefined, done: i1 }
-shape 8 "@object.13" { value: struct<5>, done: i1 }
-shape 9 "@object.7" extends 6 vtable 6 { from: f64, keys: ptr, pairs: ptr }
-shape 10 "@object.6" extends 9 vtable 7 { from: f64, keys: ptr, pairs: ptr }
+shape 6 "@object.9564245d17586765" extends 4 vtable 5 { from: f64, keys: ptr }
+shape 7 "@object.64b292600a85f8b3" { value: undefined, done: i1 }
+shape 8 "@object.04a328a33856d928" { value: struct<5>, done: i1 }
+shape 9 "@object.8a99db63ac148b45" extends 6 vtable 6 { from: f64, keys: ptr, pairs: ptr }
+shape 10 "@object.0404d4cd863cc102" extends 9 vtable 7 { from: f64, keys: ptr, pairs: ptr }
 shape 11 "@iterable.@tuple.str.array<str>" { object: ptr, list: ptr, length: closure<(ptr) -> i64>, element: closure<(ptr, i64) -> struct<5>> }
-shape 12 "@object.1" { #names: ptr }
+shape 12 "@object.5688414213c167f3" { #names: ptr }
 union 0 = array<f64> | undefined
 union 1 = f64 | undefined
 union 2 = bigint | closure<(rawptr) -> void> | f64 | i1 | i64 | ptr | str | symbol | u64 | null | undefined
@@ -1906,7 +1906,7 @@ block0:
 }
 module "rt:lang/iterator.ts"
 file "rt:lang/iterator.ts"
-shape 0 "@object.9" vtable 0 {  }
+shape 0 "@object.5f80b0a87132b88d" vtable 0 {  }
 shape 1 "@tuple.str.array<str>" { 0: str, 1: array<str> }
 union 0 = bigint | closure<(rawptr) -> void> | f64 | i1 | i64 | ptr | str | symbol | u64 | null | undefined
 union 1 = ptr | undefined
@@ -2306,10 +2306,10 @@ block0:
 }
 module "main.ts"
 file "main.ts"
-shape 0 "@object.10" { name: str, tags: array<str>, home: union<1> }
-shape 1 "@object.11" { rooms: array<f64> }
+shape 0 "@object.8878dd0e2bad4e33" { name: str, tags: array<str>, home: union<1> }
+shape 1 "@object.951c01727134b961" { rooms: array<f64> }
 shape 2 "@error.Error" vtable 0 { name: str, message: str, cause: union<3>, code: union<4>, "@trace": ptr }
-shape 3 "@object.1" { #names: ptr }
+shape 3 "@object.5688414213c167f3" { #names: ptr }
 shape 4 "@tuple.str.array<str>" { 0: str, 1: array<str> }
 shape 5 "@iterable.@tuple.str.array<str>" { object: ptr, list: ptr, length: closure<(ptr) -> i64>, element: closure<(ptr, i64) -> struct<4>> }
 shape 6 main.ts#filled.@arrow.@env { all: ptr }

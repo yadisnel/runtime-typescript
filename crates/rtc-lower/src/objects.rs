@@ -93,7 +93,8 @@ impl<'a> ModuleCx<'a> {
             return self.class_type(key, span);
         }
         let fields = self.fields(shape, span)?;
-        Ok(self.shape(&format!("@object.{shape}"), fields))
+        let name = self.shapes().names[shape].clone();
+        Ok(self.shape(&name, fields))
     }
 
     /// The fields of `shape`.

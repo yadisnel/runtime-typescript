@@ -1,7 +1,7 @@
 module "main.ts"
 file "main.ts"
-shape 0 "@object.0" {  }
-shape 1 "@object.1" {  }
+shape 0 "@object.e1cccc32d5af8d3b" {  }
+shape 1 "@object.36fd904ee59c0870" {  }
 runtime rt_property_type_fail(str) -> void safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint
 runtime rt_string_build(ptr, str, i8) -> ptr safepoint

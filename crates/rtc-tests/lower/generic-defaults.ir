@@ -1,6 +1,6 @@
 module "main.ts"
 file "main.ts"
-shape 0 "@object.0" { by?: closure<(str, str) -> i1> }
+shape 0 "@object.f0ba331147ac4c77" { by?: closure<(str, str) -> i1> }
 shape 1 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
 union 0 = closure<(str, str) -> i1> | undefined
 union 1 = closure<(f64, f64) -> i1> | undefined

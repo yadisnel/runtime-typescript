@@ -309,11 +309,11 @@ block0:
 }
 module "rt:lang/iterator.ts"
 file "rt:lang/iterator.ts"
-shape 0 "@object.3" vtable 0 {  }
-shape 1 "@object.2" extends 0 vtable 1 { stage: str, resume: closure<(f64, union<0>, union<3>, union<1>) -> ptr> }
-shape 2 "@object.5" vtable 2 {  }
-shape 3 "@object.4" extends 2 vtable 3 { stage: str, resume: closure<(f64, union<0>, undefined, union<1>) -> ptr> }
-shape 4 "@object.6" { stage: str, requests: array<ptr>, resume: closure<(f64, union<1>, union<5>, union<1>, closure<(ptr) -> void>, closure<(union<1>) -> void>) -> void> }
+shape 0 "@object.cad6befe59077aa0" vtable 0 {  }
+shape 1 "@object.87ae34c7915dda9a" extends 0 vtable 1 { stage: str, resume: closure<(f64, union<0>, union<3>, union<1>) -> ptr> }
+shape 2 "@object.6d24b233d540a2c8" vtable 2 {  }
+shape 3 "@object.66bf4d1a6050a448" extends 2 vtable 3 { stage: str, resume: closure<(f64, union<0>, undefined, union<1>) -> ptr> }
+shape 4 "@object.34eb9c1c25d0ac09" { stage: str, requests: array<ptr>, resume: closure<(f64, union<1>, union<5>, union<1>, closure<(ptr) -> void>, closure<(union<1>) -> void>) -> void> }
 union 0 = f64 | undefined
 union 1 = bigint | closure<(rawptr) -> void> | f64 | i1 | i64 | ptr | str | symbol | u64 | null | undefined
 union 2 = ptr | undefined
@@ -831,7 +831,7 @@ file "rt:lang/promise.ts"
 shape 0 "@error.Error" vtable 0 { name: str, message: str, cause: union<1>, code: union<2>, "@trace": ptr }
 shape 1 "@error.TypeError" extends 0 vtable 1 { name: str, message: str, cause: union<1>, code: union<2>, "@trace": ptr }
 shape 2 cell { value: i1 }
-shape 3 "@object.12" { promise: promise<ptr>, resolve: closure<(union<3>) -> void>, reject: closure<(union<0>) -> void> }
+shape 3 "@object.bc1c24282cb5d1f8" { promise: promise<ptr>, resolve: closure<(union<3>) -> void>, reject: closure<(union<0>) -> void> }
 shape 4 "rt:lang/promise.ts#withResolvers<IteratorResult<string, void>>.@arrow.@env" { isResolved: struct<2>, promise: promise<ptr> }
 shape 5 "rt:lang/promise.ts#withResolvers<IteratorResult<string, void>>.@arrow@2.@env" { isResolved: struct<2>, promise: promise<ptr> }
 union 0 = bigint | closure<(rawptr) -> void> | f64 | i1 | i64 | ptr | str | symbol | u64 | null | undefined
@@ -1386,22 +1386,22 @@ block0:
 }
 module "rt:lang/generator.ts"
 file "rt:lang/generator.ts"
-shape 0 "@object.7" { value: f64, done: i1 }
-shape 1 "@object.10" { value: str, done: i1 }
-shape 2 "@object.8" { value: union<0>, done: i1 }
-shape 3 "@object.9" { value: undefined, done: i1 }
+shape 0 "@object.f4d93a42f7f6cc59" { value: f64, done: i1 }
+shape 1 "@object.7f485c374d1198d4" { value: str, done: i1 }
+shape 2 "@object.7617efed23ac155f" { value: union<0>, done: i1 }
+shape 3 "@object.64b292600a85f8b3" { value: undefined, done: i1 }
 shape 4 "@error.Error" vtable 0 { name: str, message: str, cause: union<1>, code: union<0>, "@trace": ptr }
 shape 5 "@error.TypeError" extends 4 vtable 1 { name: str, message: str, cause: union<1>, code: union<0>, "@trace": ptr }
 shape 6 "rt:lang/generator.ts#delegated<number, string, number | undefined>.@arrow.@env" { iterator: ptr }
-shape 7 "@object.3" vtable 2 {  }
-shape 8 "@object.2" extends 7 vtable 3 { stage: str, resume: closure<(f64, union<2>, union<0>, union<3>) -> ptr> }
-shape 9 "@object.5" vtable 4 {  }
-shape 10 "@object.4" extends 9 vtable 5 { stage: str, resume: closure<(f64, union<2>, undefined, union<3>) -> ptr> }
-shape 11 "@object.6" { stage: str, requests: array<ptr>, resume: closure<(f64, union<3>, union<4>, union<3>, closure<(ptr) -> void>, closure<(union<3>) -> void>) -> void> }
+shape 7 "@object.cad6befe59077aa0" vtable 2 {  }
+shape 8 "@object.87ae34c7915dda9a" extends 7 vtable 3 { stage: str, resume: closure<(f64, union<2>, union<0>, union<3>) -> ptr> }
+shape 9 "@object.6d24b233d540a2c8" vtable 4 {  }
+shape 10 "@object.66bf4d1a6050a448" extends 9 vtable 5 { stage: str, resume: closure<(f64, union<2>, undefined, union<3>) -> ptr> }
+shape 11 "@object.34eb9c1c25d0ac09" { stage: str, requests: array<ptr>, resume: closure<(f64, union<3>, union<4>, union<3>, closure<(ptr) -> void>, closure<(union<3>) -> void>) -> void> }
 shape 12 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
 shape 13 "rt:lang/generator.ts#delegatedAsync<string, void, unknown>.@arrow.@env" { iterator: ptr }
 shape 14 "rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.ask.@arrow.@env" { how: f64, sent: union<3>, given: union<4>, error: union<3>, this: struct<11> }
-shape 15 "@object.11" { how: f64, sent: union<3>, given: union<4>, error: union<3>, settle: closure<(ptr) -> void>, reject: closure<(union<3>) -> void> }
+shape 15 "@object.69cc43331e2e016d" { how: f64, sent: union<3>, given: union<4>, error: union<3>, settle: closure<(ptr) -> void>, reject: closure<(union<3>) -> void> }
 shape 16 "rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.goOn.@arrow.@env" { this: struct<11> }
 shape 17 "rt:lang/generator.ts#AsyncGenerator<string, void, unknown>.goOn.@arrow@2.@env" { this: struct<11> }
 union 0 = str | undefined
@@ -3806,15 +3806,15 @@ block0:
 module "main.ts"
 file "main.ts"
 shape 0 "@error.Error" vtable 0 { name: str, message: str, cause: union<3>, code: union<1>, "@trace": ptr }
-shape 1 "@object.3" vtable 1 {  }
-shape 2 "@object.2" extends 1 vtable 2 { stage: str, resume: closure<(f64, union<0>, union<1>, union<2>) -> ptr> }
-shape 3 "@object.5" vtable 3 {  }
-shape 4 "@object.4" extends 3 vtable 4 { stage: str, resume: closure<(f64, union<0>, undefined, union<2>) -> ptr> }
-shape 5 "@object.7" { value: f64, done: i1 }
-shape 6 "@object.8" { value: union<1>, done: i1 }
-shape 7 "@object.10" { value: str, done: i1 }
-shape 8 "@object.9" { value: undefined, done: i1 }
-shape 9 "@object.6" { stage: str, requests: array<ptr>, resume: closure<(f64, union<2>, union<5>, union<2>, closure<(ptr) -> void>, closure<(union<2>) -> void>) -> void> }
+shape 1 "@object.cad6befe59077aa0" vtable 1 {  }
+shape 2 "@object.87ae34c7915dda9a" extends 1 vtable 2 { stage: str, resume: closure<(f64, union<0>, union<1>, union<2>) -> ptr> }
+shape 3 "@object.6d24b233d540a2c8" vtable 3 {  }
+shape 4 "@object.66bf4d1a6050a448" extends 3 vtable 4 { stage: str, resume: closure<(f64, union<0>, undefined, union<2>) -> ptr> }
+shape 5 "@object.f4d93a42f7f6cc59" { value: f64, done: i1 }
+shape 6 "@object.7617efed23ac155f" { value: union<1>, done: i1 }
+shape 7 "@object.7f485c374d1198d4" { value: str, done: i1 }
+shape 8 "@object.64b292600a85f8b3" { value: undefined, done: i1 }
+shape 9 "@object.34eb9c1c25d0ac09" { stage: str, requests: array<ptr>, resume: closure<(f64, union<2>, union<5>, union<2>, closure<(ptr) -> void>, closure<(union<2>) -> void>) -> void> }
 union 0 = f64 | undefined
 union 1 = str | undefined
 union 2 = bigint | closure<(rawptr) -> void> | f64 | i1 | i64 | ptr | str | symbol | u64 | null | undefined

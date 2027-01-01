@@ -1,10 +1,10 @@
 module "main.ts"
 file "main.ts"
-shape 0 "@object.1" vtable 0 { name: str }
-shape 1 "@object.0" extends 0 vtable 1 { name: str }
+shape 0 "@object.1b2e7333ed818eb2" vtable 0 { name: str }
+shape 1 "@object.152f6d7a7d467dc2" extends 0 vtable 1 { name: str }
 shape 2 "@tuple.str.str" { 0: str, 1: str }
-shape 3 "@object.2" { kind: str, radius: f64 }
-shape 4 "@object.3" { kind: str, side: f64 }
+shape 3 "@object.51b2cd27db2b0837" { kind: str, radius: f64 }
+shape 4 "@object.c2bc3b86832e4ab0" { kind: str, side: f64 }
 union 0 = f64 | str | null
 union 1 = f64 | str
 union 2 = str | undefined

@@ -5,11 +5,11 @@ shape 1 "@error.TypeError" extends 0 vtable 1 { name: str, message: str, cause: 
 shape 2 "@error.RangeError" extends 0 vtable 2 { name: str, message: str, cause: union<1>, code: union<0>, "@trace": ptr }
 shape 3 "@error.SyntaxError" extends 0 vtable 3 { name: str, message: str, cause: union<1>, code: union<0>, "@trace": ptr }
 shape 4 "@error.SuppressedError" extends 0 vtable 4 { name: str, message: str, cause: union<1>, code: union<0>, "@trace": ptr, error: ptr, suppressed: ptr }
-shape 5 "@object.5" extends 0 vtable 5 { name: str, message: str, cause: union<1>, code: union<0>, "@trace": ptr, status: f64 }
-shape 6 "@object.6" extends 5 vtable 6 { name: str, message: str, cause: union<1>, code: union<0>, "@trace": ptr, status: f64 }
-shape 7 "@object.7" extends 1 vtable 7 { name: str, message: str, cause: union<1>, code: union<0>, "@trace": ptr }
-shape 8 "@object.8" { cause: union<1> }
-shape 9 "@object.9" { name: str, message: str, stack: str, toString: closure<() -> str>, cause: union<1>, code: union<0> }
+shape 5 "@object.838365ca6b681b3d" extends 0 vtable 5 { name: str, message: str, cause: union<1>, code: union<0>, "@trace": ptr, status: f64 }
+shape 6 "@object.69d714c48ce5175c" extends 5 vtable 6 { name: str, message: str, cause: union<1>, code: union<0>, "@trace": ptr, status: f64 }
+shape 7 "@object.369dd356a0fd557f" extends 1 vtable 7 { name: str, message: str, cause: union<1>, code: union<0>, "@trace": ptr }
+shape 8 "@object.0df2b1dba8dc792f" { cause: union<1> }
+shape 9 "@object.78f98d2ba9a778bf" { name: str, message: str, stack: str, toString: closure<() -> str>, cause: union<1>, code: union<0> }
 union 0 = str | undefined
 union 1 = ptr | undefined
 vtable 0 { "@get.stack"(struct<0>) -> str = abstract, toString(struct<0>) -> str = @"rt:errors.ts#Error.toString" }
@@ -259,11 +259,11 @@ shape 1 "@error.TypeError" extends 0 vtable 1 { name: str, message: str, cause: 
 shape 2 "@error.RangeError" extends 0 vtable 2 { name: str, message: str, cause: union<0>, code: union<1>, "@trace": ptr }
 shape 3 "@error.SyntaxError" extends 0 vtable 3 { name: str, message: str, cause: union<0>, code: union<1>, "@trace": ptr }
 shape 4 "@error.SuppressedError" extends 0 vtable 4 { name: str, message: str, cause: union<0>, code: union<1>, "@trace": ptr, error: ptr, suppressed: ptr }
-shape 5 "@object.5" extends 0 vtable 5 { name: str, message: str, cause: union<0>, code: union<1>, "@trace": ptr, status: f64 }
-shape 6 "@object.6" extends 5 vtable 6 { name: str, message: str, cause: union<0>, code: union<1>, "@trace": ptr, status: f64 }
-shape 7 "@object.7" extends 1 vtable 7 { name: str, message: str, cause: union<0>, code: union<1>, "@trace": ptr }
-shape 8 "@object.9" { name: str, message: str, stack: str, toString: closure<() -> str>, cause: union<0>, code: union<1> }
-shape 9 "@object.8" { cause: union<0> }
+shape 5 "@object.838365ca6b681b3d" extends 0 vtable 5 { name: str, message: str, cause: union<0>, code: union<1>, "@trace": ptr, status: f64 }
+shape 6 "@object.69d714c48ce5175c" extends 5 vtable 6 { name: str, message: str, cause: union<0>, code: union<1>, "@trace": ptr, status: f64 }
+shape 7 "@object.369dd356a0fd557f" extends 1 vtable 7 { name: str, message: str, cause: union<0>, code: union<1>, "@trace": ptr }
+shape 8 "@object.78f98d2ba9a778bf" { name: str, message: str, stack: str, toString: closure<() -> str>, cause: union<0>, code: union<1> }
+shape 9 "@object.0df2b1dba8dc792f" { cause: union<0> }
 union 0 = ptr | undefined
 union 1 = str | undefined
 union 2 = closure<() -> str> | undefined

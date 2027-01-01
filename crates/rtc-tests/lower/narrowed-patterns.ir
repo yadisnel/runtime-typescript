@@ -1,8 +1,8 @@
 module "main.ts"
 file "main.ts"
 shape 0 "@tuple.(f64|str).f64" { 0: union<0>, 1: f64 }
-shape 1 "@object.0" { size?: f64, name: union<0>, inner: union<2> }
-shape 2 "@object.1" { label: union<4> }
+shape 1 "@object.1e724b761d6d406e" { size?: f64, name: union<0>, inner: union<2> }
+shape 2 "@object.960a2b77c6c8b52f" { label: union<4> }
 union 0 = f64 | str
 union 1 = f64 | undefined
 union 2 = ptr | undefined

@@ -1,11 +1,11 @@
 module "main.ts"
 file "main.ts"
 shape 0 main.ts#local.Tag.@class { suffix: str }
-shape 1 "@object.4" { "@class.4": ptr, text: str }
-shape 2 "@object.1" { children: array<ptr>, name: str }
-shape 3 "@object.2" vtable 0 { name: str }
-shape 4 "@object.3" extends 3 vtable 1 { name: str }
-shape 5 "@object.0" { x: f64, y: f64 }
+shape 1 "@object.d367d075ff96be23" { "@class.4": ptr, text: str }
+shape 2 "@object.8f83aa4a3471a0a2" { children: array<ptr>, name: str }
+shape 3 "@object.667c32cefb86d3ac" vtable 0 { name: str }
+shape 4 "@object.1b2e7333ed818eb2" extends 3 vtable 1 { name: str }
+shape 5 "@object.a70e7a5064b9756e" { x: f64, y: f64 }
 vtable 0 { speak(struct<3>) -> str = @main.ts#Animal.speak }
 vtable 1 extends 0 { speak(struct<4>) -> str = @main.ts#Dog.speak }
 runtime rt_property_type_fail(str) -> void safepoint

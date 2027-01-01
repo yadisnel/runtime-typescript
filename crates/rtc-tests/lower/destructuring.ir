@@ -1,15 +1,15 @@
 module "main.ts"
 file "main.ts"
-shape 0 "@object.1" { host: str, port?: f64, tags: array<str>, limits: ptr }
-shape 1 "@object.3" { host: str, tags: array<str>, limits: ptr, port?: f64 }
-shape 2 "@object.6" { port?: f64, tags: array<str>, limits: ptr }
-shape 3 "@object.2" { low: f64, high: union<0> }
-shape 4 "@object.5" { low: f64, high: union<1> }
-shape 5 "@object.0" { on?: i1, off?: i1 }
+shape 0 "@object.ccb2cdf17f70372d" { host: str, port?: f64, tags: array<str>, limits: ptr }
+shape 1 "@object.329935946d0c53eb" { host: str, tags: array<str>, limits: ptr, port?: f64 }
+shape 2 "@object.443fd917df0ab40a" { port?: f64, tags: array<str>, limits: ptr }
+shape 3 "@object.a0a732877457f41d" { low: f64, high: union<0> }
+shape 4 "@object.c03383b0b16ae9b0" { low: f64, high: union<1> }
+shape 5 "@object.f2078aef9d5d87d2" { on?: i1, off?: i1 }
 shape 6 "@tuple.f64.str" { 0: f64, 1: str }
 shape 7 cell { value: f64 }
 shape 8 "@tuple.f64.f64" { 0: f64, 1: f64 }
-shape 9 "@object.4" { x: f64, list: array<f64> }
+shape 9 "@object.2109d7c9d63dac07" { x: f64, list: array<f64> }
 shape 10 main.ts#run.@arrow.@env { seen: struct<7>, deep: f64 }
 union 0 = f64 | null
 union 1 = f64 | undefined

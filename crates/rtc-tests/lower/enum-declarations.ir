@@ -411,8 +411,8 @@ block0:
 }
 module "rt:lang/object.ts"
 file "rt:lang/object.ts"
-shape 0 "@object.5" { One: f64, 1: str, Two: f64, 2: str, Three: f64, 3: str, Again: f64 }
-shape 1 "@object.4" { Red: str, Green: str }
+shape 0 "@object.b2045fa7b3ae99f3" { One: f64, 1: str, Two: f64, 2: str, Three: f64, 3: str, Again: f64 }
+shape 1 "@object.89fe837f971a7508" { Red: str, Green: str }
 union 0 = bigint | closure<(rawptr) -> void> | f64 | i1 | i64 | ptr | str | symbol | u64 | null | undefined
 runtime rt_object_is_made(ptr) -> i8 nothrow
 runtime rt_property_type_fail(str) -> void safepoint
@@ -512,11 +512,11 @@ block0:
 }
 module "main.ts"
 file "main.ts"
-shape 0 "@object.2" { First: f64, Second: f64, Fixed: f64, 3: str }
-shape 1 "@object.3" { color: str, step: f64 }
-shape 2 "@object.1" { r: f64, g: f64 }
-shape 3 "@object.4" { Red: str, Green: str }
-shape 4 "@object.5" { One: f64, 1: str, Two: f64, 2: str, Three: f64, 3: str, Again: f64 }
+shape 0 "@object.832937d67b90cb98" { First: f64, Second: f64, Fixed: f64, 3: str }
+shape 1 "@object.fef865ad5c18b424" { color: str, step: f64 }
+shape 2 "@object.f7123a04def33919" { r: f64, g: f64 }
+shape 3 "@object.89fe837f971a7508" { Red: str, Green: str }
+shape 4 "@object.b2045fa7b3ae99f3" { One: f64, 1: str, Two: f64, 2: str, Three: f64, 3: str, Again: f64 }
 union 0 = str | undefined
 global 0 @main.ts#widths: ptr
 global 1 @main.ts#Step: ptr

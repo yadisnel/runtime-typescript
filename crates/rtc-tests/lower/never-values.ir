@@ -428,7 +428,7 @@ module "main.ts"
 file "main.ts"
 shape 0 "@error.Error" vtable 0 { name: str, message: str, cause: union<0>, code: union<1>, "@trace": ptr }
 shape 1 "@error.RangeError" extends 0 vtable 1 { name: str, message: str, cause: union<0>, code: union<1>, "@trace": ptr }
-shape 2 "@object.2" { size: f64 }
+shape 2 "@object.90252c36b37ff909" { size: f64 }
 shape 3 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
 union 0 = ptr | undefined
 union 1 = str | undefined

@@ -463,13 +463,13 @@ block0:
 module "main.ts"
 file "main.ts"
 shape 0 cell { value: str, ready: i1 }
-shape 1 "@object.2" { count: f64, "get doubled": closure<() -> f64>, "get label": closure<() -> str>, "set label": closure<(str) -> void> }
+shape 1 "@object.6219df41783568b9" { count: f64, "get doubled": closure<() -> f64>, "get label": closure<() -> str>, "set label": closure<(str) -> void> }
 shape 2 "main.ts#makeCounter.get doubled.@env" { this: struct<1> }
 shape 3 "main.ts#makeCounter.get label.@env" { label: struct<0>, this: struct<1> }
 shape 4 "main.ts#makeCounter.set label.@env" { label: struct<0>, this: struct<1> }
-shape 5 "@object.4" { count: f64, doubled: f64, label: str }
-shape 6 "@object.1" { size: f64 }
-shape 7 "@object.3" { size: f64, "get all": closure<() -> array<f64>>, "get own": closure<() -> f64> }
+shape 5 "@object.91b237e6180ef24b" { count: f64, doubled: f64, label: str }
+shape 6 "@object.9d57eb4d79bd700d" { size: f64 }
+shape 7 "@object.18abf1cae6b7b46f" { size: f64, "get all": closure<() -> array<f64>>, "get own": closure<() -> f64> }
 shape 8 cell { value: f64, ready: i1 }
 shape 9 "main.ts#Box.make.get all.@env" { this: struct<7> }
 shape 10 "main.ts#Box.make.get all.@arrow.@env" { this: struct<7> }

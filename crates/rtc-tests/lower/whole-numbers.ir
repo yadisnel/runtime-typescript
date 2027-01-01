@@ -584,7 +584,7 @@ block0:
 module "main.ts"
 file "main.ts"
 shape 0 main.ts#captured.@arrow.@env { values: array<str>, last: f64 }
-shape 1 "@object.1" { at: f64, or: union<2> }
+shape 1 "@object.d39fac5101556929" { at: f64, or: union<2> }
 union 0 = f64 | undefined
 union 1 = str | undefined
 union 2 = f64 | str

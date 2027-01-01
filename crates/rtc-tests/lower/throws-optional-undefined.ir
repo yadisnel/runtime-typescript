@@ -1,6 +1,6 @@
 module "main.ts"
 file "main.ts"
-shape 0 "@object.0" { id: f64, nick: union<0> }
+shape 0 "@object.750c36f37e89ef8b" { id: f64, nick: union<0> }
 union 0 = str | undefined
 runtime rt_cast_fail(str) -> void safepoint
 runtime rt_property_type_fail(str) -> void safepoint

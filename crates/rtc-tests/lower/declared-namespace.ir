@@ -1,7 +1,7 @@
 module "main.ts"
 file "main.ts"
 shape 0 "@tuple.str.f64" { 0: str, 1: f64 }
-shape 1 "@object.0" { x: f64, y: f64 }
+shape 1 "@object.0db1dffc402991cd" { x: f64, y: f64 }
 global 0 @main.ts#pair: struct<0>
 global 1 @main.ts#point: ptr
 runtime rt_string_concat(str, str, i8) -> str safepoint

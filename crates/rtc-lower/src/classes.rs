@@ -283,7 +283,7 @@ impl<'a> ModuleCx<'a> {
             // The runtime makes objects of these classes, with a type id of its own for each.
             format!("@error.{}", declared.name)
         } else {
-            format!("@object.{shape}")
+            self.shapes().names[*shape].clone()
         };
         self.out.shapes.push(Shape { name, extends, vtable: None, fields });
         self.class_shapes.insert(key, id);

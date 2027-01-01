@@ -1,7 +1,7 @@
 module "part.ts"
 file "part.ts"
-shape 0 "@object.0" { #store: ptr, #place: f64 }
-shape 1 "@object.1" { #size: f64 }
+shape 0 "@object.6b46c1164be9e530" { #store: ptr, #place: f64 }
+shape 1 "@object.d281dee13a861564" { #size: f64 }
 global 0 @part.ts#Part.@ready: i1
 declare @store.ts#Store.slice(struct<1>, f64) -> ptr
 declare @store.ts#Store.@get.size(struct<1>) -> f64
@@ -74,8 +74,8 @@ block0:
 }
 module "store.ts"
 file "store.ts"
-shape 0 "@object.0" { #store: ptr, #place: f64 }
-shape 1 "@object.1" { #size: f64 }
+shape 0 "@object.6b46c1164be9e530" { #store: ptr, #place: f64 }
+shape 1 "@object.d281dee13a861564" { #size: f64 }
 union 0 = bigint | closure<(rawptr) -> void> | f64 | i1 | i64 | ptr | str | symbol | u64 | null | undefined
 global 0 extern @part.ts#Part.@ready: i1
 global 1 @store.ts#Store.@ready: i1
@@ -200,8 +200,8 @@ block0:
 }
 module "main.ts"
 file "main.ts"
-shape 0 "@object.1" { #size: f64 }
-shape 1 "@object.0" { #store: ptr, #place: f64 }
+shape 0 "@object.d281dee13a861564" { #size: f64 }
+shape 1 "@object.6b46c1164be9e530" { #store: ptr, #place: f64 }
 union 0 = bigint | closure<(rawptr) -> void> | f64 | i1 | i64 | ptr | str | symbol | u64 | null | undefined
 global 0 extern @store.ts#Store.@ready: i1
 declare @store.ts#Store.@constructor(struct<0>, f64) -> void

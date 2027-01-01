@@ -412,10 +412,10 @@ block0:
 module "main.ts"
 file "main.ts"
 shape 0 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
-shape 1 "@object.1" { yes: i1, value: f64 }
-shape 2 "@object.2" { yes: i1, error: str }
-shape 3 "@object.3" { yes: closure<(f64) -> f64>, no: closure<(str) -> f64> }
-shape 4 "@object.4" { yes: closure<(f64) -> str>, no: closure<(str) -> str> }
+shape 1 "@object.9233098360db0fdb" { yes: i1, value: f64 }
+shape 2 "@object.b315dd60885843c3" { yes: i1, error: str }
+shape 3 "@object.5c0d70ed62d97f00" { yes: closure<(f64) -> f64>, no: closure<(str) -> f64> }
+shape 4 "@object.9f360e700ef988dc" { yes: closure<(f64) -> str>, no: closure<(str) -> str> }
 union 0 = str | undefined
 union 1 = f64 | str
 declare @"rt:lang/array.ts#join<string>"(array<str>, union<0>) -> str

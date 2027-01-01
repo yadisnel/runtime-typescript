@@ -509,7 +509,7 @@ block0:
 module "main.ts"
 file "main.ts"
 shape 0 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
-shape 1 "@object.1" {  }
+shape 1 "@object.c53f3f6c4a46d108" {  }
 union 0 = f64 | i1 | str | undefined
 union 1 = str | undefined
 union 2 = f64 | str

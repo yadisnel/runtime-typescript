@@ -758,15 +758,15 @@ block0:
 module "main.ts"
 file "main.ts"
 shape 0 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
-shape 1 "@object.6" { key: str, value: f64 }
-shape 2 "@object.7" { key: f64, value: i1 }
+shape 1 "@object.762157b88cc8b33b" { key: str, value: f64 }
+shape 2 "@object.fd791d691c6d5086" { key: f64, value: i1 }
 shape 3 "@tuple.f64.str" { 0: f64, 1: str }
-shape 4 "@object.3" { value: f64 }
-shape 5 "@object.4" { value: str }
-shape 6 "@object.5" { value: i1 }
-shape 7 "@object.8" { value: undefined, done: i1 }
-shape 8 "@object.1" {  }
-shape 9 "@object.2" extends 8 {  }
+shape 4 "@object.0a4f8f225d4d0fe4" { value: f64 }
+shape 5 "@object.0d0f1b6eca0aa1a3" { value: str }
+shape 6 "@object.8cf0775203ea3515" { value: i1 }
+shape 7 "@object.64b292600a85f8b3" { value: undefined, done: i1 }
+shape 8 "@object.29a27ff527f50cda" {  }
+shape 9 "@object.64a61293ab91cbda" extends 8 {  }
 union 0 = f64 | i1 | str | undefined
 union 1 = str | undefined
 union 2 = f64 | str

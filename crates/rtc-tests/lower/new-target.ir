@@ -156,14 +156,14 @@ block0:
 }
 module "main.ts"
 file "main.ts"
-shape 0 "@object.1" { made: str, exact: i1 }
-shape 1 "@object.2" extends 0 { made: str, exact: i1, own: str }
-shape 2 "@object.3" extends 1 { made: str, exact: i1, own: str }
-shape 3 "@object.4" extends 0 { made: str, exact: i1 }
-shape 4 "@object.5" { sides: f64 }
-shape 5 "@object.6" extends 4 { sides: f64 }
+shape 0 "@object.342b08bf63ec1c6f" { made: str, exact: i1 }
+shape 1 "@object.5944fedfec4fdbfc" extends 0 { made: str, exact: i1, own: str }
+shape 2 "@object.ca2bf46f6e75e2d3" extends 1 { made: str, exact: i1, own: str }
+shape 3 "@object.dc05487388126cb0" extends 0 { made: str, exact: i1 }
+shape 4 "@object.3047a6ffc0bd4ede" { sides: f64 }
+shape 5 "@object.3a133962b06c3394" extends 4 { sides: f64 }
 shape 6 "@error.Error" vtable 0 { name: str, message: str, cause: union<1>, code: union<2>, "@trace": ptr }
-shape 7 "@object.7" { name: str, label: str }
+shape 7 "@object.b81d4b9a35a87443" { name: str, label: str }
 shape 8 main.ts#Base.@constructor.@arrow.@env { this: struct<0> }
 union 0 = bigint | closure<(rawptr) -> void> | f64 | i1 | i64 | ptr | str | symbol | u64 | null | undefined
 union 1 = ptr | undefined

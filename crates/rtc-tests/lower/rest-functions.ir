@@ -412,8 +412,8 @@ block0:
 module "main.ts"
 file "main.ts"
 shape 0 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
-shape 1 "@object.1" vtable 0 {  }
-shape 2 "@object.2" extends 1 vtable 1 {  }
+shape 1 "@object.91d6bbacb1c8452f" vtable 0 {  }
+shape 2 "@object.99c05731a1893176" extends 1 vtable 1 {  }
 union 0 = f64 | undefined
 union 1 = f64 | str
 union 2 = str | undefined

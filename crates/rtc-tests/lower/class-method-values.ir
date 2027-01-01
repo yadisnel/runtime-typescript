@@ -1,9 +1,9 @@
 module "main.ts"
 file "main.ts"
 shape 0 main.ts#local.Prefixed.@class { prefix: str }
-shape 1 "@object.2" { "@class.2": ptr }
-shape 2 "@object.0" vtable 0 { name: str }
-shape 3 "@object.1" extends 2 vtable 1 { name: str }
+shape 1 "@object.61a711a91125ebe9" { "@class.2": ptr }
+shape 2 "@object.d78ca332465b36d2" vtable 0 { name: str }
+shape 3 "@object.a45637ef9e34d4b4" extends 2 vtable 1 { name: str }
 vtable 0 { hello(struct<2>, str) -> str = @main.ts#Greeter.hello }
 vtable 1 extends 0 { hello(struct<3>, str) -> str = @main.ts#Loud.hello, usual(struct<3>) -> str = @main.ts#Loud.usual }
 runtime rt_string_concat(str, str, i8) -> str safepoint

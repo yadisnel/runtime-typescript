@@ -1,6 +1,6 @@
 module "main.ts"
 file "main.ts"
-shape 0 "@object.0" { name: str, run: f64 }
+shape 0 "@object.d545c5d9c4737f19" { name: str, run: f64 }
 union 0 = bigint | closure<(rawptr) -> void> | f64 | i1 | i64 | ptr | str | symbol | u64 | null | undefined
 global 0 @main.ts#seen: ptr
 global 1 @main.ts#odd: ptr

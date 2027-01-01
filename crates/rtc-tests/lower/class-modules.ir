@@ -1,9 +1,9 @@
 module "shapes.ts"
 file "shapes.ts"
-shape 0 "@object.1" vtable 0 {  }
-shape 1 "@object.0" extends 0 vtable 1 { side: f64 }
-shape 2 "@object.3" extends 1 vtable 2 { side: f64 }
-shape 3 "@object.2" extends 0 vtable 3 { radius: f64 }
+shape 0 "@object.755e60a3e43ef85e" vtable 0 {  }
+shape 1 "@object.d64da55a549e126f" extends 0 vtable 1 { side: f64 }
+shape 2 "@object.d877c3f4afe7d8fd" extends 1 vtable 2 { side: f64 }
+shape 3 "@object.77b7fece974ded06" extends 0 vtable 3 { radius: f64 }
 vtable 0 { area(struct<0>) -> f64 = abstract, scaled(struct<0>, f64) -> f64 = @shapes.ts#Shape.scaled }
 vtable 1 extends 0 { area(struct<1>) -> f64 = @shapes.ts#Square.area, scaled(struct<0>, f64) -> f64 = @shapes.ts#Shape.scaled }
 vtable 2 extends 1 { area(struct<2>) -> f64 = @main.ts#Unit.area, scaled(struct<0>, f64) -> f64 = @shapes.ts#Shape.scaled }
@@ -73,10 +73,10 @@ block0:
 }
 module "main.ts"
 file "main.ts"
-shape 0 "@object.1" vtable 0 {  }
-shape 1 "@object.0" extends 0 vtable 1 { side: f64 }
-shape 2 "@object.3" extends 1 vtable 2 { side: f64 }
-shape 3 "@object.2" extends 0 vtable 3 { radius: f64 }
+shape 0 "@object.755e60a3e43ef85e" vtable 0 {  }
+shape 1 "@object.d64da55a549e126f" extends 0 vtable 1 { side: f64 }
+shape 2 "@object.d877c3f4afe7d8fd" extends 1 vtable 2 { side: f64 }
+shape 3 "@object.77b7fece974ded06" extends 0 vtable 3 { radius: f64 }
 union 0 = ptr | undefined
 vtable 0 { area(struct<0>) -> f64 = abstract, scaled(struct<0>, f64) -> f64 = @shapes.ts#Shape.scaled }
 vtable 1 extends 0 { area(struct<1>) -> f64 = @shapes.ts#Square.area, scaled(struct<0>, f64) -> f64 = @shapes.ts#Shape.scaled }

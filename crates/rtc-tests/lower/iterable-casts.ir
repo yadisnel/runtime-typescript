@@ -1,9 +1,9 @@
 module "main.ts"
 file "main.ts"
 shape 0 "@iterable.(bigint|closure<(rawptr)->void>|f64|i1|i64|ptr|str|symbol|u64|null|undefined)" { object: union<1>, list: ptr, length: closure<(ptr) -> i64>, element: closure<(ptr, i64) -> union<0>> }
-shape 1 "@object.0" { at: f64, name: str }
-shape 2 "@object.1" { done: i1, value: f64 }
-shape 3 "@object.2" { done: i1, value: undefined }
+shape 1 "@object.56ec86b76219b05c" { at: f64, name: str }
+shape 2 "@object.45a980c59a16dec9" { done: i1, value: f64 }
+shape 3 "@object.68176635b10041ad" { done: i1, value: undefined }
 shape 4 "@iterable.f64" { object: ptr, list: ptr, length: closure<(ptr) -> i64>, element: closure<(ptr, i64) -> f64> }
 shape 5 "@iterable.str" { object: union<1>, list: ptr, length: closure<(ptr) -> i64>, element: closure<(ptr, i64) -> str> }
 shape 6 "@iterable.(f64|str)" { object: union<1>, list: ptr, length: closure<(ptr) -> i64>, element: closure<(ptr, i64) -> union<6>> }

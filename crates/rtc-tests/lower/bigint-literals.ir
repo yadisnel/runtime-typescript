@@ -432,7 +432,7 @@ block0:
 }
 module "main.ts"
 file "main.ts"
-shape 0 "@object.1" { kind: bigint, side: f64 }
+shape 0 "@object.0d0647e654fb13ad" { kind: bigint, side: f64 }
 union 0 = bigint | f64
 union 1 = bigint | str
 union 2 = bigint | f64 | str

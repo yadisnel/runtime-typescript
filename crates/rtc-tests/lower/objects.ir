@@ -1,16 +1,16 @@
 module "main.ts"
 file "main.ts"
-shape 0 "@object.0" { id: f64, name: str }
-shape 1 "@object.1" { name: str, legs: f64 }
-shape 2 "@object.5" { kind: str, radius: f64 }
-shape 3 "@object.6" { kind: str, side: f64 }
-shape 4 "@object.2" { x: f64, y: f64, label: union<0>, weight?: f64 }
-shape 5 "@object.3" { label: union<0>, x: f64, y: f64, weight?: f64 }
-shape 6 "@object.4" { value: f64, next: union<2> }
-shape 7 "@object.7" { a: f64 }
-shape 8 "@object.8" { a: union<3> }
-shape 9 "@object.9" { size: f64, inner: ptr }
-shape 10 "@object.10" { twice: closure<(f64) -> f64> }
+shape 0 "@object.336f3ce6405098fd" { id: f64, name: str }
+shape 1 "@object.9a11ea4661ae9be7" { name: str, legs: f64 }
+shape 2 "@object.51b2cd27db2b0837" { kind: str, radius: f64 }
+shape 3 "@object.c2bc3b86832e4ab0" { kind: str, side: f64 }
+shape 4 "@object.7ec73d0a5c2ea855" { x: f64, y: f64, label: union<0>, weight?: f64 }
+shape 5 "@object.f925af9cd182195d" { label: union<0>, x: f64, y: f64, weight?: f64 }
+shape 6 "@object.d14ece2f0ee5913c" { value: f64, next: union<2> }
+shape 7 "@object.dd97720f7adfa30d" { a: f64 }
+shape 8 "@object.d06fe7bfa70dabd4" { a: union<3> }
+shape 9 "@object.f84a0a1d90a06b2b" { size: f64, inner: ptr }
+shape 10 "@object.bb2bf740561b66bd" { twice: closure<(f64) -> f64> }
 union 0 = str | undefined
 union 1 = f64 | undefined
 union 2 = ptr | null

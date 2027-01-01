@@ -411,7 +411,7 @@ block0:
 }
 module "rt:lang/object.ts"
 file "rt:lang/object.ts"
-shape 0 "@object.2" { a: f64, "set b": closure<(f64) -> void> }
+shape 0 "@object.01b1ce59c9732377" { a: f64, "set b": closure<(f64) -> void> }
 union 0 = bigint | closure<(rawptr) -> void> | f64 | i1 | i64 | ptr | str | symbol | u64 | null | undefined
 runtime rt_object_is_made(ptr) -> i8 nothrow
 runtime rt_property_type_fail(str) -> void safepoint
@@ -468,9 +468,9 @@ block0:
 }
 module "main.ts"
 file "main.ts"
-shape 0 "@object.1" { a: f64 }
-shape 1 "@object.2" { a: f64, "set b": closure<(f64) -> void> }
-shape 2 "@object.3" { "get a": closure<() -> f64> }
+shape 0 "@object.dd97720f7adfa30d" { a: f64 }
+shape 1 "@object.01b1ce59c9732377" { a: f64, "set b": closure<(f64) -> void> }
+shape 2 "@object.3e99cb8ff6229e5f" { "get a": closure<() -> f64> }
 union 0 = str | undefined
 declare @"rt:lang/array.ts#join<string>"(array<str>, union<0>) -> str
 declare @"rt:lang/object.ts#keys<{ a: number; b: number; }>"(ptr) -> array<str>

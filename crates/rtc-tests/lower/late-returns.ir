@@ -1,6 +1,6 @@
 module "main.ts"
 file "main.ts"
-shape 0 "@object.0" { item: f64 }
+shape 0 "@object.d4a0c83b29c4b908" { item: f64 }
 global 0 @main.ts#first: f64
 global 1 @main.ts#first.@ready: i1
 global 2 @main.ts#count: closure<(f64) -> f64>

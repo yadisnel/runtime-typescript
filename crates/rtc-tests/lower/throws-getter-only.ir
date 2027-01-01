@@ -1,7 +1,7 @@
 module "main.ts"
 file "main.ts"
-shape 0 "@object.0" { value: f64 }
-shape 1 "@object.1" { "get value": closure<() -> f64> }
+shape 0 "@object.675a0de376215307" { value: f64 }
+shape 1 "@object.20c108ed3d7fe335" { "get value": closure<() -> f64> }
 runtime rt_property_type_fail(str) -> void safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint

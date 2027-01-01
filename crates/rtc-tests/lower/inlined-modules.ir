@@ -1,8 +1,8 @@
 module "shapes.ts"
 file "shapes.ts"
-shape 0 "@object.0" vtable 0 { id: f64 }
-shape 1 "@object.1" extends 0 vtable 1 { id: f64 }
-shape 2 "@object.3" { name: str, next: union<0> }
+shape 0 "@object.371d70b261aa1327" vtable 0 { id: f64 }
+shape 1 "@object.f34277e24fd45b31" extends 0 vtable 1 { id: f64 }
+shape 2 "@object.7ddc7c7fac53ec91" { name: str, next: union<0> }
 shape 3 shapes.ts#adder.@arrow.@env { by: f64 }
 union 0 = ptr | undefined
 union 1 = f64 | ptr | str
@@ -672,9 +672,9 @@ block0:
 module "main.ts"
 file "main.ts"
 shape 0 "@error.Error" vtable 0 { name: str, message: str, cause: union<1>, code: union<2>, "@trace": ptr }
-shape 1 "@object.3" { name: str, next: union<1> }
-shape 2 "@object.0" vtable 1 { id: f64 }
-shape 3 "@object.1" extends 2 vtable 2 { id: f64 }
+shape 1 "@object.7ddc7c7fac53ec91" { name: str, next: union<1> }
+shape 2 "@object.371d70b261aa1327" vtable 1 { id: f64 }
+shape 3 "@object.f34277e24fd45b31" extends 2 vtable 2 { id: f64 }
 shape 4 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
 union 0 = f64 | ptr | str
 union 1 = ptr | undefined

@@ -32,6 +32,7 @@ pub mod reach;
 pub mod repr;
 pub mod rows;
 pub mod served;
+mod shape_names;
 pub mod shapes;
 pub mod stale;
 mod stale_stmts;
@@ -182,5 +183,6 @@ fn shapes_of(model: &Model<'_>, mono: &mut mono::Mono, made: &BTreeSet<model::Cl
             shapes.add_written(&mut mono.types, receiver, &member.name, made);
         }
     }
+    shapes.names = shape_names::names(model, &mono.types, &shapes);
     shapes
 }

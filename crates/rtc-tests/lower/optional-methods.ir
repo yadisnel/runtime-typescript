@@ -458,10 +458,10 @@ block0:
 }
 module "main.ts"
 file "main.ts"
-shape 0 "@object.2" vtable 0 {  }
-shape 1 "@object.3" extends 0 vtable 1 {  }
-shape 2 "@object.4" { close?: closure<() -> f64> }
-shape 3 "@object.1" extends 0 vtable 2 {  }
+shape 0 "@object.3d978a5effe3da7f" vtable 0 {  }
+shape 1 "@object.3fad78c76cbe3f16" extends 0 vtable 1 {  }
+shape 2 "@object.c8d2581901fdf189" { close?: closure<() -> f64> }
+shape 3 "@object.ae8bee38941b85a6" extends 0 vtable 2 {  }
 shape 4 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
 union 0 = f64 | undefined
 union 1 = closure<() -> f64> | undefined

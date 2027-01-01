@@ -458,12 +458,12 @@ block0:
 }
 module "main.ts"
 file "main.ts"
-shape 0 "@object.1" { id: f64, name: union<2>, size?: f64 }
-shape 1 "@object.2" {  }
-shape 2 "@object.3" { name: str }
+shape 0 "@object.0911eb0c3b43e387" { id: f64, name: union<2>, size?: f64 }
+shape 1 "@object.c8d95ea8cf7163f6" {  }
+shape 2 "@object.abaf9be9c6909768" { name: str }
 shape 3 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
 shape 4 "@error.Error" vtable 0 { name: str, message: str, cause: union<4>, code: union<2>, "@trace": ptr }
-shape 5 "@object.4" { size: f64 }
+shape 5 "@object.90252c36b37ff909" { size: f64 }
 union 0 = str | null
 union 1 = f64 | undefined
 union 2 = str | undefined

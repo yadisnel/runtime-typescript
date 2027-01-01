@@ -411,12 +411,12 @@ block0:
 }
 module "main.ts"
 file "main.ts"
-shape 0 "@object.1" { items: f64, title: union<0>, count?: f64 }
-shape 1 "@object.2" { items?: f64, title: union<0>, count?: f64 }
-shape 2 "@object.3" { items: f64, title: union<0>, count?: f64 }
-shape 3 "@object.4" { value: f64, title: union<0>, count?: f64 }
-shape 4 "@object.5" { value: str, title: union<0>, count?: f64 }
-shape 5 "@object.6" { value: undefined, done: i1, title: union<0>, count?: f64 }
+shape 0 "@object.08dcccac8dbb858f" { items: f64, title: union<0>, count?: f64 }
+shape 1 "@object.dd28042691fd327e" { items?: f64, title: union<0>, count?: f64 }
+shape 2 "@object.af007b91293620f5" { items: f64, title: union<0>, count?: f64 }
+shape 3 "@object.510a53b833241fae" { value: f64, title: union<0>, count?: f64 }
+shape 4 "@object.c9008e1c64065f17" { value: str, title: union<0>, count?: f64 }
+shape 5 "@object.0fe997e7c46b1f6a" { value: undefined, done: i1, title: union<0>, count?: f64 }
 shape 6 main.ts#merged.@arrow.@env { all: ptr }
 union 0 = str | undefined
 union 1 = f64 | undefined

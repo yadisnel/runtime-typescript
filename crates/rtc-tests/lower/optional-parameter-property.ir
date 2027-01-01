@@ -1,6 +1,6 @@
 module "main.ts"
 file "main.ts"
-shape 0 "@object.0" { name: str, parent?: union<0> }
+shape 0 "@object.0e8075743dd8726b" { name: str, parent?: union<0> }
 union 0 = ptr | undefined
 union 1 = str | undefined
 runtime rt_string_concat(str, str, i8) -> str safepoint

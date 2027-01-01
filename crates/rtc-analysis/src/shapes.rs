@@ -97,7 +97,9 @@ pub struct Shapes {
     pub branches: BTreeMap<(Node, Vec<TypeId>), Branches>,
     /// The shape of the objects that a validator or the call of a type guard makes of each object type.
     pub validated: BTreeMap<TypeId, ShapeId>,
-    by_fields: HashMap<ShapeKey, ShapeId>,
+    /// The name of each shape, by id, the same in every module (`shape_names.rs`).
+    pub names: Vec<String>,
+    pub(crate) by_fields: HashMap<ShapeKey, ShapeId>,
     /// The fields that the program may read before they have a value.
     pub unset: Fields,
     chains: BTreeMap<ShapeId, Chain>,

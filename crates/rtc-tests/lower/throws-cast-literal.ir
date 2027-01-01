@@ -1,6 +1,6 @@
 module "main.ts"
 file "main.ts"
-shape 0 "@object.0" { kind: str, size: f64 }
+shape 0 "@object.32a58dbdcbc5a486" { kind: str, size: f64 }
 runtime rt_property_type_fail(str) -> void safepoint
 runtime rt_cast_fail(str) -> void safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint

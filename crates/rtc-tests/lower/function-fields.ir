@@ -1,13 +1,13 @@
 module "main.ts"
 file "main.ts"
-shape 0 "@object.2" { make: closure<() -> f64> }
-shape 1 "@object.3" { make: closure<(f64) -> f64>, name: str }
-shape 2 "@object.4" { make: closure<(f64, union<0>) -> str> }
+shape 0 "@object.0d211859cdd93e6a" { make: closure<() -> f64> }
+shape 1 "@object.b07ca15e85f5954d" { make: closure<(f64) -> f64>, name: str }
+shape 2 "@object.6346e1fa92166b02" { make: closure<(f64, union<0>) -> str> }
 shape 3 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
-shape 4 "@object.1" { read?: closure<(f64) -> str> }
+shape 4 "@object.66eb8e9bcd293aec" { read?: closure<(f64) -> str> }
 shape 5 main.ts#swapped.@arrow.@env { before: closure<(f64) -> f64> }
 shape 6 cell { value: str }
-shape 7 "@object.0" { call: closure<(str) -> void> }
+shape 7 "@object.e3c06b66e1a0f8b4" { call: closure<(str) -> void> }
 shape 8 main.ts#run.@arrow.@env { heard: struct<6> }
 union 0 = str | undefined
 union 1 = f64 | str

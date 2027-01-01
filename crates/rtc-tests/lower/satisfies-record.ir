@@ -1,13 +1,13 @@
 module "main.ts"
 file "main.ts"
-shape 0 "@object.3" { path: str, methods: array<str> }
-shape 1 "@object.2" { home: ptr, items: ptr }
+shape 0 "@object.975777184cc406f1" { path: str, methods: array<str> }
+shape 1 "@object.debf31053e8b3515" { home: ptr, items: ptr }
 shape 2 "@tuple.f64.f64" { 0: f64, 1: f64 }
-shape 3 "@object.4" { small: struct<2>, large: struct<2> }
-shape 4 "@object.0" { on: ptr }
-shape 5 "@object.1" { run: closure<(f64) -> f64> }
-shape 6 "@object.5" { name: str, next: str }
-shape 7 "@object.6" { name: str }
+shape 3 "@object.7f5e2b92561fb536" { small: struct<2>, large: struct<2> }
+shape 4 "@object.9c7a0bcc4dea5b79" { on: ptr }
+shape 5 "@object.2f08369013d6424e" { run: closure<(f64) -> f64> }
+shape 6 "@object.32d565bd4d37ee6a" { name: str, next: str }
+shape 7 "@object.abaf9be9c6909768" { name: str }
 union 0 = str | undefined
 union 1 = ptr | undefined
 global 0 @main.ts#routes: ptr

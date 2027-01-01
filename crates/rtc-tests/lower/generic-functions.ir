@@ -1,12 +1,12 @@
 module "main.ts"
 file "main.ts"
 shape 0 "@tuple.f64.str" { 0: f64, 1: str }
-shape 1 "@object.2" { a: f64, b: str }
-shape 2 "@object.3" { value: ptr }
-shape 3 "@object.4" { value: str }
+shape 1 "@object.49a61a507d23ad0a" { a: f64, b: str }
+shape 2 "@object.97b8259db2c4b21b" { value: ptr }
+shape 3 "@object.73c64d83d228a190" { value: str }
 shape 4 "main.ts#nested<string>.@arrow.@env" { value: str }
-shape 5 "@object.0" { items: array<f64> }
-shape 6 "@object.1" { items: array<str> }
+shape 5 "@object.9907d8f536738c73" { items: array<f64> }
+shape 6 "@object.685762978439493b" { items: array<str> }
 shape 7 "main.ts#run.twice<number>.@arrow.@env" { f: closure<(f64) -> f64> }
 shape 8 "main.ts#run.twice<string>.@arrow.@env" { f: closure<(str) -> str> }
 union 0 = f64 | undefined

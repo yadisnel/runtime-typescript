@@ -575,7 +575,7 @@ block0:
 module "main.ts"
 file "main.ts"
 shape 0 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
-shape 1 "@object.1" { #held: array<f64> }
+shape 1 "@object.c9c915cfa6d492ef" { #held: array<f64> }
 union 0 = f64 | i1 | str | undefined
 union 1 = str | undefined
 union 2 = f64 | undefined

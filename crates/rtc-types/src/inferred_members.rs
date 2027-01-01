@@ -1,10 +1,21 @@
 //! The types the bodies of a class's methods and getters give, read through its instances.
 
 use crate::binder::Checker;
-use crate::intern::{Property, Type, TypeId};
+use crate::intern::{Interner, Property, Type, TypeId};
 
 /// The member that tells which class an instance is of, for the types its methods' bodies give.
 pub(crate) const CLASS: &str = "\u{1}class";
+
+impl Interner {
+    /// The class that `member` of an instance type says that the instances are of, if it is the member that says so.
+    #[must_use]
+    pub fn class_told_by(&self, member: &Property) -> Option<u32> {
+        match self.get(member.ty) {
+            Type::NumberLiteral(bits) if member.name == CLASS => f64::from_bits(*bits).to_string().parse().ok(),
+            _ => None,
+        }
+    }
+}
 
 impl Checker {
     /// The member that names class `id` in its instance type.

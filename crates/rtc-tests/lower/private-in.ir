@@ -726,23 +726,23 @@ block0:
 module "main.ts"
 file "main.ts"
 shape 0 main.ts#made.Counter.@class { start: f64 }
-shape 1 "@object.5" { "@class.94": ptr, #count: f64 }
+shape 1 "@object.94e2a11b03d82453" { "@class.94": ptr, #count: f64 }
 shape 2 "@tuple.ptr.ptr" { 0: ptr, 1: ptr }
-shape 3 "@object.1" { #balance: f64 }
-shape 4 "@object.2" extends 3 { #balance: f64, #balance@10: f64 }
-shape 5 "@object.8" { balance: f64 }
-shape 6 "@object.9" { other: f64 }
-shape 7 "@object.10" {  }
-shape 8 "@object.6" { #held: ptr }
-shape 9 "@object.11" { a: f64 }
-shape 10 "@object.7" { #held: array<f64> }
-shape 11 "@object.3" { #mark: f64 }
+shape 3 "@object.6e3201bc645299c5" { #balance: f64 }
+shape 4 "@object.2c3b8bb140cead30" extends 3 { #balance: f64, #balance@10: f64 }
+shape 5 "@object.8306bda05b78e016" { balance: f64 }
+shape 6 "@object.94fb40d1ea1bc3ac" { other: f64 }
+shape 7 "@object.c8d95ea8cf7163f6" {  }
+shape 8 "@object.186984999f75a1c2" { #held: ptr }
+shape 9 "@object.dd97720f7adfa30d" { a: f64 }
+shape 10 "@object.e1cc9eab466315d2" { #held: array<f64> }
+shape 11 "@object.910e52dee814fa8c" { #mark: f64 }
 shape 12 "@iterable.(f64|i1)" { object: ptr, list: ptr, length: closure<(ptr) -> i64>, element: closure<(ptr, i64) -> union<1>> }
 shape 13 "@iterable.f64" { object: ptr, list: ptr, length: closure<(ptr) -> i64>, element: closure<(ptr, i64) -> f64> }
 shape 14 "@iterable.i1" { object: ptr, list: ptr, length: closure<(ptr) -> i64>, element: closure<(ptr, i64) -> i1> }
 shape 15 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
 shape 16 main.ts#Outer.inner.Inner.@class {  }
-shape 17 "@object.4" { "@class.93": ptr }
+shape 17 "@object.c2c0ee37378fa3eb" { "@class.93": ptr }
 union 0 = str | undefined
 union 1 = f64 | i1
 union 2 = array<union<1>> | array<f64> | array<i1>

@@ -295,28 +295,28 @@ block0:
 module "rt:lang/iterator.ts"
 file "rt:lang/iterator.ts"
 shape 0 "@iterable.f64" { object: ptr, list: ptr, length: closure<(ptr) -> i64>, element: closure<(ptr, i64) -> f64> }
-shape 1 "@object.1" { names: array<str>, held: array<f64> }
-shape 2 "@object.2" { names: array<i1>, held: array<array<str>> }
+shape 1 "@object.eb2055197f692af6" { names: array<str>, held: array<f64> }
+shape 2 "@object.b12b327b51060fba" { names: array<i1>, held: array<array<str>> }
 shape 3 "@tuple.f64.str" { 0: f64, 1: str }
-shape 4 "@object.3" { at: f64, size: f64, read: closure<(f64) -> struct<3>> }
-shape 5 "@object.4" { source: ptr, change: closure<(f64) -> str> }
+shape 4 "@object.9ade5420260441f0" { at: f64, size: f64, read: closure<(f64) -> struct<3>> }
+shape 5 "@object.d5d45f6e67900732" { source: ptr, change: closure<(f64) -> str> }
 shape 6 "@tuple.str.f64" { 0: str, 1: f64 }
-shape 7 "@object.5" { source: ptr, change: closure<(struct<6>) -> str> }
-shape 8 "@object.7" vtable 0 {  }
-shape 9 "@object.9" vtable 1 {  }
-shape 10 "@object.10" { at: f64, size: f64, read: closure<(f64) -> struct<6>> }
-shape 11 "@object.11" { at: f64, size: f64, read: closure<(f64) -> str> }
-shape 12 "@object.12" { at: f64, size: f64, read: closure<(f64) -> f64> }
+shape 7 "@object.b80ac74c14396b5e" { source: ptr, change: closure<(struct<6>) -> str> }
+shape 8 "@object.e858ff5581b34de3" vtable 0 {  }
+shape 9 "@object.6849753683eb2c7d" vtable 1 {  }
+shape 10 "@object.ef6dcac82c4e8878" { at: f64, size: f64, read: closure<(f64) -> struct<6>> }
+shape 11 "@object.65bca19b484510cc" { at: f64, size: f64, read: closure<(f64) -> str> }
+shape 12 "@object.4d048cb9e918c68c" { at: f64, size: f64, read: closure<(f64) -> f64> }
 shape 13 "@tuple.i1.array<str>" { 0: i1, 1: array<str> }
-shape 14 "@object.13" { at: f64, size: f64, read: closure<(f64) -> struct<13>> }
-shape 15 "@object.14" { at: f64, size: f64, read: closure<(f64) -> i1> }
-shape 16 "@object.15" { at: f64, size: f64, read: closure<(f64) -> array<str>> }
-shape 17 "@object.6" extends 8 vtable 2 { place: f64, source: struct<0> }
+shape 14 "@object.7bd4bb17e863cb7a" { at: f64, size: f64, read: closure<(f64) -> struct<13>> }
+shape 15 "@object.8b811005496d2036" { at: f64, size: f64, read: closure<(f64) -> i1> }
+shape 16 "@object.0d0bcb736a7da844" { at: f64, size: f64, read: closure<(f64) -> array<str>> }
+shape 17 "@object.547ab49df24998b8" extends 8 vtable 2 { place: f64, source: struct<0> }
 shape 18 "@iterable.@tuple.str.f64" { object: ptr, list: ptr, length: closure<(ptr) -> i64>, element: closure<(ptr, i64) -> struct<6>> }
-shape 19 "@object.8" extends 9 vtable 3 { place: f64, source: struct<18> }
-shape 20 "@object.19" { value: undefined, done: i1 }
-shape 21 "@object.20" { value: f64, done: i1 }
-shape 22 "@object.21" { value: struct<6>, done: i1 }
+shape 19 "@object.ea80076d4982384c" extends 9 vtable 3 { place: f64, source: struct<18> }
+shape 20 "@object.64b292600a85f8b3" { value: undefined, done: i1 }
+shape 21 "@object.f4d93a42f7f6cc59" { value: f64, done: i1 }
+shape 22 "@object.d8b0c64833ea9830" { value: struct<6>, done: i1 }
 union 0 = bigint | closure<(rawptr) -> void> | f64 | i1 | i64 | ptr | str | symbol | u64 | null | undefined
 union 1 = ptr | undefined
 union 2 = closure<(undefined) -> ptr> | undefined
@@ -1073,35 +1073,35 @@ module "main.ts"
 file "main.ts"
 shape 0 "@tuple.str.f64" { 0: str, 1: f64 }
 shape 1 "@iterable.@tuple.str.f64" { object: ptr, list: ptr, length: closure<(ptr) -> i64>, element: closure<(ptr, i64) -> struct<0>> }
-shape 2 "@object.1" { names: array<str>, held: array<f64> }
-shape 3 "@object.2" { names: array<i1>, held: array<array<str>> }
+shape 2 "@object.eb2055197f692af6" { names: array<str>, held: array<f64> }
+shape 3 "@object.b12b327b51060fba" { names: array<i1>, held: array<array<str>> }
 shape 4 "@tuple.f64.str" { 0: f64, 1: str }
-shape 5 "@object.3" { at: f64, size: f64, read: closure<(f64) -> struct<4>> }
-shape 6 "@object.4" { source: ptr, change: closure<(f64) -> str> }
-shape 7 "@object.5" { source: ptr, change: closure<(struct<0>) -> str> }
-shape 8 "@object.7" vtable 0 {  }
-shape 9 "@object.9" vtable 1 {  }
-shape 10 "@object.10" { at: f64, size: f64, read: closure<(f64) -> struct<0>> }
-shape 11 "@object.11" { at: f64, size: f64, read: closure<(f64) -> str> }
-shape 12 "@object.12" { at: f64, size: f64, read: closure<(f64) -> f64> }
+shape 5 "@object.9ade5420260441f0" { at: f64, size: f64, read: closure<(f64) -> struct<4>> }
+shape 6 "@object.d5d45f6e67900732" { source: ptr, change: closure<(f64) -> str> }
+shape 7 "@object.b80ac74c14396b5e" { source: ptr, change: closure<(struct<0>) -> str> }
+shape 8 "@object.e858ff5581b34de3" vtable 0 {  }
+shape 9 "@object.6849753683eb2c7d" vtable 1 {  }
+shape 10 "@object.ef6dcac82c4e8878" { at: f64, size: f64, read: closure<(f64) -> struct<0>> }
+shape 11 "@object.65bca19b484510cc" { at: f64, size: f64, read: closure<(f64) -> str> }
+shape 12 "@object.4d048cb9e918c68c" { at: f64, size: f64, read: closure<(f64) -> f64> }
 shape 13 "@tuple.i1.array<str>" { 0: i1, 1: array<str> }
-shape 14 "@object.13" { at: f64, size: f64, read: closure<(f64) -> struct<13>> }
-shape 15 "@object.14" { at: f64, size: f64, read: closure<(f64) -> i1> }
-shape 16 "@object.15" { at: f64, size: f64, read: closure<(f64) -> array<str>> }
+shape 14 "@object.7bd4bb17e863cb7a" { at: f64, size: f64, read: closure<(f64) -> struct<13>> }
+shape 15 "@object.8b811005496d2036" { at: f64, size: f64, read: closure<(f64) -> i1> }
+shape 16 "@object.0d0bcb736a7da844" { at: f64, size: f64, read: closure<(f64) -> array<str>> }
 shape 17 "@iterable.f64" { object: ptr, list: ptr, length: closure<(ptr) -> i64>, element: closure<(ptr, i64) -> f64> }
-shape 18 "@object.6" extends 8 vtable 2 { place: f64, source: struct<17> }
-shape 19 "@object.8" extends 9 vtable 3 { place: f64, source: struct<1> }
-shape 20 "@object.16" { done: i1, value: undefined }
-shape 21 "@object.17" { done: i1, value: struct<4> }
-shape 22 "@object.18" { done: i1, value: str }
-shape 23 "@object.19" { value: undefined, done: i1 }
-shape 24 "@object.20" { value: f64, done: i1 }
-shape 25 "@object.21" { value: struct<0>, done: i1 }
-shape 26 "@object.22" { done: i1, value: struct<0> }
-shape 27 "@object.23" { done: i1, value: f64 }
-shape 28 "@object.24" { done: i1, value: struct<13> }
-shape 29 "@object.25" { done: i1, value: i1 }
-shape 30 "@object.26" { done: i1, value: array<str> }
+shape 18 "@object.547ab49df24998b8" extends 8 vtable 2 { place: f64, source: struct<17> }
+shape 19 "@object.ea80076d4982384c" extends 9 vtable 3 { place: f64, source: struct<1> }
+shape 20 "@object.68176635b10041ad" { done: i1, value: undefined }
+shape 21 "@object.7bdce7db16d22412" { done: i1, value: struct<4> }
+shape 22 "@object.97193e19e1b91ea8" { done: i1, value: str }
+shape 23 "@object.64b292600a85f8b3" { value: undefined, done: i1 }
+shape 24 "@object.f4d93a42f7f6cc59" { value: f64, done: i1 }
+shape 25 "@object.d8b0c64833ea9830" { value: struct<0>, done: i1 }
+shape 26 "@object.2509c92bbefccf7a" { done: i1, value: struct<0> }
+shape 27 "@object.45a980c59a16dec9" { done: i1, value: f64 }
+shape 28 "@object.f0a83b2f7ad06fd5" { done: i1, value: struct<13> }
+shape 29 "@object.75207820c591c50b" { done: i1, value: i1 }
+shape 30 "@object.c1eec44ccc8e9350" { done: i1, value: array<str> }
 shape 31 "main.ts#entriesOf<string>.@arrow.@env" { list: array<str> }
 shape 32 "@iterable.str" { object: union<4>, list: ptr, length: closure<(ptr) -> i64>, element: closure<(ptr, i64) -> str> }
 shape 33 "@iterable.@tuple.i1.array<str>" { object: ptr, list: ptr, length: closure<(ptr) -> i64>, element: closure<(ptr, i64) -> struct<13>> }

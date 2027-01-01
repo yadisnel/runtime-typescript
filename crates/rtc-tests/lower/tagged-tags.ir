@@ -1,7 +1,7 @@
 module "main.ts"
 file "main.ts"
 shape 0 main.ts#prefixed.@arrow.@env { prefix: str }
-shape 1 "@object.0" { sum: closure<(array<str>, f64, union<1>) -> f64> }
+shape 1 "@object.3794aab16c403b3d" { sum: closure<(array<str>, f64, union<1>) -> f64> }
 union 0 = array<str> | f64
 union 1 = f64 | undefined
 union 2 = str | undefined

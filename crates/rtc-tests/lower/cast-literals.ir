@@ -1,9 +1,9 @@
 module "main.ts"
 file "main.ts"
-shape 0 "@object.0" { n?: f64 }
-shape 1 "@object.1" { x: ptr, n?: f64 }
-shape 2 "@object.2" { n: f64 }
-shape 3 "@object.3" { n?: undefined }
+shape 0 "@object.82849be11cb37e35" { n?: f64 }
+shape 1 "@object.ea9011bd04190476" { x: ptr, n?: f64 }
+shape 2 "@object.1fba7a890fc50fb4" { n: f64 }
+shape 3 "@object.621b35abbe60f12f" { n?: undefined }
 shape 4 "@tuple.str.ptr" { 0: str, 1: ptr }
 union 0 = f64 | undefined
 runtime rt_property_type_fail(str) -> void safepoint

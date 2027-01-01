@@ -1,7 +1,7 @@
 module "main.ts"
 file "main.ts"
-shape 0 "@object.0" { name: str }
-shape 1 "@object.1" extends 0 { name: str }
+shape 0 "@object.344a143bf50fc59f" { name: str }
+shape 1 "@object.262d53de475d764f" extends 0 { name: str }
 runtime rt_cast_fail(str) -> void safepoint
 runtime rt_property_type_fail(str) -> void safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint

@@ -1,7 +1,7 @@
 module "main.ts"
 file "main.ts"
-shape 0 "@object.1" { n: f64 }
-shape 1 "@object.0" {  }
+shape 0 "@object.1b3f6c41557c378f" { n: f64 }
+shape 1 "@object.daa3e27c31e9ee13" {  }
 global 0 @main.ts#sink: ptr
 global 1 @main.ts#sink.@ready: i1
 runtime rt_tdz_fail(str) -> void safepoint

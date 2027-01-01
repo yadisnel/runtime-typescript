@@ -375,8 +375,8 @@ block0:
 module "rt:lang/promise.ts"
 file "rt:lang/promise.ts"
 shape 0 "@error.Error" vtable 0 { name: str, message: str, cause: union<1>, code: union<2>, "@trace": ptr }
-shape 1 "@object.2" { resolve: closure<(union<0>) -> void>, reject: closure<(union<0>) -> void> }
-shape 2 "@object.3" { then: union<0> }
+shape 1 "@object.74a0f5ed06f41345" { resolve: closure<(union<0>) -> void>, reject: closure<(union<0>) -> void> }
+shape 2 "@object.357a2025247cb6ff" { then: union<0> }
 shape 3 "@error.TypeError" extends 0 vtable 1 { name: str, message: str, cause: union<1>, code: union<2>, "@trace": ptr }
 shape 4 "rt:lang/promise.ts#settleAll.@arrow.@env" { made: promise<union<0>>, followers: array<ptr> }
 shape 5 "rt:lang/promise.ts#settleAll.@arrow@2.@env" { made: promise<union<0>>, followers: array<ptr> }
@@ -1031,7 +1031,7 @@ block0:
 }
 module "main.ts"
 file "main.ts"
-shape 0 "@object.3" { then: union<0> }
+shape 0 "@object.357a2025247cb6ff" { then: union<0> }
 union 0 = bigint | closure<(rawptr) -> void> | f64 | i1 | i64 | ptr | str | symbol | u64 | null | undefined
 declare @"rt:lang/promise.ts#adopted"(closure<(closure<(union<0>) -> void>, closure<(union<0>) -> void>) -> void>) -> promise<union<0>>
 runtime rt_cast_fail(str) -> void safepoint

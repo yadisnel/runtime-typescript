@@ -1,6 +1,6 @@
 module "main.ts"
 file "main.ts"
-shape 0 "@object.0" { name: str }
+shape 0 "@object.02ac075bc97345bb" { name: str }
 union 0 = str | undefined
 union 1 = f64 | undefined
 union 2 = array<str> | undefined

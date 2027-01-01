@@ -458,20 +458,20 @@ block0:
 }
 module "main.ts"
 file "main.ts"
-shape 0 "@object.2" vtable 0 { #at: f64 }
-shape 1 "@object.12" { value: f64, done: i1 }
-shape 2 "@object.13" { value: undefined, done: i1 }
-shape 3 "@object.4" vtable 1 {  }
-shape 4 "@object.3" extends 3 vtable 2 { side: f64 }
-shape 5 "@object.6" extends 4 vtable 3 { side: f64 }
-shape 6 "@object.5" extends 3 vtable 4 { length: f64 }
-shape 7 "@object.8" vtable 5 {  }
+shape 0 "@object.bb7625d8bf02dc15" vtable 0 { #at: f64 }
+shape 1 "@object.f4d93a42f7f6cc59" { value: f64, done: i1 }
+shape 2 "@object.64b292600a85f8b3" { value: undefined, done: i1 }
+shape 3 "@object.e3761cc94b8761cf" vtable 1 {  }
+shape 4 "@object.a88dda06e31a4cc2" extends 3 vtable 2 { side: f64 }
+shape 5 "@object.03731d955425e8a7" extends 4 vtable 3 { side: f64 }
+shape 6 "@object.86432e933b2fc31a" extends 3 vtable 4 { length: f64 }
+shape 7 "@object.3a1af74b21a8a972" vtable 5 {  }
 shape 8 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
-shape 9 "@object.7" extends 7 vtable 6 {  }
-shape 10 "@object.9" extends 7 vtable 7 {  }
-shape 11 "@object.10" extends 7 vtable 8 {  }
-shape 12 "@object.11" extends 7 vtable 9 {  }
-shape 13 "@object.1" extends 0 vtable 10 { #at: f64 }
+shape 9 "@object.70e02696c73ffcd1" extends 7 vtable 6 {  }
+shape 10 "@object.aeb7b90394b2b386" extends 7 vtable 7 {  }
+shape 11 "@object.a561244bcaecbc33" extends 7 vtable 8 {  }
+shape 12 "@object.794fe7c08850cf4b" extends 7 vtable 9 {  }
+shape 13 "@object.794cfc61464466cd" extends 0 vtable 10 { #at: f64 }
 union 0 = str | undefined
 vtable 0 { read(struct<0>, f64) -> f64 = abstract, next(struct<0>) -> ptr = @main.ts#Reader.next }
 vtable 1 { area(struct<3>) -> f64 = abstract, name(struct<3>) -> str = @main.ts#Shape.name }

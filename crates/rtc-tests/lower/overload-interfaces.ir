@@ -507,11 +507,11 @@ block0:
 module "main.ts"
 file "main.ts"
 shape 0 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
-shape 1 "@object.1" vtable 0 {  }
-shape 2 "@object.5" extends 1 vtable 1 {  }
-shape 3 "@object.2" {  }
-shape 4 "@object.4" vtable 2 {  }
-shape 5 "@object.3" extends 4 vtable 3 {  }
+shape 1 "@object.ae8bee38941b85a6" vtable 0 {  }
+shape 2 "@object.b77031c09c0dc6a5" extends 1 vtable 1 {  }
+shape 3 "@object.9ca4f5bd1ae12b9c" {  }
+shape 4 "@object.32d5905170c01dff" vtable 2 {  }
+shape 5 "@object.2a583574112ef4cf" extends 4 vtable 3 {  }
 shape 6 main.ts#run.@arrow@2.@env { both: ptr }
 union 0 = f64 | i1 | str | undefined
 union 1 = str | undefined

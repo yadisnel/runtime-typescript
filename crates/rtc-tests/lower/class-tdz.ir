@@ -1,6 +1,6 @@
 module "main.ts"
 file "main.ts"
-shape 0 "@object.0" { value: f64 }
+shape 0 "@object.dac2aefd7cc35d60" { value: f64 }
 global 0 @main.ts#Late.@ready: i1
 global 1 @main.ts#early: f64
 global 2 @main.ts#early.@ready: i1

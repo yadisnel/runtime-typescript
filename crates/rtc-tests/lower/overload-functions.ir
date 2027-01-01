@@ -461,8 +461,8 @@ module "main.ts"
 file "main.ts"
 shape 0 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
 shape 1 "@error.Error" vtable 0 { name: str, message: str, cause: union<6>, code: union<1>, "@trace": ptr }
-shape 2 "@object.1" { x: f64, y: f64 }
-shape 3 "@object.2" { radius: f64 }
+shape 2 "@object.a70e7a5064b9756e" { x: f64, y: f64 }
+shape 3 "@object.e43c1910121813b7" { radius: f64 }
 union 0 = f64 | i1 | str | undefined
 union 1 = str | undefined
 union 2 = array<f64> | str

@@ -460,13 +460,13 @@ module "main.ts"
 file "main.ts"
 shape 0 cell { value: f64 }
 shape 1 main.ts#sum.@arrow.@env { total: struct<0>, scale: f64 }
-shape 2 "@object.2" { x: f64, y?: f64, name: str }
-shape 3 "@object.4" { x: f64, y?: f64 }
+shape 2 "@object.875310abf2fd57c2" { x: f64, y?: f64, name: str }
+shape 3 "@object.f8c3fb0756b5e226" { x: f64, y?: f64 }
 shape 4 "@tuple.str.ptr" { 0: str, 1: ptr }
 shape 5 "@error.Error" vtable 0 { name: str, message: str, cause: union<4>, code: union<5>, "@trace": ptr }
-shape 6 "@object.3" { first: ptr, second: str }
+shape 6 "@object.beaa5e24452a517f" { first: ptr, second: str }
 shape 7 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
-shape 8 "@object.1" { total: f64, step: f64 }
+shape 8 "@object.953607ec8408fff5" { total: f64, step: f64 }
 union 0 = f64 | promise<f64>
 union 1 = f64 | str
 union 2 = f64 | undefined

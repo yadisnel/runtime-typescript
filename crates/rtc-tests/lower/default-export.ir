@@ -27,7 +27,7 @@ block0:
 }
 module "named.ts"
 file "named.ts"
-shape 0 "@object.0" { size: f64 }
+shape 0 "@object.46ffa5e1cf1ebc9b" { size: f64 }
 
 fn @named.ts#Box.@constructor(v0: struct<0>, v1: f64) -> void span(named.ts:1:16) {
     local size v1
@@ -61,7 +61,7 @@ block0:
 }
 module "main.ts"
 file "main.ts"
-shape 0 "@object.0" { size: f64 }
+shape 0 "@object.46ffa5e1cf1ebc9b" { size: f64 }
 global 0 extern @"value.ts#*default*": f64
 declare @named.ts#Box.@constructor(struct<0>, f64) -> void
 declare @action.ts#default(f64) -> f64

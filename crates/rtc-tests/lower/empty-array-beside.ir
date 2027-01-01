@@ -524,8 +524,8 @@ block0:
 module "main.ts"
 file "main.ts"
 shape 0 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
-shape 1 "@object.1" { items: union<0> }
-shape 2 "@object.2" { value: undefined, done: i1, items: union<0> }
+shape 1 "@object.151acd892171cec7" { items: union<0> }
+shape 2 "@object.41a83a4119b89240" { value: undefined, done: i1, items: union<0> }
 union 0 = array<f64> | undefined
 union 1 = array<str> | null
 union 2 = str | undefined

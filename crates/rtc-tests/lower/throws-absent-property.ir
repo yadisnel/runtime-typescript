@@ -1,7 +1,7 @@
 module "main.ts"
 file "main.ts"
-shape 0 "@object.0" { n: f64 }
-shape 1 "@object.1" { n?: undefined }
+shape 0 "@object.1fba7a890fc50fb4" { n: f64 }
+shape 1 "@object.621b35abbe60f12f" { n?: undefined }
 union 0 = ptr | undefined
 union 1 = f64 | undefined
 runtime rt_null_assertion_fail() -> void safepoint

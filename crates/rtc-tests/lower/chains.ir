@@ -1,10 +1,10 @@
 module "main.ts"
 file "main.ts"
-shape 0 "@object.0" { name: str, address: union<2>, greet?: closure<(str) -> str>, friends: ptr }
-shape 1 "@object.2" { city: str, zip?: f64 }
+shape 0 "@object.060e7cea82b94736" { name: str, address: union<2>, greet?: closure<(str) -> str>, friends: ptr }
+shape 1 "@object.b9099b3f2776d66c" { city: str, zip?: f64 }
 shape 2 cell { value: f64 }
 shape 3 main.ts#run.@arrow.@env { calls: struct<2> }
-shape 4 "@object.1" { best: union<5> }
+shape 4 "@object.eebc3bba90c30c4c" { best: union<5> }
 union 0 = ptr | null | undefined
 union 1 = str | undefined
 union 2 = ptr | undefined

@@ -326,7 +326,7 @@ block0:
 }
 module "rt:lang/globals.ts"
 file "rt:lang/globals.ts"
-shape 0 "@object.1" { n: f64 }
+shape 0 "@object.77f71ed5269c6266" { n: f64 }
 declare @"rt:lang/symbol.ts#toString"(symbol) -> str
 declare @main.ts#Labelled.toString(struct<0>) -> str
 runtime rt_cast_fail(str) -> void safepoint
@@ -496,7 +496,7 @@ block0:
 }
 module "main.ts"
 file "main.ts"
-shape 0 "@object.1" { n: f64 }
+shape 0 "@object.77f71ed5269c6266" { n: f64 }
 union 0 = str | undefined
 global 0 @main.ts#lines: array<str>
 declare @"rt:lang/globals.ts#String<string>"(str) -> str

@@ -550,19 +550,19 @@ block0:
 }
 module "main.ts"
 file "main.ts"
-shape 0 "@object.1" { from: f64, to: f64 }
-shape 1 "@object.2" { at: f64, to: f64 }
-shape 2 "@object.6" { done: i1, value: f64 }
-shape 3 "@object.8" { done: i1, value: undefined }
-shape 4 "@object.9" { done: i1, value: str }
-shape 5 "@object.12" { value: undefined, done: i1 }
-shape 6 "@object.10" { done?: i1, value: str }
-shape 7 "@object.11" { value: f64 }
+shape 0 "@object.7c9c819d92f0c29f" { from: f64, to: f64 }
+shape 1 "@object.fed2bbf693ae87ec" { at: f64, to: f64 }
+shape 2 "@object.45a980c59a16dec9" { done: i1, value: f64 }
+shape 3 "@object.68176635b10041ad" { done: i1, value: undefined }
+shape 4 "@object.97193e19e1b91ea8" { done: i1, value: str }
+shape 5 "@object.64b292600a85f8b3" { value: undefined, done: i1 }
+shape 6 "@object.46426f435591dcff" { done?: i1, value: str }
+shape 7 "@object.675a0de376215307" { value: f64 }
 shape 8 "@iterable.f64" { object: ptr, list: ptr, length: closure<(ptr) -> i64>, element: closure<(ptr, i64) -> f64> }
-shape 9 "@object.3" { words: array<str> }
-shape 10 "@object.4" {  }
-shape 11 "@object.5" {  }
-shape 12 "@object.7" { next: closure<(union<1>) -> ptr>, return?: closure<(union<1>) -> ptr>, throw?: closure<(union<1>) -> ptr> }
+shape 9 "@object.de4cb0737eb26860" { words: array<str> }
+shape 10 "@object.c9406df5aac01801" {  }
+shape 11 "@object.22d0e282dd880912" {  }
+shape 12 "@object.ae71c3ffb37782f4" { next: closure<(union<1>) -> ptr>, return?: closure<(union<1>) -> ptr>, throw?: closure<(union<1>) -> ptr> }
 shape 13 "@error.Error" vtable 0 { name: str, message: str, cause: union<0>, code: union<3>, "@trace": ptr }
 shape 14 "@tuple.f64.str" { 0: f64, 1: str }
 shape 15 cell { value: array<str>, ready: i1 }

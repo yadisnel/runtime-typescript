@@ -1,6 +1,6 @@
 module "shapes.ts"
 file "shapes.ts"
-shape 0 "@object.0" { name: str }
+shape 0 "@object.fd4f4eb7e294e6c5" { name: str }
 union 0 = str | undefined
 global 0 @shapes.ts#Shape.@static.made: f64
 runtime rt_cast_fail(str) -> void safepoint
@@ -59,7 +59,7 @@ block0:
 }
 module "main-shape.ts"
 file "main-shape.ts"
-shape 0 "@object.1" { place: str }
+shape 0 "@object.16a85335462d99ea" { place: str }
 
 fn @main-shape.ts#Main.@constructor(v0: struct<0>) -> void span(main-shape.ts:1:16) {
     local this v0
@@ -565,11 +565,11 @@ block0:
 }
 module "main.ts"
 file "main.ts"
-shape 0 "@object.0" { name: str }
+shape 0 "@object.fd4f4eb7e294e6c5" { name: str }
 shape 1 "@error.Error" vtable 0 { name: str, message: str, cause: union<0>, code: union<1>, "@trace": ptr }
 shape 2 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
-shape 3 "@object.3" { kind: closure<(union<1>) -> ptr>, made: closure<() -> str> }
-shape 4 "@object.1" { place: str }
+shape 3 "@object.ab4f02eabb19b3fb" { kind: closure<(union<1>) -> ptr>, made: closure<() -> str> }
+shape 4 "@object.16a85335462d99ea" { place: str }
 union 0 = ptr | undefined
 union 1 = str | undefined
 union 2 = closure<(union<1>) -> ptr> | undefined

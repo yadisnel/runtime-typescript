@@ -411,8 +411,8 @@ block0:
 }
 module "rt:lang/object.ts"
 file "rt:lang/object.ts"
-shape 0 "@object.2" { a: undefined, b: f64 }
-shape 1 "@object.3" { a: undefined }
+shape 0 "@object.8131a416c47bd011" { a: undefined, b: f64 }
+shape 1 "@object.c3e917316bcfe20b" { a: undefined }
 union 0 = bigint | closure<(rawptr) -> void> | f64 | i1 | i64 | ptr | str | symbol | u64 | null | undefined
 runtime rt_object_is_made(ptr) -> i8 nothrow
 runtime rt_property_type_fail(str) -> void safepoint
@@ -478,10 +478,10 @@ block0:
 module "main.ts"
 file "main.ts"
 shape 0 cell { value: f64, ready: i1 }
-shape 1 "@object.1" { "set a": closure<(f64) -> void>, b: f64 }
+shape 1 "@object.34a62455fc7f4b7b" { "set a": closure<(f64) -> void>, b: f64 }
 shape 2 "main.ts#run.set a.@env" { kept: struct<0> }
-shape 3 "@object.2" { a: undefined, b: f64 }
-shape 4 "@object.3" { a: undefined }
+shape 3 "@object.8131a416c47bd011" { a: undefined, b: f64 }
+shape 4 "@object.c3e917316bcfe20b" { a: undefined }
 union 0 = str | undefined
 declare @"rt:lang/array.ts#join<string>"(array<str>, union<0>) -> str
 declare @"rt:lang/object.ts#keys<{ a: undefined; }>"(ptr) -> array<str>

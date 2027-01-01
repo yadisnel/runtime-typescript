@@ -411,9 +411,9 @@ block0:
 }
 module "main.ts"
 file "main.ts"
-shape 0 "@object.1" vtable 0 {  }
-shape 1 "@object.2" extends 0 vtable 1 {  }
-shape 2 "@object.3" extends 1 vtable 2 {  }
+shape 0 "@object.ae8bee38941b85a6" vtable 0 {  }
+shape 1 "@object.b77031c09c0dc6a5" extends 0 vtable 1 {  }
+shape 2 "@object.ee930124f90e8034" extends 1 vtable 2 {  }
 union 0 = f64 | str
 union 1 = f64 | i1 | str
 union 2 = f64 | undefined

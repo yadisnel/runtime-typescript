@@ -472,9 +472,9 @@ block0:
 }
 module "rt:lang/object.ts"
 file "rt:lang/object.ts"
-shape 0 "@object.2" { Low: f64, 0: str, High: f64, 5: str, Top: f64, 6: str }
-shape 1 "@object.1" { X: f64, 1: str, Y: f64, 2: str }
-shape 2 "@object.3" { A: str, B: str, C: str }
+shape 0 "@object.38254c3ad669f371" { Low: f64, 0: str, High: f64, 5: str, Top: f64, 6: str }
+shape 1 "@object.678a242ff41a01b2" { X: f64, 1: str, Y: f64, 2: str }
+shape 2 "@object.4ea768f0b09dfa95" { A: str, B: str, C: str }
 union 0 = bigint | closure<(rawptr) -> void> | f64 | i1 | i64 | ptr | str | symbol | u64 | null | undefined
 runtime rt_object_is_made(ptr) -> i8 nothrow
 runtime rt_property_type_fail(str) -> void safepoint
@@ -608,10 +608,10 @@ block0:
 }
 module "main.ts"
 file "main.ts"
-shape 0 "@object.3" { A: str, B: str, C: str }
-shape 1 "@object.1" { X: f64, 1: str, Y: f64, 2: str }
-shape 2 "@object.4" { Low: f64, "-1": str, Text: str, Size: f64, Next: f64 }
-shape 3 "@object.2" { Low: f64, 0: str, High: f64, 5: str, Top: f64, 6: str }
+shape 0 "@object.4ea768f0b09dfa95" { A: str, B: str, C: str }
+shape 1 "@object.678a242ff41a01b2" { X: f64, 1: str, Y: f64, 2: str }
+shape 2 "@object.b47d40e048c223e5" { Low: f64, "-1": str, Text: str, Size: f64, Next: f64 }
+shape 3 "@object.38254c3ad669f371" { Low: f64, 0: str, High: f64, 5: str, Top: f64, 6: str }
 union 0 = bigint | closure<(rawptr) -> void> | f64 | i1 | i64 | ptr | str | symbol | u64 | null | undefined
 union 1 = str | undefined
 global 0 @main.ts#Level: ptr

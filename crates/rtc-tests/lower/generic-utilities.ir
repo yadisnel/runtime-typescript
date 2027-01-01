@@ -1,9 +1,9 @@
 module "main.ts"
 file "main.ts"
-shape 0 "@object.1" { id: f64, name: str, nick: union<0> }
-shape 1 "@object.2" { id?: f64, name: union<0>, nick: union<0> }
-shape 2 "@object.3" { key: str, value: str }
-shape 3 "@object.0" { held: f64, key: str }
+shape 0 "@object.fd08bbe08cd9d247" { id: f64, name: str, nick: union<0> }
+shape 1 "@object.66e697cffe432eac" { id?: f64, name: union<0>, nick: union<0> }
+shape 2 "@object.d65b3228552cff6a" { key: str, value: str }
+shape 3 "@object.125ba9a49454fb01" { held: f64, key: str }
 union 0 = str | undefined
 union 1 = f64 | str | undefined
 union 2 = str | null

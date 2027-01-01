@@ -18,7 +18,7 @@ shape 14 "main.ts#depth<string>.down.@env" { down: struct<13> }
 shape 15 "main.ts#depth<string>.up.@env" { again: struct<13> }
 shape 16 "@tuple.f64.str" { 0: f64, 1: str }
 shape 17 "@tuple.str.f64" { 0: str, 1: f64 }
-shape 18 "@object.0" { factor: f64 }
+shape 18 "@object.1923349458dec8b8" { factor: f64 }
 shape 19 main.ts#Scale.apply.each.@env { this: struct<18> }
 union 0 = f64 | undefined
 union 1 = str | undefined

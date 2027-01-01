@@ -1,7 +1,7 @@
 module "main.ts"
 file "main.ts"
 shape 0 "@tuple.str.f64" { 0: str, 1: f64 }
-shape 1 "@object.0" { n: f64 }
+shape 1 "@object.1fba7a890fc50fb4" { n: f64 }
 union 0 = f64 | undefined
 union 1 = f64 | null
 union 2 = array<union<1>> | undefined

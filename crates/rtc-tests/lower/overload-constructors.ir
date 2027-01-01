@@ -525,12 +525,12 @@ block0:
 module "main.ts"
 file "main.ts"
 shape 0 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
-shape 1 "@object.1" { from: f64, to: f64 }
-shape 2 "@object.2" extends 1 { from: f64, to: f64, name: str }
-shape 3 "@object.3" extends 1 { from: f64, to: f64, label: str }
-shape 4 "@object.5" { items: array<f64> }
-shape 5 "@object.6" { items: array<str> }
-shape 6 "@object.4" { value: union<6> }
+shape 1 "@object.825077eb52a8cbc6" { from: f64, to: f64 }
+shape 2 "@object.f4974c47d1231b03" extends 1 { from: f64, to: f64, name: str }
+shape 3 "@object.2327165e8900ff23" extends 1 { from: f64, to: f64, label: str }
+shape 4 "@object.b868525a4e1e2ee0" { items: array<f64> }
+shape 5 "@object.5e6fdf6bb6ecfcfc" { items: array<str> }
+shape 6 "@object.aa7cc872e501b5a4" { value: union<6> }
 union 0 = f64 | i1 | str | undefined
 union 1 = str | undefined
 union 2 = f64 | str

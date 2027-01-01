@@ -1,6 +1,6 @@
 module "main.ts"
 file "main.ts"
-shape 0 "@object.2" { x: f64, y: f64 }
+shape 0 "@object.0db1dffc402991cd" { x: f64, y: f64 }
 shape 1 main.ts#local.@arrow.@env { point: ptr }
 shape 2 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
 shape 3 cell { value: f64 }
@@ -13,8 +13,8 @@ shape 9 "@recursive.9ac8de19a78ba799" { value: array<union<3>> }
 shape 10 main.ts#counters.@arrow.@env { i: struct<3> }
 shape 11 cell { value: str }
 shape 12 main.ts#run.@arrow@2.@env { out: struct<11> }
-shape 13 "@object.0" { name: str }
-shape 14 "@object.1" extends 13 { name: str }
+shape 13 "@object.0644ef9d006224f8" { name: str }
+shape 14 "@object.ccdbe84dd7491c54" extends 13 { name: str }
 union 0 = closure<(f64, str) -> str> | null
 union 1 = struct<7> | f64
 union 2 = struct<8> | f64

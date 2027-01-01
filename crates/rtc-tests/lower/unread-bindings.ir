@@ -1,6 +1,6 @@
 module "main.ts"
 file "main.ts"
-shape 0 "@object.0" { n: f64 }
+shape 0 "@object.1fba7a890fc50fb4" { n: f64 }
 shape 1 "@tuple.ptr" { 0: ptr }
 union 0 = ptr | null
 global 0 @main.ts#calls: f64

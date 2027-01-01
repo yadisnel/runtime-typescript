@@ -1,15 +1,15 @@
 module "main.ts"
 file "main.ts"
-shape 0 "@object.1" { n: f64, next: closure<() -> ptr> }
+shape 0 "@object.cc78de694a99a65e" { n: f64, next: closure<() -> ptr> }
 shape 1 main.ts#count.@arrow.@env { n: f64 }
-shape 2 "@object.2" { on: i1, label: str, other: closure<() -> ptr> }
+shape 2 "@object.ba34f43300b13ff7" { on: i1, label: str, other: closure<() -> ptr> }
 shape 3 main.ts#flip.@arrow.@env { on: i1 }
-shape 4 "@object.3" { n: f64, pong: closure<() -> ptr> }
+shape 4 "@object.90d2a6f29d3e8c1b" { n: f64, pong: closure<() -> ptr> }
 shape 5 main.ts#ping.@arrow.@env { n: f64 }
-shape 6 "@object.4" { text: str, ping: closure<() -> ptr> }
+shape 6 "@object.85a35163dbd8b02f" { text: str, ping: closure<() -> ptr> }
 shape 7 main.ts#pong.@arrow.@env { n: f64 }
-shape 8 "@object.0" { at: f64 }
-shape 9 "@object.5" { to: f64, again: closure<() -> ptr> }
+shape 8 "@object.e100816f4f023dba" { at: f64 }
+shape 9 "@object.b8011022ce1eeb8c" { to: f64, again: closure<() -> ptr> }
 shape 10 main.ts#Walker.step.@arrow.@env { to: f64, by: f64 }
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint

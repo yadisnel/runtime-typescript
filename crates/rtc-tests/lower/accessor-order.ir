@@ -411,8 +411,8 @@ block0:
 }
 module "rt:lang/object.ts"
 file "rt:lang/object.ts"
-shape 0 "@object.1" { "set z": closure<(f64) -> void>, "get z": closure<() -> f64>, y: f64, "get list": closure<() -> array<f64>> }
-shape 1 "@object.2" { z: f64, y: f64, list: array<f64> }
+shape 0 "@object.c912eb4010be7dc5" { "set z": closure<(f64) -> void>, "get z": closure<() -> f64>, y: f64, "get list": closure<() -> array<f64>> }
+shape 1 "@object.3702442afd2257ec" { z: f64, y: f64, list: array<f64> }
 union 0 = bigint | closure<(rawptr) -> void> | f64 | i1 | i64 | ptr | str | symbol | u64 | null | undefined
 union 1 = array<f64> | f64
 runtime rt_object_is_made(ptr) -> i8 nothrow
@@ -541,12 +541,12 @@ block0:
 module "main.ts"
 file "main.ts"
 shape 0 cell { value: f64, ready: i1 }
-shape 1 "@object.1" { "set z": closure<(f64) -> void>, "get z": closure<() -> f64>, y: f64, "get list": closure<() -> array<f64>> }
+shape 1 "@object.c912eb4010be7dc5" { "set z": closure<(f64) -> void>, "get z": closure<() -> f64>, y: f64, "get list": closure<() -> array<f64>> }
 shape 2 "main.ts#run.set z.@env" { reads: struct<0> }
 shape 3 "main.ts#run.get z.@env" { reads: struct<0> }
 shape 4 "main.ts#run.get list.@env" { reads: struct<0> }
-shape 5 "@object.2" { z: f64, y: f64, list: array<f64> }
-shape 6 "@object.3" { z: f64, y: f64 }
+shape 5 "@object.3702442afd2257ec" { z: f64, y: f64, list: array<f64> }
+shape 6 "@object.f54647ed11b2bae3" { z: f64, y: f64 }
 union 0 = str | undefined
 union 1 = array<f64> | f64
 union 2 = f64 | undefined

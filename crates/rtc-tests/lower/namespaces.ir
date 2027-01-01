@@ -22,7 +22,7 @@ module "main.ts"
 file "main.ts"
 shape 0 cell { value: str }
 shape 1 main.ts#order.@arrow.@env { log: struct<0> }
-shape 2 "@object.0" { a: array<f64> }
+shape 2 "@object.4660fb26fd29f0b2" { a: array<f64> }
 shape 3 "@tuple.undefined.f64" { 0: undefined, 1: f64 }
 shape 4 cell { value: f64 }
 shape 5 main.ts#shared.@arrow.@env { seen: struct<4>, last: struct<4> }

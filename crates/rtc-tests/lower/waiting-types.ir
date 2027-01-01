@@ -459,10 +459,10 @@ block0:
 module "main.ts"
 file "main.ts"
 shape 0 "@tuple.ptr.ptr" { 0: ptr, 1: ptr }
-shape 1 "@object.1" { text: str }
-shape 2 "@object.2" { other: f64 }
-shape 3 "@object.3" { value: f64 }
-shape 4 "@object.4" { value: str }
+shape 1 "@object.e50cac50a4d9b6c4" { text: str }
+shape 2 "@object.94fb40d1ea1bc3ac" { other: f64 }
+shape 3 "@object.675a0de376215307" { value: f64 }
+shape 4 "@object.73c64d83d228a190" { value: str }
 shape 5 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
 union 0 = str | undefined
 union 1 = f64 | undefined

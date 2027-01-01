@@ -458,20 +458,20 @@ block0:
 }
 module "main.ts"
 file "main.ts"
-shape 0 "@object.1" vtable 0 { name: str }
-shape 1 "@object.2" extends 0 vtable 1 { name: str }
+shape 0 "@object.2651f9e10a1eb64b" vtable 0 { name: str }
+shape 1 "@object.1269e470d3cfe6c9" extends 0 vtable 1 { name: str }
 shape 2 cell { value: f64 }
 shape 3 main.ts#counting.Counter.@class { at: struct<2> }
-shape 4 "@object.6" { Counter: closure<(f64) -> ptr> }
-shape 5 "@object.5" { "@class.93": ptr, step: f64 }
-shape 6 "@object.4" { kind: closure<(str) -> ptr> }
-shape 7 "@object.7" { kind: closure<(union<0>) -> ptr>, inner: ptr, bag: closure<(rest array<str>) -> ptr> }
-shape 8 "@object.8" { kind: closure<(union<0>) -> ptr> }
-shape 9 "@object.10" { kind: closure<(union<0>) -> ptr> }
+shape 4 "@object.9960fe568f43ddbf" { Counter: closure<(f64) -> ptr> }
+shape 5 "@object.66bf90b24d47e2b5" { "@class.93": ptr, step: f64 }
+shape 6 "@object.9cef50f1f7c02495" { kind: closure<(str) -> ptr> }
+shape 7 "@object.d93225e08df2084d" { kind: closure<(union<0>) -> ptr>, inner: ptr, bag: closure<(rest array<str>) -> ptr> }
+shape 8 "@object.2209e1137c487fe3" { kind: closure<(union<0>) -> ptr> }
+shape 9 "@object.45a38b1d3c317083" { kind: closure<(union<0>) -> ptr> }
 shape 10 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
-shape 11 "@object.3" { held: array<str> }
-shape 12 "@object.9" { shape: closure<(union<0>) -> ptr>, square: closure<(union<0>) -> ptr> }
-shape 13 "@object.11" { make: closure<(rest array<str>) -> ptr> }
+shape 11 "@object.8e22c66a14be95d3" { held: array<str> }
+shape 12 "@object.e33aeef22f6b98f2" { shape: closure<(union<0>) -> ptr>, square: closure<(union<0>) -> ptr> }
+shape 13 "@object.813d36b22dbcee1b" { make: closure<(rest array<str>) -> ptr> }
 union 0 = str | undefined
 union 1 = closure<(union<0>) -> ptr> | undefined
 vtable 0 { shown(struct<0>) -> str = @main.ts#Shape.shown }

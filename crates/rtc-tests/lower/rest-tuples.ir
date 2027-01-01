@@ -463,8 +463,8 @@ shape 3 "@tuple.f64.f64.f64" { 0: f64, 1: f64, 2: f64 }
 shape 4 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
 shape 5 "@tuple.f64.f64" { 0: f64, 1: f64 }
 shape 6 "@tuple.f64.ptr" { 0: f64, 1: ptr }
-shape 7 "@object.1" { kept: struct<6> }
-shape 8 "@object.2" { name: str }
+shape 7 "@object.7d96de55cb2be3c1" { kept: struct<6> }
+shape 8 "@object.abaf9be9c6909768" { name: str }
 shape 9 "@error.Error" vtable 0 { name: str, message: str, cause: union<0>, code: union<1>, "@trace": ptr }
 union 0 = ptr | undefined
 union 1 = str | undefined

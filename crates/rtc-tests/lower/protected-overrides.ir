@@ -1,9 +1,9 @@
 module "main.ts"
 file "main.ts"
-shape 0 "@object.1" vtable 0 {  }
-shape 1 "@object.0" extends 0 vtable 1 {  }
-shape 2 "@object.3" vtable 2 {  }
-shape 3 "@object.2" extends 2 vtable 3 {  }
+shape 0 "@object.0e891833a3f74908" vtable 0 {  }
+shape 1 "@object.6be4eee4fed102c4" extends 0 vtable 1 {  }
+shape 2 "@object.2eda861944bf273c" vtable 2 {  }
+shape 3 "@object.3accc1d080431f1a" extends 2 vtable 3 {  }
 vtable 0 { same(struct<0>) -> ptr = abstract, put(struct<0>, f64) -> void = @"main.ts#Base<number>.put" }
 vtable 1 extends 0 { same(struct<1>) -> ptr = abstract, put(struct<0>, f64) -> void = @"main.ts#Base<number>.put" }
 vtable 2 { same(struct<2>) -> ptr = abstract, put(struct<2>, str) -> void = @"main.ts#Base<string>.put" }

@@ -1,10 +1,10 @@
 module "main.ts"
 file "main.ts"
-shape 0 "@object.1" vtable 0 { legs: f64, log: str, #secret: f64, name: str }
-shape 1 "@object.0" extends 0 vtable 1 { legs: f64, log: str, #secret: f64, name: str, tricks: array<str>, owner: union<0> }
-shape 2 "@object.2" extends 1 vtable 2 { legs: f64, log: str, #secret: f64, name: str, tricks: array<str>, owner: union<0> }
-shape 3 "@object.4" { name: str, describe: closure<() -> str> }
-shape 4 "@object.3" { value: f64, up: closure<() -> f64> }
+shape 0 "@object.48ddd4878813de0d" vtable 0 { legs: f64, log: str, #secret: f64, name: str }
+shape 1 "@object.dd939cbd077da316" extends 0 vtable 1 { legs: f64, log: str, #secret: f64, name: str, tricks: array<str>, owner: union<0> }
+shape 2 "@object.1b76ad07492b89a6" extends 1 vtable 2 { legs: f64, log: str, #secret: f64, name: str, tricks: array<str>, owner: union<0> }
+shape 3 "@object.092839caea45721b" { name: str, describe: closure<() -> str> }
+shape 4 "@object.8b2336a3d94cbcfb" { value: f64, up: closure<() -> f64> }
 shape 5 main.ts#Counter.@constructor.@arrow.@env { this: struct<4> }
 shape 6 main.ts#Counter.adder.@arrow.@env { by: f64, this: struct<4> }
 shape 7 main.ts#Counter.adder.@arrow.@arrow.@env { by: f64, this: struct<4> }

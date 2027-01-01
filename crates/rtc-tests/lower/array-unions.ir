@@ -3,7 +3,7 @@ file "main.ts"
 shape 0 "@tuple.i1.str" { 0: i1, 1: str }
 shape 1 "@tuple.str.str" { 0: str, 1: str }
 shape 2 "@tuple.f64.str" { 0: f64, 1: str }
-shape 3 "@object.0" { length: f64 }
+shape 3 "@object.9dc4bad95498f050" { length: f64 }
 shape 4 "@tuple.f64.f64" { 0: f64, 1: f64 }
 shape 5 "@tuple.str" { 0: str }
 shape 6 "@tuple.f64" { 0: f64 }

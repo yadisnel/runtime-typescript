@@ -634,9 +634,9 @@ block0:
 module "main.ts"
 file "main.ts"
 shape 0 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
-shape 1 "@object.1" vtable 0 { #items: array<str> }
-shape 2 "@object.3" { read: closure<(union<2>) -> union<2>> }
-shape 3 "@object.2" extends 1 vtable 1 { #items: array<str> }
+shape 1 "@object.f630ffa984c341fb" vtable 0 { #items: array<str> }
+shape 2 "@object.f6b17a46ff519146" { read: closure<(union<2>) -> union<2>> }
+shape 3 "@object.eb6aefca64dd9778" extends 1 vtable 1 { #items: array<str> }
 union 0 = f64 | i1 | str | undefined
 union 1 = str | undefined
 union 2 = f64 | str

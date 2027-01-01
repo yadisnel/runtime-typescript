@@ -1,12 +1,12 @@
 module "main.ts"
 file "main.ts"
-shape 0 "@object.2" { left: f64, right: f64 }
-shape 1 "@object.3" { left: closure<(f64) -> f64>, right: closure<(f64) -> f64> }
-shape 2 "@object.4" { id: f64, label: str }
+shape 0 "@object.6701f847f63b9767" { left: f64, right: f64 }
+shape 1 "@object.ab7a33dd91c0d20f" { left: closure<(f64) -> f64>, right: closure<(f64) -> f64> }
+shape 2 "@object.6c6de31ab1e84502" { id: f64, label: str }
 shape 3 "@tuple.str.f64" { 0: str, 1: f64 }
-shape 4 "@object.1" { size: f64, name: str }
-shape 5 "@object.0" { size: f64 }
-shape 6 "@object.5" { 0: str, 1: str }
+shape 4 "@object.395a6c1cd51d1701" { size: f64, name: str }
+shape 5 "@object.c46d8be098970f39" { size: f64 }
+shape 6 "@object.254b5cb60432c59d" { 0: str, 1: str }
 union 0 = f64 | str
 global 0 @main.ts#key: str
 global 1 @main.ts#Named.@static.made: f64

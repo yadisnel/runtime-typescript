@@ -570,7 +570,7 @@ block0:
 }
 module "main.ts"
 file "main.ts"
-shape 0 "@object.1" { id: f64, paid: i1 }
+shape 0 "@object.126bb9c24381d2bd" { id: f64, paid: i1 }
 union 0 = str | undefined
 declare @"rt:lang/array.ts#filter<number, number>"(array<f64>, closure<(f64, f64, array<f64>) -> i1>) -> array<f64>
 declare @"rt:lang/array.ts#map<Order, number>"(array<ptr>, closure<(ptr, f64, array<ptr>) -> f64>) -> array<f64>

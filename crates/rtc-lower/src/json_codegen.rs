@@ -602,7 +602,7 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
     /// whose properties are all optional admits nearly all of them.
     fn json_of_shape(&mut self, value: Value, (ty, id): (&Type, ShapeId), out: &Out, span: Span) -> Lower<()> {
         let list = Type::array(Type::Ptr);
-        let name = format!("{}#@json.shape.{id}", self.cx.out.name);
+        let name = format!("{}#@json.shape.{}", self.cx.out.name, self.cx.shapes().key(id));
         if self.cx.made.insert(name.clone()) {
             let signature = Signature::new(vec![Type::Ptr, Type::Ptr, list], Type::Void);
             emit(self.cx, name.clone(), span, &signature, None, |f, params| {

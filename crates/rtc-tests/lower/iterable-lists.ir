@@ -4,9 +4,9 @@ shape 0 "@error.Error" vtable 0 { name: str, message: str, cause: union<1>, code
 shape 1 "@error.TypeError" extends 0 vtable 1 { name: str, message: str, cause: union<1>, code: union<0>, "@trace": ptr }
 shape 2 "@error.AggregateError" extends 0 vtable 2 { name: str, message: str, cause: union<1>, code: union<0>, "@trace": ptr, errors: array<ptr> }
 shape 3 "@iterable.ptr" { object: ptr, list: ptr, length: closure<(ptr) -> i64>, element: closure<(ptr, i64) -> ptr> }
-shape 4 "@object.3" { closed: f64, at: f64, end: f64 }
-shape 5 "@object.5" { done: i1, value: f64 }
-shape 6 "@object.6" { done: i1, value: undefined }
+shape 4 "@object.a85fccb3da85a654" { closed: f64, at: f64, end: f64 }
+shape 5 "@object.45a980c59a16dec9" { done: i1, value: f64 }
+shape 6 "@object.68176635b10041ad" { done: i1, value: undefined }
 union 0 = str | undefined
 union 1 = ptr | undefined
 union 2 = i1 | undefined
@@ -287,18 +287,18 @@ block0:
 module "main.ts"
 file "main.ts"
 shape 0 "@iterable.f64" { object: ptr, list: ptr, length: closure<(ptr) -> i64>, element: closure<(ptr, i64) -> f64> }
-shape 1 "@object.3" { closed: f64, at: f64, end: f64 }
-shape 2 "@object.5" { done: i1, value: f64 }
-shape 3 "@object.6" { done: i1, value: undefined }
+shape 1 "@object.a85fccb3da85a654" { closed: f64, at: f64, end: f64 }
+shape 2 "@object.45a980c59a16dec9" { done: i1, value: f64 }
+shape 3 "@object.68176635b10041ad" { done: i1, value: undefined }
 shape 4 "@iterable.str" { object: union<2>, list: ptr, length: closure<(ptr) -> i64>, element: closure<(ptr, i64) -> str> }
 shape 5 "@iterable.(f64|str)" { object: union<2>, list: ptr, length: closure<(ptr) -> i64>, element: closure<(ptr, i64) -> union<4>> }
 shape 6 "@iterable.@iterable.f64" { object: ptr, list: ptr, length: closure<(ptr) -> i64>, element: closure<(ptr, i64) -> struct<0>> }
 shape 7 "@tuple.f64.f64" { 0: f64, 1: f64 }
-shape 8 "@object.4" { keys: array<str>, values: array<f64> }
+shape 8 "@object.4df927260e60a8cb" { keys: array<str>, values: array<f64> }
 shape 9 "@tuple.str.f64" { 0: str, 1: f64 }
 shape 10 "@iterable.@tuple.str.f64" { object: ptr, list: ptr, length: closure<(ptr) -> i64>, element: closure<(ptr, i64) -> struct<9>> }
 shape 11 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
-shape 12 "@object.7" { items: struct<4> }
+shape 12 "@object.80fa3810d027f9ee" { items: struct<4> }
 shape 13 "@error.Error" vtable 0 { name: str, message: str, cause: union<0>, code: union<7>, "@trace": ptr }
 shape 14 "@error.TypeError" extends 13 vtable 1 { name: str, message: str, cause: union<0>, code: union<7>, "@trace": ptr }
 shape 15 "@error.AggregateError" extends 13 vtable 2 { name: str, message: str, cause: union<0>, code: union<7>, "@trace": ptr, errors: array<ptr> }

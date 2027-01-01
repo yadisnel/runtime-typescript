@@ -1,7 +1,7 @@
 module "main.ts"
 file "main.ts"
-shape 0 "@object.0" vtable 0 { side: f64 }
-shape 1 "@object.1" extends 0 vtable 1 { side: f64 }
+shape 0 "@object.bae6162af928afc4" vtable 0 { side: f64 }
+shape 1 "@object.d494eefe33d37eba" extends 0 vtable 1 { side: f64 }
 vtable 0 { area(struct<0>) -> f64 = @main.ts#Shape.area }
 vtable 1 extends 0 { area(struct<1>) -> f64 = @main.ts#Tall.area }
 runtime rt_property_type_fail(str) -> void safepoint

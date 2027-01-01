@@ -1,8 +1,8 @@
 module "main.ts"
 file "main.ts"
-shape 0 "@object.1" { next: union<0>, value: f64 }
-shape 1 "@object.0" extends 0 { next: union<0>, value: f64, name: str }
-shape 2 "@object.2" { item: str }
+shape 0 "@object.cc43062df339489a" { next: union<0>, value: f64 }
+shape 1 "@object.a6e09a99814c197a" extends 0 { next: union<0>, value: f64, name: str }
+shape 2 "@object.543f49325b5ae613" { item: str }
 union 0 = ptr | undefined
 union 1 = str | undefined
 runtime rt_property_type_fail(str) -> void safepoint

@@ -476,8 +476,8 @@ block0:
 }
 module "main.ts"
 file "main.ts"
-shape 0 "@object.1" { items: array<union<0>> }
-shape 1 "@object.2" { items: array<f64> }
+shape 0 "@object.de54047be419222a" { items: array<union<0>> }
+shape 1 "@object.b868525a4e1e2ee0" { items: array<f64> }
 shape 2 main.ts#run.@arrow.@env { some: ptr }
 shape 3 main.ts#run.@arrow@2.@env { wide: ptr }
 shape 4 main.ts#run.@arrow@3.@env { wide: ptr }

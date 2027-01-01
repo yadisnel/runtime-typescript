@@ -1,9 +1,9 @@
 module "main.ts"
 file "main.ts"
-shape 0 "@object.0" vtable 0 { note: union<0>, name: str }
-shape 1 "@object.1" extends 0 vtable 1 { note: union<0>, name: str, shout: closure<() -> str> }
-shape 2 "@object.2" { label: str }
-shape 3 "@object.3" { label: str, find: closure<(str) -> union<1>> }
+shape 0 "@object.6bf6d563531b7ecf" vtable 0 { note: union<0>, name: str }
+shape 1 "@object.97f2d411e8bd700a" extends 0 vtable 1 { note: union<0>, name: str, shout: closure<() -> str> }
+shape 2 "@object.09ca0f265651744e" { label: str }
+shape 3 "@object.30dd6023adbe09cf" { label: str, find: closure<(str) -> union<1>> }
 shape 4 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
 shape 5 main.ts#Derived.@constructor.@arrow.@env { this: struct<1> }
 union 0 = str | undefined

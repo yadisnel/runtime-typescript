@@ -1,9 +1,9 @@
 module "main.ts"
 file "main.ts"
-shape 0 "@object.2" { x: f64 }
+shape 0 "@object.3d08e2be5a8cde4e" { x: f64 }
 shape 1 "@tuple.f64.f64" { 0: f64, 1: f64 }
-shape 2 "@object.0" { first: str, deep: ptr }
-shape 3 "@object.1" { size: f64, note: null }
+shape 2 "@object.c6f146ae84b52317" { first: str, deep: ptr }
+shape 3 "@object.80b89ebb6edcefe0" { size: f64, note: null }
 constant 0 { struct<1>(f64 1.0, f64 2.0) }
 constant 1 { struct<2>(str "a", object 1), struct<3>(f64 2.0, null) }
 global 0 @main.ts#TABLE: struct<1>

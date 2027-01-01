@@ -450,11 +450,11 @@ block0:
 module "rt:lang/object.ts"
 file "rt:lang/object.ts"
 shape 0 "@error.Error" vtable 0 { name: str, message: str, cause: union<0>, code: union<1>, "@trace": ptr }
-shape 1 "@object.1" { name: union<1>, size?: f64 }
-shape 2 "@object.2" { size: f64 }
-shape 3 "@object.3" { options: ptr }
-shape 4 "@object.4" { name: str }
-shape 5 "@object.5" { value: undefined, done: i1 }
+shape 1 "@object.cf9df6bc23b9900a" { name: union<1>, size?: f64 }
+shape 2 "@object.90252c36b37ff909" { size: f64 }
+shape 3 "@object.77f0ce9e002392ed" { options: ptr }
+shape 4 "@object.abaf9be9c6909768" { name: str }
+shape 5 "@object.64b292600a85f8b3" { value: undefined, done: i1 }
 union 0 = ptr | undefined
 union 1 = str | undefined
 union 2 = bigint | closure<(rawptr) -> void> | f64 | i1 | i64 | ptr | str | symbol | u64 | null | undefined
@@ -565,10 +565,10 @@ block0:
 module "main.ts"
 file "main.ts"
 shape 0 "@error.Error" vtable 0 { name: str, message: str, cause: union<1>, code: union<0>, "@trace": ptr }
-shape 1 "@object.1" { name: union<0>, size?: f64 }
-shape 2 "@object.4" { name: str }
-shape 3 "@object.2" { size: f64 }
-shape 4 "@object.3" { options: ptr }
+shape 1 "@object.cf9df6bc23b9900a" { name: union<0>, size?: f64 }
+shape 2 "@object.abaf9be9c6909768" { name: str }
+shape 3 "@object.90252c36b37ff909" { size: f64 }
+shape 4 "@object.77f0ce9e002392ed" { options: ptr }
 union 0 = str | undefined
 union 1 = ptr | undefined
 union 2 = f64 | undefined

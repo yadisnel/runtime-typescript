@@ -537,11 +537,11 @@ block0:
 }
 module "main.ts"
 file "main.ts"
-shape 0 "@object.1" { held: union<1>, length: f64 }
-shape 1 "@object.3" { length: f64 }
-shape 2 "@object.4" { length: f64, label: union<2> }
+shape 0 "@object.220d64bc45af7b8f" { held: union<1>, length: f64 }
+shape 1 "@object.9dc4bad95498f050" { length: f64 }
+shape 2 "@object.04b2cf9f4a6f278b" { length: f64, label: union<2> }
 shape 3 "@tuple.f64.str" { 0: f64, 1: str }
-shape 4 "@object.2" { a: f64 }
+shape 4 "@object.dd97720f7adfa30d" { a: f64 }
 shape 5 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
 union 0 = ptr | str
 union 1 = closure<(rawptr) -> void> | ptr

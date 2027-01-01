@@ -425,7 +425,7 @@ block0:
 }
 module "main.ts"
 file "main.ts"
-shape 0 "@object.1" { name: str, shown: closure<(str, f64) -> str> }
+shape 0 "@object.2847a8f74c5ad50f" { name: str, shown: closure<(str, f64) -> str> }
 shape 1 "@error.Error" vtable 0 { name: str, message: str, cause: union<0>, code: union<1>, "@trace": ptr }
 union 0 = ptr | undefined
 union 1 = str | undefined

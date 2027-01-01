@@ -1,6 +1,6 @@
 module "main.ts"
 file "main.ts"
-shape 0 "@object.0" { n: f64 }
+shape 0 "@object.4885a125a976ddd0" { n: f64 }
 shape 1 bound { 0: closure<(rest array<ptr>) -> void>, 1: array<ptr> }
 global 0 @main.ts#kept: array<ptr>
 runtime rt_property_type_fail(str) -> void safepoint

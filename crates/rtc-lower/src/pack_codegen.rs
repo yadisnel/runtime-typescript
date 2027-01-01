@@ -250,7 +250,7 @@ impl FunctionCx<'_, '_> {
 
     /// Tells the parts of an object of the shape `id` with the function of the shape, which every type that admits it calls.
     fn pack_of_shape(&mut self, value: Value, (ty, id): (&Type, ShapeId), sink: Sink<'_>, span: Span) -> Lower<()> {
-        let name = format!("{}#@pack.shape.{id}", self.cx.out.name);
+        let name = format!("{}#@pack.shape.{}", self.cx.out.name, self.cx.shapes().key(id));
         if self.cx.made.insert(name.clone()) {
             let signature = Signature::new(vec![Type::Ptr, self.ty(sink.tell)], Type::Void);
             emit(self.cx, name.clone(), span, &signature, None, |f, params| {

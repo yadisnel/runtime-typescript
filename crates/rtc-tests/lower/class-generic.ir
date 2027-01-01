@@ -1,19 +1,19 @@
 module "main.ts"
 file "main.ts"
-shape 0 "@object.5" { #items: array<f64>, #at: f64 }
-shape 1 "@object.9" { next: union<1>, value: str }
-shape 2 "@object.4" { value: f64 }
-shape 3 "@object.10" { value: ptr }
-shape 4 "@object.11" { value: str }
-shape 5 "@object.13" { s: str, size: f64 }
-shape 6 "@object.6" { first: str, second: f64 }
-shape 7 "@object.8" { first: i1, second: i1 }
-shape 8 "@object.7" extends 7 { first: i1, second: i1 }
-shape 9 "@object.12" { first: f64, second: str }
-shape 10 "@object.1" vtable 0 {  }
-shape 11 "@object.0" extends 10 vtable 1 {  }
-shape 12 "@object.3" vtable 2 {  }
-shape 13 "@object.2" extends 12 vtable 3 {  }
+shape 0 "@object.1db16f897226c026" { #items: array<f64>, #at: f64 }
+shape 1 "@object.fc4a47f9c5f33947" { next: union<1>, value: str }
+shape 2 "@object.4cd86588096c39a2" { value: f64 }
+shape 3 "@object.d3fdb6f448d927c2" { value: ptr }
+shape 4 "@object.8816c0fae3f5febd" { value: str }
+shape 5 "@object.b03b0baadd50805f" { s: str, size: f64 }
+shape 6 "@object.2106c6b9d9ecb2ea" { first: str, second: f64 }
+shape 7 "@object.222d8d8c41de2497" { first: i1, second: i1 }
+shape 8 "@object.fce6d5af5ee5df9d" extends 7 { first: i1, second: i1 }
+shape 9 "@object.e8d8e3ac09a56080" { first: f64, second: str }
+shape 10 "@object.61a0daf75de48496" vtable 0 {  }
+shape 11 "@object.a0339876e29e8d5d" extends 10 vtable 1 {  }
+shape 12 "@object.85367a9d514cbbee" vtable 2 {  }
+shape 13 "@object.a43b6b64abcb252a" extends 12 vtable 3 {  }
 union 0 = f64 | undefined
 union 1 = ptr | null
 union 2 = closure<(rawptr) -> void> | ptr

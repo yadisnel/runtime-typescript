@@ -411,10 +411,10 @@ block0:
 }
 module "main.ts"
 file "main.ts"
-shape 0 "@object.2" vtable 0 { cents: f64 }
-shape 1 "@object.1" extends 0 vtable 1 { cents: f64 }
-shape 2 "@object.4" vtable 2 { #name: union<0> }
-shape 3 "@object.3" extends 2 vtable 3 { #name: union<0> }
+shape 0 "@object.cb8cf99e2a00683a" vtable 0 { cents: f64 }
+shape 1 "@object.1649606093120674" extends 0 vtable 1 { cents: f64 }
+shape 2 "@object.ee17965201205f54" vtable 2 { #name: union<0> }
+shape 3 "@object.400efada414aa6a6" extends 2 vtable 3 { #name: union<0> }
 shape 4 main.ts#Checked.later.@arrow.@env { value: f64, this: struct<1> }
 union 0 = str | undefined
 union 1 = bigint | closure<(rawptr) -> void> | f64 | i1 | i64 | ptr | str | symbol | u64 | null | undefined

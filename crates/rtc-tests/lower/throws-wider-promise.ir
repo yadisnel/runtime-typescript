@@ -522,10 +522,10 @@ block0:
 }
 module "main.ts"
 file "main.ts"
-shape 0 "@object.4" { source: ptr }
-shape 1 "@object.1" {  }
-shape 2 "@object.2" { extra: f64 }
-shape 3 "@object.3" { n: f64 }
+shape 0 "@object.0ae32a8a70f5c159" { source: ptr }
+shape 1 "@object.0366acca2877b9df" {  }
+shape 2 "@object.740e1269826cc913" { extra: f64 }
+shape 3 "@object.1fba7a890fc50fb4" { n: f64 }
 declare @"rt:lang/promise.ts#resolve<Box, Box>"(ptr) -> promise<ptr>
 runtime rt_property_type_fail(str) -> void safepoint
 runtime rt_cast_fail(str) -> void safepoint

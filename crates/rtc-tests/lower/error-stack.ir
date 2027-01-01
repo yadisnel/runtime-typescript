@@ -3,7 +3,7 @@ file "rt:errors.ts"
 shape 0 "@error.Error" vtable 0 { name: str, message: str, cause: union<1>, code: union<0>, "@trace": ptr }
 shape 1 "@error.TypeError" extends 0 vtable 1 { name: str, message: str, cause: union<1>, code: union<0>, "@trace": ptr }
 shape 2 "@error.RangeError" extends 0 vtable 2 { name: str, message: str, cause: union<1>, code: union<0>, "@trace": ptr }
-shape 3 "@object.3" extends 0 vtable 3 { name: str, message: str, cause: union<1>, code: union<0>, "@trace": ptr, key: str }
+shape 3 "@object.3f3468d6b370b83f" extends 0 vtable 3 { name: str, message: str, cause: union<1>, code: union<0>, "@trace": ptr, key: str }
 union 0 = str | undefined
 union 1 = ptr | undefined
 vtable 0 { "@get.stack"(struct<0>) -> str = @"rt:errors.ts#Error.@get.stack", toString(struct<0>) -> str = @"rt:errors.ts#Error.toString" }
@@ -218,7 +218,7 @@ file "main.ts"
 shape 0 "@error.Error" vtable 0 { name: str, message: str, cause: union<1>, code: union<0>, "@trace": ptr }
 shape 1 "@error.TypeError" extends 0 vtable 1 { name: str, message: str, cause: union<1>, code: union<0>, "@trace": ptr }
 shape 2 "@error.RangeError" extends 0 vtable 2 { name: str, message: str, cause: union<1>, code: union<0>, "@trace": ptr }
-shape 3 "@object.3" extends 0 vtable 3 { name: str, message: str, cause: union<1>, code: union<0>, "@trace": ptr, key: str }
+shape 3 "@object.3f3468d6b370b83f" extends 0 vtable 3 { name: str, message: str, cause: union<1>, code: union<0>, "@trace": ptr, key: str }
 union 0 = str | undefined
 union 1 = ptr | undefined
 vtable 0 { "@get.stack"(struct<0>) -> str = @"rt:errors.ts#Error.@get.stack", toString(struct<0>) -> str = @"rt:errors.ts#Error.toString" }

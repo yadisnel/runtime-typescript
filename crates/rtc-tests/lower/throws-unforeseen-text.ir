@@ -1,9 +1,9 @@
 module "main.ts"
 file "main.ts"
-shape 0 "@object.0" { d: ptr }
-shape 1 "@object.1" { x: str }
-shape 2 "@object.2" { x: ptr }
-shape 3 "@object.3" { deep: str }
+shape 0 "@object.a6e26b337d2dee16" { d: ptr }
+shape 1 "@object.483ba8f2329fa90d" { x: str }
+shape 2 "@object.7dd8b830d82652b2" { x: ptr }
+shape 3 "@object.ce57b99f9cdcae39" { deep: str }
 runtime rt_property_type_fail(str) -> void safepoint
 
 fn @main.ts#run() -> str span(main.ts:4:8) {

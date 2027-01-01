@@ -645,7 +645,7 @@ block0:
 }
 module "main.ts"
 file "main.ts"
-shape 0 "@object.1" { text: str }
+shape 0 "@object.e50cac50a4d9b6c4" { text: str }
 shape 1 "@error.Error" vtable 0 { name: str, message: str, cause: union<3>, code: union<1>, "@trace": ptr }
 shape 2 cell { value: str }
 shape 3 main.ts#read.@arrow.@env { views: array<str>, shared: struct<2> }

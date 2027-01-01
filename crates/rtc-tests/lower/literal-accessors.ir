@@ -411,8 +411,8 @@ block0:
 }
 module "rt:lang/object.ts"
 file "rt:lang/object.ts"
-shape 0 "@object.8" { 1: str, "get last": closure<() -> str>, first: str }
-shape 1 "@object.2" { "get value": closure<() -> str>, "set value": closure<(str) -> void>, "get calls": closure<() -> f64> }
+shape 0 "@object.a269bbe0173d2345" { 1: str, "get last": closure<() -> str>, first: str }
+shape 1 "@object.aabbdcf185a6c4c4" { "get value": closure<() -> str>, "set value": closure<(str) -> void>, "get calls": closure<() -> f64> }
 union 0 = bigint | closure<(rawptr) -> void> | f64 | i1 | i64 | ptr | str | symbol | u64 | null | undefined
 runtime rt_object_is_made(ptr) -> i8 nothrow
 runtime rt_property_type_fail(str) -> void safepoint
@@ -532,23 +532,23 @@ block0:
 }
 module "main.ts"
 file "main.ts"
-shape 0 "@object.1" { side: f64 }
-shape 1 "@object.3" { "get area": closure<() -> f64> }
-shape 2 "@object.4" { area: f64 }
-shape 3 "@object.5" { area: f64, extra: f64 }
-shape 4 "@object.6" { "get value": closure<() -> f64>, "set value": closure<(f64) -> void> }
-shape 5 "@object.7" { value: f64 }
+shape 0 "@object.7c67b3fd83f92ad5" { side: f64 }
+shape 1 "@object.fce423ef52e6dd57" { "get area": closure<() -> f64> }
+shape 2 "@object.6057c4af8364c345" { area: f64 }
+shape 3 "@object.f7f8eb6d1f0e63e7" { area: f64, extra: f64 }
+shape 4 "@object.e81bb780bf6bc7c7" { "get value": closure<() -> f64>, "set value": closure<(f64) -> void> }
+shape 5 "@object.675a0de376215307" { value: f64 }
 shape 6 cell { value: str, ready: i1 }
 shape 7 cell { value: f64, ready: i1 }
-shape 8 "@object.2" { "get value": closure<() -> str>, "set value": closure<(str) -> void>, "get calls": closure<() -> f64> }
+shape 8 "@object.aabbdcf185a6c4c4" { "get value": closure<() -> str>, "set value": closure<(str) -> void>, "get calls": closure<() -> f64> }
 shape 9 "main.ts#counter.get value.@env" { calls: struct<7>, kept: struct<6> }
 shape 10 "main.ts#counter.set value.@env" { kept: struct<6> }
 shape 11 "main.ts#counter.get calls.@env" { calls: struct<7> }
 shape 12 "main.ts#run.get area.@env" { side: struct<7> }
-shape 13 "@object.9" { extra: f64 }
+shape 13 "@object.db3e5fb578d2dd34" { extra: f64 }
 shape 14 "main.ts#run.get value.@env" { kept: struct<7> }
 shape 15 "main.ts#run.set value.@env" { kept: struct<7> }
-shape 16 "@object.8" { 1: str, "get last": closure<() -> str>, first: str }
+shape 16 "@object.a269bbe0173d2345" { 1: str, "get last": closure<() -> str>, first: str }
 union 0 = str | undefined
 declare @"rt:lang/array.ts#join<string>"(array<str>, union<0>) -> str
 declare @"rt:lang/object.ts#keys<{ 1: string; first: string; readonly last: string; }>"(ptr) -> array<str>

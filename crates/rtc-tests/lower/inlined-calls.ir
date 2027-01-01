@@ -600,7 +600,7 @@ module "main.ts"
 file "main.ts"
 shape 0 "@error.Error" vtable 0 { name: str, message: str, cause: union<0>, code: union<1>, "@trace": ptr }
 shape 1 main.ts#held.@arrow.@env { point: ptr }
-shape 2 "@object.1" { x: f64, y: f64 }
+shape 2 "@object.a70e7a5064b9756e" { x: f64, y: f64 }
 shape 3 cell { value: f64 }
 shape 4 main.ts#run.@arrow.@env { total: struct<3> }
 shape 5 "@adapter.@env" { function: closure<(rawptr) -> void>, properties: ptr }
