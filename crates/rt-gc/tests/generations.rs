@@ -183,3 +183,20 @@ fn heap_objects_between_arena_blocks_are_stored() {
     assert!(cfg!(miri) || Heap::stats().minor_collections > 0);
     drop(arena);
 }
+
+/// A minor collection keeps the few parts that are under way, and each one stays as an old object until a major one.
+#[test]
+fn a_stream_of_parts_takes_little_more_than_the_bytes_between_two_collections() {
+    const PART: usize = 64 << 10;
+    const UNDER_WAY: usize = 4;
+    let params = GcParams::default();
+    let _core = Core::start(128 << 20, params);
+    let mut parts: Vec<_> = (0..UNDER_WAY).map(|_| Heap::root(Heap::alloc(kind::STRING, PART + 32))).collect();
+    let mut most = 0;
+    for at in 0..8 * 1024 {
+        parts[at % UNDER_WAY] = Heap::root(Heap::alloc(kind::STRING, PART + 32));
+        most = most.max(Heap::stats().reserved_bytes);
+    }
+    let allowed = params.min_threshold * 9 / 8 + (2 << 20);
+    assert!(most <= allowed, "{most} bytes, and {allowed} are enough");
+}

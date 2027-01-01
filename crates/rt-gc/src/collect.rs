@@ -67,7 +67,7 @@ impl Collector {
     /// The collection the heap needs next: with generations, a minor one until the live bytes reach what the last
     /// major one allowed.
     pub(crate) fn next_kind(&self, cell: &HeapCell) -> CollectKind {
-        let grown = self.stats.live_bytes >= self.major_at.max(cell.params.min_threshold);
+        let grown = self.stats.live_bytes >= self.major_at.max(cell.params.old_growth(0));
         if cell.params.generational && !grown { CollectKind::Minor } else { CollectKind::Major }
     }
 
@@ -202,7 +202,7 @@ impl Collector {
             self.stats.major_collections += 1;
             self.stats.live_bytes = self.marker.bytes;
             self.major_live = self.stats.live_bytes;
-            self.major_at = self.stats.live_bytes + params.growth_of(self.stats.live_bytes).max(params.min_threshold);
+            self.major_at = self.stats.live_bytes + params.old_growth(self.stats.live_bytes);
         }
         let growth = if params.generational { 0 } else { params.growth_of(self.stats.live_bytes) };
         cell.threshold.set(params.threshold(growth));

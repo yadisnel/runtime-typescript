@@ -6,6 +6,7 @@
 | Small object limit | 8 KiB | fixed |
 | Heap growth factor | 1.0 | `gc.heap_growth` |
 | Minimum collection threshold | 8 MiB | `gc.min_threshold` |
+| Bytes that minor collections may keep before a major one, at least | an eighth of the minimum threshold | fixed |
 | Incremental slice | 1 ms | `gc.slice` |
 | Slice of a major collection while the program allocates | two incremental slices for each MiB | fixed |
 | Card size | 64 bytes | fixed |

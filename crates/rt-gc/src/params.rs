@@ -85,6 +85,13 @@ impl GcParams {
         if self.stress { 0 } else { growth.max(self.min_threshold) }
     }
 
+    /// The bytes that the minor collections may keep between two major ones over the `live` bytes of the last. They are
+    /// beside those that the program allocates before the next collection, and to mark a small heap whole takes about as
+    /// long as a minor collection, so it has an eighth of them.
+    pub(crate) fn old_growth(&self, live: usize) -> usize {
+        self.growth_of(live).max(self.min_threshold / 8)
+    }
+
     /// The bytes a heap of `live` bytes may grow between two major collections.
     pub(crate) fn growth_of(&self, live: usize) -> usize {
         (live / 100).saturating_mul(self.heap_growth_percent as usize)
