@@ -71,6 +71,8 @@ function metaOf(attributes: readonly [name: string, value: AttributeValue][]): E
     content.raw(">");
     const key = attributes.find(([name, value]) =>
       KEYS.includes(name) && value !== null && value !== undefined);
-    to.page.keep(key === undefined ? "" : `${key[0]}=${String(key[1])}`, content);
+    // Two for the light and the dark scheme have the same name.
+    const media = attributes.find(([name]) => name === "media")?.[1] ?? "";
+    to.page.keep(key === undefined ? "" : `${key[0]}=${String(key[1])} ${String(media)}`, content);
   });
 }

@@ -211,7 +211,7 @@ The title of the document. When several components give one, the last one render
 function Meta(props: JSX.MetaHTMLAttributes): JSX.Element;
 ```
 
-A `meta` element of the head. A later one with the same `name`, `property` or `charset` replaces the earlier one.
+A `meta` element of the head. A later one with the same `name`, `property` or `charset`, and the same `media`, replaces the earlier one.
 
 ### `Form`
 
