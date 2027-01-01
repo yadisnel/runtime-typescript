@@ -68,6 +68,8 @@ fn response(status: u16, opened: &Opened) -> Response {
         pair("content-security-policy", "default-src 'none'"),
         pair("ETag", &opened.tag),
         pair("last-modified", DATE),
+        pair("Cache-Control", "public, max-age=31536000, immutable"),
+        pair("expires", DATE),
         pair("x-a", "1"),
     ];
     Response { status, headers, body: Vec::new() }
@@ -132,7 +134,11 @@ fn a_request_that_gets_no_byte_has_no_header_of_them() {
         assert!(select(&mut answer, Some(&opened), ("GET", &headers)).is_none(), "{headers:?}");
         assert_eq!((answer.status, header(&answer, "content-type")), (status, kind), "{headers:?}");
         assert_eq!(answer.body.is_empty(), status == 304);
-        assert_eq!((header(&answer, "etag"), header(&answer, "x-a")), (Some(TAG), Some("1")));
+        assert_eq!(header(&answer, "x-a"), Some("1"));
+        // A cache may keep that the client has the file, and not a problem.
+        for name in ["etag", "last-modified", "cache-control", "expires"] {
+            assert_eq!(header(&answer, name).is_some(), status == 304, "{name} of {status}");
+        }
         assert_eq!(header(&answer, "content-security-policy"), Some("default-src 'none'"));
         assert_eq!(header(&answer, "content-range"), (status == 416).then_some("bytes */10"));
     }

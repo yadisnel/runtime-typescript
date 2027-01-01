@@ -20,6 +20,8 @@ const MARK: &str = ":body";
 const OK: u16 = 200;
 const NOT_MODIFIED: u16 = 304;
 const INTERNAL_SERVER_ERROR: u16 = 500;
+/// The headers that speak of the bytes of the file, besides those of `Content-*`.
+const OF_THE_FILE: [&str; 4] = ["cache-control", "etag", "expires", "last-modified"];
 /// `EISDIR` and `EINVAL`.
 const IS_A_FOLDER: i32 = 21;
 const INVALID: i32 = 22;
@@ -143,11 +145,14 @@ pub fn select(
 
 /// Leaves in `response` what is not of its body, and puts a problem in its place unless the client has the file already.
 fn without_body(response: &mut Response) {
+    let is_problem = response.status != NOT_MODIFIED;
     response.headers.retain(|(name, _)| {
         let name = name.to_ascii_lowercase();
-        !name.starts_with("content-") || name.starts_with("content-security-policy")
+        let is_of_body = name.starts_with("content-") && !name.starts_with("content-security-policy");
+        // A cache would keep the problem for as long as the file.
+        !(is_of_body || is_problem && OF_THE_FILE.contains(&&*name))
     });
-    if response.status != NOT_MODIFIED {
+    if is_problem {
         let Response { headers, body, .. } = Response::problem(response.status);
         response.headers.extend(headers);
         response.body = body;
