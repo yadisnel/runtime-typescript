@@ -41,6 +41,8 @@ function logOf(text: string): Uint8Array<ArrayBuffer> {
 export class Engine {
   readonly made: Description[] = [];
   readonly removed: string[] = [];
+  /** How the next containers of `build.sh` end. */
+  buildCode = 0;
   /** How the next containers of `test.sh` end. */
   testCode = 0;
   /** What the server of GitHub answers for its keys. */
@@ -108,6 +110,7 @@ export class Engine {
     if (script === "test") {
       container.code = this.testCode;
     } else if (script === "build") {
+      container.code = this.buildCode;
       const names = ["ir.tar.zst", "doc.json", "llms.txt", "llms-full.txt"];
       container.output = new Map(
         names.map((name) => [name, Bytes.from(`${name} of ${given.toText()}`)]),

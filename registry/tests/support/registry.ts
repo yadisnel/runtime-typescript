@@ -53,6 +53,7 @@ function environment(): HashMap<string, string> {
     ["APP_SIGNING_KEY", base64.encode(Bytes.concat([KEY.secretKey, KEY.publicKey]))],
     ["APP_SECRET", random.token()],
     ["APP_STORAGE_FOLDER", `.rt/test-objects/${random.uuid()}`],
+    ["APP_BUILDER_TOOLCHAIN", "1.0.0"],
     ["APP_BUILDER_X64_URL", "http://engine.test"],
     ["APP_BUILDER_ARM64_URL", "http://engine.test"],
   ]);

@@ -46,7 +46,7 @@ interface Settings {
     network: string;
     /** Where the registry is in that network. */
     registry: string;
-    /** The version of `rt` that the image has. */
+    /** The version of `rt` that the image has, which each build checks. */
     toolchain: string;
     x64: Engine;
     arm64: Engine;
@@ -77,7 +77,6 @@ defineConfig<Settings>({
     image: { default: "rt-registry-builder" },
     network: { default: "rt-registry" },
     registry: { default: "http://registry:3000" },
-    toolchain: { default: "1.0.0" },
     x64: { url: { default: "" }, key: { secret: true } },
     arm64: { url: { default: "" }, key: { secret: true } },
     slots: { default: 2 },

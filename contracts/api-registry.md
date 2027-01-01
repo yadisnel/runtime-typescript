@@ -117,6 +117,8 @@ GET /api/v1/packages/{scope}/{name}/{version}/ir/{target}?toolchain=<v>
 ```
 
 The cached IR of the reference build for a toolchain version, with its hash.
+The version is that of the `rt` which built it: while the image of the builds has another one than the settings say, nothing
+is built and the versions wait.
 
 `target` is `linux-x64` or `linux-arm64`; any other one, and a version without a build that passed, is a 404. The hash is in the header
 `Repr-Digest` (RFC 9530): `sha-256=:<base64>:`. The answer is `Cache-Control: immutable`.

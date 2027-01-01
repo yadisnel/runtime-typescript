@@ -1,11 +1,19 @@
 #!/bin/sh
-# The reference build of PACKAGE at VERSION: /work/out/ir.tar.zst with the IR that the cache of `rt` keeps for it, and its
-# documentation. The tests are in test.sh, so that no code of the package runs before the files of this one are taken.
+# The reference build of PACKAGE at VERSION with rt TOOLCHAIN: /work/out/ir.tar.zst with the IR that the cache of `rt`
+# keeps for it, and its documentation. The tests are in test.sh, so that no code of the package runs before the files of
+# this one are taken.
 # shellcheck source=registry/builder/common.sh
 . /opt/registry/common.sh
 
 # 128 MiB. The registry holds the file in memory while it stores it.
 MOST=134217728
+
+# Who asks for the IR says the version of its `rt`, so that of another one helps nobody.
+has=$(rt version | cut -d" " -f2)
+if [ "$has" != "$TOOLCHAIN" ]; then
+  echo "this image has rt $has, and the registry says $TOOLCHAIN in APP_BUILDER_TOOLCHAIN" >&2
+  exit 78
+fi
 
 open_package > /dev/null
 

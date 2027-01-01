@@ -33,7 +33,7 @@ packages of your own organization.
 | `APP_BUILDER_IMAGE` | The image of `builder/`, with its digest |
 | `APP_BUILDER_NETWORK` | The Docker network of the containers |
 | `APP_BUILDER_REGISTRY` | The address of the registry in that network |
-| `APP_BUILDER_TOOLCHAIN` | The version of `rt` in the image. The IR is kept by this version |
+| `APP_BUILDER_TOOLCHAIN` | The version of `rt` in the image, as `rt version` says it. The IR is kept by this version, and nothing is built when the image has another one. The registry does not start without it |
 | `APP_BUILDER_X64_URL`, `APP_BUILDER_ARM64_URL` | The API of each engine. An empty one is not built |
 | `APP_BUILDER_X64_CA`, `APP_BUILDER_X64_CERT`, `APP_BUILDER_X64_KEY` | The TLS certificates for that engine, in PEM. The same three exist for `ARM64`. The key is secret |
 | `APP_BUILDER_SLOTS` | How many containers run at once in each engine |

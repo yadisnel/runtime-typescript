@@ -95,6 +95,7 @@ pair() {
   echo "APP_SECRET=$(openssl rand -hex 32)"
   echo "APP_STORAGE_FOLDER=/tmp/objects"
   echo "APP_BUILDER_IMAGE=$builder"
+  echo "APP_BUILDER_TOOLCHAIN=$version"
   echo "APP_BUILDER_NETWORK=$run-inside"
   echo "APP_BUILDER_REGISTRY=http://registry:3000"
   echo "APP_BUILDER_${engine}_URL=http://$run-engine:2375"

@@ -55,7 +55,13 @@ const TEXT = "text/plain; charset=utf-8";
 /** What `test.sh` ends with for a package without tests. */
 const NO_TESTS = 66;
 
-/** Takes the oldest build that waits. One whose worker has said nothing for ten minutes waits again, three times. */
+/** What `build.sh` ends with when the image has another `rt` than the one of the settings. */
+const OTHER_TOOLCHAIN = 78;
+
+/**
+ * Takes the oldest build that waits, for the `rt` that the image has now. One whose worker has said nothing for ten
+ * minutes waits again, three times.
+ */
 async function claimed(targets: readonly Target[]): Promise<BuildRow | null> {
   await sql`
     update builds set state = 'failed', finished_at = now(),
@@ -63,7 +69,8 @@ async function claimed(targets: readonly Target[]): Promise<BuildRow | null> {
     where state = 'running' and attempts >= 3 and claimed_at < now() - interval '10 minutes'
   `.exec();
   const row = await sql<BuildRow>`
-    update builds b set state = 'running', attempts = attempts + 1, claimed_at = now()
+    update builds b set state = 'running', attempts = attempts + 1, claimed_at = now(),
+      toolchain = ${settings().builder.toolchain}
     from versions v join packages p on p.id = v.package
     where v.id = b.version and b.id = (
       select id from builds
@@ -103,14 +110,23 @@ function testsOf(code: number | null): Tests {
 
 /** Builds a version. The tests, which are code of the package, go in another container after everything else. */
 async function built(row: BuildRow): Promise<Built> {
-  const { scope, name, version, checksum, target } = row;
+  const { scope, name, version, checksum, target, toolchain } = row;
   const files = new Map([[ARCHIVE, await archiveOf(checksum)]]);
   const environment: [string, string][] = [
     ["REGISTRY", settings().builder.registry],
     ["PACKAGE", fullName(scope, name)],
     ["VERSION", version],
+    ["TOOLCHAIN", toolchain],
   ];
   const build = await run(target, { script: "build", files, environment, time: BUILD_TIME });
+  if (build.code === OTHER_TOOLCHAIN) {
+    // It is no fault of the package: the build goes back to the queue until the settings are right.
+    await sql`
+      update builds set state = 'queued', attempts = attempts - 1, claimed_at = null
+      where id = ${row.id} and state = 'running' and attempts = ${row.attempts}
+    `.exec();
+    throw new Error(build.log.trim());
+  }
   const ir = build.files.get(IR);
   if (build.code !== 0 || ir === undefined) {
     const why = build.code === null ? "\nthe build did not end in time" : "";

@@ -72,6 +72,7 @@ test("each version is built for each architecture, and its IR is downloaded", as
       "REGISTRY=http://registry:3000",
       "PACKAGE=@acme/dates",
       "VERSION=1.0.0",
+      "TOOLCHAIN=1.0.0",
     ]);
     expect(registry.engine.removed.length).toBe(5);
   });
@@ -89,6 +90,23 @@ test("a version whose tests fail has no IR, and one without tests has it", async
     expect((await registry.ask("GET", `${IR}/linux-arm64?toolchain=1.0.0`)).status).toBe(200);
     const [row] = await sql<{ log: string }>`select log from builds order by id limit 1`;
     expect(row?.log).toBe("build ended\n\ntest ended\n");
+  });
+});
+
+test("a build waits while the image has another rt", async () => {
+  await withRegistry(async (registry) => {
+    await published(registry);
+    registry.engine.buildCode = 78;
+    await expect(next(BOTH)).rejects.toThrow("build ended");
+    const tried = await sql<{ id: i64 }>`select id from builds where attempts > 0`;
+    expect(tried.length).toBe(0);
+    expect(await states()).toEqual(["linux-x64 queued -", "linux-arm64 queued -"]);
+    // The one that waits since the `rt` of before is for the one of now.
+    await sql`update builds set toolchain = '0.9.0'`.exec();
+    registry.engine.buildCode = 0;
+    expect(await next(BOTH)).toBe(true);
+    expect(await states()).toEqual(["linux-x64 passed passed", "linux-arm64 queued -"]);
+    expect((await registry.ask("GET", `${IR}/linux-x64?toolchain=1.0.0`)).status).toBe(200);
   });
 });
 
