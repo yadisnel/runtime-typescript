@@ -76,17 +76,17 @@ export class ProgressBar {
     terminalWrite(STDERR, this.#isTerminal ? `${CLEAR}${last}\n` : `${last}\n`);
   }
 
-  #part(): number {
-    return this.#whole === 0 ? 1 : this.#done / this.#whole;
+  #part(parts: number): number {
+    return this.#whole === 0 ? parts : Math.floor((this.#done * parts) / this.#whole);
   }
 
   #line(): string {
-    const count = `${Math.floor(this.#part() * 100)}% ${this.#done}/${this.#whole}`;
+    const count = `${this.#part(100)}% ${this.#done}/${this.#whole}`;
     const start = this.#label === "" ? "" : `${this.#label} `;
     if (!this.#isTerminal) {
       return `${start}${count}`;
     }
-    const full = Math.floor(this.#part() * CELLS);
+    const full = this.#part(CELLS);
     return `${start}[${"#".repeat(full)}${".".repeat(CELLS - full)}] ${count}`;
   }
 
@@ -99,7 +99,7 @@ export class ProgressBar {
       }
       return;
     }
-    const step = Math.floor(this.#part() * STEPS);
+    const step = this.#part(STEPS);
     // The end is the line of `finish`.
     if (step > this.#step && step < STEPS) {
       this.#step = step;
