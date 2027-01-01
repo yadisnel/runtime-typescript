@@ -208,10 +208,16 @@ export class TransformStream<I = unknown, O = unknown> implements Output<O> {
   }
 
   async #write(chunk: I): Promise<void> {
-    await this.drained$();
+    // With room the chunk is transformed at once: whoever cancels right after this write does not lose it.
+    if (this.#isHeld) {
+      await this.drained$();
+    }
     const transformer = this.#transformer;
+    if (transformer === undefined) {
+      throw await this.#reason();
+    }
     try {
-      if (transformer?.transform === undefined) {
+      if (transformer.transform === undefined) {
         this.put$(retyped<I, O>(chunk));
       } else {
         await transformer.transform(chunk, this.#controller);
@@ -220,6 +226,16 @@ export class TransformStream<I = unknown, O = unknown> implements Output<O> {
       this.fail$(error);
       throw error;
     }
+  }
+
+  /** Why the writable end fails, when the cancel of the readable one that is under way ends. */
+  async #reason(): Promise<unknown> {
+    try {
+      await this.#finish;
+    } catch {
+      // Its error is the one of the writable end.
+    }
+    return this.writable.error$;
   }
 
   #pull(): Promise<void> {
