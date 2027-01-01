@@ -176,8 +176,9 @@ pub(super) fn listen(wanted: &Wanted) -> Result<(i64, u16), NetError> {
     let options = options_of(base, wanted, number, &drain)?;
     let refused = |error: io::Error| NetError::system(&error, "listen", &address.to_string());
     // The kernel would share the connections between two servers of the same process at the same address.
-    let taken = Taken::of(address).map_err(refused)?;
+    let mut taken = Taken::of(address).map_err(refused)?;
     let (listener, address) = listener_of(address, number).map_err(refused)?;
+    taken.is_at(address);
     let limit = Cell::new(drain_limit(&options));
     let running = Rc::new(Running { listener, drain, limit, is_stopping: Cell::new(false), _address: taken });
     CORE.with_borrow_mut(|core| core.open.insert(number, Rc::clone(&running)));

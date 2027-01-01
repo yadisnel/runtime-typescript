@@ -121,8 +121,9 @@ pub struct Options {
 ///
 /// The system error of listening on the address.
 pub async fn serve(address: SocketAddr, options: Options) -> io::Result<()> {
-    let taken = Taken::of(address)?;
+    let mut taken = Taken::of(address)?;
     let listener = listen(address, ListenOptions::default())?;
+    taken.is_at(listener.local_address()?);
     begin(&options).await;
     let limit = drain_limit(&options);
     let drain = Rc::new(Drain::default());

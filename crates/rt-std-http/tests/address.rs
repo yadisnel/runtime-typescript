@@ -36,3 +36,27 @@ fn the_port_that_the_system_chooses_is_for_all() {
     let _first = Taken::of(address).expect("a free address");
     assert!(Taken::of(address).is_ok());
 }
+
+#[test]
+fn a_server_has_the_port_that_the_system_chose_for_it() {
+    let mut first = Taken::of("127.0.0.1:0".parse().expect("an address")).expect("a free address");
+    let chosen = "127.0.0.1:41234".parse().expect("an address");
+    first.is_at(chosen);
+    assert_eq!(Taken::of(chosen).expect_err("the first one has it").kind(), ErrorKind::AddrInUse);
+    drop(first);
+    assert!(Taken::of(chosen).is_ok());
+}
+
+#[test]
+fn a_server_of_all_the_interfaces_has_its_port_in_each_one() {
+    let is_free = |taken: &str, asked: &str| {
+        let _first = Taken::of(taken.parse().expect("an address")).expect("a free address");
+        Taken::of(asked.parse().expect("an address")).is_ok()
+    };
+    for (all, one) in [("0.0.0.0:80", "127.0.0.1:80"), ("[::]:80", "127.0.0.1:80"), ("[::]:80", "[::1]:80")] {
+        assert!(!is_free(all, one) && !is_free(one, all), "{all} and {one}");
+    }
+    for (one, other) in [("0.0.0.0:80", "127.0.0.1:81"), ("127.0.0.1:80", "127.0.0.2:80"), ("0.0.0.0:80", "[::1]:80")] {
+        assert!(is_free(one, other), "{one} and {other}");
+    }
+}

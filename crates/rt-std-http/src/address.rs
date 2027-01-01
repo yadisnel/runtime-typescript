@@ -47,13 +47,29 @@ impl Taken {
     /// `EADDRINUSE` when a server of this core has it.
     pub fn of(address: SocketAddr) -> io::Result<Self> {
         TAKEN.with_borrow_mut(|taken| {
-            if address.port() != 0 && taken.contains(&address) {
+            if address.port() != 0 && taken.iter().any(|own| overlap(*own, address)) {
                 return Err(io::Error::from_raw_os_error(EADDRINUSE));
             }
             taken.push(address);
             Ok(Self(address))
         })
     }
+
+    /// Says that the server listens at `address`: the system has chosen its port.
+    pub fn is_at(&mut self, address: SocketAddr) {
+        TAKEN.with_borrow_mut(|taken| {
+            if let Some(own) = taken.iter_mut().find(|own| **own == self.0) {
+                *own = address;
+            }
+        });
+        self.0 = address;
+    }
+}
+
+/// Whether a connection may be for both addresses: one that is not of a single interface takes those of all.
+fn overlap(one: SocketAddr, other: SocketAddr) -> bool {
+    let takes = |all: IpAddr, ip: IpAddr| all == ip || all.is_unspecified() && (all.is_ipv6() || ip.is_ipv4());
+    one.port() == other.port() && (takes(one.ip(), other.ip()) || takes(other.ip(), one.ip()))
 }
 
 impl Drop for Taken {
