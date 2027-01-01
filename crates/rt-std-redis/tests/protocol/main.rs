@@ -3,6 +3,7 @@
 mod cluster;
 mod pipeline;
 mod sentinel;
+mod subscriptions;
 mod values;
 
 use std::pin::pin;

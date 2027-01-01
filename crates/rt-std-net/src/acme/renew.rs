@@ -11,6 +11,8 @@ const EARLY: i64 = 30 * DAY;
 const LATE: i64 = 7 * DAY;
 /// The longest wait after a failure while there is time.
 const LONGEST_WAIT: i64 = 12 * HOUR;
+/// The longest wait that an authority asks for in earnest: the limits of Let's Encrypt are of a week at most.
+const LONGEST_ASKED: i64 = 30 * DAY;
 
 /// The validity of a certificate.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -56,9 +58,9 @@ pub struct Retry {
     pub is_error: bool,
 }
 
-/// When to try again after `failures` in a row, the last one at `now`. The waits double from one minute to 12 hours. They
-/// are of at most one hour when there is no certificate yet or its end is near. `asked` is what the authority asked for,
-/// and no attempt comes before it.
+/// When to try again after `failures` in a row, the last one at `now`. The waits double from one minute to 12 hours.
+/// They are of at most one hour when there is no certificate yet or its end is near. `asked` is what the authority
+/// asked for, and no attempt comes before it, unless it is over 30 days.
 #[must_use]
 pub fn retry(failures: u32, now: i64, current: Option<Validity>, asked: Option<Duration>, noise: u64) -> Retry {
     let late = current.map(Validity::late).filter(|late| now < *late);
@@ -66,6 +68,7 @@ pub fn retry(failures: u32, now: i64, current: Option<Validity>, asked: Option<D
     let wait = MINUTE.saturating_mul(1 << failures.saturating_sub(1).min(16)).min(longest);
     // A long wait does not go past the time when the end is near.
     let next = late.map_or(now + wait, |late| (now + wait).min(late.max(now + MINUTE)));
-    let asked = asked.map_or(0, |asked| i64::try_from(asked.as_secs()).unwrap_or(LONGEST_WAIT));
-    Retry { at: next.max(now.saturating_add(asked)) + spread(wait / 10, noise), is_error: late.is_none() }
+    let seconds = |asked: Duration| i64::try_from(asked.as_secs()).ok().filter(|asked| *asked <= LONGEST_ASKED);
+    let asked = asked.map_or(0, |asked| seconds(asked).unwrap_or(LONGEST_WAIT));
+    Retry { at: next.max(now + asked) + spread(wait / 10, noise), is_error: late.is_none() }
 }

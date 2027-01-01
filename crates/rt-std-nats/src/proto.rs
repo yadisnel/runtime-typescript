@@ -70,6 +70,17 @@ impl Message {
     pub fn header(&self, name: &str) -> Option<&str> {
         header(&self.headers, name)
     }
+
+    /// The bytes that it takes while nobody reads it. An empty one takes some too.
+    pub(crate) fn held(&self) -> usize {
+        let of_header = |(name, value): &(String, String)| size_of::<(String, String)>() + name.len() + value.len();
+        size_of::<Self>()
+            + self.subject.len()
+            + self.reply.as_ref().map_or(0, String::len)
+            + self.status.as_ref().map_or(0, |(_, text)| text.len())
+            + self.headers.iter().map(of_header).sum::<usize>()
+            + self.payload.len()
+    }
 }
 
 pub(crate) fn header<'a>(headers: &'a Headers, name: &str) -> Option<&'a str> {
@@ -180,8 +191,8 @@ fn is_header(name: &str, value: &str) -> bool {
     !name.is_empty() && name.bytes().all(fits) && !value.contains(['\0', '\r', '\n'])
 }
 
-/// The status and the headers of a message. The server does not look at what another program wrote there, so a line that
-/// is not a header is left out: the message and the connection are good.
+/// The status and the headers of a message. The server does not look at what another program wrote there, so a line
+/// that is not a header is left out: the message and the connection are good.
 pub(crate) fn read_headers(bytes: &[u8]) -> (Option<(u16, String)>, Headers) {
     let text = String::from_utf8_lossy(bytes);
     let mut lines = text.split("\r\n");

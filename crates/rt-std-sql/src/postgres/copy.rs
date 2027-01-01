@@ -47,10 +47,15 @@ pub fn write_row(row: &[Value], kinds: &[u32], out: &mut Vec<u8>) -> Result<(), 
     Ok(())
 }
 
-/// The rows of the data that comes. A server sends each one in its message, and this reads them in pieces of any length.
+/// The rows of the data that comes. A server sends each one in its message, and this reads them in pieces of any
+/// length.
 #[derive(Debug, Default)]
 pub struct Rows {
     buffer: Vec<u8>,
+    /// How many bytes at the start of the buffer are read. They go away when more data comes.
+    read: usize,
+    /// The columns that came of a row that is not whole.
+    row: Option<Vec<Value>>,
     has_header: bool,
     has_ended: bool,
 }
@@ -58,6 +63,8 @@ pub struct Rows {
 impl Rows {
     /// Adds the data that came.
     pub fn feed(&mut self, bytes: &[u8]) {
+        self.buffer.drain(..self.read);
+        self.read = 0;
         self.buffer.extend_from_slice(bytes);
     }
 
@@ -80,37 +87,49 @@ impl Rows {
             if !head.starts_with(SIGNATURE) || number(11) & CRITICAL != 0 || number(15) != 0 {
                 return Err(Mismatch);
             }
-            self.buffer.drain(..19);
+            self.read = 19;
             self.has_header = true;
         }
-        let Some((count, mut rest)) = self.buffer.split_first_chunk::<2>() else { return Ok(None) };
-        let count = i16::from_be_bytes(*count);
-        if self.has_ended {
-            return Err(Mismatch);
+        if self.row.is_none() && !self.begins_row(kinds.len())? {
+            return Ok(None);
         }
-        if count == -1 {
-            self.buffer.drain(..2);
-            self.has_ended = true;
-            return if self.buffer.is_empty() { Ok(None) } else { Err(Mismatch) };
-        }
-        if usize::try_from(count) != Ok(kinds.len()) {
-            return Err(Mismatch);
-        }
-        let mut row = Vec::with_capacity(kinds.len());
-        for kind in kinds {
+        let row = self.row.get_or_insert_default();
+        while let Some(kind) = kinds.get(row.len()) {
+            let rest = &self.buffer[self.read..];
             let Some((length, after)) = rest.split_first_chunk::<4>() else { return Ok(None) };
             let length = u32::from_be_bytes(*length);
             if length == u32::MAX {
                 row.push(Value::Null);
-                rest = after;
+                self.read += 4;
                 continue;
             }
-            let Some((bytes, after)) = after.split_at_checked(length as usize) else { return Ok(None) };
+            let length = length as usize;
+            let Some(bytes) = after.get(..length) else { return Ok(None) };
             row.push(decode(Some(bytes), *kind)?);
-            rest = after;
+            self.read += 4 + length;
         }
-        let read = self.buffer.len() - rest.len();
-        self.buffer.drain(..read);
-        Ok(Some(row))
+        Ok(self.row.take())
+    }
+
+    /// Reads how many columns the next row has, which are `columns`. There is no row when that has not come, or when it
+    /// says that the rows end.
+    fn begins_row(&mut self, columns: usize) -> Result<bool, Mismatch> {
+        let Some((count, rest)) = self.buffer[self.read..].split_first_chunk::<2>() else { return Ok(false) };
+        if self.has_ended {
+            return Err(Mismatch);
+        }
+        let count = i16::from_be_bytes(*count);
+        if count == -1 {
+            let is_last = rest.is_empty();
+            self.read += 2;
+            self.has_ended = true;
+            return if is_last { Ok(false) } else { Err(Mismatch) };
+        }
+        if usize::try_from(count) != Ok(columns) {
+            return Err(Mismatch);
+        }
+        self.read += 2;
+        self.row = Some(Vec::with_capacity(columns));
+        Ok(true)
     }
 }

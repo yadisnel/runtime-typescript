@@ -28,7 +28,7 @@ One event: its data, its type (`message` by default), its id and the time that t
 constructor(url: string | URL, init?: { withCredentials?: boolean; headers?: HeadersInit });
 ```
 
-The WHATWG `EventSource` client with reconnection and `Last-Event-ID` (`onmessage`, `onopen`, `onerror`, `addEventListener`, `close`, `readyState`, `url`). It connects again after 3 seconds, or after the time that the server gave last, when a connection fails or ends. An answer with another status than 200 or another type than `text/event-stream` ends it. Its URL may name a private address. `withCredentials` changes nothing, because there are no cookies.
+The WHATWG `EventSource` client with reconnection and `Last-Event-ID` (`onmessage`, `onopen`, `onerror`, `addEventListener`, `close`, `readyState`, `url`). It connects again after 3 seconds, or after the time that the server gave last, when a connection fails or ends, also when it ends because an event or an id is too long. An answer with another status than 200 or another type than `text/event-stream` ends it. Its URL may name a private address. `withCredentials` changes nothing, because there are no cookies.
 
 ### `sseClient`
 
@@ -38,4 +38,4 @@ function sseClient<T>(url: string | URL, options?: { headers?: HeadersInit; sign
 
 The events of one answer, with `data` as a `T`. A `T` that may be the text of `data` gets it as it is, as a `string` does; for any other one the text is JSON, and one that is not of a `T` throws a `ValidationError` or a `SyntaxError`. `retry` is in the event with which it changes.
 
-The request goes when the program asks for the first event, and leaving the loop closes the connection. There is no other connection: the loop ends with the answer, and `lastEventId` goes on from an event in another call. `signal` ends the loop with its reason. The URL may name a private address. An answer with another status than 200 throws an `HttpClientError`, and one of another type than `text/event-stream` a `TypeError` with the code `ERR_SSE_TYPE`.
+The request goes when the program asks for the first event, and leaving the loop closes the connection. There is no other connection: the loop ends with the answer, and `lastEventId` goes on from an event in another call. `signal` ends the loop with its reason. The URL may name a private address. An answer with another status than 200 throws an `HttpClientError`, and one of another type than `text/event-stream` a `TypeError` with the code `ERR_SSE_TYPE`. An event of more than 16 MiB, or an `id` of more than 4096 bytes, throws a `NetError` with the code `ERR_HTTP_PROTOCOL`: each event after an `id` repeats it.

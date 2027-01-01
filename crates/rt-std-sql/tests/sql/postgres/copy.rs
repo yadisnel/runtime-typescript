@@ -93,3 +93,17 @@ fn damaged_data_is_an_error() {
     reader.feed(&[0, 3]);
     assert_eq!(reader.next_row(&KINDS), Err(Mismatch), "after the end");
 }
+
+/// Each row leaves the rest of its message where it is: with a copy of it for each one, this has no end.
+#[test]
+fn a_message_of_many_rows_is_read_at_once() {
+    const ROWS: usize = 1 << 22;
+    let mut reader = Rows::default();
+    reader.feed(&header());
+    reader.feed(&vec![0; 2 * ROWS]);
+    let mut found = 0;
+    while reader.next_row(&[]).expect("a row").is_some() {
+        found += 1;
+    }
+    assert_eq!(found, ROWS);
+}

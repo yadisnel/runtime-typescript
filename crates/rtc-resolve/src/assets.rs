@@ -12,11 +12,12 @@ use crate::codes::{ASSET_PATH, NOT_FOUND};
 use crate::graph::offset;
 use crate::provider::SourceProvider;
 use crate::rules::{ResolveError, Root, Target, TargetKind};
+use crate::specifier::contain;
 
 const LIBRARY: &str = "rt:ui";
 const FUNCTION: &str = "asset";
-/// The folder as the modules of these files have it, which are not those of an `import` of the same files: that of an image
-/// has its sizes, and this one its address only.
+/// The folder as the modules of these files have it, which are not those of an `import` of the same files: that of an
+/// image has its sizes, and this one its address only.
 const FOLDER: &str = "assets/./";
 /// How the specifier of such an import begins.
 const SCHEME: &str = "asset:";
@@ -125,9 +126,11 @@ pub(crate) fn resolved(
     let (parent, name) =
         file.rsplit_once('/').map_or(("assets".to_owned(), file), |(parent, name)| (format!("assets/{parent}"), name));
     let entries = provider.entries(&format!("{folder}/{parent}")).unwrap_or_default();
-    Some(if entries.iter().any(|entry| entry.name == name && !entry.dir) {
-        Ok(Target { root: root.clone(), path: format!("{FOLDER}{file}"), kind: TargetKind::Asset })
-    } else {
-        Err(ResolveError::new(NOT_FOUND, format!("`assets/{file}` does not exist")))
-    })
+    if !entries.iter().any(|entry| entry.name == name && !entry.dir) {
+        return Some(Err(ResolveError::new(NOT_FOUND, format!("`assets/{file}` does not exist"))));
+    }
+    // The file is served to anybody, so a link does not take it from outside, as in an `import`.
+    let named = format!("assets/{file}");
+    let found = contain(provider, folder, &named, &format!("{folder}/{named}"), TargetKind::Asset);
+    Some(found.map(|_| Target { root: root.clone(), path: format!("{FOLDER}{file}"), kind: TargetKind::Asset }))
 }

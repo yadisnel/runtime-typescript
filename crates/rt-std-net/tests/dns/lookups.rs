@@ -114,6 +114,20 @@ fn aliases_are_followed_in_one_answer_or_in_many() {
 }
 
 #[test]
+fn an_answer_gives_as_many_aliases_as_a_name_may_have() {
+    let (server, transport) = (Server::start(), Blocking::default());
+    let name = |at: usize| format!("n{at}.example");
+    let last = address(&name(9), 90, "192.0.2.3");
+    let chain = (0..9).map(|at| alias(&name(at), &name(at + 1))).chain([last.clone()]);
+    server.on(&name(0), 1, answer(&chain.collect::<Vec<_>>()));
+    server.on(&name(9), 1, answer(&[last]));
+    let resolver = resolver(&transport, config(&[server.place]));
+    let found = run(resolver.resolve(&name(0), Type::A)).expect("an answer");
+    assert_eq!(found.records, [Data::Address("192.0.2.3".parse().expect("an address"))]);
+    assert_eq!(server.asked(), ["udp n0.example 1", "udp n9.example 1"], "the rest of a long chain is asked for");
+}
+
+#[test]
 fn a_long_answer_comes_by_tcp() {
     let (server, transport) = (Server::start(), Blocking::default());
     server.on("long.example", 16, answer(&[text("long.example", 4)]));

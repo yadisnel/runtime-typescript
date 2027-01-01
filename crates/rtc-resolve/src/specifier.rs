@@ -149,7 +149,7 @@ fn case(specifier: &str, actual: &str) -> ResolveError {
 }
 
 /// The module at `path` if its real path, after links, is inside `folder`.
-fn contain(
+pub(crate) fn contain(
     provider: &dyn SourceProvider,
     folder: &str,
     specifier: &str,

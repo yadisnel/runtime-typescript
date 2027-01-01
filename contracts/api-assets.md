@@ -117,8 +117,9 @@ function asset(path: string): AssetRef;
 
 An `AssetRef` is `{ url: string; type: string }`. A literal path to any file under `assets/` resolved at build time, for files not imported by modules (for example `robots.txt`).
 The file is served as it is, also an image or a style sheet. A path that is not a text in the call, or that has `.` or
-`..`, is `asset::path`, and a file that is not there is `module::not-found`. A program that calls `asset` through another
-name that it gave the function gets a `TypeError`.
+`..`, is `asset::path`, and a file that is not there is `module::not-found`. A link that leads out of
+the project is `module::outside-project`, as in an `import`. A program that calls `asset` through another name that it gave
+the function gets a `TypeError`.
 
 ### `/_a/`
 

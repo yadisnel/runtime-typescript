@@ -306,3 +306,20 @@ fn a_call_of_asset_names_a_file_that_the_build_can_find() {
     let other = graph(&[("src/main.ts", "import file from \"asset:a.txt\";\n"), ("assets/a.txt", "")]);
     assert_eq!(other.diagnostics[0].code, codes::UNSUPPORTED_SCHEME);
 }
+
+#[test]
+fn a_file_of_asset_is_not_a_link_out_of_the_project() {
+    let of_link = |target: &str| {
+        let main = "import { asset } from \"rt:ui\";\nexport const one = asset(\"a.txt\");\n";
+        let mut provider = MemoryProvider::default();
+        provider.insert_file("/p/src/main.ts", main.as_bytes().to_vec());
+        provider.insert_file("/p/texts/a.txt", b"inside".to_vec());
+        provider.insert_file("/home/key.txt", b"outside".to_vec());
+        provider.insert_link("/p/assets/a.txt", target);
+        let context = Context { project: "/p".to_owned(), toolchain: "/t".to_owned(), ..Context::default() };
+        let graph = build(&provider, &context, &entries(&provider, "/p"));
+        graph.diagnostics.iter().map(|one| one.code).find(|code| *code != codes::UNKNOWN_STD)
+    };
+    assert_eq!(of_link("../texts/a.txt"), None);
+    assert_eq!(of_link("/home/key.txt"), Some(codes::OUTSIDE_PROJECT));
+}

@@ -23,15 +23,16 @@ pub const RESOLUTION_DELAY: Duration = Duration::from_millis(50);
 /// What moves the messages.
 pub trait Transport {
     /// Sends `query` to `server` from a port chosen at random and returns the first datagram of that server for which
-    /// [`answers`](crate::dns::message::answers) is true. The others may be of an attacker, so they do not end the wait.
+    /// [`answers`](crate::dns::message::answers) is true. The others may be of an attacker, so they do not end the
+    /// wait.
     ///
     /// # Errors
     ///
     /// That of the system, or [`io::ErrorKind::TimedOut`] after `wait`.
     fn udp(&self, server: SocketAddr, query: &[u8], wait: Duration) -> impl Future<Output = io::Result<Vec<u8>>>;
 
-    /// Sends `query` to `server` over a new TCP connection and returns the response, both with their two bytes of length
-    /// on the wire and without them here.
+    /// Sends `query` to `server` over a new TCP connection and returns the response, both with their two bytes of
+    /// length on the wire and without them here.
     ///
     /// # Errors
     ///
@@ -86,8 +87,8 @@ impl<T: Transport> Resolver<T> {
         *self.config.borrow_mut() = Rc::new((config, hosts));
     }
 
-    /// The addresses of `host`: itself when it is an address, those of `/etc/hosts` when it is there, and those of the DNS
-    /// otherwise, where a short name is tried with the search list. IPv4 goes first.
+    /// The addresses of `host`: itself when it is an address, those of `/etc/hosts` when it is there, and those of the
+    /// DNS otherwise, where a short name is tried with the search list. IPv4 goes first.
     ///
     /// # Errors
     ///
@@ -290,11 +291,12 @@ fn candidates(host: &str, name: &Name, config: &Config) -> Vec<Name> {
     }
 }
 
-/// Follows the aliases of `name` in a response. Returns the last name, its records and the shortest life of all of them.
+/// Follows the aliases of `name` in a response. Returns the last name, its records and the shortest life of all of
+/// them.
 fn follow(response: &Response, name: &Name, kind: Type) -> (Name, Vec<Data>, u32) {
     let (mut current, mut ttl) = (name.clone(), u32::MAX);
-    // Each step uses one record, so a loop of aliases ends.
-    for _ in 0..=response.answers.len() {
+    // Each step looks at all the records. The rest of a longer chain has a query of its own.
+    for _ in 0..=MOST_ALIASES {
         let of_name =
             |wanted: Type| response.answers.iter().filter(move |r| r.kind == wanted).filter(|r| r.name == current);
         let records: Vec<_> = of_name(kind).collect();

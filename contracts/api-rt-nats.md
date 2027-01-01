@@ -41,7 +41,8 @@ subscribe(subject: string, options?: { queue?: string; max?: i64 }): AsyncIterab
 ```
 
 Queue groups spread messages across subscribers. The subscription starts with the loop and ends with it. A loop that leaves
-64 MiB of messages without reading gets `ERR_NATS_SLOW_SUBSCRIBER`, and one for a subject that the server does not permit gets
+64 MiB of messages without reading gets `ERR_NATS_SLOW_SUBSCRIBER`. The subject, the headers and the memory that holds
+each message count, so messages without data reach it too. One for a subject that the server does not permit gets
 `ERR_NATS_SERVER`.
 
 A header that `Headers` cannot have, which a program in another language may send, is left out of the message.

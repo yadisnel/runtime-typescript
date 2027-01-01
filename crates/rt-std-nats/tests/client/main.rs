@@ -94,6 +94,27 @@ fn what_the_server_does_not_permit_is_an_error() {
 }
 
 #[test]
+fn messages_without_content_count_for_a_slow_subscriber() {
+    const COUNT: usize = 1 << 20;
+    let server =
+        serve(|line| Some(if line.starts_with("SUB") { "MSG a 1 0\r\n\r\n".repeat(COUNT) } else { String::new() }));
+    let session = session(&server);
+    let sid = session.subscribe("a", None, None).expect("a subscription");
+    // The reply comes after all the messages, and none is read until then.
+    assert_eq!(run(session.flush()), Ok(()));
+    let mut read = 0;
+    let error = loop {
+        match run(session.next(sid)) {
+            Ok(Some(_)) => read += 1,
+            Ok(None) => break None,
+            Err(error) => break Some(error),
+        }
+        assert!(read < COUNT, "every message was kept");
+    };
+    assert_eq!(error, Some(Error::Slow));
+}
+
+#[test]
 fn a_request_gets_its_reply_or_knows_that_nobody_hears_it() {
     let server = serve(|line| {
         Some(match line {

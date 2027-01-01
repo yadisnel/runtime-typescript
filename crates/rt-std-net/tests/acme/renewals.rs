@@ -53,5 +53,8 @@ fn near_the_end_or_without_a_certificate_the_failures_are_errors_every_hour() {
 fn no_attempt_comes_before_the_authority_wants() {
     let asked = |seconds| retry(1, 1000, Some(LONG), Some(Duration::from_secs(seconds)), 0).at;
     assert_eq!((asked(5), asked(7200)), (1060, 8200));
-    assert_eq!(asked(u64::MAX), 1000 + 12 * HOUR);
+    for seconds in [u64::MAX, i64::MAX.unsigned_abs(), 31 * 86_400] {
+        assert_eq!(asked(seconds), 1000 + 12 * HOUR);
+    }
+    assert_eq!(asked(7 * 86_400), 1000 + 7 * DAY);
 }

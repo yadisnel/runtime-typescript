@@ -63,6 +63,10 @@ impl Event {
 /// The most bytes a [`Reader`] keeps of an event that has not ended, by default.
 pub const MAX_EVENT: usize = 16 << 20;
 
+/// The most bytes of an id. Each event after it repeats it, and a client sends it in the head of a request. The number
+/// is a choice: ids are a number or an identifier, and 4 KiB is half of the longest head that many servers take.
+pub const MAX_ID: usize = 4096;
+
 /// An event passed the limit of its [`Reader`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TooLarge;
@@ -119,7 +123,7 @@ impl Reader {
     ///
     /// # Errors
     ///
-    /// [`TooLarge`] when an event passes the limit. The stream cannot go on after it.
+    /// [`TooLarge`] when an event or its id passes the limit. The stream cannot go on after it.
     pub fn feed(&mut self, bytes: &[u8]) -> Result<Vec<Event>, TooLarge> {
         let mut events = Vec::new();
         let mut rest = bytes;
@@ -143,12 +147,12 @@ impl Reader {
             let line = String::from_utf8_lossy(&line);
             let start = std::mem::take(&mut self.at_start);
             let text = line.strip_prefix(BYTE_ORDER_MARK).filter(|_| start).unwrap_or(&line);
-            events.extend(self.line(text));
+            events.extend(self.line(text)?);
         }
         Ok(events)
     }
 
-    fn line(&mut self, line: &str) -> Option<Event> {
+    fn line(&mut self, line: &str) -> Result<Option<Event>, TooLarge> {
         if line.is_empty() {
             let mut e = std::mem::take(&mut self.pending);
             let had = std::mem::take(&mut self.has_data);
@@ -157,7 +161,7 @@ impl Reader {
             } else {
                 e.id.clone_from(&self.last_id);
             }
-            return had.then_some(e);
+            return Ok(had.then_some(e));
         }
         // A line that begins with a colon is a comment: its field has no name.
         let (field, value) = line.split_once(':').unwrap_or((line, ""));
@@ -171,6 +175,7 @@ impl Reader {
                 self.has_data = true;
             }
             "event" => self.pending.event = Some(value.to_owned()).filter(|v| !v.is_empty()),
+            "id" if value.len() > MAX_ID => return Err(TooLarge),
             "id" if !value.contains('\0') => self.pending.id = Some(value.to_owned()),
             "retry" if value.bytes().all(|b| b.is_ascii_digit()) => {
                 self.pending.retry = value.parse().ok().or(self.pending.retry);
@@ -178,7 +183,7 @@ impl Reader {
             }
             _ => {}
         }
-        None
+        Ok(None)
     }
 }
 

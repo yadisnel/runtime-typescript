@@ -322,8 +322,9 @@ subscribe(...channels: string[]): AsyncIterable<{ channel: string; message: stri
 ```
 
 The subscription starts with the loop and ends with it. When the connection is lost the loop throws its error, since the
-messages of that time do not come back. A loop that leaves 64 MiB of messages without reading gets
-`ERR_REDIS_SLOW_SUBSCRIBER`. A channel that the user of the server may not hear throws `ERR_REDIS_REPLY`.
+messages of that time do not come back. A loop that leaves 64 MiB of messages without reading, with their
+channels and the memory that holds each one, gets `ERR_REDIS_SLOW_SUBSCRIBER`. A channel that the user of the server may
+not hear throws `ERR_REDIS_REPLY`.
 
 ### `Redis.prototype.psubscribe`
 

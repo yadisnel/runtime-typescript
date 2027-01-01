@@ -25,6 +25,13 @@ pub struct Message {
     pub data: Vec<u8>,
 }
 
+impl Message {
+    /// The bytes that it takes while nobody reads it. An empty one takes some too.
+    fn held(&self) -> usize {
+        size_of::<Self>() + self.channel.len() + self.pattern.as_ref().map_or(0, String::len) + self.data.len()
+    }
+}
+
 /// A channel, or a pattern with `true`.
 pub type Topic = (bool, String);
 
@@ -131,7 +138,7 @@ impl State {
         let Some(mut subscriber) = self.subscribers.take(id) else { return Some(Ok(None)) };
         let found = match subscriber.messages.pop_front() {
             Some(message) => {
-                subscriber.bytes -= message.data.len();
+                subscriber.bytes -= message.held();
                 Some(Ok(Some(message)))
             }
             None => subscriber.ended.clone().map(Err),
@@ -156,7 +163,7 @@ impl State {
         let Some(ids) = self.listeners.get(topic).cloned() else { return Vec::new() };
         self.change(&ids, |subscriber| {
             if subscriber.ended.is_none() {
-                subscriber.bytes += message.data.len();
+                subscriber.bytes += message.held();
                 subscriber.messages.push_back(message.clone());
                 if subscriber.bytes > MOST_BYTES {
                     subscriber.ended = Some(Error::Slow);

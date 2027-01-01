@@ -344,7 +344,7 @@ impl Session {
     fn deliver(&self, sid: u64, message: Message, is_last: bool) {
         let mut is_slow = false;
         if let Some(inbox) = self.inboxes.borrow_mut().get_mut(&sid).filter(|inbox| !inbox.is_over) {
-            inbox.bytes += message.payload.len();
+            inbox.bytes += message.held();
             inbox.messages.push_back(message);
             is_slow = inbox.bytes > MOST_BYTES && !inbox.is_asked;
             if is_last || is_slow {
@@ -484,7 +484,7 @@ impl Session {
         let mut inboxes = self.inboxes.borrow_mut();
         let Some(inbox) = inboxes.get_mut(&sid) else { return Some(Ok(None)) };
         if let Some(message) = inbox.messages.pop_front() {
-            inbox.bytes -= message.payload.len();
+            inbox.bytes -= message.held();
             if inbox.is_over {
                 // The end of the client may wait for this.
                 self.reads.wake();
@@ -523,8 +523,8 @@ impl Session {
     ///
     /// # Errors
     ///
-    /// Any of [`Error`]. Without a connection it is `ECONNRESET`, and [`Error::Refused`] when the server refused a message
-    /// since the last time.
+    /// Any of [`Error`]. Without a connection it is `ECONNRESET`, and [`Error::Refused`] when the server refused a
+    /// message since the last time.
     pub async fn flush(self: &Rc<Self>) -> Result<(), Error> {
         self.checked()?;
         let slot = Rc::new(Slot::default());
