@@ -24,6 +24,10 @@ pub struct JsWriter<'a, W: Write> {
     wr: W,
     scopes: Option<&'a mut Vec<ScopeRecord>>,
     scope_stack: Vec<u32>,
+    /// rt: whether the semicolon before a `}` is left out.
+    omits_last_semi: bool,
+    /// rt: the semicolon that waits for what follows it, with the places that come after it.
+    pending_semi: Option<Vec<BytePos>>,
 }
 
 impl<'a, W: Write> JsWriter<'a, W> {
@@ -58,7 +62,31 @@ impl<'a, W: Write> JsWriter<'a, W> {
             pending_srcmap: Default::default(),
             scopes,
             scope_stack: Default::default(),
+            omits_last_semi: false,
+            pending_semi: None,
         }
+    }
+
+    /// rt: a writer that leaves out the semicolon before a `}`, which ends the statement by itself. Whoever uses it calls
+    /// `commit_pending_semi` at the end.
+    pub fn omitting_last_semi(mut self, omits: bool) -> Self {
+        self.omits_last_semi = omits;
+        self
+    }
+
+    /// rt: writes the semicolon that waits, unless a `}` follows it, and then notes the places that came after it.
+    fn settle_semi(&mut self, is_needed: bool) -> Result {
+        let Some(places) = self.pending_semi.take() else {
+            return Ok(());
+        };
+        if is_needed {
+            self.raw_write(";")?;
+            self.update_pos(";");
+        }
+        for place in places {
+            self.srcmap(place);
+        }
+        Ok(())
     }
 
     #[inline]
@@ -83,6 +111,9 @@ impl<'a, W: Write> JsWriter<'a, W> {
     #[inline(always)]
     fn write(&mut self, span: Option<Span>, data: &str) -> Result {
         if !data.is_empty() {
+            if self.pending_semi.is_some() {
+                self.settle_semi(data != "}")?;
+            }
             if self.line_start {
                 self.write_indent_string()?;
                 self.line_start = false;
@@ -208,6 +239,11 @@ impl<W: Write> WriteJs for JsWriter<'_, W> {
 
     #[inline]
     fn write_semi(&mut self, span: Option<Span>) -> Result {
+        if self.omits_last_semi && span.is_none() {
+            self.settle_semi(true)?;
+            self.pending_semi = Some(Vec::new());
+            return Ok(());
+        }
         self.write(span, ";")?;
         Ok(())
     }
@@ -232,6 +268,7 @@ impl<W: Write> WriteJs for JsWriter<'_, W> {
 
     #[inline]
     fn write_line(&mut self) -> Result {
+        self.settle_semi(true)?;
         let pending = self.pending_srcmap.take();
         if !self.line_start {
             self.raw_write(self.new_line)?;
@@ -252,6 +289,7 @@ impl<W: Write> WriteJs for JsWriter<'_, W> {
     #[inline]
     fn write_lit(&mut self, span: Span, s: &str) -> Result {
         if !s.is_empty() {
+            self.settle_semi(true)?;
             self.srcmap(span.lo());
             self.write(None, s)?;
             self.srcmap(span.hi());
@@ -269,6 +307,7 @@ impl<W: Write> WriteJs for JsWriter<'_, W> {
     #[inline]
     fn write_str_lit(&mut self, span: Span, s: &str) -> Result {
         if !s.is_empty() {
+            self.settle_semi(true)?;
             self.srcmap(span.lo());
             self.write(None, s)?;
             self.srcmap(span.hi());
@@ -308,7 +347,9 @@ impl<W: Write> WriteJs for JsWriter<'_, W> {
     #[inline]
     fn add_srcmap(&mut self, pos: BytePos) -> Result {
         if self.srcmap.is_some() {
-            if self.line_start {
+            if let Some(places) = &mut self.pending_semi {
+                places.push(pos);
+            } else if self.line_start {
                 self.pending_srcmap = Some(pos);
             } else {
                 self.srcmap(pos);
@@ -319,7 +360,7 @@ impl<W: Write> WriteJs for JsWriter<'_, W> {
 
     #[inline]
     fn commit_pending_semi(&mut self) -> Result {
-        Ok(())
+        self.settle_semi(true)
     }
 
     #[inline(always)]

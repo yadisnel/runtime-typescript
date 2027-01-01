@@ -2,6 +2,7 @@
 
 #![forbid(unsafe_code)]
 
+mod blocks;
 mod client_only;
 mod emit;
 mod enums;

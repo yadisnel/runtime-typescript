@@ -119,7 +119,7 @@ fn the_browser_reads_the_props_by_their_type() {
     assert!(!plain.contains("Island"), "JSON has them already: {plain}");
     let made = with_props("{ a: Date; b: i64; c?: Date }");
     assert!(made.contains("date as ") && made.contains("integer as "), "{made}");
-    assert!(made.contains("c:") && made.contains("===undefined?undefined:"), "{made}");
+    assert!(made.contains("c:") && made.contains("===void 0?void 0:"), "{made}");
 }
 
 /// The server function `like`, with the forms of its input and its output.

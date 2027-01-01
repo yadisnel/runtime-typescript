@@ -7,7 +7,7 @@ use rtc_swc::ast::{
     Expr, ExprStmt, Ident, KeyValueProp, Lit, Module, ModuleItem, Number, ObjectLit, ParenExpr,
     Prop, PropName, PropOrSpread, Stmt, UnaryExpr, UnaryOp,
 };
-use rtc_swc::codegen::text_writer::JsWriter;
+use rtc_swc::codegen::text_writer::{JsWriter, WriteJs as _};
 use rtc_swc::codegen::{Config, Emitter};
 use rtc_swc::common::sync::Lrc;
 use rtc_swc::common::{BytePos, DUMMY_SP, SourceMap};
@@ -227,5 +227,44 @@ fn negative_numbers_minify_to_their_shortest_form() {
             assert_eq!(printed, expected);
             assert_eq!(parse_errors(&printed), 0, "{printed}");
         }
+    }
+}
+
+#[test]
+fn a_writer_may_leave_out_the_semicolon_before_a_brace() {
+    let source = "class A{a=1;#b;static{f0();}}while(x0);if(y0){g0();}for(;;){break;}switch(z0){case 1:h0();}let s=`};${k0}`;";
+    let end = BytePos(1 + u32::try_from(source.len()).expect("a short text"));
+    let input = StringInput::new(source, BytePos(1), end);
+    let syntax = Syntax::Es(Default::default());
+    let mut parser = Parser::new_from(Lexer::new(syntax, EsVersion::latest(), input, None));
+    let module = parser.parse_module().expect("a module");
+    let cm = Lrc::new(SourceMap::default());
+    let (mut out, mut places) = (Vec::new(), Vec::new());
+    let mut emitter = Emitter {
+        cfg: Config::default().with_minify(true),
+        cm: cm.clone(),
+        comments: None,
+        wr: JsWriter::new(cm, "\n", &mut out, Some(&mut places)).omitting_last_semi(true),
+    };
+    emitter.emit_module(&module).expect("printed");
+    emitter.wr.commit_pending_semi().expect("printed");
+    let printed = String::from_utf8(out).expect("UTF-8");
+    assert_eq!(
+        printed,
+        "class A{a=1;#b;static{f0()}}while(x0);if(y0){g0()}for(;;){break}switch(z0){case 1:h0()}let s=`};${k0}`;"
+    );
+    assert_eq!(parse_errors(&printed), 0);
+    // Each name is at the place of the map.
+    for name in ["f0", "x0", "y0", "g0", "z0", "h0", "k0"] {
+        let written = source.find(name).expect("the name");
+        let lo = BytePos(1 + u32::try_from(written).expect("a short text"));
+        let (_, at) = places
+            .iter()
+            .find(|(place, _)| *place == lo)
+            .expect("its place");
+        assert!(
+            printed[at.col as usize..].starts_with(name),
+            "{name}: {at:?}"
+        );
     }
 }

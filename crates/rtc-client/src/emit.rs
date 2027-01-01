@@ -5,7 +5,7 @@ use std::collections::HashMap;
 
 use rtc_swc::ast::{
     AssignExpr, AssignTarget, BindingIdent, CallExpr, Callee, Class, ClassMember, Constructor, Decl, Expr, Function,
-    Ident, Import, ImportPhase, Lit, Module, OptChainBase, ParamOrTsParamProp, Pat, Prop, PropOrSpread,
+    Ident, Import, ImportPhase, Lit, Module, ModuleItem, OptChainBase, ParamOrTsParamProp, Pat, Prop, PropOrSpread,
     SimpleAssignTarget, Stmt, ThisExpr, TsParamPropParam, UnaryOp, VarDeclOrExpr,
 };
 use rtc_swc::common::{DUMMY_SP, Span, Spanned};
@@ -82,6 +82,7 @@ pub(crate) fn plain(mut ast: Module, is_release: bool) -> Module {
     };
     change_module(&mut ast, &mut emit);
     change_module(&mut ast, &mut Known { is_development: !is_release });
+    ast.body.retain(|item| !matches!(item, ModuleItem::Stmt(stmt) if never_runs(stmt)));
     ast
 }
 
@@ -104,6 +105,11 @@ fn known(test: &Expr) -> Option<bool> {
     }
 }
 
+/// Whether `stmt` is an `if` without `else` whose condition is never met.
+fn never_runs(stmt: &Stmt) -> bool {
+    matches!(stmt, Stmt::If(of) if of.alt.is_none() && known(&of.test) == Some(false))
+}
+
 impl Change for Known {
     fn expr(&mut self, expr: &mut Expr) {
         match expr {
@@ -124,7 +130,7 @@ impl Change for Known {
     }
 
     fn statements(&mut self, stmts: &mut Vec<Stmt>) {
-        stmts.retain(|stmt| !matches!(stmt, Stmt::If(of) if of.alt.is_none() && known(&of.test) == Some(false)));
+        stmts.retain(|stmt| !never_runs(stmt));
     }
 }
 

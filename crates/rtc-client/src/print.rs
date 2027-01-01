@@ -6,7 +6,7 @@ use rtc_swc::ast::{
     ExportNamedSpecifier, ExportSpecifier, ImportDecl, ImportNamedSpecifier, ImportPhase, ImportSpecifier, Module,
     ModuleDecl, ModuleExportName, ModuleItem, NamedExport,
 };
-use rtc_swc::codegen::text_writer::JsWriter;
+use rtc_swc::codegen::text_writer::{JsWriter, WriteJs as _};
 use rtc_swc::codegen::{Config, Emitter};
 use rtc_swc::common::source_map::LineCol;
 use rtc_swc::common::sync::Lrc;
@@ -15,7 +15,7 @@ use rtc_syntax::parse::{FileKind, parse_whole};
 
 use crate::link::Chunk;
 use crate::unit::loads;
-use crate::{Mapping, parens, privates, rename, tree};
+use crate::{Mapping, blocks, parens, privates, rename, tree};
 
 /// The tree of a file of `std/`.
 pub(crate) fn parse(text: &str) -> Option<Module> {
@@ -39,6 +39,7 @@ pub(crate) fn chunk(
     let names = rename::rename(&mut module, &imported, is_release);
     if is_release {
         privates::shorten(&mut module);
+        blocks::shorten(&mut module);
     }
     parens::write(&mut module);
     let imports = chunk.before.iter().map(|from| {
@@ -150,9 +151,9 @@ pub(crate) fn text(module: &Module, is_release: bool) -> (String, Vec<(BytePos, 
         cfg: Config::default().with_minify(is_release),
         cm: map.clone(),
         comments: None,
-        wr: JsWriter::new(map, "\n", &mut out, Some(&mut places)),
+        wr: JsWriter::new(map, "\n", &mut out, Some(&mut places)).omitting_last_semi(is_release),
     };
     // A `Vec` takes all that is written.
-    let _ = emitter.emit_module(module);
+    let _ = emitter.emit_module(module).and_then(|()| emitter.wr.commit_pending_semi());
     (String::from_utf8(out).unwrap_or_default(), places)
 }
