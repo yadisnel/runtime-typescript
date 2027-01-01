@@ -14,6 +14,8 @@ use crate::routing;
 pub enum Kind {
     /// Any text.
     Text,
+    /// A text that may have several lines.
+    Prose,
     /// The name of a package: `[a-z][a-z0-9-]*`, with its scope or without one.
     Name,
     /// A version: `1.2.3`, with `-pre` or `+build`.
@@ -78,7 +80,7 @@ pub const SCHEMA: &[(&str, Kind)] = &[
     ("package.version", Kind::Version),
     ("package.rt", Kind::Text),
     ("package.edition", Kind::Text),
-    ("package.description", Kind::Text),
+    ("package.description", Kind::Prose),
     ("package.license", Kind::Text),
     ("package.repository", Kind::Text),
     ("package.authors", Kind::Texts),
@@ -327,7 +329,7 @@ impl Kind {
     #[must_use]
     pub fn name(self) -> String {
         match self {
-            Self::Text | Self::Name | Self::Version => "a text".to_owned(),
+            Self::Text | Self::Prose | Self::Name | Self::Version => "a text".to_owned(),
             Self::Switch => "true or false".to_owned(),
             Self::Factor => "a number above 0".to_owned(),
             Self::Number(from, to) => format!("a number from {from} to {to}"),
@@ -360,7 +362,7 @@ impl Kind {
         let ok = |right: bool| if right { Ok(()) } else { Err(None) };
         match (self, value) {
             (Self::Any, _)
-            | (Self::Text | Self::Source, Value::String(_))
+            | (Self::Prose | Self::Source, Value::String(_))
             | (Self::Source, Value::Table(_))
             | (Self::Switch, Value::Boolean(_))
             | (Self::PathOrOff | Self::PolicyOrOff | Self::DurationOrOff | Self::Frame, Value::Boolean(false)) => {
@@ -413,6 +415,9 @@ impl Kind {
             }
             Self::Word(words) => (words.contains(&text), format!("it is one of {}", quoted(words))),
             Self::Frame => (FRAMES.contains(&text), format!("it is one of {}, or a list of origins", quoted(&FRAMES))),
+            // The program has each of its settings in a line.
+            Self::Text => return reason(is_line(text), || format!("is {text:?}; {LINE_RULE}")),
+            Self::PathOrOff if !is_line(text) => (false, LINE_RULE.to_owned()),
             Self::PathOrOff => (text.starts_with('/'), "a path starts with /".to_owned()),
             Self::BasePath => {
                 let is_path = text.starts_with('/') && !text.ends_with('/') && !text.contains(BESIDES_A_PATH);
@@ -427,6 +432,7 @@ impl Kind {
     /// The same for the texts of a list.
     fn check_items<'t>(self, mut texts: impl Iterator<Item = &'t str>) -> Result<(), Option<String>> {
         let (is_right, what): (fn(&str) -> bool, _) = match self {
+            Self::Texts => (is_line, LINE_RULE),
             Self::Frame => (is_origin, "an origin is such as \"https://partner.example\", without a path"),
             Self::Blocks => (is_block, "a block is an address and its prefix"),
             Self::MediaTypes => (is_media_type, "a type of content is such as \"image/png\", in lower case"),
@@ -437,8 +443,15 @@ impl Kind {
             _ => return Ok(()),
         };
         let wrong = texts.find(|text| !is_right(text));
-        wrong.map_or(Ok(()), |text| Err(Some(format!("has \"{text}\"; {what}"))))
+        wrong.map_or(Ok(()), |text| Err(Some(format!("has {text:?}; {what}"))))
     }
+}
+
+const LINE_RULE: &str = "a text has one line";
+
+/// Whether a text has neither ends of line nor other control characters.
+fn is_line(text: &str) -> bool {
+    !text.contains(char::is_control)
 }
 
 /// Whether a text is the origin of a page, which may have `*` in place of the first part of its name.

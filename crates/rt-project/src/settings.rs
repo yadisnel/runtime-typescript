@@ -62,18 +62,27 @@ fn between_commas(items: &[Item]) -> String {
 }
 
 /// The keys of `manifest` that `key` of the schema is for: as many as names it has where the key says `*`.
-fn keys(manifest: &Manifest, key: &str) -> Vec<String> {
-    let Some((table, rest)) = key.split_once(".*") else { return vec![key.to_owned()] };
-    manifest.names(table).iter().map(|name| format!("{table}.{name}{rest}")).collect()
+fn keys<'m>(manifest: &'m Manifest, key: &str) -> Vec<(String, &'m Value)> {
+    let Some((table, rest)) = key.split_once(".*") else {
+        return manifest.get(key).map(|value| (key.to_owned(), value)).into_iter().collect();
+    };
+    let Some(Value::Table(named)) = manifest.get(table) else { return Vec::new() };
+    let value = |item: &'m Item| match &item.value {
+        // The name of a table may have a dot, so what it has is not asked for with a path.
+        Value::Table(own) => own.get(rest.trim_start_matches('.')).map(|item| &item.value),
+        value => rest.is_empty().then_some(value),
+    };
+    let of_each = named.iter().filter_map(|(key, item)| Some((format!("{table}.{}{rest}", key.name), value(item)?)));
+    of_each.collect()
 }
 
 /// The settings of the program of `manifest`; empty when it sets none.
 #[must_use]
 pub fn of(manifest: &Manifest) -> String {
     let read = SCHEMA.iter().filter(|(key, _)| TABLES.iter().any(|table| key.starts_with(table)));
-    let named = read.flat_map(|(key, kind)| keys(manifest, key).into_iter().map(|key| (key, *kind)));
-    let set = named.filter_map(|(key, kind)| {
-        let value = text(kind, manifest.get(&key)?)?;
+    let named = read.flat_map(|(key, kind)| keys(manifest, key).into_iter().map(|(key, value)| (key, *kind, value)));
+    let set = named.filter_map(|(key, kind, value)| {
+        let value = text(kind, value)?;
         Some((key, value))
     });
     set.fold(String::new(), |mut out, (key, value)| {
@@ -169,6 +178,22 @@ mod tests {
         let expected = "cache.max_bytes=1048576\ncache.profiles.news.stale=5000000\n\
                         cache.profiles.prices.revalidate=60000000\ncache.profiles.news.expire=3600000000\n";
         assert_eq!(settings(text), expected);
+    }
+
+    #[test]
+    fn the_name_of_a_profile_may_have_a_dot_and_no_text_adds_a_line() {
+        let text = "[cache.profiles.\"news.short\"]\nstale = \"5s\"";
+        assert_eq!(settings(text), "cache.profiles.news.short.stale=5000000\n");
+        for text in [
+            "[telemetry]\nservice_name = \"shop\\nserver.port=1\"",
+            "[log]\nredact = [\"pin\\r\"]",
+            "[observability]\nhealth = \"/a\\nb\"",
+        ] {
+            let text = format!("[package]\nname = \"a\"\nversion = \"1.0.0\"\n{text}");
+            let found = read(&text, 0).expect_err("a wrong manifest");
+            assert!(found[0].message.contains("a text has one line"), "{found:?}");
+        }
+        assert_eq!(settings("description = \"Two\\nlines\""), "");
     }
 
     #[test]

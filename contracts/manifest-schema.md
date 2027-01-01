@@ -1,5 +1,7 @@
 # Contract: `rt.toml` schema
 
+A text has one line, except `package.description`.
+
 | Key | Type | Default |
 | --- | --- | --- |
 | `package.name` | string, `[a-z][a-z0-9-]*`, with `@scope/` before it or not | required |
