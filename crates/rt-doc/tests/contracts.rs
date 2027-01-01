@@ -34,8 +34,10 @@ const OF_OTHERS: [&str; 20] = [
 ];
 
 /// What the files of a route export, which the library reads and does not declare, and the names of every module of a
-/// project, which `rt-env.d.ts` has.
-const OF_THE_PROGRAM: [&str; 11] = [
+/// project, which `rt-env.d.ts` has, with what it adds to those of the language.
+const OF_THE_PROGRAM: [&str; 13] = [
+    "Error",
+    "ErrorConstructor",
     "JSX.Element",
     "JSX.IntrinsicElements",
     "ImportMeta",

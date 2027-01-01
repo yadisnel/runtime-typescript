@@ -277,15 +277,13 @@ mod tests {
     fn the_machine_of_docker_is_only_for_who_cannot_reach_the_container() {
         let server = TcpListener::bind("127.0.0.1:0").expect("a port");
         let desktop = server.local_addr().expect("its address").to_string();
-        let closed = || {
-            let free = TcpListener::bind("127.0.0.1:0").and_then(|free| free.local_addr());
-            free.expect("a port").to_string()
-        };
+        // Ports that the system gives to nobody, so no other program listens there.
+        let (closed, other) = ("127.0.0.1:1", "127.0.0.1:2");
         // The container is there, and its server starts: the other place takes connections for it all the same.
-        assert_eq!(chosen(&closed(), &[closed()], &desktop), None);
-        assert_eq!(chosen(&closed(), &[], &desktop), Some(desktop.clone()));
-        assert_eq!(chosen(&closed(), &["no.host.invalid:1".to_owned()], &desktop), Some(desktop.clone()));
-        assert_eq!(chosen(&closed(), std::slice::from_ref(&desktop), &closed()), Some(desktop));
+        assert_eq!(chosen(closed, &[other.to_owned()], &desktop), None);
+        assert_eq!(chosen(closed, &[], &desktop), Some(desktop.clone()));
+        assert_eq!(chosen(closed, &["no.host.invalid:1".to_owned()], &desktop), Some(desktop.clone()));
+        assert_eq!(chosen(closed, std::slice::from_ref(&desktop), other), Some(desktop));
     }
 
     #[test]
