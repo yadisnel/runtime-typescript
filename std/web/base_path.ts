@@ -3,7 +3,7 @@ import { programSetting } from "./native.ts";
 import { underBase } from "./under_base.ts";
 
 /** `routing.base_path` of `rt.toml`, without a bar at its end. */
-export const BASE = programSetting("routing.base_path").replace(/\/+$/, "");
+export const BASE: string = programSetting("routing.base_path").replace(/\/+$/, "");
 /** What a text without a host of its own takes the host of. Nobody has this name (RFC 2606). */
 const NO_HOST = "own.invalid";
 
