@@ -230,7 +230,9 @@ export class WebSocket extends EventTarget {
     const isOpen = this.#state === WebSocket.OPEN;
     this.#state = WebSocket.CLOSING;
     if (isOpen) {
-      unattended(this.#end(code === undefined ? NONE : wholeOf(code), reason));
+      // A reason goes with a code.
+      const given = code ?? (reason === "" ? undefined : NORMAL);
+      unattended(this.#end(given === undefined ? NONE : wholeOf(given), reason));
     } else {
       this.#attempt.abort();
     }

@@ -105,6 +105,9 @@ async function endings(): Promise<void> {
     lines.push(`closing ${closed.readyState}`);
   };
   await noted(closed);
+  const reasoned = new WebSocket(`ws://${PLACE}/socket`);
+  reasoned.onopen = () => reasoned.close(undefined, "why");
+  await noted(reasoned);
 }
 
 function mistakes(): void {
