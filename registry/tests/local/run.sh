@@ -64,7 +64,10 @@ echo "== the images and the executable"
 docker build --quiet --build-context "toolchain=$toolchain" --tag "$builder" "$registry/builder" >/dev/null
 printf 'FROM debian:trixie-slim\nRUN apt-get update && apt-get install --yes --no-install-recommends socat\n' |
   docker build --quiet --tag "$tunnel" - >/dev/null
-"$rt" build -C "$registry" --target "$target" --out "$work/dist"
+# The code of the registry that runs at compile time needs a Linux that can confine it.
+cp -R "$registry" "$work/registry"
+docker run --rm --user "$(id -u):$(id -g)" --env HOME=/tmp --volume "$work:/build" "$builder" \
+  rt build -C /build/registry --out /build/dist
 
 echo "== the registry"
 docker network create --internal "$run-inside" >/dev/null
