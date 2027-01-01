@@ -1,6 +1,7 @@
 //! Where the variables of a function are while it runs.
 
-use std::collections::BTreeSet;
+use std::cmp::Reverse;
+use std::collections::{BTreeSet, BinaryHeap};
 
 use rt_dwarf::Register as DwarfRegister;
 use rt_dwarf::constants as dw;
@@ -76,14 +77,48 @@ fn places(module: &Module, shapes: &[ShapeLayout], holder: &Holder) -> Vec<Known
     let all = holder.scalars.iter().flatten();
     let bounds: BTreeSet<u32> = all.flat_map(|place| [place.start, place.end]).collect();
     let bounds: Vec<u32> = bounds.into_iter().collect();
+    let mut scalars: Vec<Walk<'_>> = holder.scalars.iter().map(|places| Walk::of(places)).collect();
     let parts = bounds.windows(2).filter_map(|part| {
         let (start, end) = (part[0], part[1]);
-        let here = |places: &Vec<Place>| places.iter().rfind(|p| p.start <= start && end <= p.end).map(|p| p.at);
-        let scalars: Vec<Option<Whereabouts>> = holder.scalars.iter().map(here).collect();
-        let expression = expression(module, shapes, holder, &scalars)?;
+        let here: Vec<Option<Whereabouts>> = scalars.iter_mut().map(|scalar| scalar.at(start)).collect();
+        let expression = expression(module, shapes, holder, &here)?;
         Some(Known { start, end, expression })
     });
     parts.collect()
+}
+
+/// The places of a scalar, read from the start of its function to the end. A large function has tens of thousands, so
+/// each one is looked at once.
+struct Walk<'a> {
+    places: &'a [Place],
+    /// The indices in `places` of those that begin further on, the nearest at the end.
+    ahead: Vec<usize>,
+    /// The indices of those that have begun. The ones that have ended go away when they are the largest.
+    begun: BinaryHeap<usize>,
+}
+
+impl<'a> Walk<'a> {
+    fn of(places: &'a [Place]) -> Self {
+        let mut ahead: Vec<usize> = (0..places.len()).collect();
+        ahead.sort_by_key(|index| Reverse(places[*index].start));
+        Self { places, ahead, begun: BinaryHeap::new() }
+    }
+
+    /// Where the scalar is at `offset`, which is never before the one of the last call. It is the last place of the list
+    /// when several have it.
+    fn at(&mut self, offset: u32) -> Option<Whereabouts> {
+        while let Some(next) = self.ahead.pop_if(|next| self.places[*next].start <= offset) {
+            self.begun.push(next);
+        }
+        while let Some(last) = self.begun.peek() {
+            let place = self.places[*last];
+            if place.end > offset {
+                return Some(place.at);
+            }
+            self.begun.pop();
+        }
+        None
+    }
 }
 
 fn dwarf(register: Register) -> DwarfRegister {
@@ -173,5 +208,46 @@ fn size(scalar: Scalar) -> u32 {
         Scalar::I16 => 2,
         Scalar::I32 | Scalar::F32 => 4,
         Scalar::I64 | Scalar::F64 => 8,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Place, Register, Walk, Whereabouts};
+
+    fn place(start: u32, end: u32, register: u16) -> Place {
+        Place { start, end, at: Whereabouts::Register(Register(register)) }
+    }
+
+    /// The registers where a scalar with these places is, at each offset up to 10.
+    fn registers(places: &[Place]) -> Vec<Option<u16>> {
+        let mut walk = Walk::of(places);
+        let register = |at| match at {
+            Whereabouts::Register(register) => Some(register.0),
+            Whereabouts::Frame(_) | Whereabouts::FrameAddress(_) => None,
+        };
+        (0..10).map(|offset| walk.at(offset).and_then(register)).collect()
+    }
+
+    #[test]
+    fn the_last_place_of_the_list_counts_where_several_have_the_scalar() {
+        let none = None;
+        // The places come in any order, one is inside another, and one has no code.
+        let places = [place(2, 8, 1), place(4, 6, 2), place(0, 3, 3), place(5, 5, 4)];
+        let found = registers(&places);
+        let wanted = [Some(3), Some(3), Some(3), Some(1), Some(2), Some(2), Some(1), Some(1), none, none];
+        assert_eq!(found, wanted);
+        assert_eq!(registers(&[]), [none; 10]);
+    }
+
+    #[test]
+    fn the_places_of_a_large_function_are_read_in_one_go() {
+        const COUNT: u32 = 400_000;
+        let places: Vec<Place> = (0..COUNT).map(|index| place(index, index + 1, (index % 7) as u16)).collect();
+        let mut walk = Walk::of(&places);
+        for index in 0..COUNT {
+            assert_eq!(walk.at(index), Some(places[index as usize].at));
+        }
+        assert_eq!(walk.at(COUNT), None);
     }
 }
