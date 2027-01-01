@@ -17,16 +17,17 @@
 A value in the frame of its function (`stack`) has a fixed size (an object, a closure, a cell of a captured variable),
 is made once, and only variables and arguments hold it: a value that an object, an array, a closure or a cell holds, or
 that is thrown, is in the arena, because the IR has no store of a pointer to a frame. An `async` function and a
-generator keep no value in the frame, since theirs live in their state. The state of an `async` function lives as long as
-its task and its promise as long as what holds the result of the call, so a promise that escapes does not take the state
-with it. The state holds the arguments and the environment. When nothing waits for the task of one call, or when code
-that is not known may call the function, the arguments of every call are in the heap, and so are the environment and what
-the function captures. What a function asks of what it captures goes to the function that makes it, since that one may
-return it without calling it. The same goes for what it gives to a function it captures when any code may call it. If
-what a captured function returns must live as long as the core, or something in the heap holds that function, any code may
-call it. The state of a generator, its arguments, its object and what it
-gives are in the heap, since whoever has the object may go on with it at any time. The rest of the values that do not outlive the
-request are in the arena.
+generator keep no value in the frame, since theirs live in their state. The state of an `async` function lives as long
+as its task and its promise as long as what holds the result of the call, so a promise that escapes does not take the
+state with it. The state holds the arguments and the environment. When nothing waits for the task of one call, or when
+code that is not known may call the function, the arguments of every call are in the heap, and so are the environment
+and what the function captures. What a function asks of what it captures goes to the function that makes it, since that
+one may return it without calling it. The same goes for what it gives to a function it captures when any code may call
+it. When what a captured function returns or throws must live as long as the core, each call of the function that
+captures it asks for that, and so does the function that makes it when code that is not known may call it. Any code may
+call a function that something in the heap holds. The state of a generator, its arguments, its object and what it gives
+are in the heap, since whoever has the object may go on with it at any time. The rest of the values that do not outlive
+the request are in the arena.
 
 A request starts at the function that gives an application its requests and at the exports the router names.
 The values its caller sees (what it returns or throws, what its parameters hold) live at least as long as the request.
@@ -43,6 +44,10 @@ without the arena of the request from its first suspension on, so what it alloca
 clears the current arena when it resumes one.
 
 A function has one version for all its callers, so an object it makes is on the heap as soon as one of them needs it there.
+A function of `std/lang` that is under 200 instructions, may give an object and neither makes functions nor suspends has two
+at most. A call that names it runs the version for requests when nothing that the call asks for takes an object of the
+function to the heap, and the usual version otherwise. A call through a value runs the usual one. The executable has only
+the versions that some call runs.
 What the function stores in that object, and what any caller stores in it later, is then on the heap for every caller.
 
 The array of a rest parameter is made by the caller, so its allocation is at the call. When the value of a call is not
@@ -53,7 +58,8 @@ where nothing says which function it is. If the array lives as long as the core,
 begins (`rt_array_kept`); its elements are already there.
 
 A text and a number hold nothing, so two objects that hold the same one share nothing else. Any other value that goes from
-one object to another makes what both hold live as long as the longest-lived of them.
+one object to another makes what both hold live as long as the longest-lived of them. A value whose type says that it is a
+text, a number or another that holds nothing is no function either, also when it is read from an object that is not known.
 
 A call of the member `name` runs the methods of the classes that the type of the receiver admits, and what the objects it
 admits hold under that name: a field of another class with the same name is not one of them. When only objects of one
@@ -77,6 +83,21 @@ something, and whether some call reads the result. An argument that holds nothin
 ones that other functions give in its place. A result that no call reads joins nothing either: what the function value
 returns lives as long as it asks by itself. When the call makes a promise, that nothing waits for it still counts.
 
+The calls of the functions that one object holds are told apart by the type of the first parameter that the call says. When
+no value may be of that type and of the type that a function declares for its first parameter, the call does not run that
+function: the error that is given to a `fallback` does not reach the `children` beside it, which take an output. In generic
+code that type is each one that the program gives to the type parameter, and the call does not run a function that is apart
+from all of them.
+
+A member that is called is an accessor when the object may be a literal and some class or literal has an accessor of that
+name. When the type admits only objects of classes, it is one when one of those classes has it, or when it is a static
+accessor of any class. A pattern that takes apart the value of an expression reads the members that the type of the
+expression has.
+
+A field for a function holds none when every class with a field of that name declares it for a function and begins it with
+nothing, and no code of the program writes that name. A program with a write by a key whose names are not known has no such
+field.
+
 The code that makes the hash of a key reads the getters of the key and calls the function that it is given. It calls no
 method of the objects that the type of the key admits.
 
@@ -84,11 +105,13 @@ A function value is resolved where it is called. The summary of a function says 
 stores in what its callers have, and what each of those captures counts as a part of its value, so the caller that gets
 one knows its code: a closure that a request gets and calls stays in the arena of that request. When the value is stored
 in something that lives as long as the core, or is given to a function that is not known, any code may call it: what it
-returns and what is stored in its arguments is on the heap. A native function not listed in `crates/rtc-analysis/src/natives.rs` has the `nocapture` annotation only
-when its declaration says so.
+returns and what is stored in its arguments is on the heap. A native function not listed in
+`crates/rtc-analysis/src/natives.rs` has the `nocapture` annotation only when its declaration says so.
 
-A call of a function value follows at most eight functions that others make. When the value may be more than eight, the call
-is one of a function that is not known: what it is given and what it returns live as long as the core.
+A call of a function value follows at most eight functions that others make, and sixteen in a function that the server
+calls with a request, whose answer may be a page of many components. Only those that the call may run count. When the value
+may be more than that, the call is one of a function that is not known: what it is given and what it returns live as long as
+the core.
 
 Cost rule: when a function runs both inside and outside requests and allocates in the arena, it is compiled
 twice if it is under 200 instructions, counted as `inlining.md` counts them, and with a branch on the current arena
