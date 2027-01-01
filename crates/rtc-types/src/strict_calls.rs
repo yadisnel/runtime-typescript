@@ -1,8 +1,8 @@
 //! The strict-mode rules over expressions: calls, `new`, members, assignments, operators and `await`.
 
 use rtc_swc::ast::{
-    BinExpr, CallExpr, Callee, Expr, ExprOrSpread, Lit, MemberExpr, MemberProp, NewExpr, OptChainBase, UnaryExpr,
-    UnaryOp,
+    AssignTarget, AssignTargetPat, BinExpr, CallExpr, Callee, Expr, ExprOrSpread, Ident, Lit, MemberExpr, MemberProp,
+    NewExpr, ObjectPat, ObjectPatProp, OptChainBase, Pat, SimpleAssignTarget, UnaryExpr, UnaryOp,
 };
 use rtc_swc::common::{Span, Spanned};
 
@@ -11,8 +11,9 @@ use crate::array_lengths::{filled, may_be_length};
 use crate::binder::offset;
 use crate::intern::{Type, well_known};
 use crate::ir::SymbolKind;
-use crate::strict_rules::{Rules, assigned_member, is_import, is_loose, is_nullish_literal, strip};
-use crate::walk::{Visit, walk_expr};
+use crate::last_assigned::{bare, target};
+use crate::strict_rules::{Rules, is_import, is_loose, is_nullish_literal, strip};
+use crate::walk::{Visit, walk_expr, walk_pat};
 
 /// `[1, , 2]` has no value at an index.
 fn holes_rule(rules: &mut Rules<'_>, at: Span) {
@@ -78,10 +79,10 @@ pub(crate) fn expr_rules(rules: &mut Rules<'_>, expr: &Expr) {
         }
         Expr::Bin(binary) if is_loose(binary.op) => loose_rule(rules, binary),
         Expr::Assign(assign) => {
-            crate::tuple_rules::assign_rule(rules, &assign.left);
-            if let Some(member) = assigned_member(&assign.left) {
-                assign_rules(rules, member, assign.span);
-                crate::method_writes::assign_rule(rules, member);
+            if let AssignTarget::Simple(SimpleAssignTarget::Member(member)) = &assign.left {
+                write_rules(rules, member, assign.span);
+            } else if let Some(target) = target(&assign.left) {
+                target_rules(rules, target, assign.span);
             }
         }
         Expr::Member(member) => {
@@ -309,6 +310,20 @@ fn prototype(rules: &mut Rules<'_>, span: Span) {
     rules.emit_at("strict::prototype", span, message, "prototype mutation".to_owned());
 }
 
+/// The rules about what gives `target` a value, as an assignment or a pattern do, which ends with `write`.
+pub(crate) fn target_rules(rules: &mut Rules<'_>, target: &Expr, write: Span) {
+    if let Expr::Member(member) = bare(target) {
+        write_rules(rules, member, write);
+    }
+}
+
+/// The same for the target `member`.
+fn write_rules(rules: &mut Rules<'_>, member: &MemberExpr, write: Span) {
+    crate::tuple_rules::written(rules, member);
+    assign_rules(rules, member, write);
+    crate::method_writes::assign_rule(rules, member);
+}
+
 /// An assignment to `member`: to `globalThis`, to a prototype, or of a field the object's type does not have.
 fn assign_rules(rules: &mut Rules<'_>, member: &MemberExpr, assign: Span) {
     let from_obj = offset(member.obj.span().hi);
@@ -400,35 +415,58 @@ pub(crate) struct ModuleWrites<'r, 'a> {
 }
 
 impl ModuleWrites<'_, '_> {
-    fn module_binding(&self, ident: &rtc_swc::ast::Ident) -> bool {
-        self.rules
-            .program
-            .symbol_of(self.rules.file, ident)
-            .is_some_and(|s| self.rules.program.symbols[s].kind == SymbolKind::ModuleBinding)
+    /// Notes that what is at `span` writes `name`, when it is a binding of the module.
+    fn write(&mut self, name: &Ident, span: Span) {
+        let program = self.rules.program;
+        let symbol = program.symbol_of(self.rules.file, name);
+        if symbol.is_some_and(|symbol| program.symbols[symbol].kind == SymbolKind::ModuleBinding) {
+            self.found.push((span, name.sym.to_string()));
+        }
+    }
+
+    /// The names that `object` writes without a key of their own, as `{ count }`.
+    fn write_names(&mut self, object: &ObjectPat) {
+        for prop in &object.props {
+            if let ObjectPatProp::Assign(own) = prop {
+                self.write(&own.key.id, own.key.id.span);
+            }
+        }
+    }
+
+    fn write_target(&mut self, target: &Expr, span: Span) {
+        if let Expr::Ident(name) = bare(target) {
+            self.write(name, span);
+        }
     }
 }
 
 impl<'a> Visit<'a> for ModuleWrites<'_, '_> {
     fn expr(&mut self, expr: &'a Expr) {
         match expr {
-            Expr::Update(update) => {
-                if let Expr::Ident(ident) = strip(&update.arg)
-                    && self.module_binding(ident)
-                {
-                    self.found.push((update.span, ident.sym.to_string()));
+            Expr::Update(update) => self.write_target(&update.arg, update.span),
+            Expr::Assign(assign) => match &assign.left {
+                AssignTarget::Simple(SimpleAssignTarget::Ident(binding)) => self.write(&binding.id, assign.span),
+                AssignTarget::Pat(AssignTargetPat::Object(object)) => self.write_names(object),
+                left => {
+                    if let Some(target) = target(left) {
+                        self.write_target(target, assign.span);
+                    }
                 }
-            }
-            Expr::Assign(assign) => {
-                if let rtc_swc::ast::AssignTarget::Simple(rtc_swc::ast::SimpleAssignTarget::Ident(binding)) =
-                    &assign.left
-                    && self.module_binding(&binding.id)
-                {
-                    self.found.push((assign.span, binding.id.sym.to_string()));
-                }
-            }
+            },
             _ => {}
         }
         walk_expr(self, expr);
+    }
+
+    // The variables that a declaration makes are of the function.
+    fn pat(&mut self, pat: &'a Pat) {
+        match pat {
+            Pat::Ident(binding) => self.write(&binding.id, binding.id.span),
+            Pat::Expr(target) => self.write_target(target, target.span()),
+            Pat::Object(object) => self.write_names(object),
+            _ => {}
+        }
+        walk_pat(self, pat);
     }
 }
 

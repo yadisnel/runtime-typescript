@@ -10,3 +10,11 @@ class Gate extends Door {
 const door = new Door();
 door.close = () => "locked";
 console.log(door.close(), new Gate().close());
+
+const other = (): string => "other";
+(door.close) = other;
+[door.close] = [other];
+({ close: door.close = other } = { close: other });
+for (door.close of [other]) {
+  console.log(door.close());
+}

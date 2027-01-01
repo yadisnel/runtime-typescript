@@ -566,7 +566,7 @@ impl<'a> Visit<'a> for Rules<'a> {
                 crate::detached::pattern_rule(self, pattern);
                 crate::class_values::pattern_rule(self, pattern);
             }
-            Pat::Expr(target) => crate::tuple_rules::write_rule(self, target),
+            Pat::Expr(target) => crate::strict_calls::target_rules(self, target, target.span()),
             _ => {}
         }
         crate::walk::walk_pat(self, pat);

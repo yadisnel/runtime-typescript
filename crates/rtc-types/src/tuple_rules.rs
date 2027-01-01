@@ -2,7 +2,7 @@
 //! library types take, a write of its `length`, and a write at an index that nothing knows before the program runs. A
 //! tuple with optional elements or with a rest has no fixed length, so it takes them.
 
-use rtc_swc::ast::{AssignTarget, Expr, MemberExpr, MemberProp, SimpleAssignTarget};
+use rtc_swc::ast::{Expr, MemberExpr, MemberProp};
 use rtc_swc::common::Spanned;
 
 use crate::annex_b::name_of;
@@ -21,16 +21,6 @@ pub(crate) fn member_rule(rules: &mut Rules<'_>, member: &MemberExpr) {
     rules.emit_at(TUPLE_SIZE, at, message, label);
 }
 
-/// Reports the write of an assignment to one member.
-pub(crate) fn assign_rule(rules: &mut Rules<'_>, target: &AssignTarget) {
-    match target {
-        AssignTarget::Simple(SimpleAssignTarget::Member(member)) => written(rules, member),
-        AssignTarget::Simple(SimpleAssignTarget::Paren(inner)) => write_rule(rules, &inner.expr),
-        AssignTarget::Simple(SimpleAssignTarget::TsNonNull(inner)) => write_rule(rules, &inner.expr),
-        _ => {}
-    }
-}
-
 /// Reports a write to `target` when it is a member of a tuple whose place is not known.
 pub(crate) fn write_rule(rules: &mut Rules<'_>, target: &Expr) {
     if let Expr::Member(member) = strip(target) {
@@ -38,7 +28,8 @@ pub(crate) fn write_rule(rules: &mut Rules<'_>, target: &Expr) {
     }
 }
 
-fn written(rules: &mut Rules<'_>, member: &MemberExpr) {
+/// Reports the write of an assignment to `member`, when it is of a tuple and its place is not known.
+pub(crate) fn written(rules: &mut Rules<'_>, member: &MemberExpr) {
     let is_length = name_of(member).is_some_and(|(name, _)| name == "length");
     let is_any_index = matches!(&member.prop, MemberProp::Computed(key)
         if rules.type_of(&key.expr).is_some_and(|ty| is_any_number(&rules.program.types, ty)));

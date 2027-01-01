@@ -202,7 +202,7 @@ fn add_declaration(names: &mut Names, decl: &Decl) {
 }
 
 /// `expr` without the parentheses and the assertions around it.
-fn bare(expr: &Expr) -> &Expr {
+pub(crate) fn bare(expr: &Expr) -> &Expr {
     match without_assertions(expr) {
         Expr::TsAs(asserted) => bare(&asserted.expr),
         Expr::TsSatisfies(checked) => bare(&checked.expr),
@@ -211,7 +211,7 @@ fn bare(expr: &Expr) -> &Expr {
 }
 
 /// The expression that an assignment gives a value.
-fn target(left: &AssignTarget) -> Option<&Expr> {
+pub(crate) fn target(left: &AssignTarget) -> Option<&Expr> {
     match left {
         AssignTarget::Simple(SimpleAssignTarget::Paren(target)) => Some(&target.expr),
         AssignTarget::Simple(SimpleAssignTarget::TsNonNull(target)) => Some(&target.expr),

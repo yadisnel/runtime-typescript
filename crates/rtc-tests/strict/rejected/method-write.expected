@@ -14,4 +14,36 @@ error[strict::method-write]: the method 'close' belongs to the class, and an obj
    |
    = help: Declare a field that holds the function, as in `close: () => void = …`, or write a subclass with the method.
 
-2 errors
+error[strict::method-write]: the method 'close' belongs to the class, and an object has no place for another one
+  --> src/main.ts:17:2
+   |
+17 | (door.close) = other;
+   |  ^^^^^^^^^^ 'close' is a method
+   |
+   = help: Declare a field that holds the function, as in `close: () => void = …`, or write a subclass with the method.
+
+error[strict::method-write]: the method 'close' belongs to the class, and an object has no place for another one
+  --> src/main.ts:18:2
+   |
+18 | [door.close] = [other];
+   |  ^^^^^^^^^^ 'close' is a method
+   |
+   = help: Declare a field that holds the function, as in `close: () => void = …`, or write a subclass with the method.
+
+error[strict::method-write]: the method 'close' belongs to the class, and an object has no place for another one
+  --> src/main.ts:19:11
+   |
+19 | ({ close: door.close = other } = { close: other });
+   |           ^^^^^^^^^^ 'close' is a method
+   |
+   = help: Declare a field that holds the function, as in `close: () => void = …`, or write a subclass with the method.
+
+error[strict::method-write]: the method 'close' belongs to the class, and an object has no place for another one
+  --> src/main.ts:20:6
+   |
+20 | for (door.close of [other]) {
+   |      ^^^^^^^^^^ 'close' is a method
+   |
+   = help: Declare a field that holds the function, as in `close: () => void = …`, or write a subclass with the method.
+
+6 errors
