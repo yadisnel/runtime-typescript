@@ -45,7 +45,7 @@ in its source path and asks for it to be in `auto-load safe-path`. `rt debug` lo
 | Any other union | A structure with `tag`, an enumeration whose names are the members held in each way, and `value`, a union with a member of each of those names |
 
 A union has its members separated by ` | ` as its name. The word of a `bigint` and the values 0 of `null` and 8 of
-`undefined` are the ones `contracts/layouts.md`; the scripts of `toolchain/debug` print them as in TypeScript.
+`undefined` are the ones of `contracts/layouts.md`; the scripts of `toolchain/debug` print them as in TypeScript.
 
 ## The type of an object from its header
 
@@ -59,6 +59,7 @@ type and a zero byte after it. `string` is the key of a string, and `array<str>`
   structure. A module that makes no object has none.
 
 The scripts of `toolchain/debug` show an `object` with the fields that its header says. In `lldb`, `v user->name` reads
-one of them, and `v -P 1 user->tags` the elements of an array. In `gdb`, `$rt(user)` is the object as one of its own type, and `p $rt(user).name` reads the field. An array
+one of them, and `v -P 1 user->tags` the elements of an array. In `gdb`, `$rt(user)` is the object as one of its own
+type, and `p $rt(user).name` reads the field. An array
 that the runtime made with the number of the arrays of strings and whose elements are not pointers stays an `object`. The
 LLVM back end describes no variables, so it writes neither the enumeration nor the typedefs.
