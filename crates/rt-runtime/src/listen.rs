@@ -198,6 +198,16 @@ struct ListenerState {
     entry: Option<u64>,
 }
 
+impl Drop for ListenerState {
+    /// Takes its duplicate away from those for a successor: with it the socket would go on in the kernel, which would give
+    /// it connections that nobody accepts.
+    fn drop(&mut self) {
+        if let Some(entry) = self.entry {
+            inherit::forget(entry);
+        }
+    }
+}
+
 /// The listening socket of one core.
 pub struct Listener {
     state: Rc<ListenerState>,

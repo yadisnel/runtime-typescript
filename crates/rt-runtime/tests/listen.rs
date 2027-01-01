@@ -138,6 +138,13 @@ async fn use_parts() -> i32 {
     output.close().await.expect("closes");
     input.close().await.expect("closes");
 
+    let forgotten = listen(SocketAddr::from(([127, 0, 0, 1], 0)), ListenOptions::default()).expect("listens");
+    let nobody = forgotten.local_address().expect("an address");
+    assert!(StdTcpStream::connect(nobody).is_ok());
+    drop(forgotten);
+    let refused = StdTcpStream::connect(nobody).expect_err("nobody listens there").kind();
+    assert_eq!(refused, ErrorKind::ConnectionRefused);
+
     let _silent = connect(address).await;
     let (mut unread, _) = listener.accept().await.expect("accepts");
     assert!(write_until_the_alarm(&mut unread).await.iter().all(io::Result::is_err));

@@ -8,9 +8,10 @@ rt_engine::use_engine_allocator!();
 
 use std::io::{Read, Seek, Write};
 use std::os::fd::{AsFd, AsRawFd};
+use std::os::unix::fs::MetadataExt as _;
 use std::os::unix::net::UnixStream;
 
-use rt_engine::engine::net::fd_passing::{MAX_FDS, recv_fds, send_fds};
+use rt_engine::engine::net::fd_passing::{MAX_FDS, may_take, peer_user, recv_fds, send_fds};
 
 fn temp_file(tag: &str) -> std::fs::File {
     let path = std::env::temp_dir().join(format!("rt-fd-passing-{tag}-{}", std::process::id()));
@@ -69,4 +70,14 @@ fn limits_are_kept() {
     drop(a);
     let (body, received) = recv_fds(&b, 16, MAX_FDS).expect("end");
     assert!(body.is_empty() && received.is_empty());
+}
+
+#[test]
+fn only_the_same_user_and_root_may_take_descriptors() {
+    let (a, _b) = UnixStream::pair().expect("pair");
+    let own = temp_file("owner").metadata().expect("its owner").uid();
+    assert_eq!(peer_user(&a).expect("the peer"), own);
+    assert!(may_take(own) && may_take(0));
+    assert!(!may_take(own + 1));
+    assert!(peer_user(&temp_file("no-socket")).is_err());
 }

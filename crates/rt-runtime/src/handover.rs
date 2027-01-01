@@ -1,10 +1,13 @@
 //! The handover of listeners between an old and a new process. The old process serves its listening
 //! descriptors over a Unix socket; the new one takes them, answers, and the old one stops accepting. This module holds
-//! the message, encoded and decoded without I/O: a body of lines `name\taddress\n`, one per descriptor in the order
-//! they travel, and the reply `ok\n` or `error <reason>\n`.
+//! the messages, encoded and decoded without I/O: bodies of lines `name\taddress\n`, one per descriptor in the order
+//! they travel, the one that says that there are no more, and the reply `ok\n` or `error <reason>\n`.
 
 use std::fmt;
 use std::net::SocketAddr;
+
+/// The body after that of the last descriptors.
+pub const END: &[u8] = b"end\n";
 
 /// One listening descriptor of the message: the listener's name and address.
 #[derive(Debug, Clone, PartialEq, Eq)]

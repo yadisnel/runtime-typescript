@@ -6,16 +6,16 @@
 use std::fs::Permissions;
 use std::io::{self, Read, Write};
 use std::net::Shutdown;
-use std::os::fd::AsFd;
+use std::os::fd::{AsFd, OwnedFd};
 use std::os::unix::fs::PermissionsExt as _;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-use rt_engine::engine::net::fd_passing::{MAX_FDS, recv_fds, send_fds};
+use rt_engine::engine::net::fd_passing::{MAX_FDS, may_take, peer_user, recv_fds, send_fds};
 
-use crate::handover::{Entry, Reply, decode_body, decode_reply, encode_body, encode_reply};
+use crate::handover::{END, Entry, Reply, decode_body, decode_reply, encode_body, encode_reply};
 use crate::inherit;
 
 /// The largest body a handover message carries: a line of a name and an address per descriptor.
@@ -51,6 +51,38 @@ impl Taken {
     }
 }
 
+/// Sends the listeners, each message with as many as it can carry. A large machine has more than that: one for
+/// each core and port.
+fn send_all(stream: &UnixStream, listeners: &[(Entry, OwnedFd)]) -> io::Result<()> {
+    for some in listeners.chunks(MAX_FDS) {
+        let entries: Vec<Entry> = some.iter().map(|(entry, _)| entry.clone()).collect();
+        let fds: Vec<_> = some.iter().map(|(_, fd)| fd.as_fd()).collect();
+        send_fds(stream, &encode_body(&entries), &fds)?;
+    }
+    send_fds(stream, END, &[])
+}
+
+/// Receives what [`send_all`] sends. One read never goes past the message whose descriptors it gives.
+fn receive_all(stream: &UnixStream) -> io::Result<(Vec<Entry>, Vec<OwnedFd>)> {
+    let invalid = |reason: String| io::Error::new(io::ErrorKind::InvalidData, reason);
+    let (mut entries, mut descriptors) = (Vec::new(), Vec::new());
+    loop {
+        let (body, fds) = recv_fds(stream, MAX_BODY, MAX_FDS)?;
+        if body == END {
+            return Ok((entries, descriptors));
+        }
+        if body.is_empty() {
+            return Err(io::Error::new(io::ErrorKind::UnexpectedEof, "it ended before it gave all its listeners"));
+        }
+        let some = decode_body(&body).map_err(|error| invalid(error.to_string()))?;
+        if some.len() != fds.len() {
+            return Err(invalid(format!("{} names for {} descriptors", some.len(), fds.len())));
+        }
+        entries.extend(some);
+        descriptors.extend(fds);
+    }
+}
+
 /// Receives the listeners of the predecessor that serves a handover at `path` and keeps them for `listen`. The
 /// predecessor accepts connections until [`Taken::confirm`]. A message the runtime cannot use is answered with
 /// `error <reason>`, and the predecessor keeps serving.
@@ -60,18 +92,12 @@ impl Taken {
 /// The error of connecting or receiving, or a malformed message.
 pub fn handover_receive(path: &Path) -> io::Result<Taken> {
     let mut stream = UnixStream::connect(path)?;
-    let (body, fds) = recv_fds(&stream, MAX_BODY, MAX_FDS)?;
-    let entries = match decode_body(&body) {
-        Ok(entries) if entries.len() == fds.len() => entries,
-        Ok(entries) => {
-            let reason = format!("{} names for {} descriptors", entries.len(), fds.len());
-            stream.write_all(&encode_reply(&Reply::Error(reason.clone())))?;
-            return Err(io::Error::new(io::ErrorKind::InvalidData, reason));
+    let (entries, fds) = match receive_all(&stream) {
+        Err(error) if error.kind() == io::ErrorKind::InvalidData => {
+            stream.write_all(&encode_reply(&Reply::Error(error.to_string())))?;
+            return Err(error);
         }
-        Err(e) => {
-            stream.write_all(&encode_reply(&Reply::Error(e.to_string())))?;
-            return Err(io::Error::new(io::ErrorKind::InvalidData, e));
-        }
+        received => received?,
     };
     inherit::offer(entries.iter().cloned().zip(fds).collect());
     Ok(Taken { entries, stream })
@@ -138,17 +164,19 @@ fn bind(path: &Path) -> io::Result<UnixListener> {
 /// Sends the registered listeners over one connection and reads the answer; the entries sent when it is `ok`. A successor
 /// that ends without an answer did not get to serve.
 fn serve_one(mut stream: &UnixStream) -> io::Result<Option<Vec<Entry>>> {
+    // The file has the permissions of the process until it gets its own, and who connected then is still there.
+    if !may_take(peer_user(stream)?) {
+        return Err(io::Error::new(io::ErrorKind::PermissionDenied, "it is of another user"));
+    }
     let registered = inherit::registered()?;
-    let entries: Vec<Entry> = registered.iter().map(|(entry, _)| entry.clone()).collect();
-    let fds: Vec<_> = registered.iter().map(|(_, fd)| fd.as_fd()).collect();
-    send_fds(stream, &encode_body(&entries), &fds)?;
+    send_all(stream, &registered)?;
     let mut reply = Vec::new();
     Read::by_ref(&mut stream).take(MAX_REPLY as u64).read_to_end(&mut reply)?;
     if reply.is_empty() {
         return Ok(None);
     }
     match decode_reply(&reply).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))? {
-        Reply::Ok => Ok(Some(entries)),
+        Reply::Ok => Ok(Some(registered.into_iter().map(|(entry, _)| entry).collect())),
         Reply::Error(_) => Ok(None),
     }
 }
@@ -173,15 +201,17 @@ pub(crate) fn handover_listen_and(path: &Path, leaves: impl FnOnce() + Send + 's
     let thread = std::thread::Builder::new().name("rt-handover".into()).spawn(move || {
         loop {
             // The next successor may find what this one did not, such as a free descriptor.
-            let served = listener.accept().and_then(|(stream, _)| serve_one(&stream));
+            let served = listener.accept().and_then(|(stream, _)| Ok((serve_one(&stream)?, stream)));
             match served {
-                Ok(Some(entries)) => {
+                Ok((Some(entries), stream)) => {
                     std::fs::remove_file(&thread_path)?;
                     leaves();
                     crate::listen::stop_accepting_everywhere(LEAVING);
+                    // Its end is what tells the successor that no core accepts.
+                    drop(stream);
                     return Ok(entries);
                 }
-                Ok(None) => {}
+                Ok((None, _)) => {}
                 // Another successor may come.
                 Err(error) => {
                     eprintln!("warning: a process did not take the listeners: {error}");
@@ -191,4 +221,35 @@ pub(crate) fn handover_listen_and(path: &Path, leaves: impl FnOnce() + Send + 's
         }
     })?;
     Ok(HandoverServer { path: owned_path, thread })
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs::File;
+    use std::os::unix::net::UnixStream;
+
+    use super::{MAX_FDS, receive_all, send_all};
+    use crate::handover::Entry;
+
+    #[test]
+    fn the_listeners_of_a_large_machine_go_in_several_messages() {
+        for count in [0, 1, MAX_FDS, MAX_FDS + 1, 2 * MAX_FDS + 2] {
+            let (old, new) = UnixStream::pair().expect("a pair");
+            let entry = |port| Entry { name: format!("http-{port}"), address: ([127, 0, 0, 1], port).into() };
+            let listeners: Vec<_> = (0..u16::try_from(count).expect("a few"))
+                .map(|port| (entry(port), File::open("/dev/null").expect("a descriptor").into()))
+                .collect();
+            send_all(&old, &listeners).expect("they are sent");
+            let (entries, descriptors) = receive_all(&new).expect("they come");
+            assert!(entries.iter().eq(listeners.iter().map(|(entry, _)| entry)), "{count}");
+            assert_eq!(descriptors.len(), count);
+        }
+    }
+
+    #[test]
+    fn a_process_that_ends_half_way_gave_nothing() {
+        let (old, new) = UnixStream::pair().expect("a pair");
+        drop(old);
+        assert!(receive_all(&new).is_err());
+    }
 }

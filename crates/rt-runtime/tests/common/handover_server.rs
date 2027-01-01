@@ -82,10 +82,14 @@ pub(crate) fn ended_well(child: &mut Child, limit: Duration) -> bool {
     let deadline = Instant::now() + limit;
     while Instant::now() < deadline {
         if let Some(status) = child.try_wait().expect("wait") {
+            if !status.success() {
+                eprintln!("a server ended with {status}");
+            }
             return status.success();
         }
         std::thread::sleep(Duration::from_millis(20));
     }
+    eprintln!("a server has not ended in {limit:?}");
     let _ = child.kill();
     false
 }

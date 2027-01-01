@@ -17,6 +17,9 @@ pub const MAX_FDS: usize = 64;
 
 const SOL_SOCKET: c_int = 1;
 const SCM_RIGHTS: c_int = 1;
+const SO_PEERCRED: c_int = 17;
+/// The user that may do anything, also take a descriptor of another process without asking for it.
+const ROOT: u32 = 0;
 const MSG_CTRUNC: c_int = 0x8;
 const MSG_CMSG_CLOEXEC: c_int = 0x4000_0000;
 const MSG_NOSIGNAL: c_int = 0x4000;
@@ -45,7 +48,24 @@ struct Cmsghdr {
     kind: c_int,
 }
 
+/// `struct ucred`: who was at the other end of a Unix socket when it connected.
+#[repr(C)]
+#[derive(Default)]
+struct Ucred {
+    pid: c_int,
+    uid: u32,
+    gid: u32,
+}
+
 unsafe extern "C" {
+    safe fn geteuid() -> u32;
+    fn getsockopt(
+        fd: c_int,
+        level: c_int,
+        name: c_int,
+        value: *mut c_void,
+        length: *mut u32,
+    ) -> c_int;
     fn sendmsg(fd: c_int, msg: *const Msghdr, flags: c_int) -> isize;
     fn recvmsg(fd: c_int, msg: *mut Msghdr, flags: c_int) -> isize;
 }
@@ -58,6 +78,33 @@ const fn cmsg_len(bytes: usize) -> usize {
 /// `CMSG_SPACE(bytes)` in 8-byte words, so that the buffer is aligned for the header.
 const fn cmsg_words(bytes: usize) -> usize {
     cmsg_len(bytes).div_ceil(8)
+}
+
+/// The user of the process at the other end of a connected Unix socket, which the kernel says and the peer cannot change.
+///
+/// # Errors
+///
+/// The error of `getsockopt`.
+pub fn peer_user(socket: &impl AsFd) -> io::Result<u32> {
+    let mut peer = Ucred::default();
+    let mut length = size_of::<Ucred>() as u32;
+    // SAFETY: `peer` and `length` are live and writable for the call, and `length` is the size of `peer`.
+    let result = unsafe {
+        getsockopt(
+            socket.as_fd().as_raw_fd(),
+            SOL_SOCKET,
+            SO_PEERCRED,
+            (&raw mut peer).cast(),
+            &raw mut length,
+        )
+    };
+    if result == 0 { Ok(peer.uid) } else { Err(io::Error::last_os_error()) }
+}
+
+/// Whether a process of `user` may have the descriptors of this one: one of the same user, or of root.
+#[must_use]
+pub fn may_take(user: u32) -> bool {
+    user == geteuid() || user == ROOT
 }
 
 /// Sends `body` and `fds` over `socket` in one message.
