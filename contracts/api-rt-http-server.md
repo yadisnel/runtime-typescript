@@ -520,7 +520,7 @@ In a `middleware.ts`, `requestLog()` gives the requests of its folder their line
 ### `HttpError`
 
 ```ts
-class HttpError extends Error { constructor(status: i32, message?: string, options?: { expose?: boolean; headers?: HeadersInit; cause?: Error }); status: i32; expose: boolean; headers: Headers; }
+class HttpError extends Error { constructor(status: i32, message?: string, options?: { expose?: boolean; headers?: HeadersInit; cause?: unknown }); status: i32; expose: boolean; headers: Headers; }
 ```
 
 Thrown from a handler: becomes a response with its status and its headers, whose body is a problem document (RFC 9457).

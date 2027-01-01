@@ -15,6 +15,12 @@ function refused(status: i32): string {
   }
 }
 
+/** Whether an error keeps `cause`, any value. */
+function keeps(cause: unknown): string {
+  const error = new HttpError(500, "out", { cause });
+  return `${"cause" in error} ${error.cause === cause}`;
+}
+
 export function run(): string {
   const cause = new TypeError("inside");
   const error = new HttpError(404);
@@ -28,5 +34,7 @@ export function run(): string {
     refused(399),
     refused(600),
     `${error instanceof HttpError} ${error instanceof Error} ${String(new HttpError(400, "Bad"))}`,
+    [keeps(5), keeps("text"), keeps(cause), keeps(undefined)].join(),
+    `${"cause" in error} ${"cause" in new HttpError(400, "Bad", { expose: false })}`,
   ].join("\n");
 }

@@ -67,8 +67,7 @@ function decoded(segment: string): string {
   try {
     return decodeURIComponent(segment);
   } catch (error) {
-    const options = error instanceof Error ? { cause: error } : {};
-    throw new HttpError(BAD_REQUEST, "The path has a '%' that encodes nothing", options);
+    throw new HttpError(BAD_REQUEST, "The path has a '%' that encodes nothing", { cause: error });
   }
 }
 

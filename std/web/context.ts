@@ -132,8 +132,7 @@ function parsed(text: string): unknown {
   try {
     return JSON.parse(text);
   } catch (error) {
-    const options = error instanceof Error ? { cause: error } : {};
-    throw new HttpError(BAD_REQUEST, "The body is not JSON", options);
+    throw new HttpError(BAD_REQUEST, "The body is not JSON", { cause: error });
   }
 }
 

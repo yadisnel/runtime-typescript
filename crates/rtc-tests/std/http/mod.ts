@@ -44,7 +44,7 @@ export declare function serveDir(dir: string, options?: { index?: string; immuta
 
 export declare function requestLog(options?: { level?: LogLevel; skip?: (ctx: Ctx) => boolean }): Middleware;
 
-export declare class HttpError extends Error { constructor(status: i32, message?: string, options?: { expose?: boolean; headers?: HeadersInit; cause?: Error }); status: i32; expose: boolean; headers: Headers; }
+export declare class HttpError extends Error { constructor(status: i32, message?: string, options?: { expose?: boolean; headers?: HeadersInit; cause?: unknown }); status: i32; expose: boolean; headers: Headers; }
 
 export declare function httpClient(options?: ClientOptions): HttpClient;
 
@@ -190,7 +190,7 @@ export declare class FormAction<I, O> extends AnyAction {
 
 export declare function formAction<I, O>(f: (ctx: Ctx, input: I) => Promise<O>, options?: FormActionOptions): FormAction<I, O>; interface FormActionOptions { invalidates?: AnyQuery[] | "page"; secrets?: string[] }
 
-export interface HttpErrorOptions { expose?: boolean; headers?: HeadersInit; cause?: Error }
+export interface HttpErrorOptions { expose?: boolean; headers?: HeadersInit; cause?: unknown }
 
 export type ActionResult<O> = { ok: true; value: O } | { ok: false; fieldErrors: HashMap<string, string[]>; formError?: string | undefined; values: HashMap<string, string> };
 

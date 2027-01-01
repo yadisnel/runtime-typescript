@@ -14,7 +14,7 @@ export interface HttpErrorOptions {
   /** Whether the client reads the message: by default, that of an error of its own. */
   expose?: boolean;
   headers?: [string, string][] | Fields | Headers;
-  cause?: Error;
+  cause?: unknown;
 }
 
 function checked(status: i32): i32 {
@@ -45,7 +45,7 @@ export class HttpError extends Error {
   readonly headers: Headers;
 
   constructor(status: i32, message = "", options: HttpErrorOptions = {}) {
-    super(message, options.cause === undefined ? undefined : { cause: options.cause });
+    super(message, "cause" in options ? { cause: options.cause } : undefined);
     this.name = "HttpError";
     this.code = "ERR_HTTP";
     this.status = checked(status);

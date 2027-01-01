@@ -7,3 +7,5 @@ HttpError|ERR_HTTP|429|Slow|true|retry-after=1|none
 RangeError ERR_HTTP_STATUS The status 399 is not one of an error, from 400 to 599
 RangeError ERR_HTTP_STATUS The status 600 is not one of an error, from 400 to 599
 true true HttpError: Bad
+true true,true true,true true,true true
+false false
