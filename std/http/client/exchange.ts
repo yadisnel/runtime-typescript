@@ -39,6 +39,8 @@ const HTTP_PORT: i64 = 80;
 
 /** The number of a body that goes in parts, for one that goes whole. */
 const WHOLE: i64 = -1;
+/** The most bytes that are read of a body that nobody wants: a new connection costs less than more of them. */
+const MOST_UNWANTED: i64 = 65_536;
 /** The place of the first header after the reason. */
 const HEADERS = 1;
 
@@ -102,6 +104,11 @@ export function arriving(id: i64, signal: AbortSignal | undefined): Body {
 /** Reads the rest of a body, which leaves its connection for another request. */
 export async function bodyOf(id: i64, signal: AbortSignal | undefined): Promise<Bytes> {
   return await bodyWithin(id, MAX_BYTES, signal) ?? Bytes.empty();
+}
+
+/** Ends a body that nobody wants. A short one leaves its connection for another request. */
+export async function passOver(id: i64, signal: AbortSignal | undefined): Promise<void> {
+  await bodyWithin(id, MOST_UNWANTED, signal);
 }
 
 /** Reads the rest of a body, or nothing when it has more than `most` bytes. */

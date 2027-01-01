@@ -21,7 +21,15 @@ import { introduce } from "../../web/user_agent.ts";
 import { replacement } from "../replaced.ts";
 import { CLOSE_IDLE, COUNT, clientCall } from "./calls.ts";
 import { HttpClientError } from "./errors.ts";
-import { arriving, bodyOf, bodyWithin, open, type Opened, type Outgoing } from "./exchange.ts";
+import {
+  arriving,
+  bodyOf,
+  bodyWithin,
+  open,
+  type Opened,
+  type Outgoing,
+  passOver,
+} from "./exchange.ts";
 import { observed } from "./observed.ts";
 import { type ClientOptions, newClient } from "./options.ts";
 import { Attempts } from "./retry.ts";
@@ -253,7 +261,7 @@ export class HttpClient {
         const { method, url } = request;
         return { answer, method, url: url.href, first: count > 0 ? first.url.href : undefined };
       }
-      await bodyOf(answer.body, limits.signal);
+      await passOver(answer.body, limits.signal);
       if (count === most) {
         throw wrong("ERR_HTTP_REDIRECT", `more than ${most} redirects`);
       }
@@ -356,7 +364,7 @@ export class HttpClient {
         if (wait === null || !hasTime(end, wait)) {
           return answer;
         }
-        await bodyOf(answer.body, signal);
+        await passOver(answer.body, signal);
       } catch (error) {
         wait = attempts.afterError(error);
         if (wait === null || !hasTime(end, wait)) {

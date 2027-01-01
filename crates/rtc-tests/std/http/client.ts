@@ -106,6 +106,9 @@ async function redirects(): Promise<void> {
   await failure("another scheme", client.get("/to/302?ftp://a/"));
   await failure("a scheme", client.get("ftp://127.0.0.1/"));
   await show("a length", client.post("/to/303?/a", { body: "x", headers: { "content-length": "1" } }));
+  const unwanted = local({ timeout: Duration.seconds(5) });
+  await show("a long redirect", unwanted.get("/flood?/a"));
+  lines.push(`reused: ${unwanted.stats().reused}`);
 }
 
 async function retries(): Promise<void> {

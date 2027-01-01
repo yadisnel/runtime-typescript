@@ -122,6 +122,8 @@ fn said(request: &Request) -> String {
 /// The bytes after what `/refuses` says to a request with `LONG`: more than what comes with the head of an answer.
 const PADDING: usize = 256 << 10;
 const LONG: &str = "long";
+/// The chunks, of as many bytes, of the body of `/flood`.
+const FLOOD: usize = 16;
 
 /// The status, the fields and the body of the answer to a request.
 fn answer(request: &Request) -> (String, String, String) {
@@ -199,6 +201,15 @@ fn in_parts(stream: &mut TcpStream) -> std::io::Result<()> {
     stream.write_all(b"6\r\nsecond\r\n0\r\n\r\n")
 }
 
+/// Redirects to `place` with a body of [`FLOOD`] chunks.
+fn flood(stream: &mut TcpStream, place: &str) -> std::io::Result<()> {
+    let head = format!("HTTP/1.1 302 Said\r\nLocation: {place}\r\nTransfer-Encoding: chunked\r\n\r\n");
+    stream.write_all(head.as_bytes())?;
+    let chunk = format!("{PADDING:x}\r\n{}\r\n", " ".repeat(PADDING));
+    (0..FLOOD).try_for_each(|_| stream.write_all(chunk.as_bytes()))?;
+    stream.write_all(b"0\r\n\r\n")
+}
+
 fn serve(stream: TcpStream) {
     let mut from = BufReader::new(stream);
     while let Some(request) = head(&mut from) {
@@ -223,6 +234,12 @@ fn serve(stream: TcpStream) {
             // The connection ends with the WebSocket.
             let _ = echo(&mut from, &request);
             return;
+        }
+        if let Some(place) = request.line.strip_prefix("GET /flood?") {
+            if flood(from.get_mut(), place).is_err() {
+                return;
+            }
+            continue;
         }
         if request.line == "GET /parts" {
             if in_parts(from.get_mut()).is_err() {
