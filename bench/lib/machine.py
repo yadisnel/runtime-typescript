@@ -14,12 +14,27 @@ class TooSmall(Exception):
     """A machine without cores for the server and for the load."""
 
 
-def split(cpus: list[int], wanted: int | None) -> tuple[list[int], list[int]]:
-    """The cores of the server and those of the load, which share none."""
-    servers = len(cpus) // 2 if wanted is None else wanted
-    if servers < 1 or servers >= len(cpus):
+def threads(cpus: list[int], folder: pathlib.Path = CPUS) -> list[list[int]]:
+    """The CPUs by the core that runs them: one with two threads is two CPUs, whose numbers may be far apart."""
+    cores: dict[str, list[int]] = {}
+    for cpu in cpus:
+        file = folder / f"cpu{cpu}" / "topology" / "thread_siblings_list"
+        name = file.read_text(encoding="ascii").strip() if file.is_file() else str(cpu)
+        cores.setdefault(name, []).append(cpu)
+    return list(cores.values())
+
+
+def split(cpus: list[int], wanted: int | None, folder: pathlib.Path = CPUS) -> tuple[list[int], list[int]]:
+    """The CPUs of the server and those of the load, which share no core."""
+    asked, servers = len(cpus) // 2 if wanted is None else wanted, []
+    rest = threads(cpus, folder)
+    while rest and len(servers) + len(rest[0]) <= asked:
+        servers += rest.pop(0)
+    if not servers or not rest:
         raise TooSmall(f"{wanted or 'half'} of {len(cpus)} cores for the server leaves none for one of the two")
-    return cpus[:servers], cpus[servers:]
+    if wanted is not None and len(servers) != wanted:
+        raise TooSmall(f"with {wanted} of {len(cpus)} for the server, it shares a core of two threads with the load")
+    return servers, [cpu for core in rest for cpu in core]
 
 
 def text_of(cpus: list[int]) -> str:

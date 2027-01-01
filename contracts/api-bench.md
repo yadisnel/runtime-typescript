@@ -15,7 +15,8 @@ bench/run.sh --table
 
 Builds each application, checks that each address answers what it must, runs the warm-up and the rounds, writes the result
 with the machine and the versions, and prints the table. The server has `--cores` cores, half of the machine by default, and
-the load generator has the others. The applications take turns in each round, each with 10 connections to the database for
+the load generator has the others. Where a core has two threads, each thread counts as one and both go to the same side, so
+`--cores` is an even number there. The applications take turns in each round, each with 10 connections to the database for
 each core. One that does not start, that answers something else or whose load has an error has its reason in the table in
 place of its numbers. A round in which heat slowed a core down is measured again. After three of them in a row the run ends
 with 2, because the machine is too hot.

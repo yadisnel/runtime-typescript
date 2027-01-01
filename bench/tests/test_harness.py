@@ -696,6 +696,22 @@ class Machine(unittest.TestCase):
             with self.assertRaises(machine.TooSmall):
                 machine.split(cpus, wanted)
 
+    def test_the_two_threads_of_a_core_go_together(self):
+        with tempfile.TemporaryDirectory() as name:
+            folder = pathlib.Path(name)
+            for cpu, siblings in enumerate(("0,3", "1,4", "2,5") * 2):
+                (folder / f"cpu{cpu}" / "topology").mkdir(parents=True)
+                (folder / f"cpu{cpu}" / "topology" / "thread_siblings_list").write_text(f"{siblings}\n", encoding="ascii")
+            every = list(range(6))
+            self.assertEqual(machine.split(every, None, folder), ([0, 3], [1, 4, 2, 5]))
+            self.assertEqual(machine.split(every, 4, folder), ([0, 3, 1, 4], [2, 5]))
+            self.assertEqual(machine.split([0, 1, 2], 1, folder), ([0], [1, 2]), "the process has one thread of each")
+            for wanted in (1, 3, 5):
+                with self.assertRaises(machine.TooSmall):
+                    machine.split(every, wanted, folder)
+            with self.assertRaises(machine.TooSmall):
+                machine.split([0, 3], None, folder)
+
     def test_the_model_is_of_the_first_core(self):
         self.assertEqual(machine.model("model name\t: One\nflags: a\n\nmodel name\t: Two\n"), "One")
         self.assertEqual(machine.model("CPU part\t: 0xd40\n"), "0xd40")
