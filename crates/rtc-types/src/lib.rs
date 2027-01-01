@@ -249,6 +249,7 @@ mod waiting_reader;
 mod weak_types;
 mod web_standards;
 mod wire;
+mod written_names;
 
 /// One module of the program: its name, as imports name it, and its text.
 #[derive(Clone, Copy, Debug)]

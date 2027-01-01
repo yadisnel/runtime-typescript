@@ -1,6 +1,7 @@
 //! The web standards that `std/web/` has in TypeScript, and the names with which a program uses them.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashSet};
+use std::sync::OnceLock;
 
 use crate::lang::exported_names;
 
@@ -190,6 +191,16 @@ pub(crate) fn has_functions(module: &str) -> bool {
 /// What an application has: the server, the router, and the classes that they name without an import.
 const APPLICATION: [&str; 8] =
     [SERVE, "rt:web/context.ts", "rt:web/middleware.ts", "rt:web/router.ts", HEADERS, REQUEST, RESPONSE, URLS];
+
+/// The names that a program may write for a module to join it.
+pub(crate) fn names() -> &'static HashSet<&'static str> {
+    static NAMES: OnceLock<HashSet<&str>> = OnceLock::new();
+    NAMES.get_or_init(|| {
+        let functions = FUNCTIONS.into_iter().flat_map(|module| exported_names(text_of(module)));
+        let classes = CLASSES.iter().map(|(interface, ..)| *interface);
+        classes.chain(functions).chain(OBJECTS.iter().map(|(name, _)| *name)).collect()
+    })
+}
 
 /// The modules for a program where `is_written` tells of each name whether it writes it, and that has a router or not.
 pub(crate) fn written(is_written: impl Fn(&str) -> bool, has_router: bool) -> BTreeSet<&'static str> {

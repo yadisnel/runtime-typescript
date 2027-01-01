@@ -2,8 +2,7 @@
 //! may use one of them, and when it has no errors each call of a member becomes a call of the member's function, with
 //! the receiver as its first argument: what reads the program after the checker finds nothing but declared functions.
 
-use std::collections::{BTreeSet, HashMap};
-use std::ops::Range;
+use std::collections::HashMap;
 
 use rtc_swc::ast::{
     CallExpr, Callee, Decl, Expr, ExprOrSpread, Function, Ident, IdentName, Lit, MemberExpr, MemberProp, Module,
@@ -15,7 +14,6 @@ use rtc_syntax::walk_mut::change_expressions;
 
 use crate::File;
 use crate::array_lengths::{filled, may_be_length};
-use crate::comments;
 use crate::intern::{Interner, Signature, Type, TypeId, well_known};
 use crate::ir::{Program, SymbolId};
 use crate::lang_classes::{Classes, is_of_intl, name_in_intl};
@@ -27,6 +25,7 @@ use crate::lang_regexps;
 use crate::lang_thenables;
 use crate::lists::Lists;
 use crate::web_standards;
+use crate::written_names::{is_in_any, names_in};
 
 /// The folder of the modules, which no file of a project can be in.
 const FOLDER: &str = "rt:lang/";
@@ -146,41 +145,21 @@ pub fn text_of(name: &str) -> &'static str {
 /// the files count for nothing.
 pub(crate) fn modules_for(files: &[File<'_>], has_router: bool) -> Vec<File<'static>> {
     let is_there = |name: &str| files.iter().any(|file| file.name == name);
-    let whole: Vec<&str> = files.iter().map(|file| file.text).collect();
-    let mut joining = joining(&whole, has_router);
-    // Only when a comment may have brought a module does it matter where the comments are.
-    if joining != self::joining(&all(files, |file| comments::possible(file.text)), has_router) {
-        joining = self::joining(&all(files, comments::of), has_router);
-    }
-    let modules = texts().filter(|(name, _)| joining.contains(name) && !is_there(name));
+    let names = names_in(files, web_standards::names());
+    let web = web_standards::written(|name| names.contains(name), has_router);
+    let is_used = !web.is_empty() || is_in_any(files, uses_core);
+    let joins = |name: &str| if name.starts_with(WEB) { web.contains(name) } else { is_used };
+    let modules = texts().filter(|(name, _)| joins(name) && !is_there(name));
     modules.map(|(name, text)| File { name, text }).collect()
 }
 
-/// The texts of `files` without what `found` gives of each one.
-fn all(files: &[File<'_>], found: impl Fn(&File<'_>) -> Vec<Range<usize>>) -> Vec<String> {
-    files.iter().map(|file| comments::without(file.text, &found(file))).collect()
-}
-
-/// The names of the modules of the toolchain that a program with these texts may use.
-fn joining(files: &[impl AsRef<str>], has_router: bool) -> BTreeSet<&'static str> {
-    let has = |is_in: &dyn Fn(&str) -> bool| files.iter().any(|text| is_in(text.as_ref()));
-    let web = web_standards::written(|name| has(&|text| is_written(text, name)), has_router);
-    let is_used = has(&|text| {
-        member_names().iter().any(|name| text.contains(name.as_str()))
-            || lang_thenables::is_written(text)
-            || lang_iterables::is_written(text)
-            || lang_regexps::is_written(text)
-            || lang_generators::is_written(text)
-    });
-    let joins = |name: &str| if name.starts_with(WEB) { web.contains(name) } else { is_used || !web.is_empty() };
-    texts().map(|(name, _)| name).filter(|name| joins(name)).collect()
-}
-
-/// Whether `text` has the word `name`: it may be in a text, and then the modules join for nothing.
-fn is_written(text: &str, name: &str) -> bool {
-    let is_part = |c: char| c.is_alphanumeric() || matches!(c, '_' | '$');
-    text.match_indices(name)
-        .any(|(at, _)| !text[..at].ends_with(is_part) && !text[at + name.len()..].starts_with(is_part))
+/// Whether `text` may use the modules of the language core.
+fn uses_core(text: &str) -> bool {
+    member_names().iter().any(|name| text.contains(name.as_str()))
+        || lang_thenables::is_written(text)
+        || lang_iterables::is_written(text)
+        || lang_regexps::is_written(text)
+        || lang_generators::is_written(text)
 }
 
 /// `.at`, `.map`…: the members as a program writes them.
