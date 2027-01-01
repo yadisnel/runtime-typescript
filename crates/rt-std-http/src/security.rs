@@ -68,9 +68,15 @@ impl Allowed<'_> {
             Self::Sources { nonce, scripts, styles } => (nonce, scripts, styles),
         };
         let directives = policy.split(';').map(|directive| {
-            let sources = if directive.trim_start().starts_with("style-src") { styles } else { scripts };
+            let name = directive.split_ascii_whitespace().next().unwrap_or_default().to_ascii_lowercase();
+            // Without a directive of their own, scripts and styles go by `default-src`.
+            let (of_scripts, of_styles): (&[String], &[String]) = match name.as_str() {
+                "default-src" => (scripts, styles),
+                name if name.starts_with("style-src") => (&[], styles),
+                _ => (scripts, &[]),
+            };
             let mut allowed = nonce.map(|nonce| NONCE_SOURCE.replace(NONCE, nonce)).unwrap_or_default();
-            for source in sources {
+            for source in of_scripts.iter().chain(of_styles) {
                 allowed.push(' ');
                 allowed.push_str(source);
             }
@@ -140,7 +146,8 @@ impl Security {
         let all = [
             (self.policy == Policy::Off, "security.csp"),
             (self.frame == Frame::Off, "security.frame"),
-            (self.hsts.is_none(), "security.hsts"),
+            // With a time of 0 a browser forgets what it knew.
+            (self.hsts.is_none_or(|seconds| seconds == 0), "security.hsts"),
         ];
         all.into_iter().filter(|(is_off, _)| *is_off).map(|(_, key)| key).collect()
     }

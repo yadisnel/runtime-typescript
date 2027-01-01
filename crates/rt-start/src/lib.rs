@@ -258,7 +258,7 @@ static FAILED: Once = Once::new();
 /// Tells of the protections that the project turns off and of the `levels` that are none.
 fn warn(security: &Security, levels: &str) {
     for key in security.disabled() {
-        eprintln!("warning: `{key} = false` in `rt.toml` turns off a protection of the answers");
+        eprintln!("warning: `{key}` in `rt.toml` turns off a protection of the answers");
     }
     if !levels.is_empty() && !are_levels(levels) {
         eprintln!("warning: `{LEVELS_VARIABLE}` has a word that is no level of the log: {levels}");

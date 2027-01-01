@@ -94,6 +94,14 @@ fn the_places_that_the_rules_find_are_listed() {
 }
 
 #[test]
+fn a_time_of_nothing_and_the_types_that_are_shown_are_told() {
+    let own = "[security]\nhsts = \"0s\"\n[storage]\ninline_types = [\"text/html\"]\n";
+    let out = project(own).rt(COMMAND).out;
+    assert!(out.contains("security.hsts = \"0s\" (off)\n"), "{out}");
+    assert!(out.contains("storage.inline_types = [\"text/html\"]\n"), "{out}");
+}
+
+#[test]
 fn each_member_of_a_workspace_has_its_settings() {
     let project = Project::new(&[
         ("rt.toml", "[workspace]\nmembers = [\"apps/*\"]\n"),

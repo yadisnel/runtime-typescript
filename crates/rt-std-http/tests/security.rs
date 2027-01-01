@@ -75,6 +75,26 @@ fn a_page_of_the_build_goes_by_the_sources_of_its_scripts_and_styles() {
 }
 
 #[test]
+fn a_policy_of_the_project_has_the_sources_where_a_browser_looks_for_them() {
+    let (scripts, styles) = (["'sha256-a'".to_owned()], ["'sha256-c'".to_owned()]);
+    let allowed = Allowed::Sources { nonce: None, scripts: &scripts, styles: &styles };
+    let of = |policy| value(&protected(&set(policy), &[], false, allowed), POLICY);
+    // Without `script-src` and `style-src`, `default-src` is that of both.
+    let both = of(&[("security.csp", "img-src *; default-src 'self' 'nonce-{nonce}'")]);
+    assert_eq!(both.as_deref(), Some("img-src *; default-src 'self' 'sha256-a' 'sha256-c'"));
+    let upper = of(&[("security.csp", "Style-Src 'nonce-{nonce}'; SCRIPT-SRC 'nonce-{nonce}'")]);
+    assert_eq!(upper.as_deref(), Some("Style-Src 'sha256-c'; SCRIPT-SRC 'sha256-a'"));
+}
+
+#[test]
+fn a_time_of_nothing_turns_tls_only_off() {
+    let none = set(&[("security.hsts", "0")]);
+    let headers = protected(&none, &[], true, None);
+    assert_eq!(value(&headers, "strict-transport-security").as_deref(), Some("max-age=0"), "a browser forgets it");
+    assert_eq!(none.disabled(), ["security.hsts"]);
+}
+
+#[test]
 fn the_one_of_tls_goes_only_through_tls() {
     let own = [("Strict-Transport-Security", "max-age=1")];
     assert_eq!(

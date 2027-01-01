@@ -43,7 +43,7 @@ fn a_protection_that_is_off_is_told_as_the_program_starts() {
         let server = Server::start(&program, &[]);
         assert_eq!(Client::connect(server.address).get("/page").header(header), None, "{key}");
         let errors = warnings(server);
-        assert_eq!(errors, format!("warning: `security.{key} = false` {WARNING}\n"));
+        assert_eq!(errors, format!("warning: `security.{key}` {WARNING}\n"));
         let listed = done(toolchain.rt().args(["check", "--security"]).current_dir(project.join("attacked")));
         let listed = String::from_utf8(listed.stdout).expect("a text");
         assert!(listed.contains(&format!("security.{key} = false (off)\n")), "{listed}");
