@@ -68,6 +68,7 @@ printf 'FROM debian:trixie-slim\nRUN apt-get update && apt-get install --yes --n
 cp -R "$registry" "$work/registry"
 docker run --rm --user "$(id -u):$(id -g)" --env HOME=/tmp --volume "$work:/build" "$builder" \
   rt build -C /build/registry --out /build/dist
+cp -R "$registry/migrations" "$work/dist/migrations"
 
 echo "== the registry"
 docker network create --internal "$run-inside" >/dev/null
@@ -98,7 +99,7 @@ pair() {
   echo "APP_BUILDER_${engine}_URL=http://$run-engine:2375"
 } > "$work/environment"
 docker create --name "$run-app" --network "$run-outside" --publish 127.0.0.1::3000 --env-file "$work/environment" \
-  --volume "$work/dist:/app:ro" debian:trixie-slim /app/rt-registry >/dev/null
+  --volume "$work/dist:/app:ro" --workdir /app debian:trixie-slim /app/rt-registry >/dev/null
 docker network connect --alias registry "$run-inside" "$run-app"
 docker start "$run-app" >/dev/null
 address=http://$(docker port "$run-app" 3000/tcp | head -1)

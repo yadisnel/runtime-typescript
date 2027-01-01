@@ -5,7 +5,8 @@ packages of your own organization.
 
 ## What it needs
 
-- PostgreSQL. The registry applies the files of `migrations/` when it starts, before it listens.
+- PostgreSQL. The registry applies the files of `migrations/` when it starts, before it listens. It looks for that folder in
+  the one where it is started, so copy it beside the executable and start the registry there.
 - A bucket of S3 or of a service with its API. Without one, the objects are in a folder of the machine, which is only good
   for one replica.
 - A Docker Engine for each architecture that it builds, with the image of `builder/`. At least one is needed to publish.
