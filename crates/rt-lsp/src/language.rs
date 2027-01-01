@@ -284,6 +284,8 @@ pub struct Projects {
     outside: BTreeSet<String>,
     /// The paths the editor knows.
     links: Links,
+    /// The folders the editor has open.
+    folders: Vec<PathBuf>,
 }
 
 /// What a request has to know.
@@ -472,14 +474,19 @@ impl Language for Projects {
         ])
     }
 
-    fn open(&mut self, _: Vec<PathBuf>) {}
+    fn open(&mut self, folders: Vec<PathBuf>) {
+        self.folders = folders;
+    }
 
     fn watched(&self) -> Vec<&'static str> {
         WATCHED.to_vec()
     }
 
     fn reads(&self, path: &str) -> bool {
-        let mut folders: Vec<&str> = path.split('/').collect();
+        // The names of the folders above those of the editor say nothing: a project may be in one that is called `dist`.
+        let inside = self.folders.iter().filter_map(|folder| Path::new(path).strip_prefix(folder).ok()?.to_str());
+        let inside = inside.min_by_key(|own| own.len());
+        let mut folders: Vec<&str> = inside.unwrap_or(path).split('/').collect();
         let name = folders.pop().unwrap_or_default();
         let is_declared = path.contains(DECLARED);
         let is_written = |folder: &&str| folder.starts_with('.') || WRITTEN.contains(folder);

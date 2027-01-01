@@ -191,6 +191,18 @@ fn a_changed_file_is_checked_with_what_it_imports_before_its_project() {
 }
 
 #[test]
+fn the_folders_above_those_of_the_editor_say_nothing_of_a_file() {
+    let mut language = Projects::default();
+    language.open(vec!["/w/dist/app".into(), "/w/.trees/site".into()]);
+    for path in ["/w/dist/app/src/a.ts", "/w/.trees/site/rt.toml"] {
+        assert!(language.reads(path), "{path}");
+    }
+    for path in ["/w/dist/app/dist/a.css", "/w/.trees/site/.git/HEAD", "/w/dist/apple/src/a.ts"] {
+        assert!(!language.reads(path), "{path}");
+    }
+}
+
+#[test]
 fn the_files_that_rt_writes_are_not_those_of_a_check() {
     let language = Projects::default();
     for path in ["/p/src/a.ts", "/p/rt.toml", "/p/src/a/photo.avif", "/p/.rt/types/crate/hash.ts"] {

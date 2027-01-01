@@ -30,7 +30,8 @@ notification
 What another program writes, such as a change of branch or `rt check --fix`. The server registers the files it reads with
 `client/registerCapability`, when the editor says that it can watch them: the code, `rt.toml`, `rt.lock` and what the code
 imports. It checks the open projects again 100 ms after a change, or before the next request. It takes no notice of a
-document that the editor has open, whose text is that of the editor, nor of the folders that rt and other tools write.
+document that the editor has open, whose text is that of the editor, nor of the folders that rt and other tools write
+inside the one that the editor has open: `target`, `dist`, `node_modules` and those whose name starts with a point.
 
 ### `textDocument/completion`
 
