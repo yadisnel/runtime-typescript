@@ -7,7 +7,6 @@ import { requestOfComponent } from "./component.ts";
 import { escapedValue } from "./escape.ts";
 import type { TypedHref } from "./href.ts";
 import type { Output } from "./html.ts";
-import { BASE_PATH } from "./routes.ts";
 
 /** The code of a component that asks for the request when no route renders it. */
 const NO_CONTEXT = "ERR_UI_CONTEXT";
@@ -98,8 +97,8 @@ export function useRouter(): Router {
  * ```
  */
 export function usePathname(): () => string {
-  const path = request().url.pathname.slice(BASE_PATH.length);
-  return () => path === "" ? "/" : path;
+  const path = request().url.pathname;
+  return () => path;
 }
 
 /** The names of the parameters of `pattern`: that of a catch-all keeps its `*`. */

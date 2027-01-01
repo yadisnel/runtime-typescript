@@ -29,3 +29,10 @@ fn a_redirect_leads_to_a_page_of_the_program() {
     assert_eq!((moved.status, moved.header("location")), (302, Some("http://localhost/shop/books/1")));
     assert_eq!(client.get("/shop/books/1").status, 200);
 }
+
+#[test]
+fn a_component_sees_the_path_that_the_routes_have() {
+    let server = start("navigation");
+    let page = Client::connect(server.address).get("/shop/teams/red").body;
+    assert!(page.contains("<output><!--[-->/teams/red<!--]-->"), "{page}");
+}
