@@ -51,7 +51,13 @@ const REDIRECTS: i32 = 20;
 const CONTENT_TYPE = "content-type";
 const JSON_TYPE = "application/json";
 /** The headers that go away with the body of a request. */
-const OF_BODY = ["content-encoding", "content-language", "content-location", CONTENT_TYPE];
+const OF_BODY = [
+  "content-encoding",
+  "content-language",
+  "content-length",
+  "content-location",
+  CONTENT_TYPE,
+];
 /** The headers that are only for the origin that the program asked. */
 const OF_ORIGIN = ["authorization", "cookie", "host", "proxy-authorization"];
 const WITH_LOCATION = [301, 302, 303, 307, 308];
