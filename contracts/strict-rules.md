@@ -85,7 +85,7 @@ program per accepted row and one rejected program per code.
 | `value.hasOwnProperty(name)` and `value.propertyIsEnumerable(name)` where no type of the program declares them | `strict::inherited-member` | `Object.hasOwn(value, name)`, or `Object.prototype.hasOwnProperty.call(value, name)` |
 | Members of Annex B of ECMAScript (`substr`, `escape`, `getYear`, `__defineGetter__`) | `strict::annex-b` | The member that replaces it |
 | A type or a value of the library of TypeScript that rt does not have (`XMLHttpRequest`, `document`, `localStorage`) | `strict::missing-library` | The module of rt that does the same, when there is one |
-| `Object.assign` onto an object that exists, or with a list of objects, `Object.assign({}, ...list)` | `strict::object-assign` | Object spread to a new object of a known type |
+| `Object.assign` onto an object that exists, with a list of objects, `Object.assign({}, ...list)`, or with a last value for a field that the type of the result does not say, as a `string \| number` after a `number` | `strict::object-assign` | Object spread to a new object of a known type |
 | `require`, `import x = require()`, `export =` | `strict::require` | Static `import` |
 | Imports with a computed path | `strict::dynamic-import` | Static `import` |
 | `namespace` and `module` blocks | `strict::namespace` | ES modules |
@@ -100,7 +100,7 @@ program per accepted row and one rejected program per code.
 | A spread of a class, and the rest of a pattern that takes one apart (`const { unit, ...others } = Shape`) | `strict::object-spread` | `{ unit: Shape.unit }` |
 | A spread of an object of a class of the library that has methods and is no error, `{ ...new Map() }`, also in `Object.assign({}, map)`. In JavaScript the copy has none of its members, and the type says that it has them | `strict::object-spread` | `new Map(map)`, or an object with the values that the program reads |
 | An object literal with a generic method, `{ first<T>(items: T[]): T { … } }`, also as an interface that has one: `const mock: Crypto = { … }`. One whose type parameters are only the types of whole parameters, `has<S>(value: S): boolean`, is accepted | `strict::generic-member` | A class with the method, which `implements` the interface |
-| A generic function read without a call where nothing tells its types, `const held = same`, and a generic method of a class or of an object read the same way | `strict::generic-member` | `const held: (value: number) => number = same`, or a function that calls it |
+| A generic function read without a call where nothing tells its types, `const held = same`, and a generic method of a class, of an object or of the library (`Array.from`, `Response.json`) read the same way or taken out with a pattern | `strict::generic-member` | `const held: (value: number) => number = same`, or a function that calls it |
 | Writing a method of a class of the program or of the library, `account.close = f` or `promise.then = f`, or a function of a global, `Promise.resolve = f`, and a field of a subclass with the name of an inherited method, `override close = () => {}` | `strict::method-write` | A field that holds the function, `close: () => void = …`, or a subclass with the method |
 | `experimentalDecorators`, legacy decorators, decorator metadata emit | `strict::legacy-decorator` | Standard decorators |
 | Symbols other than the well-known ones and `unique symbol` constants | `strict::symbol` | A string literal key or a class field |
