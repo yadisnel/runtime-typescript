@@ -22,6 +22,16 @@ pub fn is_name(text: &str) -> bool {
     }
 }
 
+/// What the name of a crate of Rust is made of.
+pub const CRATE_NAME_RULE: &str =
+    "a crate has lowercase letters, digits, hyphens and low lines in its name, and starts with a letter";
+
+/// Whether a text can be the name of a crate of Rust.
+#[must_use]
+pub fn is_crate_name(text: &str) -> bool {
+    is_word(&text.replace('_', "-"))
+}
+
 /// The scope and the name of a package, as a registry writes them.
 #[must_use]
 pub fn parts(name: &str) -> (&str, &str) {

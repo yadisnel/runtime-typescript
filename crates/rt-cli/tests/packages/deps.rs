@@ -298,3 +298,17 @@ fn the_filters_of_the_person_do_not_change_a_git_package() {
     let ran = Ran::of(&command.env("GIT_CONFIG_GLOBAL", folder.0.join("config")).output().expect("rt runs"));
     assert_eq!(ran.code, 0, "{}", ran.err);
 }
+
+#[test]
+fn a_crate_may_have_a_low_line_in_its_name() {
+    let text = manifest("shop", "1.0.0", "once_cell = { crate = \"1\" }");
+    let project = Project::new(&[("app/rt.toml", &text), ("app/src/main.ts", "export {};\n")]);
+    assert_eq!(rt(&project, "remove once_cell --quiet --offline"), Ran::new(0, "", ""));
+    let ran = rt(&project, "add once_cell@1");
+    assert_eq!(wrong(&ran).0, 2);
+    assert!(ran.err.starts_with("error: `once_cell` cannot name a package; "), "{}", ran.err);
+    let ran = rt(&project, "add --crate once_cell@1 --offline");
+    assert!(ran.code != 2 && !ran.err.contains("cannot name"), "{}", ran.err);
+    let ran = rt(&project, "add --crate Once@1");
+    assert_eq!(wrong(&ran).0, 2);
+}

@@ -12,7 +12,7 @@ use rtc_diag::{Code, Diagnostic, Report, Source, Span};
 use rtc_resolve::boundaries::Rule;
 
 use crate::boundaries::{self, Boundaries};
-use crate::name::{NAME_RULE, is_name};
+use crate::name::{CRATE_NAME_RULE, NAME_RULE, is_crate_name, is_name};
 use crate::range::Requirement;
 use crate::trouble::Trouble;
 use crate::version::Version;
@@ -101,7 +101,12 @@ fn texts(table: &Table, name: &str) -> Vec<String> {
 fn needs(root: &Table, name: &str, found: &mut Vec<Wrong>) -> Vec<(String, Wanted)> {
     let mut out = Vec::new();
     for (key, item) in table(root, name).into_iter().flat_map(Table::iter).filter(|(key, _)| key.name != POLICY) {
-        if !is_name(&key.name) {
+        let is_crate = matches!(&item.value, Value::Table(table) if table.get("crate").is_some());
+        if is_crate && !is_crate_name(&key.name) {
+            found.push((key.span.clone(), format!("`{}` cannot name a crate; {CRATE_NAME_RULE}", key.name)));
+            continue;
+        }
+        if !is_crate && !is_name(&key.name) {
             found.push((key.span.clone(), format!("`{}` cannot name a package; {NAME_RULE}", key.name)));
             continue;
         }

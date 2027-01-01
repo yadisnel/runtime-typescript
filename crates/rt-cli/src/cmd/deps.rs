@@ -11,7 +11,7 @@ use rt_names::{DEFAULT_REGISTRY, PRODUCT};
 use rt_pkg::edit;
 use rt_pkg::lock::{Lock, quoted};
 use rt_pkg::manifest::POLICY;
-use rt_pkg::name::{NAME_RULE, is_name};
+use rt_pkg::name::{CRATE_NAME_RULE, NAME_RULE, is_crate_name, is_name};
 use rt_pkg::prepare::Session;
 use rt_pkg::range::Requirement;
 use rt_pkg::registry::{Advisory, Severity};
@@ -104,11 +104,14 @@ pub fn add(invocation: &Invocation) -> Output {
     shown(invocation, added(invocation))
 }
 
-/// The name and the requirement of `name@^2.1`.
-fn spec(given: &str) -> Result<(String, Option<Requirement>), Refusal> {
+/// The name and the requirement of `name@^2.1`, of a package or of a crate of Rust.
+fn spec(given: &str, is_crate: bool) -> Result<(String, Option<Requirement>), Refusal> {
     let at = given.char_indices().skip(1).find(|(_, c)| *c == '@').map(|(at, _)| at);
     let (name, asked) = at.map_or((given, None), |at| (&given[..at], Some(&given[at + 1..])));
-    if !is_name(name) {
+    if is_crate && !is_crate_name(name) {
+        return usage(format!("`{name}` cannot name a crate; {CRATE_NAME_RULE}"));
+    }
+    if !is_crate && !is_name(name) {
         return usage(format!("`{name}` cannot name a package; {NAME_RULE}"));
     }
     let requirement = asked.map(|text| {
@@ -174,7 +177,7 @@ fn added_crate(invocation: &Invocation, project: &Project, path: &str) -> Done {
     if invocation.has("--dev") {
         return usage("a crate with `--path` is not only for the tests: it goes without `--dev`");
     }
-    let asked = invocation.arguments.iter().map(|given| spec(given)).collect::<Result<Vec<_>, _>>()?;
+    let asked = invocation.arguments.iter().map(|given| spec(given, true)).collect::<Result<Vec<_>, _>>()?;
     let name = match asked.as_slice() {
         [] => name_of_crate(&in_folder(invocation, path))?,
         [(name, None)] => name.clone(),
@@ -222,7 +225,8 @@ fn added(invocation: &Invocation) -> Done {
     }
     let origin = place(invocation, &project)?;
     let mut session = open(invocation, &project)?;
-    let mut asked = invocation.arguments.iter().map(|given| spec(given)).collect::<Result<Vec<_>, _>>()?;
+    let is_crate = invocation.has("--crate");
+    let mut asked = invocation.arguments.iter().map(|given| spec(given, is_crate)).collect::<Result<Vec<_>, _>>()?;
     if let Some(origin @ (Origin::Path(_) | Origin::Git(..))) = &origin {
         if asked.len() > 1 {
             return usage("`--path` and `--git` have one package");

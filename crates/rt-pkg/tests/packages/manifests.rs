@@ -94,3 +94,12 @@ fn a_name_may_have_a_scope() {
     );
     assert_eq!((parts("@acme/dates"), parts("dates")), (("acme", "dates"), ("_", "dates")));
 }
+
+#[test]
+fn a_crate_has_the_names_of_rust() {
+    let named = |line: &str| Manifest::parse(&format!("[dependencies]\n{line}\n"), "rt.toml");
+    assert_eq!(named("serde_json = { crate = \"1\" }").expect("a crate").needs[0].0, "serde_json");
+    for line in ["serde_json = \"1\"", "Serde = { crate = \"1\" }", "\"@a/b\" = { crate = \"1\" }"] {
+        assert!(told(&named(line).expect_err(line)).contains("cannot name a"), "{line}");
+    }
+}
