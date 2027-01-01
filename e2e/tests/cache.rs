@@ -6,6 +6,7 @@
 use std::fs;
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -23,6 +24,14 @@ const CONNECTIONS: usize = 64;
 const ASKED: usize = 4;
 /// What a change may take to get to another process.
 const PATIENCE: Duration = Duration::from_secs(10);
+
+/// The server of NATS, which one test uses at a time: the processes of two of them are of the same program, and a change
+/// in one test would get to the caches of the other.
+static NATS: Mutex<()> = Mutex::new(());
+
+fn nats_alone() -> MutexGuard<'static, ()> {
+    NATS.lock().unwrap_or_else(PoisonError::into_inner)
+}
 
 /// A process of the program, with the connection that calls its actions.
 struct Process {
@@ -156,6 +165,7 @@ fn limits(process: &mut Process) {
 
 #[test]
 fn the_pages_and_the_pieces_change_on_every_core_of_two_processes() {
+    let _alone = nats_alone();
     let cdn = Collector::start();
     let settings = format!(
         "\n[http.client]\nallow = [\"127.0.0.0/8\"]\n[cache]\nbackend = \"nats\"\nmax_bytes = \"256KiB\"\n\
@@ -244,6 +254,7 @@ fn what_changes_in_a_process_changes_in_the_others() {
     ] {
         let (program, source) = made("cached-processes", &format!("\n[cache]\nbackend = \"{backend}\"\n"));
         let source = source.to_str().expect("a path in UTF-8");
+        let _alone = (backend == "nats").then(nats_alone);
         let variables = [("RT_CORES", "2"), ("SOURCE", source), (name, url)];
         let (mut one, mut other) = (Process::start(&program, &variables), Process::start(&program, &variables));
         assert_eq!([one.read("a"), other.read("a")], ["first", "first"], "{url}");
