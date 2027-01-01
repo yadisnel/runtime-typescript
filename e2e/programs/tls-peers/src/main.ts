@@ -1,6 +1,6 @@
 // The two sides of TLS against OpenSSL. `PART` says which one it is, and the other variables have its certificates.
 import { env } from "rt:config";
-import { NetError, tcp, tls, type TlsStream } from "rt:net";
+import { NetError, tcp, tls, type TlsClientOptions, type TlsStream } from "rt:net";
 import { i32 } from "rt:num";
 
 const NAME = "rt.test";
@@ -33,13 +33,18 @@ function codeOf(error: unknown): string {
 async function client(): Promise<string> {
   const cert = env.get("CERT");
   const key = env.get("KEY");
-  await using stream = await tls.connect(HERE, i32.parse(env.require("PORT")), {
+  const port = i32.parse(env.require("PORT"));
+  const options: TlsClientOptions = {
     ca: env.require("CA"),
     ...(cert === undefined || key === undefined ? {} : { cert, key }),
     alpn: PROTOCOLS,
     servername: NAME,
     minVersion,
-  });
+  };
+  // With `UPGRADE` the connection is open before TLS starts on it.
+  await using stream = env.get("UPGRADE") === undefined
+    ? await tls.connect(HERE, port, options)
+    : await tls.upgrade(await tcp.connect(HERE, port), options);
   await stream.write("hello\n");
   // OpenSSL gives back the line from its end to its start.
   const answer = await lineOf(stream);
@@ -72,6 +77,12 @@ async function serve(): Promise<void> {
       console.log(await answered(await tls.accept(connection, config)));
     } catch (error) {
       console.log(codeOf(error));
+    }
+    // The next connections get another certificate, when there is one.
+    const cert = env.get("NEXT_CERT");
+    const key = env.get("NEXT_KEY");
+    if (cert !== undefined && key !== undefined) {
+      config.reload({ cert, key });
     }
   }
 }

@@ -208,6 +208,26 @@ fn a_program_gives_its_certificate_to_a_server_that_asks_for_it() {
 }
 
 #[test]
+fn tls_starts_on_a_connection_that_is_open() {
+    for (version, option) in [("TLSv1.3", "-tls1_3"), ("TLSv1.2", "-tls1_2")] {
+        let (_server, port) = openssl("p256", &[option, "-alpn", "h2"]);
+        assert_eq!(client(&port, &[("UPGRADE", "1")]), format!("{version} h2 CN=p256 olleh\n"));
+    }
+    let (_strange, port) = openssl("other", &["-tls1_3"]);
+    assert_eq!(client(&port, &[("UPGRADE", "1")]), "ERR_TLS_CERT\n", "nobody that the client knows signs it");
+}
+
+#[test]
+fn a_server_changes_its_certificate_without_stopping() {
+    let (cert, key) = (pem("p384.pem"), pem("p384.key"));
+    let mut server = Program::start("other", &[("NEXT_CERT", &cert), ("NEXT_KEY", &key)]);
+    assert_eq!(server.asked(&["-tls1_3"]).0, "", "nobody that the client knows signs it");
+    for (version, option) in [("TLSv1.3", "-tls1_3"), ("TLSv1.2", "-tls1_2")] {
+        assert_eq!(server.asked(&[option]), ("HELLO\n".to_owned(), format!("{version} null nobody")));
+    }
+}
+
+#[test]
 fn what_a_side_does_not_accept_ends_the_handshake() {
     let mut server = Program::start("p256", &[("MIN_VERSION", "1.3")]);
     assert_eq!(server.asked(&["-tls1_2"]), (String::new(), "ERR_TLS_HANDSHAKE".to_owned()));
