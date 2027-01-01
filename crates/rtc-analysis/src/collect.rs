@@ -343,6 +343,7 @@ impl<'p> Collector<'p> {
                     node,
                     name,
                     receiver: None,
+                    binding: None,
                     kind: MemberUseKind::Read,
                     on_super: false,
                     on_instance: false,
@@ -364,6 +365,10 @@ impl<'p> Collector<'p> {
         let is_this = matches!(peel(&member.obj), Expr::This(_));
         let on_instance =
             is_this && receiver.is_some_and(|ty| self.model.program.classes.iter().any(|c| c.instance == ty));
+        let binding = match peel(&member.obj) {
+            Expr::Ident(ident) => self.model.symbol(self.file, ident),
+            _ => None,
+        };
         let names = self.model.member_names(self.file, &member.prop);
         if kind == MemberUseKind::Written && names.is_empty() && !self.is_element(member, receiver) {
             self.uses().writes_any = true;
@@ -374,7 +379,7 @@ impl<'p> Collector<'p> {
                 self.exported_value(symbol, member.span);
             }
             let on_this = is_this;
-            let used = MemberUse { node, name, receiver, kind, on_super: false, on_instance, on_this, export };
+            let used = MemberUse { node, name, receiver, binding, kind, on_super: false, on_instance, on_this, export };
             self.uses().members.push(used);
         }
         match peel(&member.obj) {
@@ -431,6 +436,7 @@ impl<'p> Collector<'p> {
                 node,
                 name,
                 receiver,
+                binding: None,
                 kind,
                 on_super: true,
                 on_instance: true,

@@ -113,6 +113,8 @@ pub struct MemberUse {
     pub name: String,
     /// The type of the object, if the checker gave it one.
     pub receiver: Option<TypeId>,
+    /// The binding that holds the object, when the object is written as its name.
+    pub binding: Option<SymbolId>,
     /// How it is used.
     pub kind: MemberUseKind,
     /// Whether it is read from `super`.

@@ -15,7 +15,7 @@ use rtc_swc::ast::{Expr, Lit, ObjectLit, Pat, Prop, PropOrSpread, RestPat};
 use rtc_swc::common::{BytePos, Span};
 use rtc_types::intern::{Interner, Place, Property, Type, TypeId, is_signature_key, well_known};
 
-use crate::compat::{Kinds, admits, kinds_in};
+use crate::compat::{Kinds, admits, is_read_as_made, kinds_in};
 use crate::inherited::{self, rest_properties};
 use crate::key_order::in_written_order;
 use crate::layout::{Absence, Field, FieldSpec, Layout};
@@ -40,8 +40,6 @@ pub const CLASS_FIELD: &str = "@class.";
 pub const TRACE_FIELD: &str = "@trace";
 /// The prefix of the field that holds the getter of an accessor of an object literal.
 pub const GETTER: &str = "get ";
-/// The method that gives the iterator of an object, the only property of an `Iterable`.
-const ITERATOR: &str = "[Symbol.iterator]";
 /// The prefix of the field that holds its setter.
 pub const SETTER: &str = "set ";
 
@@ -411,7 +409,8 @@ impl Shapes {
         let property = Property { optional: true, ..Property::new(name, ty) };
         let mut classes = BTreeSet::new();
         let taken = self.with_method(name);
-        for (id, shape) in self.shapes.iter_mut().enumerate() {
+        let mut plain = Vec::new();
+        for (id, shape) in self.shapes.iter().enumerate() {
             if !admitted.object(types, &shape.properties) {
                 continue;
             }
@@ -420,21 +419,10 @@ impl Shapes {
                 classes.extend(class.filter(|class| !taken.contains(class)));
                 continue;
             }
-            if let Some(known) = shape.layout.field(name).filter(|_| self.written.contains(&(id, name.to_owned()))) {
-                // Another type assigns it too: the field holds what either of them gives.
-                let is_same = (&known.repr, known.absence) == (&spec.repr, spec.absence);
-                let known = shape.properties.iter_mut().find(|p| is_same && p.name == name);
-                if let Some(known) = known {
-                    known.ty = types.union(&[known.ty, ty]);
-                }
-                continue;
-            }
-            if member(&shape.layout, name).next().is_some() {
-                continue;
-            }
-            self.written.insert((id, name.to_owned()));
-            shape.layout.extend(std::slice::from_ref(&spec));
-            shape.properties.push(property.clone());
+            plain.push(id);
+        }
+        for id in plain {
+            self.add_to(types, id, name, ty);
         }
         if classes.is_empty() {
             return;
@@ -447,6 +435,27 @@ impl Shapes {
             None => self.added.push(Added { spec, property, classes }),
         }
         self.place_added();
+    }
+
+    /// Gives a place to the optional field `name`, of type `ty`, in the objects of the shape `id`, which is of no class.
+    fn add_to(&mut self, types: &mut Interner, id: ShapeId, name: &str, ty: TypeId) {
+        let spec = field(types, name, ty, true);
+        let shape = &mut self.shapes[id];
+        if let Some(known) = shape.layout.field(name).filter(|_| self.written.contains(&(id, name.to_owned()))) {
+            // Another type assigns it too: the field holds what either of them gives.
+            let is_same = (&known.repr, known.absence) == (&spec.repr, spec.absence);
+            let known = shape.properties.iter_mut().find(|p| is_same && p.name == name);
+            if let Some(known) = known {
+                known.ty = types.union(&[known.ty, ty]);
+            }
+            return;
+        }
+        if member(&shape.layout, name).next().is_some() {
+            return;
+        }
+        self.written.insert((id, name.to_owned()));
+        shape.layout.extend(std::slice::from_ref(&spec));
+        shape.properties.push(Property { optional: true, ..Property::new(name, ty) });
     }
 
     /// The classes where `name` is a method, with their ancestors: a field of that name would hide the method.
@@ -472,13 +481,16 @@ impl Shapes {
         }
     }
 
-    /// Gives a place to `name`, assigned in a value of type `receiver`, when the type has it as optional.
-    pub fn add_written(&mut self, types: &mut Interner, receiver: TypeId, name: &str) {
+    /// Gives a place to `name`, assigned in a value of type `receiver`, when the type has it as optional: in the shape
+    /// `made` when the value is known to have it, and in all those that the type admits otherwise.
+    pub fn add_written(&mut self, types: &mut Interner, receiver: TypeId, name: &str, made: Option<ShapeId>) {
         for member in types.members(receiver) {
             let object = open(types, member);
             let written = types.declared_properties(object).into_iter().find(|p| p.name == name && p.optional);
-            if let Some(property) = written {
-                self.add_optional(types, object, name, property.ty);
+            let Some(property) = written else { continue };
+            match made {
+                Some(id) => self.add_to(types, id, name, property.ty),
+                None => self.add_optional(types, object, name, property.ty),
             }
         }
     }
@@ -518,26 +530,6 @@ impl Shapes {
         }
         (places, absent)
     }
-}
-
-/// Whether what a value of type `ty` holds is read by the type it was made with: a list, a promise or an `Iterable`
-/// holds its values as its own type says, so the objects of one shape have it with one type.
-fn is_read_as_made(types: &mut Interner, ty: TypeId) -> bool {
-    let ty = types.expand(ty);
-    types.members(ty).into_iter().any(|member| {
-        if types.promised(member).is_some() {
-            return true;
-        }
-        let member = types.expand(member);
-        match types.get(member).clone() {
-            Type::Array { .. } | Type::Tuple { .. } => true,
-            Type::Object { properties, calls } => {
-                calls.is_empty() && matches!(properties.as_slice(), [only] if only.name == ITERATOR)
-            }
-            Type::Intersection(parts) => parts.into_iter().any(|part| is_read_as_made(types, part)),
-            _ => false,
-        }
-    })
 }
 
 /// The fields of `layout` that hold the property `name`: its value, or the functions of an accessor.

@@ -13,6 +13,9 @@ use crate::inherited::is_inherited;
 use crate::mono::THEN;
 use crate::natives;
 
+/// The method that gives the iterator of an object, the only property of an `Iterable`.
+const ITERATOR: &str = "[Symbol.iterator]";
+
 /// What values a type admits.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Admits {
@@ -543,4 +546,24 @@ fn kind(types: &Interner, part: TypeId) -> Kinds {
         Type::Array { .. } | Type::Tuple { .. } => LIST,
         _ => EVERY_KIND,
     }
+}
+
+/// Whether what a value of type `ty` holds is read by the type it was made with: a list, a promise or an `Iterable`
+/// holds its values as its own type says, so the objects of one shape have it with one type.
+pub(crate) fn is_read_as_made(types: &mut Interner, ty: TypeId) -> bool {
+    let ty = types.expand(ty);
+    types.members(ty).into_iter().any(|member| {
+        if types.promised(member).is_some() {
+            return true;
+        }
+        let member = types.expand(member);
+        match types.get(member).clone() {
+            Type::Array { .. } | Type::Tuple { .. } => true,
+            Type::Object { properties, calls } => {
+                calls.is_empty() && matches!(properties.as_slice(), [only] if only.name == ITERATOR)
+            }
+            Type::Intersection(parts) => parts.into_iter().any(|part| is_read_as_made(types, part)),
+            _ => false,
+        }
+    })
 }

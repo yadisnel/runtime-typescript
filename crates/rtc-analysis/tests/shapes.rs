@@ -465,13 +465,13 @@ fn an_optional_field_has_one_place_in_a_class_and_in_those_that_extend_it() {
     };
     let before = shown(&shapes);
     let [link, sized] = ["link", "sized"].map(|name| type_of(&program, name));
-    shapes.add_written(&mut types, sized, "next");
+    shapes.add_written(&mut types, sized, "next", None);
     let [base, middle, leaf, ..] = shown(&shapes);
     assert_eq!(base, before[0], "it has no `size`");
     assert_eq!(middle, "flag@8 size@16 next@24? size 32");
     assert_eq!(leaf, "flag@8 size@16 next@24? name@32 size 40");
     // The type that takes every class moves the field to the first one.
-    shapes.add_written(&mut types, link, "next");
+    shapes.add_written(&mut types, link, "next", None);
     let [base, middle, leaf, .., status] = shown(&shapes);
     assert_eq!(base, "flag@8 next@16? size 24");
     assert_eq!(middle, "flag@8 next@16? size@24 size 32");

@@ -135,6 +135,21 @@ pub fn analyze<'p>(program: &'p Program, options: &Options, workers: &dyn Worker
     Analysis { model, reach, targets, live, mono, shapes, inlining, stale, integers, escape, purity, chains, buffers }
 }
 
+/// The shape of the object of `member`, when a literal of the same function made it and its binding never holds another
+/// one.
+fn made_here(
+    model: &Model<'_>,
+    shapes: &Shapes,
+    (instance, member): (&mono::Instance, &uses::MemberUse),
+) -> Option<shapes::ShapeId> {
+    let (file, literal) = model.objects.get(&member.binding?)?;
+    let rtc_swc::ast::Expr::Object(object) = literal else { return None };
+    let own = &model.uses[instance.function].objects;
+    own.iter().find(|(at, _, own)| at == file && own.span == object.span)?;
+    let args = instance.env.iter().map(|(_, ty)| *ty).collect();
+    shapes.literals.get(&(model::Node::new(*file, object.span), args)).copied()
+}
+
 /// The shapes of the classes and the object literals of every instantiation, with a place for each optional field
 /// the program assigns.
 fn shapes_of(model: &Model<'_>, mono: &mut mono::Mono, made: &BTreeSet<model::ClassId>) -> Shapes {
@@ -163,7 +178,8 @@ fn shapes_of(model: &Model<'_>, mono: &mut mono::Mono, made: &BTreeSet<model::Cl
         for member in &model.uses[instance.function].members {
             let Some(receiver) = member.receiver.filter(|_| member.kind == MemberUseKind::Written) else { continue };
             let receiver = subst::apply(&mut mono.types, receiver, &instance.env);
-            shapes.add_written(&mut mono.types, receiver, &member.name);
+            let made = made_here(model, &shapes, (&instance, member));
+            shapes.add_written(&mut mono.types, receiver, &member.name, made);
         }
     }
     shapes
