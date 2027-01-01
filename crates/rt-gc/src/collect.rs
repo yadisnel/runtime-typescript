@@ -256,6 +256,10 @@ impl Collector {
             return false;
         }
         self.begin(cell, CollectKind::Major);
+        // What the program allocates during a mark counts as live, so one that has the time ends now.
+        if Instant::now() < until && self.marker.drain(&self.space, &self.types, Some(until)) {
+            self.finish(cell);
+        }
         self.paused(start);
         true
     }

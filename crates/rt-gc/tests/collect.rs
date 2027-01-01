@@ -195,6 +195,21 @@ fn an_idle_core_marks_and_sweeps_in_slices() {
 }
 
 #[test]
+fn an_idle_core_ends_at_once_the_mark_that_it_has_time_for() {
+    let _core = Core::start(64 << 20, GcParams { min_threshold: 1 << 20, ..common::verified() });
+    let kept = Heap::root(node());
+    let _ = Heap::alloc(kind::RAW, 600_000);
+    let before = Heap::stats().major_collections;
+    Heap::idle_work(Duration::from_secs(1));
+    assert_eq!(Heap::stats().major_collections, before + 1);
+    // Nothing of what comes now is taken for live.
+    let _ = Heap::alloc(kind::RAW, 600_000);
+    while Heap::idle_work(Duration::from_secs(1)) {}
+    assert_eq!(Heap::stats().live_bytes, 16);
+    drop(kept);
+}
+
+#[test]
 fn a_collection_ends_a_mark_that_is_under_way() {
     let _core = Core::start(64 << 20, GcParams { min_threshold: 1 << 10, ..common::verified() });
     let kept = Heap::root(node());
