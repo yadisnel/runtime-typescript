@@ -6,8 +6,11 @@ import { release, scan, TAG } from "./hydrate.ts";
 import { matched, type Part, slotOf, taken } from "./marks.ts";
 import { morph } from "./morph.ts";
 
-/** The place of what waits, `s1`, whose content comes in the `template` `t1` and its head in `h1`. */
-const PLACE = "template[id^=s]";
+/**
+ * The `template` in the place of what waits, `s1`, whose content comes in `t1` and its head in `h1`. One of the page
+ * itself may have a name as `summary`.
+ */
+const PLACE = /^s\d+$/;
 
 /** The nonce of this page. */
 function ownNonce(): string {
@@ -111,7 +114,7 @@ export class Swap {
 
   /** Puts in its place what comes after the page has changed. */
   add(template: DomElement): void {
-    const id = template.getAttribute("id") ?? "";
+    const { id } = template;
     const content = contentOf(template);
     this.#read(content);
     if (!id.startsWith("t")) {
@@ -132,10 +135,12 @@ export class Swap {
   /** Makes `content` one of this page, and finds what waits in it. */
   #read(content: DomElement): void {
     bless(content, this.#answer.nonce);
-    for (const place of content.querySelectorAll(PLACE)) {
-      this.#places.set((place.getAttribute("id") ?? "").slice(1), place);
-      // Another answer has the same names.
-      place.removeAttribute("id");
+    for (const place of content.querySelectorAll("template")) {
+      if (PLACE.test(place.id)) {
+        this.#places.set(place.id.slice(1), place);
+        // Another answer has the same names.
+        place.removeAttribute("id");
+      }
     }
   }
 

@@ -49,7 +49,7 @@ async function links() {
   await go("to-blue", "team blue");
   say("another team " + (team !== at("team")) + ", " + where("root") + " | " + where("team"));
   await go("to-lost", "missing 404");
-  say(document.title + " " + location.pathname);
+  say(document.title + " " + location.pathname + " " + at("summary").localName);
 }
 
 async function places() {

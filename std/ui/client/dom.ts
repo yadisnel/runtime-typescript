@@ -20,6 +20,8 @@ export interface DomText extends DomNode {
 
 export interface DomElement extends DomNode {
   readonly localName: string;
+  /** Empty when it has none. */
+  readonly id: string;
   readonly namespaceURI: string | null;
   readonly outerHTML: string;
   innerHTML: string;

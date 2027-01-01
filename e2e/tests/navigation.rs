@@ -23,7 +23,7 @@ const SEEN: [&str; 36] = [
     "1/teams/red/tasks/7 red 7 0 | 1/teams/red/tasks/7 red 7 0 | 0/teams/red/tasks/7 red 7 0",
     "1/teams/red red - 2 a+b | 1/teams/red red - 2 a+b | tasks false",
     "another team true, 1/teams/blue blue - 0 | 0/teams/blue blue - 0",
-    "Missing /lost",
+    "Missing /lost template",
     "top 0",
     "back 900",
     "forward 500",
