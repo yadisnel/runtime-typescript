@@ -269,11 +269,19 @@ A page answers the `GET` of its address. The same file may export functions for 
 ### `loader`
 
 ```ts
+export const loader: (ctx: Ctx<P>) => D | Promise<D>;
+```
+
+Exported by a `.tsx` route as a function or as a constant; runs on the server before rendering. It may throw an `HttpError`, and a `Response` that it returns, such as that of
+`ctx.redirect`, is the answer.
+
+### `Loader`
+
+```ts
 type Loader<P extends object, D> = (ctx: Ctx<P>) => D | Promise<D>;
 ```
 
-Exported by a `.tsx` route as `loader`; runs on the server before rendering. It may throw an `HttpError`, and a `Response` that it returns, such as that of
-`ctx.redirect`, is the answer.
+The type of a `loader`, for one that is a constant.
 
 ### `render`
 

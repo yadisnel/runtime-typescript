@@ -70,9 +70,6 @@ const CONTRACTS: [(&str, &[&str]); 50] = [
     ("api-content.md", &["content"]),
 ];
 
-/// The contracts with symbols that the library does not have yet: those of the specifications with tasks to do.
-const NOT_WHOLE: [&str; 1] = ["api-rt-ui.md"];
-
 /// The declarations of the modules, as their contracts write them.
 const DECLARED: &str = "crates/rtc-tests/std";
 
@@ -185,11 +182,11 @@ fn the_documentation_of_the_library_has_the_symbols_of_the_contracts() {
     let mut problems = Vec::new();
     for (contract, exporting) in CONTRACTS.into_iter().filter(|(_, modules)| *modules != [OF_COMPILER]) {
         let missing = untold(&library, contract, exporting);
-        if missing.is_empty() == NOT_WHOLE.contains(&contract) {
+        if !missing.is_empty() {
             problems.push(format!("{contract}: {}", missing.join(" ")));
         }
     }
-    assert!(problems.is_empty(), "the documentation lacks, or has now whole:\n{}", problems.join("\n"));
+    assert!(problems.is_empty(), "the documentation lacks:\n{}", problems.join("\n"));
 }
 
 #[test]
