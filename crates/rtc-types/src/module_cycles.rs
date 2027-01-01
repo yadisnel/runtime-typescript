@@ -2,14 +2,14 @@
 //! other. No order gives each of them the types of the others, so they are hoisted in rounds: each round reads what the
 //! one before it left, until a round changes nothing.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use rtc_swc::ast::{Decl, Module, ModuleDecl, ModuleItem, Stmt};
 use rtc_swc::common::{BytePos, Span};
 
 use crate::binder::{Checker, Symbol, UNNAMED};
 use crate::intern::{Property, Signature, TypeId};
-use crate::links::Links;
+use crate::links::{LIBRARY, Links};
 
 /// The rounds after which an alias that still changes is one that names itself through another module: its references
 /// stay instances from then on, as those of an alias that names itself in its own module.
@@ -184,14 +184,36 @@ fn aliases_of(module: &Module) -> impl Iterator<Item = (&str, Span)> {
 /// The modules in the order to hoist them, each after those it imports; the ones that import each other, directly or
 /// through others, make one group.
 pub(crate) fn hoisting_groups(links: &Links, modules: &[Option<Module>]) -> Vec<Vec<usize>> {
-    let deps = modules.iter().enumerate().map(|(index, module)| {
-        let module = module.as_ref();
-        let written =
-            module.into_iter().flat_map(|m| &m.body).filter_map(source).filter_map(|s| links.target(index, s));
-        let types = module.into_iter().flat_map(|m| crate::import_types::imported_by_types(m, links, index));
-        written.chain(types).collect()
-    });
-    groups_of(deps.collect())
+    groups_of((0..modules.len()).map(|index| imported(links, modules, index)).collect())
+}
+
+/// The modules that the one at `index` takes names or types from.
+fn imported(links: &Links, modules: &[Option<Module>], index: usize) -> Vec<usize> {
+    let module = modules[index].as_ref();
+    let written = module.into_iter().flat_map(|m| &m.body).filter_map(source).filter_map(|s| links.target(index, s));
+    let types = module.into_iter().flat_map(|m| crate::import_types::imported_by_types(m, links, index));
+    written.chain(types).collect()
+}
+
+/// The groups of the library that lead to nothing of the program, and then the other ones, both in the order of `groups`.
+pub(crate) fn library_first(
+    checker: &Checker,
+    modules: &[Option<Module>],
+    groups: Vec<Vec<usize>>,
+) -> (Vec<Vec<usize>>, Vec<Vec<usize>>) {
+    let mut of_library = HashSet::new();
+    groups.into_iter().partition(|group| {
+        // Each group comes after those it imports.
+        let is_known = |index: &usize| group.contains(index) || of_library.contains(index);
+        let is_first = group.iter().all(|index| {
+            checker.modules[*index].name.starts_with(LIBRARY)
+                && imported(&checker.links, modules, *index).iter().all(is_known)
+        });
+        if is_first {
+            of_library.extend(group.iter().copied());
+        }
+        is_first
+    })
 }
 
 /// The groups of the modules that import each other, given what each one imports.

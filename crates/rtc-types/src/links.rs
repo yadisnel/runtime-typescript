@@ -71,7 +71,7 @@ impl Links {
 }
 
 /// What the names of the modules of the standard library begin with.
-const LIBRARY: &str = "rt:";
+pub(crate) const LIBRARY: &str = "rt:";
 
 /// Relative specifiers only, with or without an extension, a `.js` one standing for `.ts`.
 fn by_name(index: &HashMap<String, usize>, from: &str, specifier: &str) -> Option<usize> {

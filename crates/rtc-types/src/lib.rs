@@ -407,7 +407,8 @@ pub(crate) fn check_parsed(files: &[File<'_>], modules: Vec<Option<rtc_swc::ast:
     check_with_links(files, modules, links, (None, None))
 }
 
-/// Hoists and checks the modules, except those of `late`; each comes after those it imports.
+/// Hoists and checks the modules, except those of `late`; each comes after those it imports. Those of the library end
+/// before the first one of the program starts, so nothing that the program writes changes what they leave.
 fn check_modules(checker: &mut binder::Checker, modules: &[Option<rtc_swc::ast::Module>], late: &[usize]) {
     // Hoisting first, dependencies before the modules that import them, so a module's imports are bound before
     // its signatures name what they import.
@@ -420,7 +421,9 @@ fn check_modules(checker: &mut binder::Checker, modules: &[Option<rtc_swc::ast::
         groups.insert(0, vec![errors]);
     }
     groups.retain(|group| !group.iter().any(|index| late.contains(index)));
-    check_groups(checker, modules, &groups, &mut hoisted);
+    let (library, own) = module_cycles::library_first(checker, modules, groups);
+    check_groups(checker, modules, &library, &mut hoisted);
+    check_groups(checker, modules, &own, &mut hoisted);
 }
 
 fn check_groups(

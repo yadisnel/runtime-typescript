@@ -812,7 +812,7 @@ shape 0 main.ts#made.Counter.@class { start: f64 }
 shape 1 "@object.94e2a11b03d82453" { "@class.94": ptr, #count: f64 }
 shape 2 "@tuple.ptr.ptr" { 0: ptr, 1: ptr }
 shape 3 "@object.6e3201bc645299c5" { #balance: f64 }
-shape 4 "@object.2c3b8bb140cead30" extends 3 { #balance: f64, #balance@10: f64 }
+shape 4 "@object.2c3b8bb140cead30" extends 3 { #balance: f64, #balance@90: f64 }
 shape 5 "@object.8306bda05b78e016" { balance: f64 }
 shape 6 "@object.94fb40d1ea1bc3ac" { other: f64 }
 shape 7 "@object.c8d95ea8cf7163f6" {  }
@@ -1471,7 +1471,7 @@ block10:
     v17 = load_field v16, 1
     jump block9(v17)
 block11:
-    v18 = strconst "#balance@10"
+    v18 = strconst "#balance@90"
     call_runtime rt_property_type_fail(v18)
     unreachable
 }
