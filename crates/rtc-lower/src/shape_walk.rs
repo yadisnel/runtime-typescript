@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use rtc_analysis::compat::{Fits, may_be_library};
+use rtc_analysis::compat::{Fits, admits, may_be_library};
 use rtc_analysis::layout::Field as Placed;
 use rtc_analysis::model::{ClassId, key_name};
 use rtc_analysis::shapes::{CLASS_FIELD, GETTER, SETTER, ShapeId, TRACE_FIELD};
@@ -11,7 +11,7 @@ use rtc_ir::inst::BinaryOp;
 use rtc_ir::{BlockId, Op, Type, Value};
 use rtc_swc::ast::ClassMember;
 use rtc_swc::common::Span;
-use rtc_types::intern::{Interner, TypeId};
+use rtc_types::intern::TypeId;
 
 use crate::body::to;
 use crate::classes::Member;
@@ -80,21 +80,36 @@ impl ModuleCx<'_> {
     }
 
     /// The shapes that a value of one of the types `receivers` may have, in the order of their numbers. The shapes of the
-    /// program do not change while it is lowered, so they are looked for once for each type: one of the program, with what
-    /// is known of it before any module adds its own, for all the modules.
+    /// program do not change while it is lowered, so they are looked for once for each type.
     pub fn admitted(&self, receivers: &[TypeId]) -> Arc<[ShapeId]> {
         let of = |receiver: &TypeId| {
-            let find = |types: &Interner, fits: &Fits| self.shapes().admitted_by(types, &[*receiver], fits).into();
-            if let Some(known) = self.shared.admitted_by_all.get(receiver.index() as usize) {
-                return Arc::clone(known.get_or_init(|| find(self.shared.types_of_all(), self.shared.fits_of_all())));
-            }
-            let find = || find(&self.shared.types.borrow(), &self.shared.fits);
+            let find = || self.find_admitted(*receiver);
             Arc::clone(self.shared.admitted.borrow_mut().entry(*receiver).or_insert_with(find))
         };
         match receivers {
             [receiver] => of(receiver),
             _ => receivers.iter().flat_map(|ty| of(ty).to_vec()).collect::<BTreeSet<_>>().into_iter().collect(),
         }
+    }
+
+    /// The modules share the answer for a type of the program. One that knows more of the type, as the interface that it
+    /// comes from, finds its own.
+    fn find_admitted(&self, receiver: TypeId) -> Arc<[ShapeId]> {
+        let (types, shapes) = (self.shared.types.borrow(), self.shapes());
+        let own = admits(&types, receiver);
+        let by_all = self.shared.admitted_by_all.get(receiver.index() as usize);
+        if let Some(known) = by_all.filter(|_| !types.has_other_promises()) {
+            let (admitted, found) = known.get_or_init(|| {
+                let (all, fits) = (self.shared.types_of_all(), self.shared.fits_of_all());
+                let admitted = admits(all, receiver);
+                let found = shapes.taken_by(all, std::slice::from_ref(&admitted), fits).into();
+                (admitted, found)
+            });
+            if *admitted == own {
+                return Arc::clone(found);
+            }
+        }
+        shapes.taken_by(&types, &[own], &Fits::default()).into()
     }
 
     /// The shapes whose objects have the property `name`, in a field or from their class.

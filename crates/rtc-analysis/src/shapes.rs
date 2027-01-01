@@ -17,7 +17,7 @@ use rtc_swc::ast::{Expr, Lit, ObjectLit, Pat, Prop, PropOrSpread, RestPat};
 use rtc_swc::common::{BytePos, Span};
 use rtc_types::intern::{Interner, Place, Property, Type, TypeId, is_signature_key, well_known};
 
-use crate::compat::{Fits, Kinds, admits, is_read_as_made, kinds_in};
+use crate::compat::{Admits, Fits, Kinds, admits, is_read_as_made, kinds_in};
 use crate::inherited::{self, rest_properties};
 use crate::key_order::in_written_order;
 use crate::layout::{Absence, Field, FieldSpec, Layout};
@@ -503,13 +503,13 @@ impl Shapes {
     /// The shapes that a value of one of the types `receivers` may have.
     #[must_use]
     pub fn admitted(&self, types: &Interner, receivers: &[TypeId]) -> Vec<ShapeId> {
-        self.admitted_by(types, receivers, &Fits::default())
+        let admitted: Vec<_> = receivers.iter().map(|receiver| admits(types, *receiver)).collect();
+        self.taken_by(types, &admitted, &Fits::default())
     }
 
-    /// The same, with what `fits` knows of `types`.
+    /// The shapes of the values that one of `admitted` takes, with what `fits` knows of `types`.
     #[must_use]
-    pub fn admitted_by(&self, types: &Interner, receivers: &[TypeId], fits: &Fits) -> Vec<ShapeId> {
-        let admitted: Vec<_> = receivers.iter().map(|receiver| admits(types, *receiver)).collect();
+    pub fn taken_by(&self, types: &Interner, admitted: &[Admits], fits: &Fits) -> Vec<ShapeId> {
         let is_admitted = |shape: &Shape| admitted.iter().any(|a| a.known_object(types, &shape.properties, fits));
         self.shapes.iter().enumerate().filter(|(_, shape)| is_admitted(shape)).map(|(id, _)| id).collect()
     }

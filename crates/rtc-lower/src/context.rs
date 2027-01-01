@@ -6,7 +6,7 @@ use std::ops::Deref;
 use std::sync::{Arc, OnceLock};
 
 use rtc_analysis::Analysis;
-use rtc_analysis::compat::Fits;
+use rtc_analysis::compat::{Admits, Fits};
 use rtc_analysis::model::{ClassId, FunctionId, Model};
 use rtc_analysis::shapes::ShapeId;
 use rtc_analysis::subst::Env;
@@ -57,8 +57,8 @@ pub(crate) struct Facts<'a> {
     pub instances: Instances,
     /// Its types, frozen, with those the type arguments make.
     pub types: Interner,
-    /// The shapes that the values of each of those types may have, by its number, once a module asks.
-    pub admitted_by_all: Vec<OnceLock<Arc<[ShapeId]>>>,
+    /// What each of those types admits and the shapes that its values may have, by its number, once a module asks.
+    pub admitted_by_all: Vec<OnceLock<(Admits, Arc<[ShapeId]>)>>,
     /// What those types say of the types of the properties.
     pub fits: Fits,
     /// The symbol declared by the name at each span.
@@ -100,10 +100,8 @@ pub(crate) struct Shared<'a> {
     pub lists: RefCell<Lists>,
     /// The calls that are inlined.
     pub marks: RefCell<Marks>,
-    /// The shapes that the values of each type of the module asked about may have.
+    /// The shapes that the values of each type asked about may have.
     pub admitted: RefCell<HashMap<TypeId, Arc<[ShapeId]>>>,
-    /// What the types of the module say of the types of the properties.
-    pub fits: Fits,
     /// The shapes whose objects have the property of each name asked about.
     pub having: RefCell<HashMap<String, Arc<[ShapeId]>>>,
     /// What each type is with the type arguments that it was asked for with.
@@ -121,7 +119,6 @@ impl<'a> Shared<'a> {
             lists: RefCell::default(),
             marks: RefCell::new(Marks::of_build(facts.options.release)),
             admitted: RefCell::default(),
-            fits: Fits::default(),
             having: RefCell::default(),
             concrete: RefCell::default(),
         }

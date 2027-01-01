@@ -106,3 +106,43 @@ fn the_order_of_a_union_does_not_come_from_which_type_was_made_first() {
     assert_eq!(shown(&one, &first), shown(&other, &second));
     assert_ne!(first, second, "the types have other numbers");
 }
+
+#[test]
+fn a_copy_of_a_table_tells_that_it_knows_other_promises() {
+    let mut types = Interner::default();
+    let of_value = |types: &mut Interner, name: &str| {
+        let value = Property::new("value", well_known::NUMBER);
+        let body = types.intern(Type::Object { properties: vec![value], calls: Vec::new() });
+        let generic = types.new_generic(name, vec![1]);
+        types.set_generic_body(generic, body);
+        (generic, body)
+    };
+    let (promise, object) = of_value(&mut types, "Promise");
+    let (like, _) = of_value(&mut types, "PromiseLike");
+    let (other, _) = of_value(&mut types, "Box");
+    let (third, _) = of_value(&mut types, "Crate");
+    types.set_promise(promise);
+    types.set_promise(like);
+    let of_text =
+        |types: &mut Interner, generic| types.intern(Type::Instance { generic, args: vec![well_known::STRING] });
+    let all = [promise, like, other, third].map(|generic| of_text(&mut types, generic));
+    types.freeze();
+    let after = |opened: &[TypeId]| {
+        let mut copy = types.clone();
+        for ty in opened {
+            assert_eq!(copy.expand(*ty), object);
+        }
+        copy.has_other_promises()
+    };
+    assert!(!after(&[]));
+    assert!(after(&[all[0]]), "the object is a promise now");
+    assert!(!after(&[all[2], all[3]]), "neither of them is one");
+    let mut known = types.clone();
+    known.expand(all[0]);
+    known.freeze();
+    assert!(!known.has_other_promises(), "what was known when it was frozen is in every copy");
+    known.expand(all[0]);
+    assert!(!known.has_other_promises());
+    known.expand(all[2]);
+    assert!(known.has_other_promises(), "the object is not told to be a promise any more");
+}

@@ -452,6 +452,8 @@ pub struct Interner {
     values: ValueTypes,
     /// The library's `Promise` and `PromiseLike`.
     promises: Vec<u32>,
+    /// Whether a frozen type was found to be a promise, or to be none, since it was frozen.
+    has_other_promises: bool,
     /// The library's `IteratorReturnResult`.
     last_step: Option<u32>,
     /// The static side of each class, by the class's index: an object with its statics and its construct signature.
@@ -552,6 +554,7 @@ impl Default for Interner {
             iterable: None,
             values: ValueTypes::default(),
             promises: Vec::new(),
+            has_other_promises: false,
             last_step: None,
             class_shapes: LayeredMap::default(),
             class_bases: LayeredMap::default(),
@@ -577,6 +580,7 @@ impl Interner {
     /// Moves every type to a layer that the copies of this table share from now on. A copy costs nothing then, and what
     /// it adds is its own: two copies may give one id to different types.
     pub fn freeze(&mut self) {
+        self.has_other_promises = false;
         self.types.freeze();
         self.utilities.freeze();
         self.crossed.freeze();
@@ -1036,11 +1040,25 @@ impl Interner {
             return;
         }
         let instance = Some((generic, args));
-        match self.opened.get(&ty) {
-            None => self.opened.insert(ty, instance),
-            Some(known) if *known != instance => self.opened.insert(ty, None),
-            Some(_) => {}
+        let known = self.opened.get(&ty);
+        if known == Some(&instance) {
+            return;
         }
+        let was = known.and_then(|known| known.as_ref().map(|(generic, _)| *generic));
+        let now = if known.is_none() { instance } else { None };
+        self.note_promise(ty, was.unwrap_or(generic));
+        self.opened.insert(ty, now);
+    }
+
+    /// Notes that `ty` comes from an instance of `generic` now, or that it does not any more.
+    fn note_promise(&mut self, ty: TypeId, generic: u32) {
+        self.has_other_promises |= self.promises.contains(&generic) && self.types.is_frozen(ty.0 as usize);
+    }
+
+    /// Whether the types that were there when the table was frozen are, or are not, the promises that they were then.
+    #[must_use]
+    pub fn has_other_promises(&self) -> bool {
+        self.has_other_promises
     }
 
     /// The generic type whose body is `body`.
@@ -1071,6 +1089,7 @@ impl Interner {
         });
         let of_it: Vec<(TypeId, Vec<TypeId>)> = of_it.collect();
         for (ty, args) in of_it {
+            self.note_promise(ty, generic);
             self.opened.remove(&ty);
             let object = self.give_name(ty, Type::Instance { generic, args });
             self.ids.remove(&object);
@@ -1110,6 +1129,9 @@ impl Interner {
     /// Forgets the instances the objects `types` come from.
     pub(crate) fn forget_opened(&mut self, types: &[TypeId]) {
         for ty in types {
+            if let Some((generic, _)) = self.opened_from(*ty) {
+                self.note_promise(*ty, generic);
+            }
             self.opened.remove(ty);
         }
     }

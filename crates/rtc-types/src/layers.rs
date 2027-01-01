@@ -146,6 +146,11 @@ impl<T: Clone> LayeredVec<T> {
         self.below + self.own.len()
     }
 
+    /// Whether the element at `place` is in a frozen layer.
+    pub(crate) fn is_frozen(&self, place: usize) -> bool {
+        place < self.below
+    }
+
     pub(crate) fn push(&mut self, value: T) {
         self.own.push(value);
     }
