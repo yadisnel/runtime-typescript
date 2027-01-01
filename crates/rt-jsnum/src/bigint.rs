@@ -3,6 +3,8 @@
 
 use std::cmp::Ordering;
 
+use crate::places::{Base, trim};
+
 /// The most bits a `BigInt` holds, as SpiderMonkey (`BigInt::MaxBitLength`).
 pub const MAX_BITS: u64 = 1 << 20;
 
@@ -12,12 +14,6 @@ pub const MAX_BITS: u64 = 1 << 20;
 pub struct BigInt {
     neg: bool,
     mag: Vec<u32>,
-}
-
-fn trim(v: &mut Vec<u32>) {
-    while v.last() == Some(&0) {
-        v.pop();
-    }
 }
 
 fn cmp_mag(a: &[u32], b: &[u32]) -> Ordering {
@@ -57,19 +53,7 @@ fn sub_mag(a: &[u32], b: &[u32]) -> Vec<u32> {
 }
 
 fn mul_mag(a: &[u32], b: &[u32]) -> Vec<u32> {
-    if a.is_empty() || b.is_empty() {
-        return Vec::new();
-    }
-    let mut out = vec![0u32; a.len() + b.len()];
-    for (i, &x) in a.iter().enumerate() {
-        let mut carry = 0u64;
-        for (j, &y) in b.iter().enumerate() {
-            let t = u64::from(x) * u64::from(y) + u64::from(out[i + j]) + carry;
-            out[i + j] = t as u32;
-            carry = t >> 32;
-        }
-        out[i + b.len()] = carry as u32;
-    }
+    let mut out = Base::LIMBS.product(a, b);
     trim(&mut out);
     out
 }
@@ -472,19 +456,19 @@ impl BigInt {
         if self.is_zero() {
             return "0".into();
         }
-        let mut digits = Vec::new();
-        let mut cur = self.mag.clone();
         let (unit, places) = digits_at_once(radix);
-        while !cur.is_empty() {
-            let (q, mut r) = divmod_small(&cur, unit);
-            cur = q;
+        let mut units = Base::LIMBS.places_in(Base::new(unit), &self.mag);
+        trim(&mut units);
+        let mut digits = Vec::with_capacity(units.len() * places + 1);
+        for (at, mut left) in units.iter().copied().enumerate() {
+            let is_last = at + 1 == units.len();
             for _ in 0..places {
                 // No zeros go before the first digit of the number.
-                if r == 0 && cur.is_empty() {
+                if left == 0 && is_last {
                     break;
                 }
-                digits.push(char::from_digit(r % radix, radix).unwrap_or('0'));
-                r /= radix;
+                digits.push(char::from_digit(left % radix, radix).unwrap_or('0'));
+                left /= radix;
             }
         }
         if self.neg {
@@ -498,23 +482,14 @@ impl BigInt {
         if s.is_empty() || !s.chars().all(|c| c.is_digit(radix)) {
             return None;
         }
-        let mut mag: Vec<u32> = Vec::new();
-        let (_, places) = digits_at_once(radix);
-        let (start, rest) = s.as_bytes().split_at(s.len() % places);
-        for part in std::iter::once(start).chain(rest.chunks(places)) {
-            let (mut carry, scale) = part.iter().fold((0, 1), |(value, scale), digit| {
-                let digit = char::from(*digit).to_digit(radix).unwrap_or(0);
-                (value * u64::from(radix) + u64::from(digit), scale * u64::from(radix))
-            });
-            for l in &mut mag {
-                let t = u64::from(*l) * scale + carry;
-                *l = t as u32;
-                carry = t >> 32;
-            }
-            if carry != 0 {
-                mag.push(carry as u32);
-            }
-        }
+        let (unit, places) = digits_at_once(radix);
+        let value = |digits: &[u8]| {
+            digits.iter().fold(0, |value, digit| {
+                value * radix + char::from(*digit).to_digit(radix).unwrap_or(0)
+            })
+        };
+        let units: Vec<u32> = s.as_bytes().rchunks(places).map(value).collect();
+        let mag = Base::new(unit).places_in(Base::LIMBS, &units);
         Some(BigInt::make(false, mag))
     }
 
