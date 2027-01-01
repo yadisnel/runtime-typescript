@@ -62,7 +62,9 @@ test("a person adds, changes and deletes a task", async () => {
   expect(list.text.includes("Write &lt;the&gt; notes")).toBe(true);
   // A box does nothing without JavaScript, so the page has none.
   expect(list.text.includes('data-n="tasks"')).toBe(true);
-  expect(list.text.includes('type="checkbox"')).toBe(false);
+  // The head has the rules of the style sheet, which name the boxes.
+  const [, content = ""] = list.text.split("<main>");
+  expect(content.includes('type="checkbox"')).toBe(false);
 
   const path = /\/tasks\/[\w-]+/.exec(list.text)?.[0] ?? "";
   const changed = await ada.send(await ada.open(path), 0, [
