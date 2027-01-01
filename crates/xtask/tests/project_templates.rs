@@ -56,7 +56,11 @@ fn rt_env_declares_every_name_of_its_contract() {
     let normalize = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
     let template = normalize(&template);
     let blocks: Vec<&str> = contract.split("```ts\n").skip(1).filter_map(|rest| rest.split("```").next()).collect();
-    assert_eq!(blocks.len(), 11, "the contract declares seven numeric types, Ctx, comptime, RtEnv and ImportMeta");
+    assert_eq!(
+        blocks.len(),
+        13,
+        "the contract declares seven numeric types, Ctx, comptime, RtEnv, Error, ErrorConstructor and ImportMeta"
+    );
     for block in blocks {
         assert!(template.contains(&normalize(block)), "rt-env.d.ts lacks `{}`", block.trim());
     }
