@@ -46,6 +46,8 @@ pub(crate) struct Gathered {
     pub(crate) registries: BTreeMap<String, String>,
     /// What the project needs.
     pub(crate) roots: Vec<(String, Requirement)>,
+    /// Whether the lock lacks a package of git with the address and the reference that a manifest gives.
+    pub(crate) is_other: bool,
 }
 
 /// Where the paths of a manifest start, and who reads it.
@@ -184,7 +186,10 @@ impl Gatherer<'_> {
         };
         let locked = lock.packages.iter().find(is_it);
         match (self.commits, locked) {
-            (Commits::Locked(_), None) => Ok(()),
+            (Commits::Locked(_), None) => {
+                self.out.is_other = true;
+                Ok(())
+            }
             (Commits::Locked(_), Some(package)) => {
                 let needs = package.dependencies.iter().map(|need| (need.clone(), Requirement::any())).collect();
                 let version = Version::parse(&package.version).unwrap_or(Version::new([0; 3]));

@@ -230,6 +230,9 @@ fn chosen(mut source: Source<'_>, more: Option<(String, Requirement)>) -> Result
 /// When a manifest is wrong.
 pub fn still(place: &Place, lock: &Lock) -> Result<Option<Lock>, Trouble> {
     let gathered = gather(place, Commits::Locked(lock))?;
+    if gathered.is_other {
+        return Ok(None);
+    }
     let source = Source { gathered, shelf: Shelf::Locked(lock), kept: BTreeMap::new(), releases: BTreeMap::new() };
     // What does not fit any more has to be chosen again.
     let found = chosen(source, None).ok().flatten();

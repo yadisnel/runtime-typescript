@@ -179,3 +179,26 @@ fn the_members_of_a_workspace_share_a_lock() {
     let alone = Folder::new(&[("rt.toml", &manifest("a", "1.0.0", "x = { workspace = true }"))]);
     assert!(told(&alone.session("").ready().expect_err("alone")).contains("is in no workspace"));
 }
+
+#[test]
+fn another_reference_of_a_git_package_changes_the_lock() {
+    let registry = Registry::new();
+    registry.publish("pay", "3.0.0", "");
+    let folder = Folder::new(&[("pay/rt.toml", &manifest("pay", "1.0.0", ""))]);
+    let first = folder.commit("pay");
+    folder.git("pay", &["tag", "v1"]);
+    folder.write("pay/rt.toml", &manifest("pay", "1.1.0", ""));
+    let second = folder.commit("pay");
+    folder.git("pay", &["tag", "v2"]);
+    let address = format!("file://{}", folder.0.join("pay").display());
+    let locked = |needs: &str| {
+        ask(&folder, &registry, needs);
+        let (lock, _) = folder.session("app").ready().expect("the packages");
+        lock.packages[0].source.clone()
+    };
+    let tag = |tag: &str| format!("pay = {{ git = \"{address}\", tag = \"{tag}\" }}");
+    assert_eq!(locked(&tag("v1")), format!("git+{address}?tag=v1#{first}"));
+    assert_eq!(locked(&tag("v2")), format!("git+{address}?tag=v2#{second}"));
+    assert_eq!(locked("pay = \"3\""), format!("registry+{}", registry.address));
+    assert_eq!(locked(&tag("v1")), format!("git+{address}?tag=v1#{first}"));
+}
