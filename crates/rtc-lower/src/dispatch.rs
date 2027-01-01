@@ -35,7 +35,7 @@ impl FunctionCx<'_, '_> {
     /// The classes that `object`, of one of the types `receivers`, may be of and that have the member `member`.
     pub fn holders(&self, object: Value, receivers: &[TypeId], member: Member<'_>) -> Holders {
         let instances = &self.cx.shared.instances;
-        let extends = |key: ClassKey, all: &[ClassKey]| instances.ancestry(key)[1..].iter().any(|k| all.contains(k));
+        let extends = |key: ClassKey, all: &[ClassKey]| instances.line(key).skip(1).any(|k| all.contains(&k));
         if let Some(class) = self.exact.get(&object).copied() {
             let classes: Vec<ClassKey> = self.cx.owner(class, member).map(|_| class).into_iter().collect();
             return Holders { others: classes.is_empty(), classes };
@@ -45,8 +45,8 @@ impl FunctionCx<'_, '_> {
                 return Holders { classes: vec![class], others: false };
             }
             // A subclass may have the optional method that the class only declares.
-            let holds = |k: &ClassKey| extends(*k, &[class]) && self.cx.owner(*k, member).is_some();
-            let below: Vec<ClassKey> = (0..instances.classes.len()).filter(holds).collect();
+            let holds = |k: &ClassKey| self.cx.owner(*k, member).is_some();
+            let below: Vec<ClassKey> = instances.below(class).iter().copied().filter(holds).collect();
             let classes = below.iter().copied().filter(|key| !extends(*key, &below)).collect();
             return Holders { classes, others: true };
         }

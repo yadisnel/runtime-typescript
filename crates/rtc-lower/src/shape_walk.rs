@@ -1,9 +1,9 @@
 //! What code does for each shape that an object may have, and for each property of a shape.
 
 use std::collections::BTreeSet;
-use std::rc::Rc;
+use std::sync::Arc;
 
-use rtc_analysis::compat::may_be_library;
+use rtc_analysis::compat::{Fits, may_be_library};
 use rtc_analysis::layout::Field as Placed;
 use rtc_analysis::model::{ClassId, key_name};
 use rtc_analysis::shapes::{CLASS_FIELD, GETTER, SETTER, ShapeId, TRACE_FIELD};
@@ -11,9 +11,10 @@ use rtc_ir::inst::BinaryOp;
 use rtc_ir::{BlockId, Op, Type, Value};
 use rtc_swc::ast::ClassMember;
 use rtc_swc::common::Span;
-use rtc_types::intern::TypeId;
+use rtc_types::intern::{Interner, TypeId};
 
 use crate::body::to;
+use crate::classes::Member;
 use crate::context::{FunctionCx, Lower, ModuleCx};
 use crate::instances::ClassKey;
 use crate::objects::Slot;
@@ -57,7 +58,7 @@ const ASKED_ONE_BY_ONE: usize = 4;
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Objects {
     /// The shapes of the program that they may have.
-    shapes: Rc<[ShapeId]>,
+    shapes: Arc<[ShapeId]>,
     /// Whether `JSON.parse` may have made one.
     may_be_dynamic: bool,
     /// Whether one may be of the library, and so have no shape.
@@ -79,16 +80,37 @@ impl ModuleCx<'_> {
     }
 
     /// The shapes that a value of one of the types `receivers` may have, in the order of their numbers. The shapes of the
-    /// program do not change while it is lowered, so they are looked for once for each type.
-    pub fn admitted(&self, receivers: &[TypeId]) -> Rc<[ShapeId]> {
+    /// program do not change while it is lowered, so they are looked for once for each type: one of the program, with what
+    /// is known of it before any module adds its own, for all the modules.
+    pub fn admitted(&self, receivers: &[TypeId]) -> Arc<[ShapeId]> {
         let of = |receiver: &TypeId| {
-            let find = || self.shapes().admitted(&self.shared.types.borrow(), &[*receiver]).into();
-            Rc::clone(self.shared.admitted.borrow_mut().entry(*receiver).or_insert_with(find))
+            let find = |types: &Interner, fits: &Fits| self.shapes().admitted_by(types, &[*receiver], fits).into();
+            if let Some(known) = self.shared.admitted_by_all.get(receiver.index() as usize) {
+                return Arc::clone(known.get_or_init(|| find(self.shared.types_of_all(), self.shared.fits_of_all())));
+            }
+            let find = || find(&self.shared.types.borrow(), &self.shared.fits);
+            Arc::clone(self.shared.admitted.borrow_mut().entry(*receiver).or_insert_with(find))
         };
         match receivers {
             [receiver] => of(receiver),
             _ => receivers.iter().flat_map(|ty| of(ty).to_vec()).collect::<BTreeSet<_>>().into_iter().collect(),
         }
+    }
+
+    /// The shapes whose objects have the property `name`, in a field or from their class.
+    pub fn with_property(&self, name: &str) -> Arc<[ShapeId]> {
+        if let Some(known) = self.shared.having.borrow().get(name) {
+            return Arc::clone(known);
+        }
+        let has = |id: &ShapeId| {
+            let members = [Member::method(name), Member::getter(name), Member::setter(name)];
+            let class = self.shared.instances.of_shape(*id);
+            self.shapes().shapes[*id].layout.fields.iter().any(|field| property_name(&field.name) == name)
+                || class.is_some_and(|key| members.into_iter().any(|member| self.owner(key, member).is_some()))
+        };
+        let found: Arc<[ShapeId]> = (0..self.shapes().shapes.len()).filter(has).collect();
+        self.shared.having.borrow_mut().insert(name.to_owned(), Arc::clone(&found));
+        found
     }
 
     /// The fields of the shape `id` that hold the properties `Object.keys` gives, in its order: none has a symbol as its

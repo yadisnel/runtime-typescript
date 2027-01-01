@@ -1,7 +1,7 @@
 //! The members that a class of `std/` has and its interface does not. An object of the interface may be of
 //! another class or a literal, so code of `std/` that reads one of these members asks first whether the object has it.
 
-use std::rc::Rc;
+use std::sync::Arc;
 
 use rtc_analysis::shapes::ShapeId;
 use rtc_ir::{Op, Type, Value};
@@ -39,7 +39,7 @@ impl ModuleCx<'_> {
 
     /// The shapes that a value of one of the types `receivers` may have where its member `name` is read: only those with
     /// the member, when it is one that [`FunctionCx::ask_owner`] asks for.
-    pub fn admitted_with(&self, receivers: &[TypeId], name: &str) -> Rc<[ShapeId]> {
+    pub fn admitted_with(&self, receivers: &[TypeId], name: &str) -> Arc<[ShapeId]> {
         let all = self.admitted(receivers);
         let Some(own) = self.owned_member(receivers, name) else { return all };
         all.iter().copied().filter(|shape| self.has_owned(*shape, &own)).collect()

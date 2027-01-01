@@ -13,11 +13,10 @@ use rtc_ir::{Op, Signature, Type, Value};
 use rtc_swc::common::Span;
 use rtc_types::intern::TypeId;
 
-use crate::classes::Member;
 use crate::context::{FunctionCx, Lower, ModuleCx};
 use crate::functions::emit;
 use crate::objects::{At, Slot};
-use crate::shape_walk::{is_accessor, property_name};
+use crate::shape_walk::is_accessor;
 
 /// What a function of the module does with a field of an object of any shape.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -153,16 +152,12 @@ impl FunctionCx<'_, '_> {
         object: Value,
         (receivers, name, span): (&[TypeId], &str, Span),
     ) -> Lower<Option<Value>> {
-        let has = |f: &Self, id: usize| {
-            let members = [Member::method(name), Member::getter(name), Member::setter(name)];
-            let class = f.cx.shared.instances.of_shape(id);
-            f.cx.shapes().shapes[id].layout.fields.iter().any(|field| property_name(&field.name) == name)
-                || class.is_some_and(|key| members.into_iter().any(|member| f.cx.owner(key, member).is_some()))
-        };
-        let admitted = self.cx.admitted(receivers);
-        let every = 0..self.cx.shapes().shapes.len();
-        let holders: Vec<usize> = every.filter(|id| has(self, *id)).collect();
-        if self.is_known(object) || name.starts_with('#') || holders.iter().all(|id| admitted.contains(id)) {
+        if self.is_known(object) || name.starts_with('#') {
+            return Ok(None);
+        }
+        // Both are in the order of their numbers.
+        let (admitted, holders) = (self.cx.admitted(receivers), self.cx.with_property(name));
+        if holders.iter().all(|id| admitted.binary_search(id).is_ok()) {
             return Ok(None);
         }
         let function = format!("{}#@has.{name}", self.cx.out.name);

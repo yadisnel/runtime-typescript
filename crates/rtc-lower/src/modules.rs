@@ -3,8 +3,10 @@
 
 use std::cell::{OnceCell, RefCell};
 use std::collections::{HashMap, HashSet};
+use std::sync::OnceLock;
 
 use rtc_analysis::Analysis;
+use rtc_analysis::compat::Fits;
 use rtc_analysis::model::{FunctionId, Model, Node};
 use rtc_analysis::parallel::{Workers, in_parallel_by_size};
 use rtc_analysis::subst::Env;
@@ -62,6 +64,8 @@ pub(crate) fn lower(
         analysis: &analysis,
         model,
         class_at,
+        admitted_by_all: std::iter::repeat_with(OnceLock::new).take(types.count()).collect(),
+        fits: Fits::default(),
         types,
         symbols,
         functions,

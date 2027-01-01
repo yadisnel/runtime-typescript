@@ -3,9 +3,10 @@
 use std::cell::{OnceCell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::ops::Deref;
-use std::rc::Rc;
+use std::sync::{Arc, OnceLock};
 
 use rtc_analysis::Analysis;
+use rtc_analysis::compat::Fits;
 use rtc_analysis::model::{ClassId, FunctionId, Model};
 use rtc_analysis::shapes::ShapeId;
 use rtc_analysis::subst::Env;
@@ -56,6 +57,10 @@ pub(crate) struct Facts<'a> {
     pub instances: Instances,
     /// Its types, frozen, with those the type arguments make.
     pub types: Interner,
+    /// The shapes that the values of each of those types may have, by its number, once a module asks.
+    pub admitted_by_all: Vec<OnceLock<Arc<[ShapeId]>>>,
+    /// What those types say of the types of the properties.
+    pub fits: Fits,
     /// The symbol declared by the name at each span.
     pub symbols: &'a HashMap<(usize, Span), SymbolId>,
     /// The class declared by the name, or without one the class, at each span.
@@ -95,8 +100,12 @@ pub(crate) struct Shared<'a> {
     pub lists: RefCell<Lists>,
     /// The calls that are inlined.
     pub marks: RefCell<Marks>,
-    /// The shapes that the values of each type asked about may have.
-    pub admitted: RefCell<HashMap<TypeId, Rc<[ShapeId]>>>,
+    /// The shapes that the values of each type of the module asked about may have.
+    pub admitted: RefCell<HashMap<TypeId, Arc<[ShapeId]>>>,
+    /// What the types of the module say of the types of the properties.
+    pub fits: Fits,
+    /// The shapes whose objects have the property of each name asked about.
+    pub having: RefCell<HashMap<String, Arc<[ShapeId]>>>,
     /// What each type is with the type arguments that it was asked for with.
     pub concrete: RefCell<Map<Asked, TypeId>>,
 }
@@ -112,8 +121,20 @@ impl<'a> Shared<'a> {
             lists: RefCell::default(),
             marks: RefCell::new(Marks::of_build(facts.options.release)),
             admitted: RefCell::default(),
+            fits: Fits::default(),
+            having: RefCell::default(),
             concrete: RefCell::default(),
         }
+    }
+
+    /// The types of the program, without those of the module.
+    pub fn types_of_all(&self) -> &Interner {
+        &self.facts.types
+    }
+
+    /// What [`Self::types_of_all`] say of the types of the properties.
+    pub fn fits_of_all(&self) -> &Fits {
+        &self.facts.fits
     }
 
     /// What the module noted.
