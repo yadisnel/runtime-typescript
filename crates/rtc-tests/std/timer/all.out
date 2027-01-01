@@ -12,6 +12,8 @@ ticks 1 2 4 5 6
 interval Error - no more
 waits .
 debounce a3 b1
+flush 1
+and the calls that it made 1 2 3
 at once 1
 last 1 3
 throttle 1 3 4 5 7 8

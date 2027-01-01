@@ -55,6 +55,13 @@ class Pending<A extends unknown[]> {
     return true;
   }
 
+  /** Makes the call that waits now. The timer ends before, since the call may start another. */
+  flush(): void {
+    this.stop?.();
+    this.stop = null;
+    this.call();
+  }
+
   cancel(): void {
     this.given = null;
     this.stop?.();
@@ -85,8 +92,7 @@ export function debounce<A extends unknown[]>(f: (...a: A) => void, d: Duration 
   };
   debounced.cancel = (): void => pending.cancel();
   debounced.flush = (): void => {
-    pending.call();
-    pending.cancel();
+    pending.flush();
   };
   return debounced;
 }

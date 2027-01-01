@@ -1,6 +1,7 @@
 import {
   deadline,
   debounce,
+  type Debounced,
   interval,
   retry,
   sleep,
@@ -13,7 +14,9 @@ import {
 const lines: string[] = [];
 
 function text(error: unknown): string {
-  return error instanceof Error ? `${error.name} ${error.code ?? "-"} ${error.message}` : "no error";
+  return error instanceof Error
+    ? `${error.name} ${error.code ?? "-"} ${error.message}`
+    : "no error";
 }
 
 async function noted(name: string, task: Promise<unknown>): Promise<void> {
@@ -50,17 +53,14 @@ async function timeouts(): Promise<void> {
   await noted("late", timeout(after(200, "value"), 20));
   await noted("own error", timeout(Promise.reject(new Error("mine")), 50));
   let seen: unknown = undefined;
-  await noted(
-    "with",
-    withTimeout(20, async (signal) => {
-      try {
-        await sleep(1_000_000, signal);
-      } catch (error) {
-        seen = error;
-        throw error;
-      }
-    }),
-  );
+  await noted("with", withTimeout(20, async (signal) => {
+    try {
+      await sleep(1_000_000, signal);
+    } catch (error) {
+      seen = error;
+      throw error;
+    }
+  }));
   await sleep(5);
   lines.push(`the reason ${text(seen)} ${seen instanceof TimeoutError}`);
   await noted("with time", withTimeout(200, async (signal) => signal.aborted));
@@ -68,7 +68,9 @@ async function timeouts(): Promise<void> {
   try {
     await sleep(1_000_000, signal);
   } catch (error) {
-    lines.push(`deadline ${error instanceof DOMException ? `${error.name} ${error.message}` : "other"}`);
+    lines.push(
+      `deadline ${error instanceof DOMException ? `${error.name} ${error.message}` : "other"}`,
+    );
   }
 }
 
@@ -101,9 +103,12 @@ async function ticks(): Promise<void> {
 
 async function calls(): Promise<void> {
   const made: string[] = [];
-  const later = debounce((a: string, b: number) => {
-    made.push(`${a}${b}`);
-  }, 40);
+  const later = debounce(
+    (a: string, b: number) => {
+      made.push(`${a}${b}`);
+    },
+    40,
+  );
   later("a", 1);
   later("a", 2);
   await sleep(10);
@@ -117,10 +122,28 @@ async function calls(): Promise<void> {
   later.cancel();
   await sleep(90);
   lines.push(`debounce ${made.join(" ")}`);
+  const counted: number[] = [];
+  const again: Debounced<[number]> = debounce(
+    (n: number) => {
+      counted.push(n);
+      if (n < 3) {
+        again(n + 1);
+      }
+    },
+    20,
+  );
+  again(1);
+  again.flush();
+  lines.push(`flush ${counted.join(" ")}`);
+  await sleep(120);
+  lines.push(`and the calls that it made ${counted.join(" ")}`);
   const seen: number[] = [];
-  const some = throttle((n: number) => {
-    seen.push(n);
-  }, 50);
+  const some = throttle(
+    (n: number) => {
+      seen.push(n);
+    },
+    50,
+  );
   some(1);
   some(2);
   some(3);
