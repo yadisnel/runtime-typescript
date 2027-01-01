@@ -9,7 +9,7 @@ const HEADER_END = "\r\n\r\n";
 class Client {
   /**
    * @param {string} program the path of `rt`
-   * @param {{ onNotification(method: string, params: unknown): void, onLog(text: string): void, onExit(why: string): void }} events
+   * @param {{ onNotification(method: string, params: unknown): void, onRequest(method: string, params: unknown): unknown, onLog(text: string): void, onExit(why: string): void }} events
    */
   constructor(program, events) {
     this.events = events;
@@ -66,8 +66,9 @@ class Client {
       if (message.id === undefined) {
         this.events.onNotification(message.method, message.params);
       } else {
+        const result = this.events.onRequest(message.method, message.params);
         const error = { code: -32601, message: `no method \`${message.method}\`` };
-        this.write({ id: message.id, error });
+        this.write({ id: message.id, ...(result === undefined ? { error } : { result }) });
       }
       return;
     }

@@ -7,9 +7,10 @@ use std::collections::HashMap;
 use rt_lint::names::{Kind, str_text};
 use rt_project::analysis::Analysis;
 use rtc_swc::ast::{
-    Class, ClassMember, Decl, DefaultDecl, Expr, MemberExpr, MemberProp, ModuleDecl, ModuleItem, ObjectLit, ObjectPat,
-    ObjectPatProp, ParamOrTsParamProp, Pat, Prop, PropName, PropOrSpread, TsEntityName, TsEnumMemberId,
-    TsParamPropParam, TsType, TsTypeElement, TsUnionOrIntersectionType,
+    Class, ClassMember, Decl, DefaultDecl, Expr, JSXAttr, JSXAttrName, JSXAttrOrSpread, JSXElement, JSXElementName,
+    JSXOpeningElement, MemberExpr, MemberProp, ModuleDecl, ModuleItem, ObjectLit, ObjectPat, ObjectPatProp,
+    ParamOrTsParamProp, Pat, Prop, PropName, PropOrSpread, TsEntityName, TsEnumMemberId, TsParamPropParam, TsType,
+    TsTypeElement, TsUnionOrIntersectionType,
 };
 use rtc_swc::common::Spanned;
 use rtc_syntax::walk::{self, Visit};
@@ -425,6 +426,16 @@ impl<'a> Visit<'a> for Gather<'_, '_, 'a> {
     }
 }
 
+/// The type of the props of the component of a tag of the file `file`; none when it is an element or has no props.
+#[must_use]
+pub fn props_of(analysis: &Analysis, file: usize, tag: &JSXOpeningElement) -> Option<TypeId> {
+    let JSXElementName::Ident(name) = &tag.name else { return None };
+    let program = &analysis.checked.program;
+    let component = program.type_of(file, &Expr::Ident(name.clone()))?;
+    let Type::Object { calls, .. } = program.types.get(component) else { return None };
+    Some(calls.first()?.params.first()?.ty)
+}
+
 /// Gathers the uses of a module.
 struct Uses<'m, 'u, 'a> {
     members: &'m Members<'u, 'a>,
@@ -455,6 +466,16 @@ impl<'a> Uses<'_, '_, 'a> {
     fn given(&mut self, ty: TypeId, (name, place): (String, Place), form: Form) {
         let found = self.members.of_type(self.unit, place.start, ty, &name);
         self.add(place, found, form);
+    }
+
+    /// The props that a tag gives to its component.
+    fn tag(&mut self, tag: &'a JSXOpeningElement) {
+        let Some(ty) = props_of(self.members.analysis, self.unit.file, tag) else { return };
+        for attribute in &tag.attrs {
+            if let JSXAttrOrSpread::JSXAttr(JSXAttr { name: JSXAttrName::Ident(name), .. }) = attribute {
+                self.given(ty, (name.sym.to_string(), Place::of(self.unit.source, name)), Form::Plain);
+            }
+        }
     }
 
     fn object(&mut self, object: &'a ObjectLit) {
@@ -521,6 +542,11 @@ impl<'a> Visit<'a> for Uses<'_, '_, 'a> {
             _ => {}
         }
         walk::walk_expr(self, expr);
+    }
+
+    fn jsx(&mut self, element: &'a JSXElement) {
+        self.tag(&element.opening);
+        walk::walk_jsx(self, element);
     }
 
     fn pat(&mut self, pat: &'a Pat) {

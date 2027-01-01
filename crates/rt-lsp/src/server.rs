@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use rt_json_core::Value;
 
-use crate::message::{self, ErrorCode, Message, failure, notification, object, success};
+use crate::message::{self, ErrorCode, Message, failure, notification, object, request, success};
 use crate::overlay::{Document, Overlay};
 use crate::uri;
 
@@ -21,6 +21,10 @@ pub const SETTLE: Duration = Duration::from_millis(400);
 /// The kinds of the messages for the log of the editor.
 const LOG_ERROR: i64 = 1;
 const LOG_INFO: i64 = 3;
+/// The identifier of the request that asks the editor to watch the files, and that of what it asks for.
+const WATCHED: &str = "rt/watched";
+/// The notification of a change of the files of the disk.
+const CHANGED: &str = "workspace/didChangeWatchedFiles";
 
 /// Why a request has no result.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -58,6 +62,12 @@ pub trait Language {
 
     /// The folders the editor has open.
     fn open(&mut self, folders: Vec<PathBuf>);
+
+    /// The patterns of the files of the disk that it reads, for the editor to say when one changes.
+    fn watched(&self) -> Vec<&'static str>;
+
+    /// Whether it may read the file of a path in the disk.
+    fn reads(&self, path: &str) -> bool;
 
     /// Checks a document that has changed with what it imports, before the whole project: what is found in it. None when
     /// only the whole project says it.
@@ -99,6 +109,10 @@ struct Session<'a, L, W> {
     shown: BTreeSet<String>,
     /// What is checked next, and when.
     due: Option<(Instant, Due)>,
+    /// Whether the editor says which files of the disk change when it is asked to.
+    can_watch: bool,
+    /// Whether a file of the disk has changed after the last check.
+    is_stale: bool,
 }
 
 type Input = io::Result<Option<Vec<u8>>>;
@@ -122,7 +136,9 @@ pub fn serve(input: impl Read + Send + 'static, output: &mut impl Write, languag
         }
     })?;
     let documents = Overlay::default();
-    let mut session = Session { language, output, phase: Phase::New, documents, shown: BTreeSet::new(), due: None };
+    let (shown, phase) = (BTreeSet::new(), Phase::New);
+    let mut session =
+        Session { language, output, phase, documents, shown, due: None, can_watch: false, is_stale: false };
     let mut waiting: VecDeque<Input> = VecDeque::new();
     loop {
         waiting.extend(received.try_iter());
@@ -187,6 +203,7 @@ impl<L: Language, W: Write> Session<'_, L, W> {
             ("initialize", Phase::New) => {
                 self.phase = Phase::Running;
                 self.language.open(folders(params));
+                self.can_watch = can_watch(params);
                 let info = object([("name", "rt".into()), ("version", env!("CARGO_PKG_VERSION").into())]);
                 let known = object([("capabilities", self.language.capabilities()), ("serverInfo", info)]);
                 return Ok(success(id, known));
@@ -201,6 +218,9 @@ impl<L: Language, W: Write> Session<'_, L, W> {
                 return Ok(success(id, Value::Null));
             }
             _ => {}
+        }
+        if self.is_stale {
+            self.check()?;
         }
         let answered = catch_unwind(AssertUnwindSafe(|| self.language.answer(method, params, &self.documents)));
         match answered {
@@ -229,9 +249,35 @@ impl<L: Language, W: Write> Session<'_, L, W> {
                 self.due = Some((Instant::now() + DEBOUNCE, next));
                 Ok(())
             }
-            "textDocument/didSave" | "workspace/didChangeWatchedFiles" => self.check(),
+            "textDocument/didSave" => self.check(),
+            "initialized" if self.can_watch => self.watch(),
+            CHANGED => {
+                if self.has_read(params) {
+                    self.is_stale = true;
+                    self.due = Some((Instant::now() + DEBOUNCE, Due::Projects));
+                }
+                Ok(())
+            }
             _ => Ok(()),
         }
+    }
+
+    /// Asks the editor to say when a file that the language reads changes in the disk.
+    fn watch(&mut self) -> io::Result<()> {
+        let pattern = |own: &'static str| object([("globPattern", own.into())]);
+        let watchers = Value::Array(self.language.watched().into_iter().map(pattern).collect());
+        let options = object([("watchers", watchers)]);
+        let asked = object([("id", WATCHED.into()), ("method", CHANGED.into()), ("registerOptions", options)]);
+        let params = object([("registrations", Value::Array(vec![asked]))]);
+        message::write(self.output, &request(WATCHED.into(), "client/registerCapability", params))
+    }
+
+    /// Whether some of the files that have changed in the disk is one that a check reads. The editor has the text of
+    /// the open documents.
+    fn has_read(&self, params: &Value) -> bool {
+        let changes = params.get("changes").and_then(Value::as_array).unwrap_or_default();
+        let mut paths = changes.iter().filter_map(|change| uri::path(change.get("uri")?.as_str()?));
+        paths.any(|path| self.documents.get(&path).is_none() && self.language.reads(&path))
     }
 
     /// The open documents after a notification; none when it is not right.
@@ -285,6 +331,7 @@ impl<L: Language, W: Write> Session<'_, L, W> {
     /// Checks the documents and says what is found, and that the files with nothing left have nothing.
     fn check(&mut self) -> io::Result<()> {
         self.due = None;
+        self.is_stale = false;
         let started = Instant::now();
         let Found { files: found, notes } =
             match catch_unwind(AssertUnwindSafe(|| self.language.check(&self.documents))) {
@@ -310,6 +357,12 @@ impl<L: Language, W: Write> Session<'_, L, W> {
 pub fn reason(panic: &(dyn std::any::Any + Send)) -> &str {
     let text = panic.downcast_ref::<String>().map(String::as_str);
     text.or_else(|| panic.downcast_ref::<&str>().copied()).unwrap_or("a panic without a message")
+}
+
+/// Whether the editor of `initialize` watches the files that the server asks for.
+fn can_watch(params: &Value) -> bool {
+    let of = || params.get("capabilities")?.get("workspace")?.get("didChangeWatchedFiles")?.get("dynamicRegistration");
+    of() == Some(&Value::Bool(true))
 }
 
 /// The folders of `initialize`: those of the workspace, or the one of an editor that has only one.

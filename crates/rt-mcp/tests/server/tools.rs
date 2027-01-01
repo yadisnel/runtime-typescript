@@ -304,8 +304,16 @@ fn the_routes_have_their_methods() {
         ("src/routes/api/users/[id].ts", endpoint),
         ("src/routes/api/broken.ts", "export function ("),
         ("src/routes/index.tsx", "export default function Home() { return null; }\n"),
+        ("src/routes/robots.ts", "export default () => ({ rules: [] });\n"),
     ]);
     let found = project.call("rt_routes", "{}").expect("the routes");
+    let robots = r#"{"pattern":"/robots.txt","methods":["GET"],"file":"src/routes/robots.ts","kind":"file"}"#;
+    assert!(at(&found, "routes").as_array().expect("routes").contains(&json(robots)), "{found:?}");
+    let tools = ask(&project.server(), "tools/list", "{}");
+    let tools = at(&tools, "result/tools").as_array().expect("tools");
+    let routes = tools.iter().find(|tool| text(tool, "name") == "rt_routes").expect("the tool");
+    let kind = "outputSchema/properties/routes/items/properties/kind/description";
+    assert_eq!(text(routes, kind), "`page`, `endpoint` or `file`, one made by a function such as `robots.txt`.");
     let id = r#"{"pattern":"/api/users/:id","methods":["GET","POST"],"file":"src/routes/api/users/[id].ts","kind":"endpoint"}"#;
     let all = at(&found, "routes").as_array().expect("routes");
     assert!(all.contains(&json(id)), "{all:?}");

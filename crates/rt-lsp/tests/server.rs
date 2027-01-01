@@ -1,7 +1,7 @@
 //! The life of a session, with a language that finds the word `wrong` and fails when it is asked to.
 
 use std::io::{Cursor, Read};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread::sleep;
 
@@ -22,6 +22,14 @@ impl Language for Words {
 
     fn open(&mut self, folders: Vec<PathBuf>) {
         self.folders = folders;
+    }
+
+    fn watched(&self) -> Vec<&'static str> {
+        vec!["**/*.words"]
+    }
+
+    fn reads(&self, path: &str) -> bool {
+        Path::new(path).extension().is_some_and(|end| end == "words")
     }
 
     fn glance(&mut self, path: &str, documents: &Overlay) -> Option<Published> {
@@ -218,6 +226,58 @@ fn the_documents_are_checked_when_they_are_left_alone() {
     .1;
     let uri = "file:///p/a.ts";
     assert_eq!(published(&messages), [(uri, 3), (uri, 3), (uri, 0), (uri, 1), (uri, 0)]);
+}
+
+#[test]
+fn an_editor_that_can_watch_the_files_is_asked_to() {
+    let begun = r#"{"method":"initialized","params":{}}"#;
+    let asked = |messages: Vec<Value>| messages.into_iter().find(|m| m.get("method").is_some());
+    assert_eq!(asked(all(&[START, begun]).1), None);
+    let able = r#"{"id":1,"method":"initialize","params":{"capabilities":{"workspace":{"didChangeWatchedFiles":{"dynamicRegistration":true}}}}}"#;
+    let answered = r#"{"id":"rt/watched","result":null}"#;
+    let asked = asked(all(&[able, begun, answered, STOP, EXIT]).1).expect("a request");
+    let want = r#"{"jsonrpc":"2.0","id":"rt/watched","method":"client/registerCapability","params":{"registrations":[{"id":"rt/watched","method":"workspace/didChangeWatchedFiles","registerOptions":{"watchers":[{"globPattern":"**/*.words"}]}}]}}"#;
+    assert_eq!(asked, parse(want.as_bytes()).expect("JSON"));
+}
+
+/// The methods and the identifiers of what the server writes after the first check, when some files of the disk change.
+fn after_disk(files: &[&str], last: &str) -> Vec<String> {
+    let changes: Vec<String> = files.iter().map(|uri| format!(r#"{{"uri":"{uri}","type":2}}"#)).collect();
+    let changes =
+        format!(r#"{{"method":"workspace/didChangeWatchedFiles","params":{{"changes":[{}]}}}}"#, changes.join(","));
+    let save = r#"{"method":"textDocument/didSave","params":{}}"#;
+    let messages = all(&[START, OPEN, save, &changes, &changes, last, STOP, EXIT]).1;
+    let written = messages.iter().map(|m| match m.get("method").and_then(Value::as_str) {
+        Some("window/logMessage") => "checked".to_owned(),
+        Some(method) => method.to_owned(),
+        None => m.get("id").and_then(Value::as_i64).expect("a number").to_string(),
+    });
+    let written: Vec<String> = written.collect();
+    let first = written.iter().position(|one| one == "checked").expect("the first check");
+    written[first + 1..].to_vec()
+}
+
+#[test]
+fn a_request_after_a_change_of_the_disk_has_the_files_as_they_are() {
+    let asked = r#"{"id":2,"method":"text"}"#;
+    let shown = "textDocument/publishDiagnostics";
+    // Once for all that changed before it.
+    assert_eq!(after_disk(&["file:///p/b.words"], asked), [shown, "checked", "2", "90"]);
+    assert_eq!(after_disk(&["file:///p/b.txt"], asked), ["2", "90"], "it reads no such file");
+    assert_eq!(after_disk(&["file:///p/a.ts", "http://c"], asked), ["2", "90"], "the editor has that one");
+}
+
+#[test]
+fn a_change_of_the_disk_is_checked_when_the_editor_rests() {
+    let messages = session(move |sender| {
+        let send = |messages: &[&str]| sender.send(wire(messages)).expect("the session");
+        let changed = r#"{"method":"workspace/didChangeWatchedFiles","params":{"changes":[{"uri":"file:///p/b.words","type":1}]}}"#;
+        send(&[START, OPEN, r#"{"method":"textDocument/didSave","params":{}}"#, changed, changed]);
+        sleep(DEBOUNCE * 3);
+        send(&[STOP, EXIT]);
+    })
+    .1;
+    assert_eq!(published(&messages), [("file:///p/a.ts", 1), ("file:///p/a.ts", 1)]);
 }
 
 #[test]

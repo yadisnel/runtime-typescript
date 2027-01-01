@@ -18,6 +18,14 @@ impl Language for Failing {
 
     fn open(&mut self, _: Vec<PathBuf>) {}
 
+    fn watched(&self) -> Vec<&'static str> {
+        Vec::new()
+    }
+
+    fn reads(&self, _: &str) -> bool {
+        false
+    }
+
     fn glance(&mut self, _: &str, _: &Overlay) -> Option<Published> {
         None
     }

@@ -171,6 +171,12 @@ pub fn failure(id: Value, code: ErrorCode, message: &str) -> Value {
     object([("jsonrpc", "2.0".into()), ("id", id), ("error", error)])
 }
 
+/// A message of the server that the editor answers.
+#[must_use]
+pub fn request(id: Value, method: &str, params: Value) -> Value {
+    object([("jsonrpc", "2.0".into()), ("id", id), ("method", method.into()), ("params", params)])
+}
+
 /// A message of the server that waits for nothing.
 #[must_use]
 pub fn notification(method: &str, params: Value) -> Value {

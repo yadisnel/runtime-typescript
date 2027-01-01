@@ -32,18 +32,39 @@ struct Run<'m> {
     imports: Vec<(&'m ImportDecl, Range<usize>)>,
 }
 
+/// Where the comments that start in the last line of an import end, or the import itself.
+fn with_comments(text: &str, mut end: usize) -> usize {
+    loop {
+        let rest = &text[end..];
+        let comment = rest.trim_start_matches([' ', '\t']);
+        let start = end + rest.len() - comment.len();
+        if comment.starts_with("//") {
+            return start + comment.lines().next().map_or(0, str::len);
+        }
+        let Some(length) = comment.strip_prefix("/*").and_then(|inside| inside.find("*/")) else { return end };
+        end = start + "/*".len() + length + "*/".len();
+    }
+}
+
+/// Whether what goes between two imports has an empty line.
+fn has_empty_line(between: &str) -> bool {
+    let lines: Vec<&str> = between.split('\n').collect();
+    lines.len() > 2 && lines[1..lines.len() - 1].iter().any(|line| line.trim().is_empty())
+}
+
 /// An import that only runs its module stays where it is, since the order may matter: it ends a run.
 fn runs<'m>(text: &str, items: &'m [ModuleItem]) -> Vec<Run<'m>> {
     let mut runs: Vec<Run<'m>> = Vec::new();
     let mut open = false;
     for item in items {
         let ModuleItem::ModuleDecl(ModuleDecl::Import(import)) = item else { break };
-        let place = bytes_of(import);
+        let own = bytes_of(import);
+        let place = own.start..with_comments(text, own.end);
         if import.specifiers.is_empty() {
             open = false;
             continue;
         }
-        let near = |run: &&mut Run<'m>| !text[run.place.end..place.start].contains("\n\n");
+        let near = |run: &&mut Run<'m>| !has_empty_line(&text[run.place.end..place.start]);
         match runs.last_mut().filter(|_| open).filter(near) {
             Some(run) => {
                 // The comments before an import go with it.
@@ -68,7 +89,7 @@ impl Run<'_> {
         let mut imports: Vec<_> = self.imports.iter().collect();
         imports.sort_by_key(|(import, _)| key(import));
         let written: Vec<String> = imports.iter().map(|(import, place)| names_sorted(import, place, text)).collect();
-        written.join("\n")
+        written.join(if text.contains("\r\n") { "\r\n" } else { "\n" })
     }
 }
 

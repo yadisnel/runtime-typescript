@@ -122,6 +122,38 @@ fn the_imports_are_put_in_order_without_those_nobody_uses() {
     );
 }
 
+/// A file after its imports are put in order.
+fn organized(text: &str) -> String {
+    let one = ("src/one.ts", "export const a = 1;\n");
+    let two = ("src/two.ts", "export const d = 4;\n");
+    let project = Project::new(&[("src/main.ts", text), one, two]);
+    let asked = actions(&project, "src/main.ts", over(text, "sum"), &["source.organizeImports"]);
+    let session = project.session(&[("src/main.ts", text)], &[asked]);
+    let found = session.result(1).as_array().expect("actions");
+    let edit = found.first().map(|action| action.get("edit").expect("an edit"));
+    edit.map_or_else(|| text.to_owned(), |edit| edited(text, edits(edit, &project.uri("src/main.ts"))))
+}
+
+#[test]
+fn a_comment_after_an_import_goes_with_it() {
+    let sum = "\nexport const sum = a + d;\n";
+    let (one, two) = ("import { a } from \"./one\";", "import { d } from \"./two\";");
+    let text = format!("{two} // the second\n// On its own.\n{one} /* the first */ // of all\n{sum}");
+    let want = format!("// On its own.\n{one} /* the first */ // of all\n{two} // the second\n{sum}");
+    assert_eq!(organized(&text), want);
+    let text = format!("{two} /* in two\n   lines */\n{one}\n{sum}");
+    assert_eq!(organized(&text), format!("{one}\n{two} /* in two\n   lines */\n{sum}"));
+}
+
+#[test]
+fn the_lines_of_the_imports_end_as_those_of_the_file() {
+    let (one, two) = ("import { a } from \"./one\";\r\n", "import { d } from \"./two\";\r\n");
+    let sum = "\r\nexport const sum = a + d;\r\n";
+    assert_eq!(organized(&format!("{two}{one}{sum}")), format!("{one}{two}{sum}"));
+    let apart = format!("{two}\r\n{one}{sum}");
+    assert_eq!(organized(&apart), apart, "an empty line ends a group");
+}
+
 /// What is found in a file that has changed, without the rest of its project, and then with it.
 fn both(project: &Project, path: &str, text: &str) -> (Option<Vec<String>>, Vec<String>) {
     let real = rt_lsp::uri::path(&project.uri(path)).expect("a path");
@@ -156,6 +188,17 @@ fn a_changed_file_is_checked_with_what_it_imports_before_its_project() {
     let (alone, whole) = both(&project, "src/one.ts", text);
     assert_eq!((alone, whole.len()), (Some(Vec::new()), 1), "{whole:?}");
     assert_eq!(both(&project, "rt.toml", "[package]\nname = 1\nversion = \"1.0.0\"\n").0, None);
+}
+
+#[test]
+fn the_files_that_rt_writes_are_not_those_of_a_check() {
+    let language = Projects::default();
+    for path in ["/p/src/a.ts", "/p/rt.toml", "/p/src/a/photo.avif", "/p/.rt/types/crate/hash.ts"] {
+        assert!(language.reads(path), "{path}");
+    }
+    for path in ["/p/target/a.ts", "/p/.git/HEAD", "/p/.rt/build/a.json", "/p/src/.a.ts.swp", "/p/dist/a.css"] {
+        assert!(!language.reads(path), "{path}");
+    }
 }
 
 #[test]

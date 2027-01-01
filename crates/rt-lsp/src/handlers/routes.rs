@@ -6,6 +6,7 @@ use rtc_diag::{Edit, Origin, Span};
 use rtc_swc::ast::{
     Expr, ModuleDecl, ModuleItem, Str, TsEntityName, TsType, TsTypeElement, TsTypeParamInstantiation, TsTypeRef,
 };
+use rtc_syntax::imports::{import_calls, import_source, import_types};
 use rtc_syntax::walk::{self, Visit};
 
 use crate::handlers::{UriOf, bytes_of, workspace_edit};
@@ -93,6 +94,11 @@ fn moved(path: &str, old: &str, new: &str) -> Option<(String, String)> {
     Some((with(parts[at]), with(&part)))
 }
 
+/// Whether a path is the file or the folder `from`, or one inside it.
+fn is_inside(from: &str, path: &str) -> bool {
+    path.strip_prefix(from).is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+}
+
 /// What moves when the name declared at `root` changes to `new`; none when it is not a parameter of a route.
 #[must_use]
 pub fn moves(project: &Checked, root: Place, new: &str) -> Option<Move> {
@@ -104,17 +110,16 @@ pub fn moves(project: &Checked, root: Place, new: &str) -> Option<Move> {
         return None;
     }
     let (from, to) = moved(&source.path, old, new)?;
-    let is_inside = |path: &str| path.strip_prefix(&from).is_some_and(|rest| rest.is_empty() || rest.starts_with('/'));
     let inside = units.0.values().filter(|unit| {
         let source = &project.sources[unit.source];
-        source.origin == Origin::Project && is_inside(&source.path)
+        source.origin == Origin::Project && is_inside(&from, &source.path)
     });
     let mut roots: Vec<Place> = inside.flat_map(|unit| declared(unit, old)).collect();
     roots.sort_unstable();
     Some(Move { from, to, roots })
 }
 
-/// The texts of the modules that an import or an export names.
+/// The texts of the modules that an import or an export names, also in an expression or in a type.
 fn specifiers<'a>(unit: &Unit<'a>) -> Vec<&'a Str> {
     let of = |item: &'a ModuleItem| match item {
         ModuleItem::ModuleDecl(ModuleDecl::Import(import)) => Some(&*import.src),
@@ -122,7 +127,9 @@ fn specifiers<'a>(unit: &Unit<'a>) -> Vec<&'a Str> {
         ModuleItem::ModuleDecl(ModuleDecl::ExportAll(export)) => Some(&*export.src),
         _ => None,
     };
-    unit.ast.body.iter().filter_map(of).collect()
+    let calls = import_calls(unit.ast).into_iter().filter_map(import_source);
+    let types = import_types(unit.ast).into_iter().map(|import| &import.arg);
+    unit.ast.body.iter().filter_map(of).chain(calls).chain(types).collect()
 }
 
 impl Move {
@@ -141,7 +148,7 @@ impl Move {
                 let bytes = bytes_of(specifier);
                 let text = &project.sources[unit.source].text[bytes.clone()];
                 let target = specifier.value.as_str().and_then(|text| unit.imports.get(text));
-                let is_moved = target.is_some_and(|target| project.sources[*target].path.starts_with(&self.from));
+                let is_moved = target.is_some_and(|target| is_inside(&self.from, &project.sources[*target].path));
                 if is_moved && text.contains(&old) {
                     let edge = |byte: usize| u32::try_from(byte).unwrap_or(u32::MAX);
                     let span = Span { file: unit.source, start: edge(bytes.start), end: edge(bytes.end) };

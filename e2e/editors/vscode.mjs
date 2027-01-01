@@ -123,6 +123,7 @@ export function editor(folder, program) {
   const [opened, changed, saved, closed, configured] = [event(), event(), event(), event(), event()];
   const [providers, commands, documents, diagnostics, log] = [{}, new Map(), [], new Map(), []];
   const dispose = { dispose() {} };
+  const watchers = [];
   const languages = new Proxy({
     match: (selector, document) => selector.some(({ pattern }) => pattern.has(document.uri)) ? 10 : 0,
     createDiagnosticCollection: () => ({
@@ -172,6 +173,11 @@ export function editor(folder, program) {
       getConfiguration: () => ({ get: () => program }),
       getWorkspaceFolder: (uri) => ({ uri }),
       asRelativePath: (uri) => uri.fsPath,
+      createFileSystemWatcher: ({ base, pattern }) => {
+        const [created, rewritten, deleted] = [event(), event(), event()];
+        watchers.push({ base, pattern, created });
+        return { onDidCreate: created.listen, onDidChange: rewritten.listen, onDidDelete: deleted.listen, dispose() {} };
+      },
       onDidOpenTextDocument: opened.listen,
       onDidChangeTextDocument: changed.listen,
       onDidSaveTextDocument: saved.listen,
@@ -211,6 +217,13 @@ export function editor(folder, program) {
       }
       document.version += 1;
       changed.fire({ document, contentChanges });
+    },
+    /** Writes a file that no document has, as another program does; the watchers of its folder see it. */
+    write(name, text) {
+      const uri = Uri.file(path.join(folder, name));
+      fs.writeFileSync(uri.fsPath, text);
+      const sees = ({ base, pattern }) => uri.fsPath.startsWith(base.fsPath) && path.matchesGlob(name, pattern);
+      watchers.filter(sees).forEach(({ created }) => created.fire(uri));
     },
     save(document) {
       fs.writeFileSync(document.uri.fsPath, document.text);

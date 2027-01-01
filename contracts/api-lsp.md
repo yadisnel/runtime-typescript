@@ -21,6 +21,17 @@ Diagnostics and lint findings, on open, change (debounced 100 ms) and save. Afte
 A document that the editor has open and the disk does not have yet is a file of its project: it is checked, and the routes
 of the project have its own.
 
+### `workspace/didChangeWatchedFiles`
+
+```ts
+notification
+```
+
+What another program writes, such as a change of branch or `rt check --fix`. The server registers the files it reads with
+`client/registerCapability`, when the editor says that it can watch them: the code, `rt.toml`, `rt.lock` and what the code
+imports. It checks the open projects again 100 ms after a change, or before the next request. It takes no notice of a
+document that the editor has open, whose text is that of the editor, nor of the folders that rt and other tools write.
+
 ### `textDocument/completion`
 
 ```ts
@@ -84,7 +95,7 @@ Across the project, including route file moves when renaming a route parameter.
 
 A route parameter is a name of the first type argument of `Ctx` that the path of the file has too: `id` in
 `Ctx<{ id: string }>` of `src/routes/users/[id].ts`. Its rename gives `documentChanges`: the texts first, with the imports
-that name the file, and then the move of the file or of the folder. When the name is of a folder, the parameter changes in
+that name the file, `import("…")` included, and then the move of the file or of the folder. When the name is of a folder, the parameter changes in
 every route inside it. A path that another route has already is refused.
 
 ### `textDocument/codeAction`
@@ -94,6 +105,9 @@ request
 ```
 
 Rewrites of strict-mode diagnostics, lint fixes, organize imports.
+
+Organize imports sorts each group of imports between empty lines and takes away the names that nobody uses. The comments
+before an import and the one that begins on its last line go with it.
 
 ### `textDocument/formatting`
 
@@ -290,8 +304,9 @@ The type of the value at a position of a file, after narrowing there, and the na
 tool rt_routes() → { routes: { pattern: string; methods: string[]; file: string; kind: string; host?: string }[] }
 ```
 
-The routes of `src/routes/`, in the order they are tried. `kind` is `page` or `endpoint`. The methods of an endpoint are
-those its file exports, and a page has `GET`. `host` is that of the folder `(host=…)` of the file.
+The routes of `src/routes/`, in the order they are tried. `kind` is `page`, `endpoint` or `file`, one that a function
+makes, such as `robots.txt` or the image of a page for social networks. The methods of an endpoint are
+those its file exports, and the others have `GET`. `host` is that of the folder `(host=…)` of the file.
 
 
 ### `rt_server_functions`
@@ -300,6 +315,7 @@ those its file exports, and a page has `GET`. `host` is that of the folder `(hos
 tool rt_server_functions() → { functions: { name: string; kind: string; file: string; input: string; output: string }[] }
 ```
 
+The server functions of the program. `kind` is `query`, `action`, `stream` or `form`, and `input` and `output` are types.
 
 
 ### `rt_test`

@@ -6,9 +6,10 @@ use rt_lint::names::{Binding, Kind, Names, export_name, str_text};
 use rt_project::analysis::Analysis;
 use rtc_swc::ast::{
     Decl, DefaultDecl, ExportSpecifier, Expr, Ident, ImportSpecifier, Module, ModuleDecl, ModuleExportName, ModuleItem,
-    NamedExport, Prop, PropOrSpread,
+    NamedExport, Prop, PropOrSpread, Str, TsEntityName,
 };
 use rtc_swc::common::Spanned;
+use rtc_syntax::imports::{import_calls, import_source, import_types};
 use rtc_syntax::walk::{self, Visit};
 
 use crate::handlers::bytes_of;
@@ -268,6 +269,7 @@ impl Index {
         for unit in units.0.values() {
             of_bindings(units, unit, &mut mentions);
             of_items(units, unit, &mut mentions);
+            of_inner_imports(units, unit, &mut mentions);
         }
         let members = Members::of(analysis, units);
         members.mentions(&mut mentions);
@@ -365,6 +367,33 @@ fn of_bindings<'a>(units: &Units<'a>, unit: &Unit<'a>, out: &mut Vec<Mention>) {
     }
 }
 
+/// The path of a module, which leads to its first byte.
+fn of_path(unit: &Unit<'_>, path: &Str) -> Option<Mention> {
+    let declared = Place { source: *unit.imports.get(str_text(path))?, start: 0, end: 0 };
+    let place = Place::of(unit.source, path);
+    Some(Mention { place, declared, root: declared, form: Form::Plain, access: Access::Use })
+}
+
+/// The paths of the modules that `import("…")` brings in the expressions and in the types of a module, and the names
+/// that the types take from them.
+fn of_inner_imports<'a>(units: &Units<'a>, unit: &Unit<'a>, out: &mut Vec<Mention>) {
+    out.extend(import_calls(unit.ast).into_iter().filter_map(import_source).filter_map(|path| of_path(unit, path)));
+    for import in import_types(unit.ast) {
+        let Some(path) = of_path(unit, &import.arg) else { continue };
+        out.push(path);
+        let mut name = import.qualifier.as_ref();
+        while let Some(TsEntityName::TsQualifiedName(two)) = name {
+            name = Some(&two.left);
+        }
+        if let Some(TsEntityName::Ident(name)) = name
+            && let Some(declared) = units.exported(path.declared.source, &name.sym)
+        {
+            let place = Place::of(unit.source, name);
+            out.push(Mention { place, declared, root: declared, form: Form::Plain, access: Access::Use });
+        }
+    }
+}
+
 /// The names of the imports and the exports of a module, and the paths of the others.
 fn of_items<'a>(units: &Units<'a>, unit: &Unit<'a>, out: &mut Vec<Mention>) {
     let mut modules = Vec::new();
@@ -375,18 +404,13 @@ fn of_items<'a>(units: &Units<'a>, unit: &Unit<'a>, out: &mut Vec<Mention>) {
         }
     };
     for item in &unit.ast.body {
-        // The text of the path of a module leads to its first byte.
         let path = match item {
             ModuleItem::ModuleDecl(ModuleDecl::Import(import)) => Some(&import.src),
             ModuleItem::ModuleDecl(ModuleDecl::ExportNamed(export)) => export.src.as_ref(),
             ModuleItem::ModuleDecl(ModuleDecl::ExportAll(export)) => Some(&export.src),
             _ => None,
         };
-        if let Some((path, source)) = path.and_then(|path| Some((path, *unit.imports.get(str_text(path))?))) {
-            let declared = Place { source, start: 0, end: 0 };
-            let place = Place::of(unit.source, path.as_ref());
-            modules.push(Mention { place, declared, root: declared, form: Form::Plain, access: Access::Use });
-        }
+        modules.extend(path.and_then(|path| of_path(unit, path)));
         match item {
             ModuleItem::ModuleDecl(ModuleDecl::Import(import)) => {
                 let from = unit.imports.get(str_text(&import.src));

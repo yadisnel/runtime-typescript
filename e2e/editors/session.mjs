@@ -6,6 +6,8 @@ import path from "node:path";
 import { editor } from "./vscode.mjs";
 
 const PATIENCE = 30_000;
+/** An import of a file that is not there yet. */
+const LATE = 'import "./late.ts";\n';
 const [extensionFolder, folder, program] = process.argv.slice(2);
 
 const { module: vscode, ...own } = editor(folder, program);
@@ -58,7 +60,18 @@ async function main() {
   const items = await completions.provideCompletionItems(use, use.at("square.size", "square.".length), token);
   console.log(`completion: ${items.map(({ label }) => label).filter((label) => label === "size")}`);
 
-  const rename = await own.providers.registerRenameProvider.provideRenameEdits(use, at, "surface", token);
+  const start = use.at("import");
+  own.edit(use, [{ range: { start, end: start }, newText: LATE }]);
+  await until("the file is missed", () => problems().length > 0);
+  own.write("src/late.ts", "export const late = 1;\n");
+  await until("the new file is not seen", () => problems().length === 0);
+  own.edit(use, [{ range: { start, end: use.at("import { area") }, newText: "" }]);
+  console.log("another program wrote the file: no problem");
+
+  const renames = own.providers.registerRenameProvider;
+  const { placeholder } = await renames.prepareRename(use, at, token);
+  console.log(`name to change: ${placeholder}`);
+  const rename = await renames.provideRenameEdits(use, at, "surface", token);
   for (const document of [use, shapes]) {
     own.edit(document, rename.files.get(document.uri.fsPath));
     own.save(document);

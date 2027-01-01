@@ -42,7 +42,22 @@ fn written(types: &Interner, call: &Call<'_>, signature: &Signature) -> Value {
 /// The argument a cursor is in: how many commas of the call are before it.
 fn argument(text: &str, call: &Call<'_>, offset: u32) -> usize {
     let ends = call.args.iter().map(|arg| Place::of(0, arg.expr.as_ref()).end);
-    ends.take_while(|end| text.get(*end as usize..offset as usize).is_some_and(|after| after.contains(','))).count()
+    ends.take_while(|end| text.get(*end as usize..offset as usize).is_some_and(has_comma)).count()
+}
+
+/// Whether what follows an argument has a comma outside its comments.
+fn has_comma(mut after: &str) -> bool {
+    loop {
+        let comment = ["//", "/*"].iter().filter_map(|sign| after.find(sign)).min();
+        let Some(at) = comment else { return after.contains(',') };
+        if after[..at].contains(',') {
+            return true;
+        }
+        let close = if after[at..].starts_with("//") { "\n" } else { "*/" };
+        // The cursor is in a comment that does not end before it.
+        let Some(end) = after[at + 2..].find(close) else { return false };
+        after = &after[at + 2 + end + close.len()..];
+    }
 }
 
 /// `textDocument/signatureHelp`.

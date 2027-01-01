@@ -161,6 +161,46 @@ fn a_rename_reaches_every_module_and_keeps_what_the_program_does() {
     assert_eq!((new_main, new_shapes), (MAIN.replace("measure", "weigh"), SHAPES.to_owned()));
 }
 
+const CARD: &str =
+    "interface Props {\n  title: string;\n}\nexport function Card(props: Props): string {\n  return props.title;\n}\n";
+const VIEW: &str = "import { Card } from \"./card\";\n\nexport const view = <Card title=\"a\" />;\n";
+
+#[test]
+fn a_rename_of_a_prop_reaches_the_tags_of_its_component() {
+    let project = Project::new(&[("src/main.tsx", VIEW), ("src/card.tsx", CARD)]);
+    let (card, view) = (("src/card.tsx", CARD), ("src/main.tsx", VIEW));
+    let asked = [to(place(&project, card, "title: string"), "name"), to(place(&project, view, "title="), "name")];
+    let requests = asked.map(|params| ("textDocument/rename", params));
+    let session = project.session(&[view, card], &requests);
+    for id in [1, 2] {
+        let edit = session.result(id);
+        assert_eq!(edited(VIEW, edits(edit, &project.uri(view.0))), VIEW.replace("title", "name"));
+        assert_eq!(edited(CARD, edits(edit, &project.uri(card.0))), CARD.replace("title", "name"));
+    }
+}
+
+const LAZY: &str = "export async function load(): Promise<number> {\n  const late = await import(\"./late\");\n  return late.size;\n}\nexport type Late = import(\"./late\").Size;\n";
+const LATE: &str = "export const size = 1;\nexport type Size = number;\n";
+
+#[test]
+fn the_path_of_an_import_in_an_expression_or_in_a_type_leads_to_its_module() {
+    let project = Project::new(&[("src/main.ts", LAZY), ("src/late.ts", LATE)]);
+    let main = ("src/main.ts", LAZY);
+    let asked =
+        [place(&project, main, "/late\");\n"), place(&project, main, "/late\").Size"), place(&project, main, "Size;")];
+    let session = project.session(&[main], &asked.map(|params| ("textDocument/definition", params)));
+    let line = |id| {
+        let found = session.result(id).as_array().expect("a list");
+        assert_eq!(
+            found.iter().map(|one| string(one, "uri")).collect::<Vec<_>>(),
+            [project.uri("src/late.ts")],
+            "{id}"
+        );
+        found[0].get("range").and_then(|r| r.get("start")?.get("line")?.as_i64())
+    };
+    assert_eq!([1, 2, 3].map(line), [Some(0), Some(0), Some(1)]);
+}
+
 #[test]
 fn a_rename_that_breaks_the_program_is_refused() {
     let project = project();

@@ -25,6 +25,13 @@ use crate::overlay::{Document, Overlay};
 use crate::server::{Found, Language, Published, Refusal};
 use crate::uri;
 
+/// The files that a check reads: the code and what it imports, and every file beside the code.
+const WATCHED: [&str; 2] = ["**/*.{ts,tsx,toml,lock,json,css,sql,md,mdx,yaml,yml}", "**/{src,assets}/**"];
+/// Folders with files that rt or other tools write. Those whose name starts with a point are left out too.
+const WRITTEN: [&str; 3] = ["target", "dist", "node_modules"];
+/// What `rt check` writes of the native code of a project, which is imported.
+const DECLARED: &str = "/.rt/types/";
+
 /// The open documents that a project is checked with, by their path after links: its own, and those of the other projects,
 /// which may be packages that it imports.
 type Open = BTreeMap<String, Document>;
@@ -467,9 +474,23 @@ impl Language for Projects {
 
     fn open(&mut self, _: Vec<PathBuf>) {}
 
+    fn watched(&self) -> Vec<&'static str> {
+        WATCHED.to_vec()
+    }
+
+    fn reads(&self, path: &str) -> bool {
+        let mut folders: Vec<&str> = path.split('/').collect();
+        let name = folders.pop().unwrap_or_default();
+        let is_declared = path.contains(DECLARED);
+        let is_written = |folder: &&str| folder.starts_with('.') || WRITTEN.contains(folder);
+        !name.starts_with('.') && (is_declared || !folders.iter().any(is_written))
+    }
+
     fn check(&mut self, documents: &Overlay) -> Found {
         let (projects, open, outside) = Self::opened(documents);
         self.links = linked(documents);
+        // What it imports may be another file now.
+        self.alone = None;
         self.checked = projects
             .into_iter()
             .map(|manifest| (manifest.clone(), Checked::of(&manifest, &open, Scope::Whole)))

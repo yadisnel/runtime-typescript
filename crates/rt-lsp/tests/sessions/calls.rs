@@ -14,7 +14,10 @@ fn ask(method: &str, more: Vec<(&'static str, Value)>) -> Value {
 
 /// The signature chosen at a place and the number of its parameter there.
 fn help(needle: &str) -> Option<(String, i64)> {
-    let help = ask("textDocument/signatureHelp", vec![("position", at(MAIN, needle))]);
+    chosen(&ask("textDocument/signatureHelp", vec![("position", at(MAIN, needle))]))
+}
+
+fn chosen(help: &Value) -> Option<(String, i64)> {
     let active = usize::try_from(help.get("activeSignature")?.as_i64()?).expect("a position");
     let label = string(&help.get("signatures")?.as_array()?[active], "label");
     Some((label, help.get("activeParameter")?.as_i64()?))
@@ -30,6 +33,18 @@ fn a_call_shows_its_parameters_and_the_one_under_the_cursor() {
     // Inside the brackets of a call that is an argument, the help is that of the inner one.
     assert_eq!(help("), width"), Some(("named2(): string".to_owned(), 0)));
     assert_eq!(help("export {"), None);
+}
+
+#[test]
+fn a_comma_of_a_comment_is_not_between_two_arguments() {
+    let text = MAIN.replace("(\"a\", 3,", "(\"a\" /* one, two */, 3 // a, b\n,");
+    let project = Project::new(&[("src/main.ts", &text)]);
+    let parameter = |needle: &str| {
+        let params = object([("textDocument", project.document("src/main.ts")), ("position", at(&text, needle))]);
+        let session = project.session(&[("src/main.ts", &text)], &[("textDocument/signatureHelp", params)]);
+        chosen(session.result(1)).expect("a signature").1
+    };
+    assert_eq!([", 3 //", "3 //", "\n, \"x\"", "\"x\""].map(parameter), [0, 1, 1, 2]);
 }
 
 #[test]

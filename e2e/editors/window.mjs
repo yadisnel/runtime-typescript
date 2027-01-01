@@ -63,6 +63,19 @@ async function edits(folder) {
   const labels = new Set(items.map(({ label }) => label.label ?? label));
   show(`completion: ${labels.has("size") ? "size" : [...labels]}`);
 
+  const late = new vscode.WorkspaceEdit();
+  late.insert(use.uri, new vscode.Position(0, 0), 'import "./late.ts";\n');
+  await apply(late);
+  await until("the file is missed", problems, (all) => all.length > 0);
+  fs.writeFileSync(path.join(folder.fsPath, "src/late.ts"), "export const late = 1;\n");
+  await until("the new file is not seen", problems, (all) => all.length === 0);
+  const back = new vscode.WorkspaceEdit();
+  back.delete(use.uri, new vscode.Range(0, 0, 1, 0));
+  await apply(back);
+  show("another program wrote the file: no problem");
+
+  const { placeholder } = await vscode.commands.executeCommand("vscode.prepareRename", use.uri, call);
+  show(`name to change: ${placeholder}`);
   await apply(await ask("DocumentRenameProvider", use.uri, call, "surface"));
   show(`renamed: ${[use, shapes].map((document) => document.getText().split("surface").length - 1)}`);
   const indent = new vscode.WorkspaceEdit();

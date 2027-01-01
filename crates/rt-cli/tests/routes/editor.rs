@@ -100,8 +100,11 @@ fn result(answer: &Value) -> &Value {
 
 /// The edit of a rename of the first `needle` of a file: the edits of each text, and the paths that move.
 fn renamed(file: (&str, &str, &str), name: &str) -> Renamed {
-    let project = project();
-    let answer = ask(&project, "textDocument/rename", file, &[("newName", name)]);
+    renamed_in(&project(), file, name)
+}
+
+fn renamed_in(project: &Project, file: (&str, &str, &str), name: &str) -> Renamed {
+    let answer = ask(project, "textDocument/rename", file, &[("newName", name)]);
     let changes = result(&answer).get("documentChanges").and_then(Value::as_array).expect("the changes");
     let (last, texts) = changes.split_last().expect("a move");
     assert_eq!(string(last, "kind"), "rename");
@@ -140,6 +143,24 @@ fn a_parameter_of_a_folder_changes_in_every_route_of_it() {
     let posts = POSTS.replace("{ id: string", "{ team: string").replace("{ id, post }", "{ team: id, post }");
     assert_eq!(edited(POSTS, &texts[0].1), posts);
     assert_eq!(edited(USER, &texts[1].1), USER.replace("{ id:", "{ team:").replace("params.id", "params.team"));
+}
+
+#[test]
+fn an_import_of_a_file_beside_the_folder_that_moves_stays() {
+    let home = "import { GET as user } from \"./users/[id].ts\";\nimport { GET as posts } from \"./users/[id]/posts.ts\";\n\nexport { user as GET, posts as POST };\n";
+    let lazy = "export async function GET(): Promise<Response> {\n  const posts = await import(\"./users/[id]/posts.ts\");\n  return new Response(typeof posts.GET);\n}\n";
+    let project = installed(Project::app(&[
+        ("src/routes/index.ts", home),
+        ("src/routes/late.ts", lazy),
+        ("src/routes/users/[id].ts", USER),
+        ("src/routes/users/[id]/posts.ts", USER),
+    ]));
+    let (texts, moved) = renamed_in(&project, ("src/routes/users/[id]/posts.ts", USER, "id: string"), "user");
+    assert_eq!(moved, pair("src/routes/users/[id]", "src/routes/users/[user]"));
+    let files: Vec<&str> = texts.iter().map(|(path, _)| path.as_str()).collect();
+    assert_eq!(files, ["src/routes/index.ts", "src/routes/late.ts", "src/routes/users/[id]/posts.ts"]);
+    assert_eq!(edited(home, &texts[0].1), home.replace("[id]/", "[user]/"));
+    assert_eq!(edited(lazy, &texts[1].1), lazy.replace("[id]", "[user]"));
 }
 
 #[test]

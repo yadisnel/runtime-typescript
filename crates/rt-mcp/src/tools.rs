@@ -128,7 +128,7 @@ const ROUTE: Shape = Shape::Record(&[
     Field::needed("pattern", Shape::Text, "Its path, as `/users/:id`."),
     Field::needed("methods", TEXTS, "The methods it answers."),
     Field::needed("file", Shape::Text, "The file that serves it."),
-    Field::needed("kind", Shape::Text, "`page` or `endpoint`."),
+    Field::needed("kind", Shape::Text, "`page`, `endpoint` or `file`, one made by a function such as `robots.txt`."),
     Field::optional("host", Shape::Text, "The host whose requests it is for; none for those of any host."),
 ]);
 

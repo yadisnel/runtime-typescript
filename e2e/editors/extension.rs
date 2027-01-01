@@ -35,6 +35,8 @@ hover: true
 definition: shapes.ts:5
 references: main.ts:1 main.ts:4 shapes.ts:5
 completion: size
+another program wrote the file: no problem
+name to change: area
 renamed: 2,1
 formatted: true
 after a restart: shapes.ts:5

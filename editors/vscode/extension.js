@@ -12,6 +12,10 @@ const COMMANDS = ["dev", "test", "build"];
 /** The server starts again by itself this many times in this many milliseconds. */
 const RESTARTS = 4;
 const RESTART_WINDOW = 180_000;
+/** The server hears at once of all the files that change within this many milliseconds. */
+const TOGETHER = 50;
+/** What the protocol calls each change of a file. */
+const CHANGES = { created: 1, changed: 2, deleted: 3 };
 
 /** The language server and what depends on its answers. */
 class Server {
@@ -24,6 +28,8 @@ class Server {
     ];
     this.diagnostics = vscode.languages.createDiagnosticCollection("rt");
     this.providers = [];
+    this.watchers = [];
+    this.files = new Map();
     this.starts = [];
   }
 
@@ -36,6 +42,7 @@ class Server {
     const program = vscode.workspace.getConfiguration("rt").get("path", "rt");
     const client = new Client(program, {
       onNotification: (method, params) => this.notified(method, params),
+      onRequest: (method, params) => this.asked(method, params),
       onLog: (text) => this.output.append(text),
       onExit: (why) => this.exited(client, why),
     });
@@ -45,7 +52,13 @@ class Server {
       clientInfo: { name: "vscode", version: vscode.version },
       rootUri: this.folders[0].toString(),
       workspaceFolders: this.folders.map((uri) => ({ uri: uri.toString(), name: path.basename(uri.fsPath) })),
-      capabilities: { general: { positionEncodings: ["utf-16"] }, workspace: { workspaceEdit: { documentChanges: true, resourceOperations: ["rename"] } } },
+      capabilities: {
+        general: { positionEncodings: ["utf-16"] },
+        workspace: {
+          workspaceEdit: { documentChanges: true, resourceOperations: ["rename"] },
+          didChangeWatchedFiles: { dynamicRegistration: true },
+        },
+      },
     });
     client.notify("initialized", {});
     this.ready = client;
@@ -58,6 +71,7 @@ class Server {
       return;
     }
     this.ready = undefined;
+    this.unwatch();
     this.diagnostics.clear();
     this.output.appendLine(`The language server stopped: ${why}.`);
     if (this.starts.length < RESTARTS) {
@@ -80,6 +94,7 @@ class Server {
     const client = this.client;
     this.client = undefined;
     this.ready = undefined;
+    this.unwatch();
     this.diagnostics.clear();
     await client?.stop();
   }
@@ -92,6 +107,45 @@ class Server {
     } else if (method === "window/showMessage") {
       vscode.window.showWarningMessage(params.message);
     }
+  }
+
+  /** Does what the server asks for; `undefined` for a method that this editor has not. */
+  asked(method, { registrations = [] }) {
+    if (method !== "client/registerCapability") {
+      return undefined;
+    }
+    const wanted = registrations.filter((one) => one.method === "workspace/didChangeWatchedFiles");
+    wanted.flatMap((one) => one.registerOptions.watchers).forEach(({ globPattern }) => this.watch(globPattern));
+    return null;
+  }
+
+  /** Tells the server of the files of a pattern that change in the disk. */
+  watch(pattern) {
+    for (const folder of this.folders) {
+      const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(folder, pattern));
+      watcher.onDidCreate((uri) => this.touched(uri, CHANGES.created));
+      watcher.onDidChange((uri) => this.touched(uri, CHANGES.changed));
+      watcher.onDidDelete((uri) => this.touched(uri, CHANGES.deleted));
+      this.watchers.push(watcher);
+    }
+  }
+
+  touched(uri, type) {
+    if (this.files.size === 0) {
+      this.telling = setTimeout(() => {
+        const changes = [...this.files].map(([name, kind]) => ({ uri: name, type: kind }));
+        this.files.clear();
+        this.ready?.notify("workspace/didChangeWatchedFiles", { changes });
+      }, TOGETHER);
+    }
+    this.files.set(uri.toString(), type);
+  }
+
+  unwatch() {
+    clearTimeout(this.telling);
+    this.files.clear();
+    this.watchers.forEach((watcher) => watcher.dispose());
+    this.watchers = [];
   }
 
   opened(document) {
@@ -159,6 +213,7 @@ class Server {
       provideSignatureHelp: at("signatureHelp", convert.signatureHelp),
     }, ...(capabilities.signatureHelpProvider?.triggerCharacters ?? [])));
     add(languages.registerRenameProvider(of, {
+      prepareRename: at("prepareRename", ({ range, placeholder }) => ({ range: convert.range(range), placeholder })),
       provideRenameEdits: (document, position, newName, token) =>
         this.ask("textDocument/rename", document, { position, newName }, token, convert.workspaceEdit),
     }));
@@ -211,6 +266,7 @@ class Server {
 
   dispose() {
     this.providers.forEach((provider) => provider.dispose());
+    this.unwatch();
     this.diagnostics.dispose();
   }
 }

@@ -21,6 +21,7 @@ use crate::exports::{exports, import, specifier};
 use crate::handlers::navigation::position;
 use crate::handlers::{UriOf, bytes_of, messages, text_edit};
 use crate::language::{Asked, Checked};
+use crate::members::props_of;
 use crate::message::object;
 use crate::names::{Unit, Units};
 use crate::server::Refusal;
@@ -308,12 +309,9 @@ fn components(project: &Checked, unit: &Unit<'_>, tag: &Ident) -> Vec<Item> {
 
 /// The props of a component that its tag does not have yet.
 fn props(project: &Checked, unit: &Unit<'_>, tag: &JSXOpeningElement) -> Option<Vec<Item>> {
-    let JSXElementName::Ident(name) = &tag.name else { return None };
-    let program = &project.analysis.as_ref()?.checked.program;
-    let component = program.type_of(unit.file, &Expr::Ident(name.clone()))?;
-    let Type::Object { calls, .. } = program.types.get(component) else { return None };
+    let ty = props_of(project.analysis.as_ref()?, unit.file, tag)?;
     let is_new = |item: &Item| item.name != CHILDREN && !tag.attrs.iter().any(|one| attribute(one) == Some(&item.name));
-    Some(members(project, calls.first()?.params.first()?.ty).into_iter().filter(is_new).collect())
+    Some(members(project, ty).into_iter().filter(is_new).collect())
 }
 
 /// What fits in the place of the name that an edit writes; none when the program does not have it.
