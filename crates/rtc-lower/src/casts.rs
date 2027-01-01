@@ -5,7 +5,7 @@ use rtc_ir::inst::BinaryOp;
 use rtc_ir::{Op, Type, Value};
 use rtc_swc::ast::Expr;
 use rtc_swc::common::{Span, Spanned};
-use rtc_types::intern::{Property, Type as Checked, TypeId, well_known};
+use rtc_types::intern::{Property, Type as Checked, TypeId};
 use rtc_types::relate::Relations;
 
 use crate::context::{FunctionCx, Lower, ModuleCx};
@@ -220,12 +220,18 @@ impl FunctionCx<'_, '_> {
     pub fn accepted(&mut self, value: Value, receivers: &[TypeId], name: &str, span: Span) -> Lower<Value> {
         let ty = self.ty(value);
         let mut members = self.cx.members(&ty);
-        let properties = self.cx.properties(receivers, name);
-        let takes = |p: &Property| !p.optional || self.cx.type_members(p.ty).contains(&well_known::UNDEFINED);
-        let Some(property) = properties.first().filter(|_| !properties.iter().any(takes)) else { return Ok(value) };
         if !members.contains(&Type::Undefined) {
             return Ok(value);
         }
+        let properties = self.cx.properties(receivers, name);
+        for property in &properties {
+            // `unknown` has `undefined` as `string | undefined` does.
+            let held = self.cx.value_type(property.ty, span)?;
+            if !property.optional || self.cx.members(&held).contains(&Type::Undefined) {
+                return Ok(value);
+            }
+        }
+        let Some(property) = properties.first() else { return Ok(value) };
         let (wrong, next) = (self.body.block(), self.body.block());
         let is_missing = self.holds(value, |member| *member == Type::Undefined);
         self.body.branch(is_missing, wrong, next);
