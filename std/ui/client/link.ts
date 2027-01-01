@@ -1,4 +1,5 @@
 // The links that an island writes: `links.ts` follows them.
+import { underBase } from "../../web/under_base.ts";
 import { attributeOf } from "./attributes.ts";
 import type { DomElement } from "./dom.ts";
 import { attribute, child, close, type Element, element, open, url } from "./elements.ts";
@@ -37,7 +38,7 @@ export function Link(props: LinkProps): Element {
         attributeOf(link, name, () => props[name]);
       }
     }
-    url(link, "href", () => base + props.href);
+    url(link, "href", () => underBase(props.href, base));
     attribute(link, "data-rt-link", () => howOf(props));
     child(link, () => props.children);
     close(link);

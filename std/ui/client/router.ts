@@ -1,4 +1,5 @@
 // The client router: it goes from a page to another one without loading what both have.
+import { underBase } from "../../web/under_base.ts";
 import { type Answer, answerOf, type Asked, forget, prefetch } from "./answers.ts";
 import {
   document,
@@ -369,7 +370,8 @@ const router: Router = {
 
 /** Goes to `url`: one of another site is loaded, as what the router cannot show. */
 export async function navigate(url: string, options?: { replace?: boolean }): Promise<void> {
-  await go({ ...options, to: URL.canParse(url) ? new URL(url) : addressOf(url) });
+  const to = URL.canParse(url) ? url : underBase(url, base);
+  await go({ ...options, to: new URL(to, location.href) });
 }
 
 export function useRouter(): Router {

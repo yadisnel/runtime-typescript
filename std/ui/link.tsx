@@ -1,4 +1,5 @@
 // The links between the pages of the program.
+import { underBase } from "../web/under_base.ts";
 import type { TypedHref } from "./href.ts";
 import { type Element, Html } from "./html.ts";
 import type { JSX } from "./jsx-runtime.ts";
@@ -54,6 +55,8 @@ export function Link({
     if (ROUTER !== "" && to.page.ctx !== null) {
       to.page.script(ROUTER, to);
     }
-    to.element(<a {...rest} href={BASE_PATH + href} data-rt-link={how.join(" ")}>{children}</a>);
+    to.element(
+      <a {...rest} href={underBase(href, BASE_PATH)} data-rt-link={how.join(" ")}>{children}</a>,
+    );
   });
 }
