@@ -55,9 +55,12 @@ pub struct Session {
 #[must_use]
 pub fn changes(old: &Lock, new: &Lock) -> Vec<Change> {
     // Two commits of a repository may have the same version.
-    let shown = |package: &Package| match package.source.rsplit_once('#') {
-        Some((_, commit)) => format!("{} ({})", package.version, &commit[..commit.len().min(7)]),
-        None => package.version.clone(),
+    let shown = |package: &Package| {
+        let commit = package.source.strip_prefix("git+").and_then(|source| source.rsplit_once('#'));
+        commit.map_or_else(
+            || package.version.clone(),
+            |(_, commit)| format!("{} ({})", package.version, commit.get(..7).unwrap_or(commit)),
+        )
     };
     let find = |lock: &Lock, name: &str| lock.packages.iter().find(|one| one.name == name).map(shown);
     let mut names: Vec<&String> = old.packages.iter().chain(&new.packages).map(|package| &package.name).collect();

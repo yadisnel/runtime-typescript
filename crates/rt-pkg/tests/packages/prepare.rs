@@ -2,8 +2,9 @@
 
 use std::fs;
 
+use rt_pkg::lock::{Lock, Package};
 use rt_pkg::place::Place;
-use rt_pkg::prepare::{Options, Session};
+use rt_pkg::prepare::{Options, Session, changes};
 use rt_pkg::store;
 
 use rt_pkg_test::{Folder, Registry, files, manifest, told};
@@ -169,4 +170,23 @@ fn the_folder_of_vendor_leaves_those_at_its_side() {
     let mut names: Vec<String> = names.map(|entry| entry.file_name().to_string_lossy().into_owned()).collect();
     names.sort();
     assert_eq!(names, ["lib.new", "lib.v1", "rt.lock", "rt.toml"]);
+}
+
+#[test]
+fn only_a_git_package_is_told_with_its_commit() {
+    let one = |source: &str| Package {
+        name: "a".to_owned(),
+        version: "1.0.0".to_owned(),
+        source: source.to_owned(),
+        checksum: None,
+        signer: None,
+        is_proven: false,
+        dependencies: Vec::new(),
+    };
+    let told = |source: &str| {
+        let lock = Lock { packages: vec![one(source)], crates: Vec::new() };
+        changes(&Lock::default(), &lock)[0].to_string()
+    };
+    assert_eq!(told("path+../c#ñandúes"), "added a 1.0.0");
+    assert_eq!(told("git+https://x.example/a#0123456789"), "added a 1.0.0 (0123456)");
 }
