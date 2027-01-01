@@ -15,6 +15,12 @@ fn a_static_that_changes_or_has_a_lock_is_shared() {
 }
 
 #[test]
+fn a_static_of_a_macro_has_its_own_name() {
+    let source = "lazy_static! {\n    static ref CACHE: Mutex<u8> = Mutex::new(0);\n}";
+    assert_eq!(found(source), [("CACHE".to_owned(), 2, "Mutex")]);
+}
+
+#[test]
 fn a_constant_a_lifetime_and_a_lock_of_a_value_are_not() {
     let source = "static NAME: &'static str = \"a\";\nfn a(b: &'static mut u8) { let c: Mutex<u8> = Mutex::new(*b); }\n\
                   static ONE: Kind = Kind { lock: Mutex::KIND };";

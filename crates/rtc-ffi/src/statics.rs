@@ -108,6 +108,8 @@ pub fn shared(source: &str) -> Vec<Shared> {
             continue;
         }
         let rest = &tokens[at + 1..];
+        // `static ref` is of the macro `lazy_static!`.
+        let rest = rest.strip_prefix(&[("ref", *line)]).unwrap_or(rest);
         let words = |rest: &[(&str, usize)]| rest.first().map_or("", |(word, _)| *word).to_owned();
         if words(rest) == "mut" {
             out.push(Shared { name: words(&rest[1..]), line: *line, what: "static mut" });
