@@ -4,7 +4,7 @@ use rtc_swc::ast::{Expr, TsInstantiation, TsTypeParamInstantiation};
 use rtc_swc::common::{Span, Spanned};
 
 use crate::binder::Checker;
-use crate::intern::{Signature, Type, TypeId, is_construct_key};
+use crate::intern::{Signature, Type, TypeId, is_construct_key, well_known};
 
 impl Checker {
     /// `ty`, the type of a value, with the type arguments `written`: its signatures that take that many, or TS2635 when
@@ -20,11 +20,18 @@ impl Checker {
         let around = std::mem::replace(&mut self.call_type_arg_spans, spans);
         let calls = self.with_type_arguments(calls, &given);
         let mut is_applicable = !calls.is_empty();
+        let mut params = Vec::new();
         for made in properties.iter_mut().filter(|property| is_construct_key(&property.name)) {
             let Type::Object { properties: own, calls } = self.types.get(made.ty).clone() else { continue };
+            params
+                .extend(calls.iter().flat_map(|call| call.type_params.iter().map(|param| (*param, well_known::ERROR))));
             let calls = self.with_type_arguments(calls, &given);
             is_applicable |= !calls.is_empty();
             made.ty = self.types.object(own, calls);
+        }
+        // The prototype is of any of its objects.
+        if let Some(prototype) = properties.iter_mut().find(|property| property.name == "prototype") {
+            prototype.ty = self.types.substitute(prototype.ty, &params);
         }
         self.call_type_arg_spans = around;
         if !is_applicable {

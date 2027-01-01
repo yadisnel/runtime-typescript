@@ -312,7 +312,7 @@ impl Checker {
             Type::Never => {
                 return self.types.union_in_order(&[well_known::STRING, well_known::NUMBER, well_known::SYMBOL]);
             }
-            _ => return well_known::ERROR,
+            _ => return self.keys_of_primitive(ty),
         };
         // An index signature, an array an interface extends or members left out give keys rt does not list.
         let written = |p: &Property| !crate::intern::is_signature_key(&p.name);
@@ -324,6 +324,24 @@ impl Checker {
         let declared = self.types.declared_properties(ty).into_iter().filter(public);
         let names: Vec<TypeId> = declared.map(|p| self.types.key_of(&p)).collect();
         self.types.union_in_order(&names)
+    }
+
+    /// The keys of the objects that stand for the primitives of type `ty`; the error type for any other.
+    fn keys_of_primitive(&mut self, ty: TypeId) -> TypeId {
+        let names: &[&str] = match self.types.get(ty) {
+            text if text.is_text() => crate::builtins::STRING_MEMBERS,
+            Type::Number | Type::NumberLiteral(_) => crate::builtins::NUMBER_MEMBERS,
+            Type::Boolean | Type::BooleanLiteral(_) => &["valueOf"],
+            _ => return well_known::ERROR,
+        };
+        let is_text = self.types.get(ty).is_text();
+        let own = names.iter().map(|name| self.types.intern(Type::StringLiteral((*name).to_owned())));
+        let mut keys: Vec<TypeId> = own.collect();
+        if is_text {
+            // Its characters, and the iterator of them.
+            keys.extend([well_known::NUMBER, well_known::SYMBOL]);
+        }
+        self.types.union_in_order(&keys)
     }
 
     /// `typeof name` in a type: the type of the value, or of its property for `typeof name.key`; the error type for

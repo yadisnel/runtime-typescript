@@ -1059,7 +1059,10 @@ impl Checker {
         let having = bases
             .take(self.classes.len())
             .filter(|base| self.own_property(self.classes[*base as usize].instance, name).is_some());
-        having.last().is_some_and(|first| self.comes_with_rt(self.classes[first as usize].file))
+        having.last().is_some_and(|first| {
+            let file = self.classes[first as usize].file;
+            self.comes_with_rt(file) || self.declared.errors == Some(file)
+        })
     }
 
     /// A method over a member of the base that is none (TS2425, TS2426), and an accessor over a method (TS2423) or a field
