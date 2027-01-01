@@ -14,18 +14,20 @@ mod hints;
 mod out;
 #[path = "server_parts.rs"]
 mod parts;
+#[path = "server_slot.rs"]
+mod slot;
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, VecDeque};
 
 use crate::early::Early;
-use crate::fields::Answer;
-use crate::http1::{Limits, Request, chunk};
+use crate::http1::{Limits, Request};
 use crate::http2::{self, Event as H2Event, Protocol};
 use crate::limits::{self, Timeouts};
-use crate::server1::{Asked, RequestReader, SERVER_LIMITS, encode_head, reason_phrase};
+use crate::server1::{Asked, RequestReader, SAFE, SERVER_LIMITS, reason_phrase};
 
 use out::Output;
+use slot::{Progress, Slot};
 
 pub use apart::Part;
 
@@ -116,89 +118,6 @@ impl Default for Settings {
     }
 }
 
-/// How far the answer to a request of HTTP/1.1 is.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Progress {
-    /// Nothing was written.
-    Waiting,
-    /// Its body goes in chunks.
-    Chunks,
-    /// Its body ends with the connection (a client of HTTP/1.0 reads no chunks).
-    UntilClose,
-    /// Its body is dropped, since the method or the status has none.
-    NoBody,
-    /// The server writes its body to the socket.
-    Apart(apart::Rest),
-    /// It is whole.
-    Done,
-}
-
-/// The answer to a request of HTTP/1.1, kept until those before it are written.
-#[derive(Debug)]
-struct Slot {
-    output: Output,
-    progress: Progress,
-    asked: Asked,
-}
-
-impl Slot {
-    fn new(asked: Asked) -> Slot {
-        Slot { output: Output::default(), progress: Progress::Waiting, asked }
-    }
-
-    /// Writes a whole answer.
-    fn respond(&mut self, r: Response, reason: &str) {
-        let answer = Answer::new(r.status, &r.headers, self.asked.head, Some(r.body.len()))
-            .with_reason(reason);
-        self.asked.close |= answer.close;
-        self.output.push(encode_head(&answer, self.asked, false));
-        if answer.has_body {
-            self.output.push(r.body);
-        }
-        self.progress = Progress::Done;
-    }
-
-    /// Writes the status and fields of an answer whose body goes in pieces.
-    fn start(&mut self, status: u16, headers: &[(String, String)]) {
-        let answer = Answer::new(status, headers, self.asked.head, None);
-        // A `HEAD` is told of the chunks a `GET` would have.
-        let chunked = !self.asked.http10
-            && answer.length.is_none()
-            && (answer.has_body || (self.asked.head && status_has_body(answer.status)));
-        self.progress = match (answer.has_body, chunked) {
-            (false, _) => Progress::NoBody,
-            (true, true) => Progress::Chunks,
-            (true, false) => Progress::UntilClose,
-        };
-        self.asked.close |= answer.close || self.progress == Progress::UntilClose;
-        self.output.push(encode_head(&answer, self.asked, chunked));
-    }
-
-    /// Writes more of the body.
-    fn stream(&mut self, bytes: &[u8]) {
-        match self.progress {
-            Progress::Chunks => self.output.push(chunk(bytes)),
-            Progress::UntilClose => self.output.push(bytes.to_vec()),
-            Progress::Waiting | Progress::NoBody | Progress::Apart(_) | Progress::Done => {}
-        }
-    }
-
-    /// Ends the body.
-    fn end(&mut self) {
-        if self.progress == Progress::Chunks {
-            self.output.push(chunk(&[]));
-        }
-        if !matches!(self.progress, Progress::Waiting | Progress::Apart(_)) {
-            self.progress = Progress::Done;
-        }
-    }
-}
-
-/// Whether the answer of `status` to a `GET` has a body.
-fn status_has_body(status: u16) -> bool {
-    Answer::new(status, &[], false, None).has_body
-}
-
 /// A connection of HTTP/1.1.
 #[derive(Debug)]
 struct Http1 {
@@ -212,6 +131,8 @@ struct Http1 {
     large: Option<u32>,
     /// The server takes that body in parts.
     in_parts: bool,
+    /// What has arrived waits for an answer, or for the client to read.
+    is_waiting: bool,
 }
 
 impl Http1 {
@@ -249,12 +170,32 @@ impl Http1 {
 
     /// Whether the fields of a request are arriving.
     fn in_head(&self) -> bool {
-        self.order.len() < limits::MAX_PIPELINED && self.reader.in_head()
+        self.has_turn() && self.reader.in_head()
     }
 
     /// Whether what has arrived may go on: the body of the last request, or a new one.
     fn has_room(&self) -> bool {
-        self.large.is_some() || self.order.len() < limits::MAX_PIPELINED
+        self.large.is_some() || self.has_turn()
+    }
+
+    /// Whether the next request may go on. Only safe ones run at the same time (RFC 9112, section 9.3.2).
+    fn has_turn(&self) -> bool {
+        self.order.is_empty()
+            || self.order.len() < limits::MAX_PIPELINED
+                && !self.slots.values().any(|slot| slot.is_alone)
+                && !self.reader.begins_unsafe()
+    }
+
+    /// Whether the connection reads while a request waits for its turn: so the server knows that the client leaves.
+    fn reads_ahead(&self) -> bool {
+        self.order.len() < limits::MAX_PIPELINED && self.reader.rest().len() < limits::MAX_AHEAD
+    }
+
+    /// The place for the answer to `incoming`, which goes on.
+    fn begin(&mut self, incoming: &crate::server1::Incoming) -> Slot {
+        self.owes_continue = false;
+        let is_alone = !SAFE.contains(&&*incoming.request.method);
+        Slot { is_alone, ..Slot::new(Asked::of(incoming)) }
     }
 
     /// Gives the server the body of the request `id`; whether the connection closes after its answer.
@@ -348,6 +289,7 @@ impl Conn {
                     owes_continue: false,
                     large: None,
                     in_parts: false,
+                    is_waiting: false,
                 }))
             }
             Protocol::Http2 => {
@@ -373,8 +315,8 @@ impl Conn {
     }
 
     /// Takes `bytes` that arrived at `now_ms`; the requests they complete. A connection of HTTP/1.1
-    /// gives no more while [`limits::MAX_PIPELINED`] of them wait for their answer: once
-    /// [`Conn::wants_read`] says so again, the next call gives those already here, also with no bytes.
+    /// gives no more while [`limits::MAX_PIPELINED`] of them wait for their answer, and none beside one that may change
+    /// something: once [`Conn::can_go_on`], the next call gives those already here, also with no bytes.
     pub fn feed(&mut self, bytes: &[u8], now_ms: u64) -> Vec<Incoming> {
         self.last_activity_ms = now_ms;
         if self.closing {
@@ -422,6 +364,13 @@ impl Conn {
         self.out.len() + behind >= limits::MAX_OUTPUT
     }
 
+    /// Whether requests that have arrived and waited may go on, which [`Conn::feed`] gives.
+    #[must_use]
+    pub fn can_go_on(&self) -> bool {
+        let Wire::Http1(h1) = &self.wire else { return false };
+        h1.is_waiting && h1.has_room() && !self.closing && !self.is_full()
+    }
+
     /// Whether the connection takes more bytes: not while [`limits::MAX_OUTPUT`] bytes wait for the client, too many
     /// requests of HTTP/1.1 wait for their answer, a body for [`Conn::allow`], or a part of one for [`Conn::take_part`].
     #[must_use]
@@ -429,7 +378,8 @@ impl Conn {
         match &self.wire {
             Wire::Http1(_) | Wire::Http2(_) if self.is_full() => false,
             Wire::Http1(h1) => {
-                !self.closing && h1.has_room() && h1.reader.large().is_none() && !h1.has_part()
+                let has_room = h1.has_room() || h1.reads_ahead();
+                !self.closing && has_room && h1.reader.large().is_none() && !h1.has_part()
             }
             Wire::Undecided(_) | Wire::Http2(_) | Wire::Switched(_) => !self.closing,
         }
@@ -464,7 +414,8 @@ impl Conn {
             return found;
         };
         h1.reader.push(bytes);
-        while !self.closing && h1.has_room() && (!is_full || h1.large.is_some()) {
+        let may_go_on = |h1: &Http1| h1.has_room() && (!is_full || h1.large.is_some());
+        while !self.closing && may_go_on(h1) {
             let id = self.next_id;
             let read = h1.reader.next_request();
             if let Some(id) = h1.large {
@@ -478,24 +429,22 @@ impl Conn {
             }
             let slot = match read {
                 Ok(Some(incoming)) => {
-                    h1.owes_continue = false;
-                    let mut asked = Asked::of(&incoming);
-                    asked.close |= self.draining;
+                    let mut slot = h1.begin(&incoming);
+                    slot.asked.close |= self.draining;
                     // Nothing after a request that closes the connection is read.
-                    self.closing = asked.close;
+                    self.closing = slot.asked.close;
                     found.push(Incoming::Request { id, request: incoming.request });
-                    Slot::new(asked)
+                    slot
                 }
                 Ok(None) => {
                     let Some(incoming) = h1.new_large() else {
                         h1.owes_continue |= h1.reader.wants_continue();
                         break;
                     };
-                    h1.owes_continue = false;
                     h1.large = Some(id);
-                    let asked = Asked::of(&incoming);
+                    let slot = h1.begin(&incoming);
                     found.push(Incoming::Large { id, request: incoming.request });
-                    Slot::new(asked)
+                    slot
                 }
                 Err(refused) => {
                     h1.owes_continue = false;
@@ -509,6 +458,7 @@ impl Conn {
             h1.order.push_back(id);
             h1.slots.insert(id, slot);
         }
+        h1.is_waiting = !may_go_on(h1);
         h1.flush(&mut self.out);
         found
     }
@@ -667,7 +617,6 @@ impl Conn {
     }
 
     /// The next bytes to write, as many times as there are some: a large body comes alone, as the server gave it.
-    /// Requests that had arrived may go on once it is no longer [`full`](Self::is_full), and [`Conn::feed`] gives them.
     pub fn take_output(&mut self) -> Vec<u8> {
         self.out.take()
     }
@@ -793,6 +742,10 @@ mod tests;
 #[cfg(test)]
 #[path = "server_large_tests.rs"]
 mod large_tests;
+
+#[cfg(test)]
+#[path = "server_order_tests.rs"]
+mod order_tests;
 
 #[cfg(test)]
 #[path = "server_output_tests.rs"]

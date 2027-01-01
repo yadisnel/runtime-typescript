@@ -8,6 +8,8 @@ pub const IDLE_TIMEOUT_MS: u64 = 75_000;
 /// once one of them has it. The answers of all of them stay in memory when the client does not read, whatever they
 /// measure, so there are few.
 pub const MAX_PIPELINED: usize = 16;
+/// The bytes that a connection of HTTP/1.1 reads of the requests that wait for the answer to another one.
+pub const MAX_AHEAD: usize = 64 << 10;
 /// The bytes that wait for a client past which its connection takes no more from it: a client that asks and does not read
 /// would fill the memory with its answers. In HTTP/1.1 those of the answers that wait for the one before them count too.
 pub const MAX_OUTPUT: usize = 1 << 20;

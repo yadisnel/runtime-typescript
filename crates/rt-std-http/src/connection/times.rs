@@ -37,9 +37,6 @@ impl Connection {
             self.end_upload(id, Err(BAD_REQUEST));
             self.leave(id, Left::Time);
         }
-        if !late.is_empty() {
-            self.take(&[]);
-        }
     }
 
     /// When the client is late with what it reads or sends, or the program with an answer.

@@ -118,9 +118,8 @@ pub(crate) struct Asking {
 
 /// What goes to the socket.
 enum Next {
-    /// What the protocol wrote, still open when the connection has TLS, and whether the requests that came while the
-    /// client did not read may go on.
-    Bytes(Vec<u8>, bool),
+    /// What the protocol wrote, still open when the connection has TLS.
+    Bytes(Vec<u8>),
     /// What TLS says of its own.
     Sealed(Vec<u8>),
     /// A part of a file.
@@ -245,9 +244,7 @@ impl Connection {
                 }
                 has_read = has_read || reading.as_mut().poll(context).is_ready();
                 has_linked = has_linked || linking.as_mut().poll(context).is_ready();
-                self.poll_answers(context);
-                self.poll_uploads(context);
-                self.poll_streams(context);
+                self.poll_work(context);
                 if writing.as_mut().poll(context).is_ready() {
                     return Poll::Ready(());
                 }
@@ -290,6 +287,14 @@ impl Connection {
         })
         .await;
         has_read
+    }
+
+    /// Gives the protocol what the program has for the requests, and starts those that waited for it.
+    fn poll_work(&self, context: &mut Context<'_>) {
+        self.poll_answers(context);
+        self.poll_uploads(context);
+        self.poll_streams(context);
+        self.go_on();
     }
 
     /// Finishes when the server ends.
@@ -419,6 +424,13 @@ impl Connection {
         }
         self.has_moved.set(true);
         self.start(found);
+    }
+
+    /// Starts the requests that waited inside for an answer, or for the client to read, once they may go on.
+    fn go_on(&self) {
+        if self.protocol.borrow().can_go_on() {
+            self.take(&[]);
+        }
     }
 
     fn start(&self, found: Vec<Incoming>) {
@@ -579,16 +591,11 @@ impl Connection {
             // Nobody reads a body that comes after the answer.
             self.end_upload(id, Err(BAD_REQUEST));
         }
-        if !answered.is_empty() {
-            // The requests over the limit of HTTP/1.1 waited inside.
-            self.take(&[]);
-        }
     }
 
     /// Gives the protocol the next chunks of the bodies whose client has taken those before.
     fn poll_streams(&self, context: &Context<'_>) {
         let mut streams = self.streams.take();
-        let before = streams.len();
         streams.retain(|&id, (sending, record)| {
             let mut protocol = self.protocol.borrow_mut();
             match protocol.takes_more(id) {
@@ -615,12 +622,7 @@ impl Connection {
             record.end();
             false
         });
-        let has_ended = streams.len() < before;
         self.streams.replace(streams);
-        if has_ended {
-            // The requests over the limit of HTTP/1.1 waited inside.
-            self.take(&[]);
-        }
     }
 
     /// Ends the bodies in chunks, which nobody reads: a client that closes its side in the middle of one has gone.
@@ -645,10 +647,9 @@ impl Connection {
     /// What the client gets next, when there is something.
     fn next(&self) -> Option<Next> {
         let mut protocol = self.protocol.borrow_mut();
-        let was_full = protocol.is_full();
         let output = protocol.take_output();
         if !output.is_empty() {
-            return Some(Next::Bytes(output, was_full && !protocol.is_full()));
+            return Some(Next::Bytes(output));
         }
         let sealed = self.tls.as_ref().map(|tls| tls.borrow_mut().take_output()).unwrap_or_default();
         if !sealed.is_empty() {
@@ -660,7 +661,8 @@ impl Connection {
         if let Some(part) = protocol.part() {
             return Some(Next::Part(part));
         }
-        let is_done = protocol.is_closed() || self.has_all.get() && self.answers.borrow().is_empty();
+        let has_answered = || self.answers.borrow().is_empty() && !protocol.can_go_on();
+        let is_done = protocol.is_closed() || self.has_all.get() && has_answered();
         is_done.then_some(Next::End)
     }
 
@@ -724,7 +726,7 @@ impl Connection {
     /// Writes what there is until the connection ends.
     async fn write_all(&self, mut writer: Writer<'_>) {
         loop {
-            let (output, is_sealed, goes_on) = match self.when(|| self.next()).await {
+            let (output, is_sealed) = match self.when(|| self.next()).await {
                 Next::End => {
                     if let Some(tls) = &self.tls {
                         tls.borrow_mut().close();
@@ -734,8 +736,8 @@ impl Connection {
                     }
                     return;
                 }
-                Next::Bytes(output, goes_on) => (output, false, goes_on),
-                Next::Sealed(output) => (output, true, false),
+                Next::Bytes(output) => (output, false),
+                Next::Sealed(output) => (output, true),
                 Next::Part(part) => {
                     self.begin_write();
                     self.has_moved.set(true);
@@ -760,11 +762,8 @@ impl Connection {
                 self.protocol.borrow_mut().touch(self.shared.now_ms());
             }
             self.writing_since_ms.set(None);
-            // A body in chunks waited for this.
+            // A body in chunks waited for this, and maybe some requests.
             self.has_moved.set(true);
-            if goes_on {
-                self.take(&[]);
-            }
         }
     }
 }

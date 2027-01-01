@@ -302,7 +302,11 @@ fn a_client_that_waits_for_100_is_told_to_continue_in_its_turn() {
     assert_eq!(c.feed(format!("{GET}{expecting}").as_bytes(), 0).len(), 1);
     assert_eq!(c.take_output(), b"");
     c.respond(1, Response { status: 204, headers: Vec::new(), body: Vec::new() });
-    assert!(c.take_output().ends_with(b"\r\n\r\nHTTP/1.1 100 Continue\r\n\r\n"));
+    assert!(c.can_go_on());
+    assert_eq!(c.feed(b"", 0), []);
+    let parts = std::iter::repeat_with(|| c.take_output()).take_while(|part| !part.is_empty());
+    let out: Vec<u8> = parts.flatten().collect();
+    assert!(out.ends_with(b"\r\n\r\nHTTP/1.1 100 Continue\r\n\r\n"), "{out:?}");
 }
 
 fn frame(kind: u8, flags: u8, stream: u32, payload: &[u8]) -> Vec<u8> {

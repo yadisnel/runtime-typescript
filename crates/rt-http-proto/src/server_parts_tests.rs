@@ -135,7 +135,8 @@ fn a_request_may_come_before_a_body_within_the_limit() {
         c.respond(id, answer(200));
         // Without a body there is nothing to wait for, and the others come whole.
         let found = c.feed(&head("Content-Length: 0"), 0);
-        assert!(matches!(&found[..], [Incoming::Request { .. }]), "{found:?}");
+        let [Incoming::Request { id, .. }] = found[..] else { panic!("{found:?}") };
+        c.respond(id, answer(200));
         let found = c.feed(b"POST /other HTTP/1.1\r\nHost: h\r\nContent-Length: 1\r\n\r\nx", 0);
         assert!(
             matches!(&found[..], [Incoming::Request { request, .. }] if request.body == b"x"),

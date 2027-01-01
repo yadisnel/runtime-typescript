@@ -8,6 +8,8 @@
 mod elsewhere;
 #[path = "fetch_bridge/lines.rs"]
 mod lines;
+#[path = "fetch_bridge/order.rs"]
+mod order;
 #[path = "fetch_bridge/tls.rs"]
 mod tls;
 
@@ -958,12 +960,14 @@ pub fn main() {
     many_works_after_the_answers(&server);
     a_request_with_a_time_of_its_own(&server);
     a_client_that_leaves_before_its_answer(&server);
+    order::a_client_that_leaves_with_a_request_behind(&server);
     clients_that_are_late(&server);
     a_client_that_reads_slowly(&server);
     requests_of_http2(&server);
     clients_of_http2_that_abuse(&server);
     assets_of_the_executable_and_of_a_file(&server);
     a_file_of_the_program(&server);
+    order::requests_behind_files(&server);
     bodies_past_their_limit(&server);
     a_body_in_parts(&server);
     a_body_past_its_limit_in_http2(&server);

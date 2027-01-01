@@ -19,6 +19,8 @@ pub const MAX_REQUEST_HEAD: usize = 64 << 10;
 /// Most bytes of a request's body, by default.
 pub const MAX_REQUEST_BODY: usize = 1 << 20;
 
+/// The methods that change nothing in the server (RFC 9110, section 9.2.1).
+pub(crate) const SAFE: [&str; 4] = ["GET", "HEAD", "OPTIONS", "TRACE"];
 /// The option of a connection of HTTP/1.0 that stays open.
 const KEEP_ALIVE: &str = "keep-alive";
 
@@ -231,6 +233,20 @@ impl RequestReader {
     #[must_use]
     pub fn in_head(&self) -> bool {
         matches!(self.state, State::Head) && !self.input.rest().is_empty()
+    }
+
+    /// Whether the next request has another method than those of [`SAFE`], as far as it has arrived.
+    pub(crate) fn begins_unsafe(&self) -> bool {
+        let mut line = self.input.rest();
+        while let Some(rest) = line.strip_prefix(CRLF) {
+            line = rest;
+        }
+        let may_be = |method: &&str| {
+            let method = method.as_bytes();
+            let is_it = |rest: &[u8]| rest.first().is_none_or(|&byte| byte == b' ');
+            method.starts_with(line) || line.strip_prefix(method).is_some_and(is_it)
+        };
+        matches!(self.state, State::Head) && !SAFE.iter().any(may_be)
     }
 
     /// Whether the client waits for a `100 Continue` before it sends the body of the request that is

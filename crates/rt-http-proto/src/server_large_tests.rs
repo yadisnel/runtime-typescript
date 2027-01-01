@@ -51,7 +51,8 @@ fn answer(status: u16) -> Response {
 }
 
 fn text(c: &mut Conn) -> String {
-    String::from_utf8(c.take_output()).expect("a text")
+    let parts = std::iter::repeat_with(|| c.take_output()).take_while(|part| !part.is_empty());
+    String::from_utf8(parts.flatten().collect()).expect("a text")
 }
 
 #[test]
@@ -63,13 +64,14 @@ fn a_body_with_its_length_arrives_after_the_server_takes_it() {
     assert!(!c.wants_read());
     assert_eq!(c.allow(id, 6, 1), []);
     assert!(c.wants_read());
-    // The next request is read as any other.
+    // The next request is read as any other, after the answer to this one.
     let mut rest = b"def".to_vec();
     rest.extend(b"GET /next HTTP/1.1\r\nHost: h\r\n\r\n");
     let found = c.feed(&rest, 2);
-    assert_eq!(found[..1], body(id, b"abcdef"));
-    assert!(matches!(&found[1..], [Incoming::Request { id: 2, .. }]), "{found:?}");
+    assert_eq!(found, body(id, b"abcdef"));
     c.respond(id, answer(200));
+    let found = c.feed(b"", 2);
+    assert!(matches!(&found[..], [Incoming::Request { id: 2, .. }]), "{found:?}");
     c.respond(2, answer(204));
     let out = text(&mut c);
     assert!(out.starts_with("HTTP/1.1 200 OK") && out.contains("HTTP/1.1 204"), "{out}");
