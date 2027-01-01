@@ -161,15 +161,17 @@ export function route<T extends object | string>(
  * `ERR_ROUTE_DUPLICATE`.
  * @example
  * ```ts
- * const app = router(
- *   [
- *     route("/", { GET: (ctx) => ctx.text("hello") }),
- *     route("/files/*path", { GET: (ctx) => ctx.text(ctx.params.path.join(" / ")) }),
- *   ],
- *   { notFound: (ctx) => ctx.text("nothing here", { status: 404 }) },
- * );
- * const answer = await app.fetch(new Request("http://localhost/files/a/b"), ctx);
- * console.log(await answer.text()); // a / b
+ * async function answerOf(ctx: Ctx): Promise<string> {
+ *   const app = router(
+ *     [
+ *       route("/", { GET: (own) => own.text("hello") }),
+ *       route("/files/*path", { GET: (own) => own.text(own.params.path.join(" / ")) }),
+ *     ],
+ *     { notFound: (own) => own.text("nothing here", { status: 404 }) },
+ *   );
+ *   const answer = await app.fetch(new Request("http://localhost/files/a/b"), ctx);
+ *   return await answer.text(); // a / b
+ * }
  * ```
  */
 export function router(
