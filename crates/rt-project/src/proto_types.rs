@@ -18,6 +18,7 @@ use rtc_types::intern::well_known::UNDEFINED;
 use rtc_types::intern::{Interner, TypeId};
 use rtc_types::ir::{Program, SymbolId};
 
+use crate::comptime_calls::{TextOf, is_named};
 use crate::text_names::{Misfit, Names};
 use crate::validated_types::is_packed;
 
@@ -69,13 +70,14 @@ fn fitted(program: &Program, types: &mut Interner, schema: &Schema, ty: TypeId) 
     Ok(message)
 }
 
-/// The schemas that are wrong, in the order of the program.
-pub(crate) fn misfits(checked: &mut Checked) -> Vec<Misfit> {
+/// The schemas that are wrong, in the order of the program, whose files have the texts of `text_of`.
+pub(crate) fn misfits(checked: &mut Checked, text_of: TextOf<'_>) -> Vec<Misfit> {
     let program = &checked.program;
     let mut types = program.types.clone();
     let mut out = Vec::new();
     let calls = calls(program);
-    let sites = if calls.iter().any(|call| call.text.is_none()) { built(program) } else { Vec::new() };
+    let may_be_built = calls.iter().any(|call| call.text.is_none()) && is_named(program, text_of);
+    let sites = if may_be_built { built(program) } else { Vec::new() };
     for call in calls {
         if call.text.is_none() && sites.contains(&call.source) {
             continue;

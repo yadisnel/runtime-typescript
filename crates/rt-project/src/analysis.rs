@@ -426,7 +426,7 @@ fn of_calls(
         text_template::misfits(checked),
         comptime_calls::misfits(checked, &text_of),
         validated_types::misfits(checked),
-        proto_types::misfits(checked),
+        proto_types::misfits(checked, &text_of),
         text_types::misfits(checked, origins),
         durations::misfits(checked),
         request_data::misfits(checked),

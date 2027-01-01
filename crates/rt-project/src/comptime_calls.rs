@@ -33,7 +33,7 @@ impl<'a> Visit<'a> for Names {
 
 /// Whether the code of `program`, whose files have the texts of `text_of`, names the global. The comments of the library
 /// name it too.
-fn is_named(program: &Program, text_of: TextOf<'_>) -> bool {
+pub(crate) fn is_named(program: &Program, text_of: TextOf<'_>) -> bool {
     program.modules.iter().any(|module| {
         let may_name = |text: &str| text.contains(COMPTIME) || text.contains(ESCAPE);
         let mut names = Names(false);
