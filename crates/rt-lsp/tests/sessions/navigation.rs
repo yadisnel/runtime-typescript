@@ -179,6 +179,64 @@ fn a_rename_of_a_prop_reaches_the_tags_of_its_component() {
     }
 }
 
+/// Two interfaces with the same member, which the types of the checker do not tell apart. `@` is the member of `Pet`.
+const TWINS: &str = r#"export interface Author {
+  name: string;
+}
+export interface Pet {
+  @: string;
+}
+interface Home {
+  pet: Pet;
+  list(): readonly Pet[];
+}
+class Shelter {
+  constructor(readonly best: Pet) {}
+  get last(): Pet | null {
+    return this.best;
+  }
+}
+const author: Author = { name: "a" };
+const pets: Pet[] = [{ @: "b" }];
+function make(): Pet {
+  return { @: "c" };
+}
+async function late(): Promise<Pet> {
+  return { @: "d" };
+}
+const call = (pet: Pet): string => pet.@;
+function open({ @: text }: Pet, { pet }: Home): string {
+  return text + pet.@;
+}
+function told(one: Author): string {
+  return one.name;
+}
+export async function all(home: Home, shelter: Shelter): Promise<string[]> {
+  const { @: made } = make();
+  const waited = await late();
+  const out = [author.name, told({ name: "e" }), made, waited.@, call({ @: "f" }), open(make(), home)];
+  for (const one of pets) out.push(one.@);
+  out.push(home.pet.@, shelter.best.@, shelter.last?.@ ?? "", make().@);
+  return out.concat(pets.map((one) => one.@), home.list().map((one) => one.@));
+}
+"#;
+
+#[test]
+fn a_rename_tells_apart_two_interfaces_with_the_same_members() {
+    let text = TWINS.replace('@', "name");
+    let project = Project::new(&[("src/main.ts", &text)]);
+    let main = ("src/main.ts", text.as_str());
+    let asked = [
+        to(place(&project, main, "name: string;\n}\ninterface"), "label"),
+        to(place(&project, main, "name: string;\n}\nexport"), "label"),
+    ];
+    let requests: Vec<_> = asked.into_iter().map(|params| ("textDocument/rename", params)).collect();
+    let session = project.session(&[main], &requests);
+    let after = |id| edited(&text, edits(session.result(id), &project.uri(main.0)));
+    assert_eq!(after(1), TWINS.replace('@', "label"));
+    assert_eq!(after(2), TWINS.replace("name", "label").replace('@', "name"));
+}
+
 const LAZY: &str = "export async function load(): Promise<number> {\n  const late = await import(\"./late\");\n  return late.size;\n}\nexport type Late = import(\"./late\").Size;\n";
 const LATE: &str = "export const size = 1;\nexport type Size = number;\n";
 

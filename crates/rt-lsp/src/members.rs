@@ -17,6 +17,7 @@ use rtc_syntax::walk::{self, Visit};
 use rtc_types::intern::{Type, TypeId};
 
 use crate::names::{Access, Form, Mention, Place, Unit, Units};
+use crate::written::{Annotations, Reader};
 
 /// What a declaration has.
 #[derive(Debug, Default)]
@@ -45,6 +46,7 @@ pub struct Members<'u, 'a> {
     /// The object types that have no name.
     literals: Vec<Place>,
     by_name: HashMap<&'a str, Vec<Place>>,
+    annotations: Annotations<'a>,
 }
 
 /// Which members of a declaration a name is looked for in.
@@ -58,8 +60,8 @@ impl<'u, 'a> Members<'u, 'a> {
     /// Gathers the declarations with members.
     #[must_use]
     pub fn of(analysis: &'a Analysis, units: &'u Units<'a>) -> Self {
-        let mut members =
-            Self { analysis, units, owners: HashMap::new(), literals: Vec::new(), by_name: HashMap::new() };
+        let (owners, literals, by_name) = (HashMap::new(), Vec::new(), HashMap::new());
+        let mut members = Self { analysis, units, owners, literals, by_name, annotations: Annotations::of(units) };
         for unit in units.0.values() {
             let mut gather = Gather { members: &mut members, unit };
             walk::walk_module(&mut gather, unit.ast);
@@ -76,6 +78,21 @@ impl<'u, 'a> Members<'u, 'a> {
         let known = self.owners.get(&owner)?;
         let list = if side == Side::Values { &known.members } else { &known.own };
         list.get(name).copied().or_else(|| known.parents.iter().find_map(|parent| self.find(*parent, name, side, seen)))
+    }
+
+    /// The nearest declaration of a member of the values of a declaration.
+    pub(crate) fn declared(&self, owner: Place, name: &str) -> Option<Place> {
+        self.find(owner, name, Side::Values, &mut Vec::new())
+    }
+
+    const fn reader(&self) -> Reader<'_, 'u, 'a> {
+        Reader { members: self, units: self.units, annotations: &self.annotations }
+    }
+
+    /// The member `name` of what the program writes that a value is, and of its type when it writes nothing.
+    fn given(&self, unit: &Unit<'a>, written: Option<Place>, ty: TypeId, at: Place, name: &str) -> Vec<(Place, Place)> {
+        let found = written.and_then(|owner| self.member(owner, name, Side::Values));
+        found.map_or_else(|| self.of_type(unit, at.start, ty, name), |found| vec![found])
     }
 
     /// The first declaration of a member: that of the interface or the class whose member the others give again.
@@ -161,8 +178,8 @@ impl<'u, 'a> Members<'u, 'a> {
             }
         }
         let ty = self.analysis.checked.program.type_of(unit.file, object);
-        let at = Place::of(unit.source, object).start;
-        ty.map(|ty| self.of_type(unit, at, ty, name)).unwrap_or_default()
+        let (at, written) = (Place::of(unit.source, object), self.reader().of_value(unit, object));
+        ty.map(|ty| self.given(unit, written, ty, at, name)).unwrap_or_default()
     }
 
     /// The declarations that give a type, read at a byte of a module, its members.
@@ -219,7 +236,7 @@ impl<'u, 'a> Members<'u, 'a> {
 }
 
 /// The name a key writes, and its place without quotes or `#`.
-fn key(source: usize, key: &PropName) -> Option<(String, Place)> {
+pub(crate) fn key(source: usize, key: &PropName) -> Option<(String, Place)> {
     match key {
         PropName::Ident(name) => Some((name.sym.to_string(), Place::of(source, name))),
         PropName::Str(text) => Some((str_text(text).to_owned(), inside(Place::of(source, text)))),
@@ -232,7 +249,7 @@ const fn inside(place: Place) -> Place {
     Place { start: place.start + 1, end: place.end.saturating_sub(1), ..place }
 }
 
-fn private(source: usize, name: &rtc_swc::ast::PrivateName) -> (String, Place) {
+pub(crate) fn private(source: usize, name: &rtc_swc::ast::PrivateName) -> (String, Place) {
     let place = Place::of(source, name);
     (format!("#{}", name.name), Place { start: place.start + 1, ..place })
 }
@@ -463,17 +480,19 @@ impl<'a> Uses<'_, '_, 'a> {
         self.members.analysis.checked.program.context_of(self.unit.file, node.span())
     }
 
-    fn given(&mut self, ty: TypeId, (name, place): (String, Place), form: Form) {
-        let found = self.members.of_type(self.unit, place.start, ty, &name);
+    fn given(&mut self, owner: Option<Place>, ty: TypeId, (name, place): (String, Place), form: Form) {
+        let found = self.members.given(self.unit, owner, ty, place, &name);
         self.add(place, found, form);
     }
 
     /// The props that a tag gives to its component.
     fn tag(&mut self, tag: &'a JSXOpeningElement) {
         let Some(ty) = props_of(self.members.analysis, self.unit.file, tag) else { return };
+        let JSXElementName::Ident(component) = &tag.name else { return };
+        let owner = self.members.reader().of_props(self.unit, component);
         for attribute in &tag.attrs {
             if let JSXAttrOrSpread::JSXAttr(JSXAttr { name: JSXAttrName::Ident(name), .. }) = attribute {
-                self.given(ty, (name.sym.to_string(), Place::of(self.unit.source, name)), Form::Plain);
+                self.given(owner, ty, (name.sym.to_string(), Place::of(self.unit.source, name)), Form::Plain);
             }
         }
     }
@@ -481,6 +500,7 @@ impl<'a> Uses<'_, '_, 'a> {
     fn object(&mut self, object: &'a ObjectLit) {
         let Some(ty) = self.context(object) else { return };
         let source = self.unit.source;
+        let owner = self.members.reader().of_place(Place::of(source, object));
         for prop in &object.props {
             let PropOrSpread::Prop(prop) = prop else { continue };
             let (named, form) = match prop.as_ref() {
@@ -494,7 +514,7 @@ impl<'a> Uses<'_, '_, 'a> {
                 Prop::Assign(_) => continue,
             };
             if let Some(named) = named {
-                self.given(ty, named, form);
+                self.given(owner, ty, named, form);
             }
         }
     }
@@ -502,17 +522,18 @@ impl<'a> Uses<'_, '_, 'a> {
     fn pattern(&mut self, pattern: &'a ObjectPat) {
         let Some(ty) = self.context(pattern) else { return };
         let source = self.unit.source;
+        let owner = self.members.reader().of_place(Place::of(source, pattern));
         for prop in &pattern.props {
             match prop {
                 ObjectPatProp::KeyValue(pair) => {
                     if let Some(named) = key(source, &pair.key) {
-                        self.given(ty, named, Form::Plain);
+                        self.given(owner, ty, named, Form::Plain);
                     }
                 }
                 ObjectPatProp::Assign(assign) => {
                     let ident = &assign.key.id;
                     let named = (ident.sym.to_string(), Place::of(source, ident));
-                    self.given(ty, named, Form::ShorthandProperty);
+                    self.given(owner, ty, named, Form::ShorthandProperty);
                 }
                 ObjectPatProp::Rest(_) => {}
             }
