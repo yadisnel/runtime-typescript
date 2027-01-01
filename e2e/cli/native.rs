@@ -29,7 +29,7 @@ export async function POST(ctx: Ctx): Promise<Response> {
   const image = await ctx.req.arrayBuffer();
   const small = await thumbnail(new Uint8Array(image), 4);
   const shown: string[] = [];
-  for (const byte of small) {
+  for (const byte of small.toUint8Array()) {
     shown.push(byte.toString());
   }
   return new Response(shown.join(\" \"));

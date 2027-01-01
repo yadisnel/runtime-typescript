@@ -65,7 +65,8 @@ impl Shop {
     fn printed(&self) -> String {
         self.well("build");
         let program: PathBuf = self.folder.0.join("app/dist/shop");
-        String::from_utf8(done(&mut Command::new(program)).stdout).expect("UTF-8")
+        // The modules of a program run in each of its cores.
+        String::from_utf8(done(Command::new(program).env("RT_CORES", "1")).stdout).expect("UTF-8")
     }
 }
 
@@ -74,7 +75,7 @@ fn a_package_of_the_registry_goes_through_every_command() {
     let shop = Shop::new("dependencies");
     let (code, _, err) = shop.ran("build");
     assert!(code == Some(1) && err.contains("module::not-declared"), "{err}");
-    let said = shop.well("add dates@2.0");
+    let said = shop.well("add dates@2");
     assert!(said.contains("added dates 2.1.0") && said.contains("added zones 1.2.0"), "{said}");
     assert_eq!(shop.printed(), "2.1.0\n");
 

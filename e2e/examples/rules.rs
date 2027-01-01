@@ -23,7 +23,8 @@ fn rules() -> Vec<String> {
 }
 
 fn lint(toolchain: &Toolchain, project: &Path) -> (Output, String) {
-    let output = toolchain.rt().arg("lint").current_dir(project).output().expect("rt runs");
+    // No route of the project reaches the fixtures, so the folder that has them is named.
+    let output = toolchain.rt().args(["lint", "src"]).current_dir(project).output().expect("rt runs");
     let said = [&output.stdout, &output.stderr].map(|bytes| String::from_utf8_lossy(bytes).into_owned()).concat();
     (output, said)
 }

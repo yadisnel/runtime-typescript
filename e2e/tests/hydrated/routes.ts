@@ -29,7 +29,8 @@ test("a rewrite sends a request to another server", async () => {
   expect(got.startsWith("post /in/a%40b?x=1 http/1.1")).toBe(true);
   expect(got.includes("x-forwarded-host: localhost")).toBe(true);
   expect(got.endsWith("hi")).toBe(true);
-  expect((await server.fetch("/shop/else/%2e%2e")).status).toBe(400);
+  // A URL takes out a segment that is two dots, and not one that has more.
+  expect((await server.fetch("/shop/else/..%2fx")).status).toBe(400);
   await server.close();
 });
 
