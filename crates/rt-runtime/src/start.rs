@@ -212,16 +212,15 @@ pub fn run(image: Image, program: Program) -> i32 {
 #[cfg(target_os = "linux")]
 async fn on_core(core: crate::CoreId, program: Program) -> i32 {
     match crate::turn(crate::Owner::CORE, program.initialize).await {
-        Ok(Some(started)) => {
-            if let Err(rejection) = started.await {
-                rt_abi::fail::end_uncaught(&rejection.text());
-            }
-        }
+        Ok(Some(started)) => wait_for_modules(started, &program).await,
         Ok(None) => {}
         Err(failure) => rt_abi::fail::end_uncaught(&failure.to_string()),
     }
     rt_abi::smp_entry::started(crate::turns::run_microtasks);
-    let status = if let Some(serve) = program.serve {
+    // What ended before its modules did has nothing to serve.
+    let status = if app::phase() >= app::Phase::Draining {
+        0
+    } else if let Some(serve) = program.serve {
         app::configure(program.settings.migrations()).await;
         serve().await
     } else {
@@ -234,6 +233,26 @@ async fn on_core(core: crate::CoreId, program: Program) -> i32 {
         write_stats(core);
     }
     if status == 0 && !went_well { HOOK_EXIT_CODE } else { status }
+}
+
+/// Waits for the modules that wait. When the process has to end before, a server does not wait for them, as it does not for
+/// the hooks of its start; in another program, whose work may be there, no timer keeps it, and what is under way has the time
+/// of `shutdown.drain`.
+#[cfg(target_os = "linux")]
+async fn wait_for_modules(started: Settled, program: &Program) {
+    let limit = if program.serve.is_some() { std::time::Duration::ZERO } else { program.settings.drain() };
+    let modules = async {
+        if let Err(rejection) = started.await {
+            rt_abi::fail::end_uncaught(&rejection.text());
+        }
+    };
+    let end = async {
+        app::ending().await;
+        if !limit.is_zero() {
+            rest_ends(limit).await;
+        }
+    };
+    first(modules, end).await;
 }
 
 /// Waits until the core of a program without a server has nothing to do. When the process has to end before, no timer

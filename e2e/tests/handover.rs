@@ -2,6 +2,7 @@
 
 #![cfg(target_os = "linux")]
 
+use std::os::unix::net::UnixDatagram;
 use std::path::Path;
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -73,4 +74,39 @@ fn no_request_fails_while_a_process_takes_the_place_of_another() {
         assert!(rate >= RATE, "{rate:.0} requests per second");
     });
     assert_eq!(server.stop().code, Some(0));
+}
+
+#[test]
+fn a_service_goes_on_with_the_process_that_takes_the_place() {
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR"));
+    let program = Toolchain::install(folder).program("lifecycle", &folder.join("handover-service"));
+    let place = |name: &str| std::env::temp_dir().join(format!("rt-e2e-{name}-{}", std::process::id()));
+    let (socket, service) = (place("service"), place("notify"));
+    let manager = UnixDatagram::bind(&service).expect("a socket");
+    manager.set_read_timeout(Some(Duration::from_secs(10))).expect("a limit");
+    let told = || {
+        let mut state = [0; 64];
+        let length = manager.recv(&mut state).expect("a state");
+        String::from_utf8_lossy(&state[..length]).into_owned()
+    };
+    let command = || {
+        let mut command = Command::new(&program);
+        command.arg("--handover").arg(&socket);
+        command
+    };
+    // The number is of the command that started both, as in the reload of a service.
+    let variables = [
+        ("RT_CORES", "1"),
+        ("NOTIFY_SOCKET", service.to_str().expect("a text")),
+        ("WATCHDOG_USEC", "200000"),
+        ("WATCHDOG_PID", "1"),
+    ];
+    let first = Server::run(&mut command(), &variables);
+    assert_eq!(told(), "READY=1");
+    let second = Server::run_on(&mut command(), &variables, first.address);
+    assert_eq!(told(), format!("MAINPID={}", second.id()));
+    assert_eq!([told(), told(), told()], ["READY=1", "WATCHDOG=1", "WATCHDOG=1"]);
+    assert_eq!(first.ended().code, Some(0));
+    assert_eq!(second.stop().code, Some(0));
+    std::fs::remove_file(&service).expect("removed");
 }

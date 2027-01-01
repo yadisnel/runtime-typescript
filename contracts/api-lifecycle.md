@@ -16,7 +16,9 @@ with `Retry-After: 1`; `/_rt/live` answers 200. One that takes the listeners of 
 is ready, because the other one still answers.
 
 A program without a `fetch` runs these hooks too, once its modules are initialized. A `SIGTERM` or a `SIGINT` that comes
-while a hook runs ends the process without waiting for it, after the hooks of `onStop`.
+while a hook runs ends the process without waiting for it, after the hooks of `onStop`. The same holds for an `await` at the
+top level of `src/main.ts`; in a program without a `fetch` its timers no longer count, and what is under way has the time of
+`shutdown.drain`.
 
 ### `onStop`
 
@@ -73,6 +75,19 @@ ready, and also when this one ends before that. Then it drains as on `SIGTERM`, 
 the next. This one says `READY=1` when no core of the other accepts connections, or a second later if one is in a long
 turn. With nobody at the path the process starts as any other. In a program without a `fetch` the option is one more
 of its arguments.
+
+Under systemd the new process says `MAINPID=` before the other one ends, and goes on with the signs of life of
+`WatchdogSec`. The unit needs `NotifyAccess=all`, since the new process is not one that systemd started, and its command of
+reload leaves it behind:
+
+```ini
+[Service]
+Type=notify
+NotifyAccess=all
+ExecStart=/srv/shop/shop --handover /run/shop/handover.sock
+ExecReload=/bin/sh -c "/srv/shop/shop --handover /run/shop/handover.sock &"
+RuntimeDirectory=shop
+```
 
 ### `[database]` `migrate`
 

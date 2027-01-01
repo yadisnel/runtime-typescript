@@ -132,6 +132,11 @@ fn a_start_that_does_not_end_does_not_keep_the_process() {
 }
 
 #[test]
+fn modules_that_wait_do_not_keep_the_process() {
+    assert_eq!(worker_ended("loop", "looping"), (Some(0), vec!["stopped".to_owned()]));
+}
+
+#[test]
 fn a_second_signal_ends_the_process_at_once() {
     let server = started("2");
     let mut client = Client::connect(server.address);

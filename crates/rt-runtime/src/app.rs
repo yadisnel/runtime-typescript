@@ -231,9 +231,10 @@ mod on_cores {
         // It waits for other processes, which no core does.
         let started = std::thread::Builder::new().name("rt-ready".into()).spawn(|| {
             // Who starts this process may send it requests at once, and none of them has to reach the one before.
-            replace();
+            let pid = std::process::id();
+            let is_another = replace(pid);
             systemd::notify(systemd::READY);
-            if let Some(period) = systemd::period(|name| std::env::var(name).ok(), std::process::id()) {
+            if let Some(period) = systemd::period(|name| std::env::var(name).ok(), (!is_another).then_some(pid)) {
                 keep_alive(period);
             }
         });
@@ -242,17 +243,25 @@ mod on_cores {
         }
     }
 
-    /// Ends the process before and waits for the next one in its place.
-    fn replace() {
+    /// Ends the process before, if there is one, and waits for the next one in the place of this one, which is `pid`; whether
+    /// there was one before.
+    fn replace(pid: u32) -> bool {
         let before = BEFORE.lock().unwrap_or_else(PoisonError::into_inner).take();
+        let is_another = before.is_some();
+        if is_another {
+            // Before the other one ends, for a service whose main process ends is over.
+            systemd::notify(&systemd::main_is(pid));
+        }
         if let Some(Err(error)) = before.map(Taken::confirm) {
             // It ended on its own, so its place is free.
             eprintln!("warning: the process before did not hear that this one serves: {error}");
         }
-        let Some(path) = PATH.get() else { return };
-        if let Err(error) = give_at(path) {
+        if let Some(path) = PATH.get()
+            && let Err(error) = give_at(path)
+        {
             eprintln!("error: no other process can take the listeners at `{}`: {error}", path.display());
         }
+        is_another
     }
 
     fn give_at(path: &Path) -> io::Result<()> {

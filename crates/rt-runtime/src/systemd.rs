@@ -18,6 +18,12 @@ pub const STOPPING: &str = "STOPPING=1";
 /// The process is alive.
 pub const ALIVE: &str = "WATCHDOG=1";
 
+/// The process with the number `pid` is the main one of the service, in the place of another.
+#[must_use]
+pub fn main_is(pid: u32) -> String {
+    format!("MAINPID={pid}")
+}
+
 /// Sends `state` to the socket at `address`: a path, or a name that starts with `@`, which only Linux has.
 ///
 /// # Errors
@@ -60,10 +66,11 @@ fn has_gone(error: &io::Error) -> bool {
 }
 
 /// How often the process says that it is alive: half of the time that systemd waits, as `sd_watchdog_enabled(3)`
-/// advises. Nothing when nobody waits, or waits for another process than `pid`.
+/// advises. Nothing when nobody waits, or waits for another process than `pid`. One that took the place of another gives no
+/// `pid`: its environment names that one, or the command that started both.
 #[must_use]
-pub fn period(variable: impl Fn(&str) -> Option<String>, pid: u32) -> Option<Duration> {
-    let is_other = variable(PID_VARIABLE).is_some_and(|given| given.parse() != Ok(pid));
+pub fn period(variable: impl Fn(&str) -> Option<String>, pid: Option<u32>) -> Option<Duration> {
+    let is_other = pid.is_some_and(|pid| variable(PID_VARIABLE).is_some_and(|given| given.parse() != Ok(pid)));
     let limit: u64 = variable(PERIOD_VARIABLE)?.parse().ok()?;
     (!is_other && limit > 0).then(|| Duration::from_micros(limit.div_ceil(2)))
 }
