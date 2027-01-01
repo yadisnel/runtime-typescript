@@ -57,8 +57,13 @@ pub(crate) fn piece(text: &str) -> Scan<(Piece, usize)> {
         return Ok((Piece::Expression, braces(text, is_expression)?));
     }
     let mut reader = Reader { text, at: 1 };
-    let piece = reader.tag()?;
-    Ok((piece, reader.at))
+    let (name, tag) = reader.tag()?;
+    let code = &text[..reader.at];
+    if !is_tag(code, &name, tag) {
+        let said = "a name has letters, digits, `$`, `_` and `-`, and a sign `<` that is text is `\\<`";
+        return Err(Stop::Wrong(format!("`{code}` is no tag: {said}")));
+    }
+    Ok((Piece::Tag(name, tag), reader.at))
 }
 
 /// What the lines `text` are, the last one without its end.
@@ -83,6 +88,16 @@ pub(crate) fn flow(text: &str) -> Flow {
 pub(crate) fn module(text: &str) -> Option<Module> {
     let module = parse_whole(text, FileKind::Tsx)?;
     module.body.iter().all(|item| matches!(item, ModuleItem::ModuleDecl(_))).then_some(module)
+}
+
+/// Whether the parser of the code that comes out reads `code` as a tag: it knows what signs a name has.
+fn is_tag(code: &str, name: &str, tag: JsxTag) -> bool {
+    let element = match tag {
+        JsxTag::Open => format!("({code}</{name}>);"),
+        JsxTag::Close => format!("(<{name}>{code});"),
+        JsxTag::Alone => format!("({code});"),
+    };
+    parse_whole(&element, FileKind::Tsx).is_some()
 }
 
 /// Whether `text` is an expression, or only comments.
@@ -156,7 +171,8 @@ impl Reader<'_> {
         Ok(name)
     }
 
-    fn tag(&mut self) -> Scan<Piece> {
+    /// The name of a tag, and what it does.
+    fn tag(&mut self) -> Scan<(String, JsxTag)> {
         self.skip_spaces();
         let closes = self.take('/');
         self.skip_spaces();
@@ -164,7 +180,7 @@ impl Reader<'_> {
         loop {
             self.skip_spaces();
             if self.take('>') {
-                return Ok(Piece::Tag(name, if closes { JsxTag::Close } else { JsxTag::Open }));
+                return Ok((name, if closes { JsxTag::Close } else { JsxTag::Open }));
             }
             if closes {
                 return Err(self.stop("the `>` of a closing tag"));
@@ -172,7 +188,7 @@ impl Reader<'_> {
             if self.take('/') {
                 self.skip_spaces();
                 let is_end = self.take('>');
-                return if is_end { Ok(Piece::Tag(name, JsxTag::Alone)) } else { Err(self.stop("`>`")) };
+                return if is_end { Ok((name, JsxTag::Alone)) } else { Err(self.stop("`>`")) };
             }
             self.attribute()?;
         }
@@ -245,6 +261,12 @@ mod tests {
             let Err(Stop::Wrong(message)) = piece(text) else { unreachable!("{text} is wrong") };
             assert!(message.contains(said), "{message}");
         }
+        // Signs that are of no name, a space that is none in the code, and the member of a name with a space of names.
+        for text in ["<a \u{fffd}/>", "<a\u{85}b>", "</\u{2014}>", "<a:b.c/>"] {
+            let Err(Stop::Wrong(message)) = piece(text) else { unreachable!("{text} is wrong") };
+            assert!(message.contains(text) && message.contains("`\\<`"), "{message}");
+        }
+        assert!(piece("<ñ.é ü='—'>").is_ok());
     }
 
     #[test]
