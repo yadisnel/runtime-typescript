@@ -3,11 +3,13 @@
 //! function that looks at the header and converts the value.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Mutex;
 
+use rtc_analysis::parallel::Workers;
 use rtc_ir::inst::{ConvertOp, UnaryOp};
 use rtc_ir::{Declaration, Function, Module, Op, Program, Signature, Type};
 
-use crate::async_sm::types_of;
+use crate::async_sm::{each_module, types_of};
 use crate::body::Body;
 use crate::shown::{Conversion, Step, Text, conversions, declare_calls, steps};
 
@@ -15,10 +17,10 @@ use crate::shown::{Conversion, Step, Text, conversions, declare_calls, steps};
 /// gives its value as one of the other promise.
 pub(crate) const CONVERTS: &str = "#@settled.";
 
-/// Changes the reads of `program`.
-pub(crate) fn change(program: &mut Program) {
+/// Changes the reads of `program`, with `workers`.
+pub(crate) fn change(program: &mut Program, workers: &dyn Workers) {
     let conversions = conversions(program, CONVERTS);
-    let made: BTreeSet<Text> = program.modules.iter().flat_map(made_in).collect();
+    let made = made_in_all(&program.modules, workers);
     let steps = conversions.keys().map(|shown| (shown.clone(), steps(shown, &conversions, &made)));
     let steps: BTreeMap<Text, Vec<Step<'_>>> = steps.filter(|(_, steps)| !steps.is_empty()).collect();
     let mut readers = Vec::new();
@@ -34,14 +36,22 @@ pub(crate) fn change(program: &mut Program) {
         }
         names.extend(next.map(|name| (shown.clone(), name)));
     }
-    for module in &mut program.modules {
-        change_module(module, &names);
-    }
+    each_module(program, workers, |module| change_module(module, &names));
     for (module, function) in readers {
         let module = &mut program.modules[module];
         declare_calls(module, &function);
         module.functions.push(function);
     }
+}
+
+/// The types of the values of the promises that `modules` make.
+fn made_in_all(modules: &[Module], workers: &dyn Workers) -> BTreeSet<Text> {
+    let made = Mutex::new(BTreeSet::new());
+    workers.each(modules.len(), &|at| {
+        let own = made_in(&modules[at]);
+        made.lock().expect("no thread stopped with the types").extend(own);
+    });
+    made.into_inner().expect("no thread stopped with the types")
 }
 
 /// The types of the values of the promises that a module makes.

@@ -59,7 +59,7 @@ pub fn split_with(program: &mut Program, workers: &dyn Workers) {
             position += count;
         }
     });
-    crate::promise_reads::change(program);
+    crate::promise_reads::change(program, workers);
 }
 
 /// Does `change` to each module of `program`, which sees nothing of the other ones.
