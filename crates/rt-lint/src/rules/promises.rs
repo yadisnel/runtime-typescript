@@ -1,7 +1,7 @@
 //! `lint::floating-promise` and `lint::await-in-loop`.
 
 use rtc_diag::{Code, Diagnostic};
-use rtc_swc::ast::{Callee, Expr, Function, Stmt, UnaryOp};
+use rtc_swc::ast::{Callee, Expr, Function, Ident, Stmt, UnaryOp};
 use rtc_swc::common::{Span, Spanned};
 use rtc_syntax::walk::{self, Visit};
 
@@ -79,18 +79,51 @@ fn changes_outside(module: &Module<'_>, looping: Span) -> bool {
     names.writes.iter().any(|(at, binding)| inside(at - 1) && !inside(offset(names.bindings[*binding].span.lo)))
 }
 
-/// What the body of a loop does, without the functions and the loops inside it.
+/// What the body of a loop does, without the functions inside it. The loops inside it have their own awaits, and may
+/// leave this one too.
 #[derive(Default)]
-struct Turn {
+struct Turn<'a> {
     awaits: Vec<Span>,
     leaves: bool,
+    /// How many loops of the body the walk is in.
+    loops: usize,
+    /// How many of its loops and of its `switch`, which a `break` without a label ends.
+    ends: usize,
+    /// The labels of the body that the walk is in.
+    labels: Vec<&'a str>,
 }
 
-impl<'a> Visit<'a> for Turn {
+impl Turn<'_> {
+    /// Whether a label is of a statement outside the body.
+    fn is_outside(&self, label: &Ident) -> bool {
+        !self.labels.contains(&&*label.sym)
+    }
+}
+
+impl<'a> Visit<'a> for Turn<'a> {
     fn stmt(&mut self, stmt: &'a Stmt) {
         match stmt {
-            Stmt::Break(_) | Stmt::Return(_) => self.leaves = true,
-            Stmt::For(_) | Stmt::ForOf(_) | Stmt::ForIn(_) | Stmt::While(_) | Stmt::DoWhile(_) => {}
+            Stmt::Return(_) => self.leaves = true,
+            Stmt::Break(end) => {
+                self.leaves |= end.label.as_ref().map_or(self.ends == 0, |label| self.is_outside(label));
+            }
+            // It may be the label of a loop around this one.
+            Stmt::Continue(next) => self.leaves |= next.label.as_ref().is_some_and(|label| self.is_outside(label)),
+            Stmt::Labeled(labeled) => {
+                self.labels.push(&labeled.label.sym);
+                walk::walk_stmt(self, stmt);
+                self.labels.pop();
+            }
+            Stmt::For(_) | Stmt::ForOf(_) | Stmt::ForIn(_) | Stmt::While(_) | Stmt::DoWhile(_) => {
+                (self.loops, self.ends) = (self.loops + 1, self.ends + 1);
+                walk::walk_stmt(self, stmt);
+                (self.loops, self.ends) = (self.loops - 1, self.ends - 1);
+            }
+            Stmt::Switch(_) => {
+                self.ends += 1;
+                walk::walk_stmt(self, stmt);
+                self.ends -= 1;
+            }
             _ => walk::walk_stmt(self, stmt),
         }
     }
@@ -99,7 +132,7 @@ impl<'a> Visit<'a> for Turn {
         match expr {
             Expr::Arrow(_) | Expr::Class(_) => return,
             Expr::Yield(_) => self.leaves = true,
-            Expr::Await(wait) => self.awaits.push(wait.span),
+            Expr::Await(wait) if self.loops == 0 => self.awaits.push(wait.span),
             _ => {}
         }
         walk::walk_expr(self, expr);

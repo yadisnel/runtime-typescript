@@ -12,5 +12,13 @@ export async function each(ids: number[], get: (id: number) => Promise<string>):
       out.push(await get(id + other)); // finds lint::await-in-loop
     }
   }
+  for (const id of ids) {
+    switch (await get(id)) { // finds lint::await-in-loop
+      case "":
+        break;
+      default:
+        out.push("one");
+    }
+  }
   return out;
 }
