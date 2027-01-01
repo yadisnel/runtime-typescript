@@ -7,6 +7,7 @@
 //! (what follows, such as the zlib trailer or the next entry of a pack, is not counted).
 
 use std::fmt;
+use std::sync::{Arc, LazyLock};
 
 use crate::huffman::{Decoder, TableError};
 
@@ -153,8 +154,8 @@ pub struct Inflater {
     last: bool,
     buf: u64,
     cnt: u32,
-    lit: Option<Decoder>,
-    dist: Option<Decoder>,
+    lit: Option<Arc<Decoder>>,
+    dist: Option<Arc<Decoder>>,
     /// History (at least the window) and the output not yet delivered.
     hist: Vec<u8>,
     total_out: u64,
@@ -171,13 +172,14 @@ impl Default for Inflater {
     }
 }
 
-fn fixed_tables() -> (Decoder, Decoder) {
+/// The tables of the fixed codes, which a block of ten bits may ask for.
+static FIXED: LazyLock<[Arc<Decoder>; 2]> = LazyLock::new(|| {
     let mut lit = [8u8; 288];
     lit[144..256].fill(9);
     lit[256..280].fill(7);
     // 32 codes of 5 bits: 30 and 31 exist but are not valid (RFC 1951 §3.2.6).
-    (Decoder::new(&lit).expect("fixed table"), Decoder::new(&[5u8; 32]).expect("fixed table"))
-}
+    [&lit[..], &[5; 32]].map(|lengths| Arc::new(Decoder::new(lengths).expect("fixed table")))
+});
 
 impl Inflater {
     /// Decompressor without an output limit.
@@ -377,9 +379,9 @@ impl Inflater {
                 self.state = State::Stored(len as usize);
             }
             1 => {
-                let (l, d) = fixed_tables();
-                self.lit = Some(l);
-                self.dist = Some(d);
+                let [lit, dist] = &*FIXED;
+                self.lit = Some(Arc::clone(lit));
+                self.dist = Some(Arc::clone(dist));
                 self.state = State::Codes;
             }
             2 => {
@@ -456,8 +458,8 @@ impl Inflater {
             // Without an end-of-block code the block cannot end.
             return Err(InflateError::Code);
         }
-        self.lit = Some(Decoder::new(&lengths[..nlen])?);
-        self.dist = Some(Decoder::new(&lengths[nlen..])?);
+        self.lit = Some(Arc::new(Decoder::new(&lengths[..nlen])?));
+        self.dist = Some(Arc::new(Decoder::new(&lengths[nlen..])?));
         Ok(true)
     }
 
