@@ -150,6 +150,7 @@ fn inlining(inline: bool, why: InlineWhy) -> String {
         InlineWhy::Suspends => "it suspends",
         InlineWhy::Large => "it is large and other calls use it",
         InlineWhy::Growth => "its caller has grown to its limit",
+        InlineWhy::MakesError => "it makes an error",
     };
     format!("; {}inlined: {why}", if inline { "" } else { "not " })
 }

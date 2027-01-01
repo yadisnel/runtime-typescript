@@ -9,7 +9,7 @@ use rtc_swc::common::Span;
 
 use crate::devirt::{Target, Targets};
 use crate::graph::{recursive, targets_first};
-use crate::model::{FunctionId, FunctionKind, Model, Node, callee_member, member_name, peel};
+use crate::model::{FunctionId, FunctionInfo, FunctionKind, Model, Node, callee_member, member_name, peel};
 use crate::natives;
 use crate::reach::{IMPLICIT_MEMBERS, Reach, is_of_protocol};
 use crate::uses::{CallSite, MemberUseKind, NameUse};
@@ -35,6 +35,8 @@ pub enum Why {
     Recursive,
     /// It is an `async` function or a generator, which has a state of its own.
     Suspends,
+    /// It makes an error of the library: a path that is seldom taken, whose code no caller needs to have.
+    MakesError,
     /// It is not small, and other calls use it.
     Large,
     /// Its caller has taken in all it may.
@@ -108,6 +110,8 @@ pub fn decide(model: &Model<'_>, reach: &Reach, targets: &Targets, exports: &BTr
                 (false, Why::Suspends)
             } else if functions.iter().any(|function| recursive[*function]) {
                 (false, Why::Recursive)
+            } else if infos().any(|info| makes_error(model, info)) {
+                (false, Why::MakesError)
             } else if functions.iter().all(is_once) {
                 (true, Why::CalledOnce)
             } else if takes_closure {
@@ -133,6 +137,11 @@ pub fn decide(model: &Model<'_>, reach: &Reach, targets: &Targets, exports: &BTr
         whole[id] = whole[id].saturating_add(closures);
     }
     inlining
+}
+
+/// Whether `info` is the constructor of an error class of the library.
+fn makes_error(model: &Model<'_>, info: &FunctionInfo<'_>) -> bool {
+    info.kind == FunctionKind::Constructor && model.program.declares_errors(info.node.file)
 }
 
 /// The functions that `call` may run when the code of each one is known there.

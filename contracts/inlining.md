@@ -15,6 +15,7 @@ name, `this` or an assertion of its type, and one for each statement that branch
 | Closure that the code around it calls in several places | up to 500 instructions of the lowered IR once it has the code of those it calls; a larger one stays a closure, since each call would take a copy |
 | Total growth per function | 4 × its original size, counted over the small functions, each with the code that it has taken in itself; one called once leaves no copy behind |
 | Recursion | a function that reaches itself through calls is never inlined |
+| Constructor of an error class of the library | never, whatever its size and its calls, also as the `super(…)` of a class of the program: the code that makes an error is on a path seldom taken, and each `throw new Error(…)` would have a copy |
 | `async` functions and generators | never: they have a state of their own |
 | Release builds | the same limits, then LLVM's own inliner |
 

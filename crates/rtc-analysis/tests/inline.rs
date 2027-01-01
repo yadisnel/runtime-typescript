@@ -137,6 +137,24 @@ fn a_function_with_callers_that_are_not_calls_is_not_called_once() {
 }
 
 #[test]
+fn the_code_that_makes_an_error_stays_a_call() {
+    let text = concat!(
+        "class Own extends RangeError { }\n",
+        "function f(n: number): number { if (n > 1) { throw new TypeError(\"n\"); } return n; }\n",
+        "show(f(1), f(2), new Own(\"own\"), new AggregateError([], \"many\"));\n",
+    );
+    let program = program(&[("main.ts", text)]);
+    let model = Model::new(&program);
+    let found = reach(&model, &[], Receivers::Types);
+    let decisions = decide(&model, &found, &devirtualize(&model, &found), &BTreeSet::new());
+    let of_library = |function: usize| model.program.declares_errors(model.functions[function].node.file);
+    let whys: Vec<_> = decisions.values().filter(|d| of_library(d.function)).map(|d| (d.inline, d.why)).collect();
+    assert!(whys.len() >= 3, "{whys:?}");
+    assert!(whys.iter().all(|why| *why == (false, Why::MakesError)), "{whys:?}");
+    assert_eq!(of(text, "f", &[]), [(true, Why::Small); 2]);
+}
+
+#[test]
 fn a_component_that_an_element_names_is_not_called_once() {
     let text = format!(
         "function Row(n: {{ n: number }}): unknown {{ {} return n; }}\nshow(Row({{ n: 1 }}), <Row n={{2}} />);\n",
