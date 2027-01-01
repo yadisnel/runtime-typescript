@@ -9,7 +9,7 @@ use rt_std_net::link::Link;
 use super::pool::Lease;
 use super::proxy::Proxy;
 use super::upload::{Place, Upload};
-use super::{Again, Content, Failure, Head, Kind, MAX_CONNECT, Request, broken};
+use super::{Again, Content, Failure, HOST, Head, Kind, MAX_CONNECT, Request, broken};
 
 /// The body of an answer.
 #[derive(Debug)]
@@ -38,11 +38,11 @@ struct Encoded<'a> {
 fn encode<'a>(request: &'a Request, proxy: Option<&Proxy>) -> Result<Encoded<'a>, NetError> {
     let authority = request.authority();
     let target = if proxy.is_some() { format!("http://{authority}{}", request.path) } else { request.path.clone() };
-    let mut out = http1::Request::new(&request.method, &target).header("Host", &authority);
+    let mut out = http1::Request::new(&request.method, &target).header("Host", &request.host_field());
     if let Some(authorization) = proxy.and_then(|proxy| proxy.authorization.as_ref()) {
         out = out.header("Proxy-Authorization", authorization);
     }
-    out.headers.extend(request.headers.iter().cloned());
+    out.headers.extend(request.headers.iter().filter(|(name, _)| !name.eq_ignore_ascii_case(HOST)).cloned());
     match &request.body {
         Content::Whole(body) if body.len() > PIECE => {
             if !out.headers.iter().any(|(name, _)| name.eq_ignore_ascii_case("content-length")) {

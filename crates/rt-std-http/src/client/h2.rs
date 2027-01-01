@@ -280,7 +280,7 @@ fn reset(code: u32) -> Failure {
 
 /// Sends a request and waits for the head of its answer.
 pub(super) async fn send(shared: &Rc<Shared>, request: &Request) -> Result<(Head, Kind), Failure> {
-    let authority = request.authority();
+    let authority = request.host_field();
     let place = (&*request.method, if request.is_tls { "https" } else { "http" }, &*authority, &*request.path);
     let mut headers = request.headers.clone();
     let given = length_of(&headers)?;

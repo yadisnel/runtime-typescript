@@ -23,6 +23,7 @@ use pool::{Place, Pool};
 use proxy::{Proxies, Proxy};
 use upload::{Side, Upload};
 
+const HOST: &str = "host";
 const HTTP2: &str = "h2";
 const HTTP1: &str = "http/1.1";
 /// The most bytes of the answer of a proxy to `CONNECT`.
@@ -109,6 +110,12 @@ impl Request {
     fn authority(&self) -> String {
         let usual = if self.is_tls { 443 } else { 80 };
         if self.port == usual { self.host.clone() } else { format!("{}:{}", self.host, self.port) }
+    }
+
+    /// The value of the field `Host`: the one that the program gives, or the place of the URL.
+    fn host_field(&self) -> String {
+        let given = self.headers.iter().find(|(name, _)| name.eq_ignore_ascii_case(HOST));
+        given.map_or_else(|| self.authority(), |(_, host)| host.clone())
     }
 
     /// Whether sending it twice does the same as once (RFC 9110, section 9.2.2).

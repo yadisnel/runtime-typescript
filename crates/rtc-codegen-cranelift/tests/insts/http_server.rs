@@ -20,7 +20,7 @@ static GOES: Condvar = Condvar::new();
 
 struct Request {
     line: String,
-    /// The fields but the one of the host, whose port changes.
+    /// The fields but the host of this server, whose port changes.
     fields: Vec<String>,
     body: String,
 }
@@ -53,7 +53,7 @@ fn head(from: &mut BufReader<TcpStream>) -> Option<Request> {
         });
     }
     let line = lines.remove(0);
-    lines.retain(|line| !line.starts_with("host: "));
+    lines.retain(|line| !["host: 127.0.0.1:", "host: localhost:"].iter().any(|own| line.starts_with(own)));
     Some(Request { line, fields: lines, body: String::new() })
 }
 

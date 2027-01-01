@@ -28,6 +28,8 @@ put 303: 200 Said true server/a GET /a [authorization: secret, user-agent: rt]
 put 301: 200 Said true server/a PUT /a [authorization: secret, content-type: text/plain;charset=UTF-8, user-agent: rt, content-length: 1] x
 head 303: 200 Said true server/a 
 another origin: GET /a [user-agent: rt] 
+a host: 200 Said true server/a GET /a [host: other.test, user-agent: rt] 
+a host and another origin: GET /a [user-agent: rt] 
 too many: ERR_HTTP_REDIRECT
 none: 302 Said false server/to/302?/a 
 another scheme: ERR_HTTP_REDIRECT

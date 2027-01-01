@@ -319,6 +319,24 @@ fn no_request_goes_to_a_server_that_has_left() {
 }
 
 #[test]
+fn the_program_may_say_the_host() {
+    let host = || ("host".to_owned(), "other.test".to_owned());
+    let server = scripted(vec![vec![OK]]);
+    let mut asked = request("GET", server.port, "");
+    asked.headers.push(host());
+    ask(&Client::new(options()), &asked).expect("an answer");
+    assert_eq!(server.seen(), ["GET /a?b=c HTTP/1.1\r\nHost: other.test\r\nX-One: 1\r\n\r\n"]);
+    let authority = Authority::new();
+    for http2 in [true, false] {
+        let server = secure(&authority);
+        let mut asked = tls_request("GET", server.port, "");
+        asked.headers.push(host());
+        let (head, _) = ask(&Client::new(tls_options(&authority, http2)), &asked).expect("an answer");
+        assert!(head.headers.contains(&("x-host".to_owned(), "other.test".to_owned())), "HTTP/2 {http2}: {head:?}");
+    }
+}
+
+#[test]
 fn an_answer_that_nobody_asked_for_is_of_no_request() {
     let late = "HTTP/1.1 408 Request Timeout\r\nContent-Length: 0\r\n\r\n";
     for method in ["GET", "POST"] {

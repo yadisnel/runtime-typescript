@@ -183,7 +183,9 @@ fn answer(incoming: Incoming, http: &mut Conn, version: &str) -> Vec<u8> {
             return [&[0, 0, 4, 3, 0][..], &id.to_be_bytes(), &[0; 4]].concat();
         }
         let body = format!("{} {} {}", request.method, request.target, String::from_utf8_lossy(&request.body));
-        let headers = vec![("x-http".to_owned(), version.to_owned())];
+        let host = request.headers.iter().find(|(name, _)| name.eq_ignore_ascii_case("host"));
+        let host = host.map(|(_, host)| host.clone()).unwrap_or_default();
+        let headers = vec![("x-http".to_owned(), version.to_owned()), ("x-host".to_owned(), host)];
         http.respond(id, Response { status: 200, headers, body: body.into_bytes() });
     }
     Vec::new()

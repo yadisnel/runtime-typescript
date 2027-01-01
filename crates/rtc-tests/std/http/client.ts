@@ -97,6 +97,10 @@ async function redirects(): Promise<void> {
   const other = SERVER.replace("127.0.0.1", "localhost");
   const answer = await client.get(`/to/302?${other}/a`);
   lines.push(`another origin: ${await answer.text()}`);
+  const named = local({ headers: { host: "other.test" } });
+  await show("a host", named.get("/to/302?/a"));
+  const left = await named.get(`/to/302?${other}/a`);
+  lines.push(`a host and another origin: ${await left.text()}`);
   await failure("too many", client.get("/to/302?/to/302"));
   await show("none", local({ followRedirects: 0 }).get("/to/302?/a"));
   await failure("another scheme", client.get("/to/302?ftp://a/"));
