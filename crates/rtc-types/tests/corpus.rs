@@ -14,8 +14,10 @@ use rtc_types::codes::{CODES, STRICT_OFFICIAL};
 use rtc_types::{File, check};
 
 /// Rules of rt over programs that the official compiler takes. The programs of the corpus have them beside its errors.
-const ONLY_OF_RT: [&str; 8] = [
+/// One that has an official number in other places is compared there.
+const ONLY_OF_RT: [&str; 9] = [
     "strict::class-value",
+    "strict::dynamic-key",
     "strict::function-constant",
     "strict::generic-member",
     "strict::global-object",
@@ -85,7 +87,7 @@ fn difference(path: &Path) -> Option<String> {
     let mut got: Vec<(String, u32, u32, &str, u32)> = checked
         .diagnostics
         .iter()
-        .filter(|d| !ONLY_OF_RT.contains(&d.code))
+        .filter(|d| d.official != 0 || !ONLY_OF_RT.contains(&d.code))
         .map(|d| {
             let (file, text) = &files[d.file];
             let at = LineIndex::new(text).position(d.start);

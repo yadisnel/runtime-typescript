@@ -61,6 +61,7 @@ pub mod codes;
 mod comments;
 mod comparable;
 mod complexity;
+mod computed_names;
 mod conditional_types;
 mod const_arguments;
 mod constant_parts;

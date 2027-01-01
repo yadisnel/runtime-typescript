@@ -800,6 +800,37 @@ const FORMS: &[(&str, &str, u32, u32)] = &[
     ("export const f = typeof Object.freeze;\n", "", 0, 0),
     ("export const n = Math.max.apply(null, [1, 2]);\n", "", 0, 0),
     ("export const f: unknown = Iterator.from.call(null, [1].values());\n", "strict::generic-member", 1, 27),
+    (
+        "const name = (n: number): string => `a${n}`;\nexport const o: unknown = { [name(1)]: 1 };\n",
+        "strict::dynamic-key",
+        2,
+        29,
+    ),
+    (
+        "const name = (n: number): string => `a${n}`;\nexport const o: unknown = { [name(1)](): number { return 1; } };\n",
+        "strict::dynamic-key",
+        2,
+        29,
+    ),
+    (
+        "const form = { a: 1, b: 2 };\nexport const put = (k: \"a\" | \"b\"): unknown => ({ ...form, [k]: 3 });\n",
+        "strict::dynamic-key",
+        2,
+        59,
+    ),
+    ("export const one = <K extends string>(k: K): unknown => ({ [k]: 1 });\n", "strict::dynamic-key", 1, 60),
+    (
+        "const k = \"a\";\nconst n = 3;\nenum E { A = \"x\" }\nexport const o = { [k]: 1, [n]: 2, [E.A]: 3, [`t`]: 4, [\"u\" + \"v\"]: 5 };\n",
+        "strict::dynamic-key",
+        4,
+        56,
+    ),
+    (
+        "const mark: unique symbol = Symbol(\"m\");\nconst k = \"a\";\nexport const o: unknown = { [mark]: 1, [k]: 2, *[Symbol.iterator]() {} };\n",
+        "",
+        0,
+        0,
+    ),
     ("export const copy = { ...new Map<string, number>() };\n", "strict::object-spread", 1, 23),
     (
         "const d = Math.random() > 2 ? new Date() : undefined;\nexport const copy: unknown = Object.assign({}, d);\n",

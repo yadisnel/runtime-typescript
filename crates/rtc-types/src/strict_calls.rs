@@ -587,6 +587,7 @@ fn generic_rules(rules: &mut Rules<'_>, span: Span) {
 /// The rules of an object literal, which is the expression `expr`.
 fn object_rules(rules: &mut Rules<'_>, expr: &Expr, object: &rtc_swc::ast::ObjectLit) {
     spread_rules(rules, object);
+    crate::computed_names::check(rules, object);
     crate::module_values::shorthand_rule(rules, object);
     if let Some(ty) = rules.type_of(expr) {
         crate::generic_members::check(rules, object, ty);
