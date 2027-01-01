@@ -51,7 +51,9 @@ pub fn split(text: &str) -> Result<Content<'_>, Problem> {
                 line: error.line + 1,
                 column: error.column,
             })?;
-            return Ok(Content { data: Some(data), body: &rest[at + line.len()..], line: count + 3 });
+            // The end of the file may be in the line of the fence.
+            let after = usize::from(line.ends_with('\n'));
+            return Ok(Content { data: Some(data), body: &rest[at + line.len()..], line: count + 2 + after });
         }
         at += line.len();
     }

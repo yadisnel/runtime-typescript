@@ -53,6 +53,11 @@ fn a_file_has_its_head_and_its_text_apart() {
     let data = content.data.expect("the data");
     assert_eq!(data.get("title").and_then(|title| title.as_str()), Some("One"));
     assert_eq!((content.body, content.line), ("Text\r\n", 5));
+    // The text of a file that ends with its head starts where the file ends.
+    for (file, line) in [("---\na: 1\n---", 3), ("---\na: 1\n---\n", 4)] {
+        let content = split(file).expect("a head");
+        assert_eq!((content.body, content.line), ("", line));
+    }
     let content = split("Text\n---\n").expect("no head");
     assert_eq!((content.data, content.body, content.line), (None, "Text\n---\n", 1));
 }
