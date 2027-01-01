@@ -3221,6 +3221,17 @@ block0:
     return v3 span(46:3)
 }
 
+fn @"rt:lang/generator.ts#ended<number, void>.@request"(v0: undefined) -> ptr span("rt:lang/generator.ts":45:8) {
+    local value v0
+block0:
+    v1 = alloc_arena struct<1> span(46:61)
+    store_field v1, 0, v0
+    v2 = iconst.i1 1 span(46:76)
+    store_field v1, 1, v2 span(46:61)
+    v3 = cast.ptr v1
+    return v3 span(46:3)
+}
+
 fn @"rt:lang/generator.ts#generatorOf<number, void, unknown>"(v0: closure<(f64, union<0>, undefined, union<0>) -> ptr>) -> ptr span("rt:lang/generator.ts":222:8) {
     local resume v0
 block0:
@@ -3270,7 +3281,7 @@ block0:
     jump block4(v2)
 block1:
     v3 = undefined span(178:27)
-    v4 = call @"rt:lang/generator.ts#ended<number, void>"(v3) span(178:9)
+    v4 = call @"rt:lang/generator.ts#ended<number, void>.@request"(v3) span(178:9)
     jump block3(v4) span(177:12)
 block2:
     v5 = load_global 0 span(179:18)
@@ -3294,7 +3305,7 @@ block0:
     v2 = call @"rt:lang/generator.ts#Generator<number, void, unknown>.isOver"(v0) span(183:17)
     branch v2, block1, block2 span(183:12)
 block1:
-    v3 = call @"rt:lang/generator.ts#ended<number, void>"(v1) span(183:28)
+    v3 = call @"rt:lang/generator.ts#ended<number, void>.@request"(v1) span(183:28)
     jump block3(v3) span(183:12)
 block2:
     v4 = load_global 1 span(183:64)

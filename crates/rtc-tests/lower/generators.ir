@@ -1439,6 +1439,44 @@ block8:
     return v13 span(229:5)
 }
 
+fn @"rt:lang/promise.ts#resolve<string, string>.@request"(v0: str) -> promise<str> span("rt:lang/promise.ts":226:8) {
+    local value v0
+    local followed v2
+    local promise v7
+block0:
+    v1 = undefined span(227:20)
+    v2 = make_union 5, 1, v1
+    v3 = union_tag v2 span(228:3)
+    switch v3, block5 [0: block4]
+block1:
+    v4 = union_tag v2 span(229:12)
+    v5 = iconst.i32 1
+    v6 = icmp.eq v4, v5
+    branch v6, block7, block8
+block2:
+    jump block3 span(228:3)
+block3:
+    v7 = promise_new.arena str span(231:19)
+    promise_resolve v7, v0 span(232:3)
+    return v7 span(233:3)
+block4:
+    v8 = union_payload v2, 0 span(228:3)
+    v9 = iconst.i1 1
+    jump block6(v9)
+block5:
+    v10 = iconst.i1 0
+    jump block6(v10)
+block6(v11: i1):
+    branch v11, block1, block2
+block7:
+    v12 = strconst "object" span(229:12)
+    call_runtime rt_cast_fail(v12)
+    unreachable
+block8:
+    v13 = union_payload v2, 0
+    return v13 span(229:5)
+}
+
 fn @"rt:lang/promise.ts#resolve<IteratorResult<string, void>, IteratorResult<string, void>>"(v0: ptr) -> promise<ptr> span("rt:lang/promise.ts":226:8) {
     local value v0
     local followed v3
@@ -1469,6 +1507,56 @@ block6:
     jump block7 span(228:3)
 block7:
     v12 = promise_new.heap ptr span(231:19)
+    promise_resolve v12, v0 span(232:3)
+    return v12 span(233:3)
+block8:
+    v13 = union_payload v3, 0 span(228:3)
+    v14 = iconst.i1 1
+    jump block10(v14)
+block9:
+    v15 = iconst.i1 0
+    jump block10(v15)
+block10(v16: i1):
+    branch v16, block5, block6
+block11:
+    v17 = strconst "object" span(229:12)
+    call_runtime rt_cast_fail(v17)
+    unreachable
+block12:
+    v18 = union_payload v3, 0
+    return v18 span(229:5)
+}
+
+fn @"rt:lang/promise.ts#resolve<IteratorResult<string, void>, IteratorResult<string, void>>.@request"(v0: ptr) -> promise<ptr> span("rt:lang/promise.ts":226:8) {
+    local value v0
+    local followed v3
+    local promise v12
+block0:
+    v1 = cast.promise<union<0>> v0 span(227:20)
+    v2 = promise_of v1
+    branch v2, block3, block4
+block1(v3: union<3>):
+    v4 = union_tag v3 span(228:3)
+    switch v4, block9 [0: block8]
+block2:
+    v5 = undefined span(227:20)
+    v6 = make_union 3, 1, v5
+    jump block1(v6)
+block3:
+    v7 = cast.promise<ptr> v1
+    v8 = make_union 3, 0, v7
+    jump block1(v8)
+block4:
+    jump block2
+block5:
+    v9 = union_tag v3 span(229:12)
+    v10 = iconst.i32 1
+    v11 = icmp.eq v9, v10
+    branch v11, block11, block12
+block6:
+    jump block7 span(228:3)
+block7:
+    v12 = promise_new.arena ptr span(231:19)
     promise_resolve v12, v0 span(232:3)
     return v12 span(233:3)
 block8:
@@ -1542,7 +1630,7 @@ declare @"rt:lang/iterator.ts#Iterator<number, string, number | undefined>.[Symb
 declare @"rt:lang/iterator.ts#Iterator<number, void, number>.@get.[Symbol.toStringTag]"(struct<9>) -> str
 declare @"rt:lang/iterator.ts#Iterator<number, void, number>.[Symbol.iterator]"(struct<9>) -> ptr
 declare @"rt:lang/iterator.ts#Iterator<number, void, number>.[Symbol.dispose]"(struct<9>) -> void
-declare @"rt:lang/promise.ts#resolve<IteratorResult<string, void>, IteratorResult<string, void>>"(ptr) -> promise<ptr>
+declare @"rt:lang/promise.ts#resolve<IteratorResult<string, void>, IteratorResult<string, void>>.@request"(ptr) -> promise<ptr>
 declare @"rt:lang/iterator.ts#Iterator<number, string, number | undefined>.@constructor"(struct<7>) -> void
 declare @"rt:lang/iterator.ts#Iterator<number, void, number>.@constructor"(struct<9>) -> void
 declare @"rt:lang/promise.ts#made<IteratorResult<string, void>>"(closure<(closure<(union<9>) -> void>, closure<(union<1>) -> void>) -> void>) -> promise<ptr>
@@ -2158,7 +2246,7 @@ block13:
     unreachable
 block14:
     v30 = call @"rt:lang/generator.ts#ended<string, void>"(v3) span(106:58)
-    v31 = call @"rt:lang/promise.ts#resolve<IteratorResult<string, void>, IteratorResult<string, void>>"(v30) span(106:50)
+    v31 = call @"rt:lang/promise.ts#resolve<IteratorResult<string, void>, IteratorResult<string, void>>.@request"(v30) span(106:50)
     jump block16(v31) span(106:14)
 block15:
     v32 = union_tag v20
