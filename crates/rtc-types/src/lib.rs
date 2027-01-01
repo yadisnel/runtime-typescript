@@ -571,7 +571,6 @@ fn check_texts<'r>(
     if let Some((text, _)) = environment {
         checker.declare_environment(text);
     }
-    checker.record_value_types();
     let late = between.map(|between| [between.file, between.caller]);
     let rows = environment.map(|(_, rows)| rows);
     let ruled = module_passes::check(&mut checker, &modules, late.as_ref().map_or(&[], |late| late), (library, rows));

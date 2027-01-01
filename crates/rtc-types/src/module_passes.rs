@@ -32,6 +32,7 @@ pub(crate) fn check(
     if ruled.is_some() {
         library.iter().flatten().for_each(|index| hoisted[*index] = true);
     } else {
+        checker.record_value_types();
         let of_library = library.concat();
         checker.check_alias_cycles(modules, |index| of_library.contains(&index));
         check_groups(checker, modules, &library, &mut hoisted);
