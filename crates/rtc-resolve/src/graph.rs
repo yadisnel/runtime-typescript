@@ -299,7 +299,7 @@ fn load(
         of_exports
     };
     let of_elements = runtime.into_iter().chain(of_router).chain(of_build).chain(of_image);
-    // A test and a script that schedule jobs need who does them too, and those that change the cache, who hears of it.
+    // A script that schedules jobs needs who does them too, and one that changes the cache, who hears of it.
     let own = program.as_ref().filter(|_| root != Root::Std);
     let parts = [(WHO_DOES_JOBS, own.is_some_and(schedules_jobs)), (WHO_HEARS, own.is_some_and(changes_cache))];
     let is_needed = |module: &&str| serves || parts.iter().any(|(part, calls)| *calls && module.starts_with(part));

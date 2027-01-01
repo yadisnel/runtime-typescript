@@ -2,6 +2,8 @@
 // once: the server of the test answers a turn when the three have asked for it.
 import { env } from "rt:config";
 import { schedule } from "rt:http";
+// The jobs of a test are its own, unless it says where they meet others.
+import "rt:http/jobs_redis";
 import { mockClock, test } from "rt:test";
 import { Duration, Timestamp } from "rt:time";
 

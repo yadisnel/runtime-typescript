@@ -102,7 +102,7 @@ fn of_the_library(main: &str) -> Vec<String> {
 #[test]
 fn a_module_with_scheduled_jobs_imports_who_says_which_process_does_them() {
     let scheduled = of_the_library("import { schedule } from \"rt:http\";\nconsole.log(schedule);\n");
-    assert_eq!(scheduled, ["http/jobs_database.ts", "http/mod.ts"], "a script and a test have it too, before the job");
+    assert_eq!(scheduled, ["http/jobs_database.ts", "http/mod.ts"], "a script has it too, before the job");
     let other = of_the_library("import { onStart } from \"rt:http\";\nconsole.log(onStart);\n");
     assert_eq!(other, ["http/mod.ts"]);
 }

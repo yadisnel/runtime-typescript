@@ -35,7 +35,7 @@ interface JobContext { scheduledAt: Timestamp; attempt: i32; signal: AbortSignal
 [jobs] leader = "local" | "database" | "redis" | "nats"
 ```
 
-Each run executes once: on one core of one process. With `local` the process runs it on core 0; with a shared backend one of the processes takes the run, and the others wait until it ends. A script and the program of a test file that import a module with jobs meet there too.
+Each run executes once: on one core of one process. With `local` the process runs it on core 0; with a shared backend one of the processes takes the run, and the others wait until it ends. A script that imports a module with jobs meets there too. The jobs of the program of `rt test` run as with `local`.
 
 | `leader` | Where the processes meet |
 | --- | --- |

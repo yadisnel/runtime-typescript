@@ -69,7 +69,7 @@ export function schedule(
     catchUp: catchUp(),
   };
   const storage = programSetting("jobs.storage") || STORAGE;
-  if (board === undefined || leader === LOCAL) {
+  if (board === undefined) {
     follow(new Job(name, times, f, policy, new Records(storage, name)), storage);
   } else {
     const shared = new Leader(board, name);
