@@ -161,9 +161,20 @@ fn all_seen(servers: &[Server]) -> Vec<String> {
     all
 }
 
-/// Moves the clocks from the time of a run until no process does it or waits for it.
+fn is_busy(server: &Server) -> bool {
+    !Client::connect(server.address).get("/_rt/jobs").body.contains("\"running\":0")
+}
+
+/// Moves the clocks from the time of a run, which `all_seen` has last, until no process does it or waits for it.
 fn settle(led: &Led, servers: &[Server], time: u64) {
-    let is_busy = |server: &Server| !Client::connect(server.address).get("/_rt/jobs").body.contains("\"running\":0");
+    // Its process writes the end in the server first. With the clocks going on, a slow answer of the server would be 15 s
+    // without a word, after which another process does the run.
+    let last = all_seen(servers).pop();
+    let begins = Instant::now();
+    while servers.iter().any(|server| seen(server).last() == last.as_ref() && is_busy(server)) {
+        assert!(begins.elapsed() < PATIENCE, "{}: the run of {time} does not end", led.leader);
+        sleep(Duration::from_millis(5));
+    }
     let mut now = time;
     while servers.iter().any(is_busy) {
         now += LOOK;
