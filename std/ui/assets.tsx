@@ -84,11 +84,15 @@ function sizeOf(
   }
   // The browser knows the other side of one that is a part of the page, as `50%`.
   if (height === undefined) {
-    const pixels = Number(width);
-    return [width, Number.isNaN(pixels) ? undefined : Math.round(pixels / ratio)];
+    return [width, sideFor(width, image.height / image.width)];
   }
-  const pixels = Number(height);
-  return [width ?? (Number.isNaN(pixels) ? undefined : Math.round(pixels * ratio)), height];
+  return [width ?? sideFor(height, ratio), height];
+}
+
+/** The side of an image that goes with `other`, which is `ratio` times it; none for one that is no number of pixels. */
+function sideFor(other: string | number | undefined, ratio: number): number | undefined {
+  const pixels = Number(other);
+  return Number.isNaN(pixels) ? undefined : Math.round(pixels * ratio);
 }
 
 /** How wide an image is in the page. Only the page knows it for a width that is no number of pixels, as `50%`. */
