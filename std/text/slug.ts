@@ -1,3 +1,4 @@
+import { MARK } from "./classes.ts";
 import { localeChecked, numberOf, textClass, wholeOf } from "./native.ts";
 
 /** The letters without a decomposition that ends in ASCII, and what each one becomes. */
@@ -12,7 +13,6 @@ const IN_ASCII = (
 ).split(" ");
 /** What a letter that has no sound becomes in `IN_ASCII`. */
 const SILENT = "-";
-const MARK = 4;
 
 /** How `slugify` writes a text. */
 export interface SlugOptions {

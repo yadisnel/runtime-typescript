@@ -1,3 +1,4 @@
+import { MARK, NOTHING } from "./classes.ts";
 import { Items } from "./items.ts";
 import {
   localeChecked,
@@ -52,10 +53,11 @@ export function codePoints(s: string): IteratorObject<i32> {
   return new Items(points);
 }
 
-/** Whether a segment is a word: it has a letter or a number. */
+/** Whether a segment is a word: it has a letter or a number. A mark alone, or over a sign, is none. */
 function isWord(segment: string): boolean {
   for (const c of segment) {
-    if (textClass(c.codePointAt(0) ?? 0) !== 0) {
+    const found = textClass(c.codePointAt(0) ?? 0);
+    if (found !== NOTHING && found !== MARK) {
       return true;
     }
   }

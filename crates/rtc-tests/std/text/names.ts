@@ -1,7 +1,16 @@
 import { camelCase, kebabCase, pascalCase, slugify, snakeCase, titleCase } from "rt:text";
 
 export function run(): string {
-  const names = ["parseHTTPRequest", "parse_http-request", "Parse HTTP request", "utf8Decode2Bytes", "ÁrbolGrande", "", "__a__B"];
+  const names = [
+    "parseHTTPRequest",
+    "parse_http-request",
+    "Parse HTTP request",
+    "utf8Decode2Bytes",
+    "ÁrbolGrande",
+    "",
+    "__a__B",
+    "&\u{301}on\u{303}e",
+  ];
   return [
     names.map(camelCase).join(" "),
     names.map(pascalCase).join(" "),

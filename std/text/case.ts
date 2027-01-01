@@ -1,12 +1,6 @@
+import { CAPITAL, LETTER, MARK, NOTHING, NUMBER } from "./classes.ts";
 import { localeChecked, textClass, textSegments, textTitle } from "./native.ts";
 import { WORDS } from "./unicode.ts";
-
-// The classes of `textClass`.
-const NOTHING = 0;
-const LETTER = 1;
-const CAPITAL = 2;
-const NUMBER = 3;
-const MARK = 4;
 
 /** The words of a name: `parseHTTPRequest`, `parse_http_request` and `Parse HTTP request` have the same three. */
 function wordsOf(s: string): string[] {
@@ -17,6 +11,10 @@ function wordsOf(s: string): string[] {
   let before = NOTHING;
   for (const c of s) {
     const now = textClass(c.codePointAt(0) ?? 0);
+    if (now === MARK && before === NOTHING) {
+      // A mark over a separator goes with it.
+      continue;
+    }
     if (now === MARK) {
       word += c;
       last += last === "" ? "" : c;
